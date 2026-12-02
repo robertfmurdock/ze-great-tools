@@ -1,5 +1,5 @@
 [versions]
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 kotlinx-coroutines = "1.11.0"
 testmints = "12.7.11"
 
@@ -16,5 +16,5 @@ testmints-standard = { module = "com.zegreatrob.testmints:standard" }
 
 [plugins]
 nl-littlerobots-version-catalog-update = "nl.littlerobots.version-catalog-update:1.1.2"
-org-jetbrains-kotlin-jvm = "org.jetbrains.kotlin.jvm:2.4.21"
-org-jetbrains-kotlin-multiplatform = "org.jetbrains.kotlin.multiplatform:2.4.21"
+org-jetbrains-kotlin-jvm = "org.jetbrains.kotlin.jvm:2.5.0"
+org-jetbrains-kotlin-multiplatform = "org.jetbrains.kotlin.multiplatform:2.5.0"
