@@ -59,7 +59,9 @@ abstract class FingerprintFunctionalTestBase {
         expectFailure: Boolean = false,
     ): BuildResult = GradleRunner.create()
         .withProjectDir(projectDir)
-        .withArguments(*arguments)
+        // File-system watching can miss edits made between back-to-back builds on a loaded machine,
+        // leaving tasks UP-TO-DATE with stale inputs. These tests edit files between runs, so force re-snapshotting.
+        .withArguments(*arguments, "--no-watch-fs")
         .withPluginClasspath()
         .apply { if (forwardOutput) forwardOutput() }
         .let { runner -> if (expectFailure) runner.buildAndFail() else runner.build() }
