@@ -11,7 +11,7 @@ import org.jetbrains.kotlin.gradle.targets.js.npm.tasks.KotlinNpmInstallTask
 plugins {
     id("org.jetbrains.kotlin.multiplatform")
     id("org.jetbrains.kotlin.plugin.serialization") version embeddedKotlinVersion
-    alias(libs.plugins.org.jmailen.kotlinter)
+    id("org.jmailen.kotlinter")
     alias(libs.plugins.io.sdkman.vendors)
     alias(libs.plugins.org.gradle.crypto.checksum)
     id("com.zegreatrob.tools.plugins.npm-cli")

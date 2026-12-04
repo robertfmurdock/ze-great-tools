@@ -117,6 +117,17 @@ tasks {
             )
         })
     }
+    register("refreshYarnLock") {
+        group = "dependencies"
+        description = "Re-resolves every npm dependency to the newest version its declared range allows, across all included builds"
+        dependsOn(provider {
+            listOf(
+                gradle.includedBuild("command-line-tools").task(":refreshYarnLock"),
+                gradle.includedBuild("tools").task(":refreshYarnLock"),
+                gradle.includedBuild("tools-tests").task(":refreshYarnLock"),
+            )
+        })
+    }
     register("kotlinUpgradeYarnLock") {
         group = "build setup"
         description = "Upgrades Yarn lock files for Kotlin/JS dependencies across all included builds"

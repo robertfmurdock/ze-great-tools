@@ -2,6 +2,7 @@ import nl.littlerobots.vcu.plugin.versionSelector
 
 plugins {
     id("com.zegreatrob.tools.dashboard-test-summary")
+    id("com.zegreatrob.tools.plugins.yarn-lock")
     id("com.zegreatrob.tools.plugins.lint")
     id("com.zegreatrob.tools.plugins.versioning")
     id("com.zegreatrob.tools.fingerprint") version "1.8.74"
@@ -31,14 +32,6 @@ tasks {
     assemble { dependsOn(provider { (getTasksByName("assemble", true) - this).toList() }) }
     check { dependsOn(provider { (getTasksByName("check", true) - this).toList() }) }
     clean { dependsOn(provider { (getTasksByName("clean", true) - this).toList() }) }
-    register<Delete>("resetYarnLock") {
-        group = "build setup"
-        description = "Deletes kotlin-js-store/yarn.lock to force fresh transitive dependency resolution"
-        delete(file("kotlin-js-store/yarn.lock"))
-    }
-    matching { it.name == "kotlinUpgradeYarnLock" }.configureEach {
-        mustRunAfter("resetYarnLock")
-    }
     register("collectResults") {
         group = "verification"
         description = "Collects test results from tool modules"

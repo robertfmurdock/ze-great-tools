@@ -29,8 +29,8 @@ jobs:
         run: ./gradlew versionCatalogUpdate --no-configuration-cache --scan
       - name: Clean
         run: ./gradlew clean
-      - name: Update Yarn Lock
-        run: ./gradlew resetYarnLock kotlinUpgradeYarnLock --no-configuration-cache --no-build-cache
+      - name: Refresh Yarn Lock
+        run: ./gradlew refreshYarnLock --no-configuration-cache --no-build-cache
       - name: Create Pull Request
         id: cpr
         uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8
