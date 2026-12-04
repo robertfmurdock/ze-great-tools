@@ -15,4 +15,5 @@ nl-littlerobots-version-catalog-update = "nl.littlerobots.version-catalog-update
 
 [versions]
 org-jetbrains-kotlinx = "1.11.0"
-testmints = "12.7.18"
+# @pin 12.7.12+ is built with Kotlin 2.5.0; this build uses Gradle embeddedKotlinVersion (2.4.21 in Gradle 9.9.3) and can only read Kotlin/JS klibs up to ABI 2.4.0. Unpin once the Gradle wrapper embeds Kotlin 2.5+.
+testmints = "12.7.11"
