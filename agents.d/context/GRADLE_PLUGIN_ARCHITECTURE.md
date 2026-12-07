@@ -36,4 +36,4 @@ The root build workflow runs on repository commits and calculates a version for 
 3. Inspect the actual CI release step and its outcome.
 4. Verify the version appears in Plugin Portal metadata and that the marker POM resolves to the expected implementation coordinates. A green task or CI run alone is not proof of public availability.
 
-Do not publish or backfill versions as a validation step. For the Dashboard incident timeline and evidence, see [the completed work card](../work_completed/make-plugin-releases-consistent.md). For existing Sonatype convention-plugin constraints, see `GRADLE_PLUGIN_CONSTRAINTS.md`; for general Gradle build rules, see `GRADLE_PLAYBOOK.md`.
+Do not publish or backfill versions as a validation step. For the Dashboard incident timeline and evidence, see [the completed work card](../work_completed/TOOL-64-make-plugin-releases-consistent.md). For existing Sonatype convention-plugin constraints, see `GRADLE_PLUGIN_CONSTRAINTS.md`; for general Gradle build rules, see `GRADLE_PLAYBOOK.md`.

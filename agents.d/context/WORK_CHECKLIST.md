@@ -10,6 +10,12 @@ brief: versioned cards, delivery slices, acceptance evidence, and closeout revie
 
 Use a card for requested planning, multi-slice work, or handoffs. A small standalone change can declare its design in the conversation. New or substantively revised cards put `**Work card protocol: 4**` below the title. Apply the current closeout rules to active and reopened cards. Preserve the recorded version on archived snapshots.
 
+## Card numbering
+
+- Assign each work card a permanent ID in the form `TOOL-1`, `TOOL-2`, and so on. Use it in both the filename (`TOOL-1-short-slug.md`) and the title (`# TOOL-1 — Short title`).
+- For a new card, check numbered filenames in both `agents.d/work/` and `agents.d/work_completed/`. Use one more than the highest number, starting at 1. If concurrent branches assign the same number, keep the ID already on the target branch and renumber the incoming card, including its title and references, before merging.
+- Keep the same ID and filename when archiving or reopening a card. Update inbound links when the card changes directories.
+
 ## Card content
 
 - **Goal** — State the intended outcome, scope, and compatibility requirements.
