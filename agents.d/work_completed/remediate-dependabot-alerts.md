@@ -33,10 +33,9 @@ GitHub labels these dependencies runtime. The checked-in locks trace them to Moc
 - Run `./gradlew check -q --console=plain` and the CI `check dashboardTestSummary` path. Compare the same revision before and after the dependency change. Each included build runs the expected Kotlin/JS suites, and dashboard counts agree with the underlying test results. Verify the actual Gradle-managed Node version against package engine requirements. These checks cover repository usage of the test runner.
 - After merge, a maintainer with alert access checks the default-branch rescan using `gh api --paginate 'repos/robertfmurdock/ze-great-tools/dependabot/alerts?state=open&per_page=100'`. Record which baseline IDs GitHub closed. For each residual alert, record the blocking dependency range or compatibility failure, current exposure, and upstream change that triggers another attempt. Keep residual alerts visible.
 
-## Plan
+## Outcome
 
-1. The build-tooling contributor validates the Mocha-scoped resolutions against the baseline and confirms the refresh reproduces all three patched locks. Keep the convention and all three locks together.
-2. The maintainer checks normal CI and verifies GitHub closes the 24 baseline alerts after the default-branch merge. Keep the card active until the rescan confirms the outcome.
+Commit `e2096ff6` resolves all 24 baseline alerts. The three Kotlin/JS builds retain their Mocha 11 reporting integration and the dashboard retains the baseline test counts. Remove each scoped resolution when Kotlin's selected runner tree can resolve the patched range without it.
 
 ## Execution Log
 
@@ -45,3 +44,20 @@ GitHub labels these dependencies runtime. The checked-in locks trace them to Moc
 - 2026-12-07 — Mocha 12.0.3 resolved serialize-javascript 7.1.5 and diff 9.0.0, but Kotlin's Mocha reporter failed at startup with `Class constructor Base cannot be invoked without 'new'`. Keep Kotlin's Mocha 11 pin until the reporter supports Mocha 12. Try scoped Yarn resolutions on that pin and use the existing Gradle test runs and generated manifests to verify compatibility.
 - 2026-12-07 — A full refresh with Mocha 11 and scoped Yarn resolutions gave all three builds serialize-javascript 7.1.5, diff 8.0.4, glob 14.0.8, and minimatch 11.0.11. Both direct and glob-mediated minimatch requests now resolve to the patched 11.x line. Checked all 24 linked alert versions against the resulting locks and confirmed the generated package manifests declare Mocha in test workspaces. Remove the overrides as Kotlin adopts a compatible reporter and its selected Mocha tree resolves patched versions.
 - 2026-12-07 — The full check and dashboard passed with the baseline counts of 402, 77, and 262 (741 total), including 244 Kotlin/JS tests in the generated reports. A second lock refresh reproduced all three files byte for byte. Targeted test logs showed Gradle-managed Node 24.16.0 for the embedded Kotlin line and 24.22.1 for Kotlin 2.5.0, both within the overridden packages' engine ranges. GitHub closure still requires the default-branch rescan.
+- 2026-12-07 — GitHub marked all 24 baseline alert IDs fixed after indexing `e2096ff6` on `main`. The open count reached zero. The [main-branch workflow](https://github.com/robertfmurdock/ze-great-tools/actions/runs/47914080463) passed its Build and Release steps.
+
+## Closeout review
+
+### Component map
+
+- The [Yarn lock convention](../../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/yarn-lock.gradle.kts) gives Kotlin's Yarn plugin the scoped resolutions and supplies the same values as input to `RootPackageJsonTask`. Yarn receives those resolutions in the generated manifest for the three included builds. Kotlin's existing Mocha 11 runner and reporter consume the resulting test installations.
+- The [dashboard plugin](../../tools-plugins/dashboard-test-summary/src/main/kotlin/com/zegreatrob/tools/dashboard/DashboardTestSummaryPlugin.kt) collects enabled test tasks' JUnit XML and merges counts at the project and build boundaries. The [root build](../../build.gradle.kts) supplies the three build summaries to `dashboardTestSummary`.
+- The convention's `refreshYarnLock` recreates the checked-in locks through Kotlin's Yarn upgrade task. GitHub indexes the resolved versions and marks alerts fixed when those versions fall outside the affected ranges.
+
+### Test walkthrough
+
+- The top-level `check dashboardTestSummary` exercised the Kotlin/JS test → JUnit XML → dashboard path. The 244 JS tests ran across the three included builds and their overall counts matched the 741-test baseline. The [dashboard composite tests](../../tools-plugins/dashboard-test-summary/src/test/kotlin/com/zegreatrob/tools/dashboard/DashboardTestSummaryTest.kt) assert that a shared build is counted once after configuration-cache reuse and that a failing test contributes its XML while the Gradle invocation fails.
+- [`refreshYarnLockResolvesPastStaleStoredAndWorkingLocks`](../../tools-plugins/src/test/kotlin/com/zegreatrob/tools/plugins/YarnLockPluginTest.kt:27) seeds both lock copies and checks that Gradle stores the newer in-range version. The remediation's two real refreshes separately verified the exact versions and repeatability of the three patched locks.
+- The post-push Dependabot API check verified the `fixed` state for each alert ID in the baseline table. No dismissals were needed.
+
+The final refactor review covered `d336a060..e2096ff6` and reran the full Gradle check and dashboard. It found no actionable issues. The convention retains a short comment to document the reporter incompatibility and the condition for removing the overrides.
