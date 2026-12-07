@@ -30,7 +30,7 @@ The release comparison uses the version of the previous release, so the build th
 
 ## Outcome
 
-The verification split and archive-version fix passed the full Gradle check. A Kotlinter-only change still matches a simulated first post-cutover release baseline. Shared compiler and Dashboard code changes still invalidate it. The first live post-cutover release will supply the new baseline.
+The verification split and archive-version fix passed the full Gradle check. A Kotlinter-only change matched a simulated post-cutover release baseline, and shared compiler and Dashboard code changes each invalidated it. Release 3.9.12 established the live baseline. The general Fingerprint input-tracking question is covered by the [follow-up card](../work/align-fingerprint-task-inputs.md).
 
 ## Execution Log
 
@@ -44,3 +44,4 @@ The verification split and archive-version fix passed the full Gradle check. A K
 - The remaining convention-build manifest classpath is Gradle/Kotlin build infrastructure and Dashboard serialization. Testmints test configurations already stay outside the release classpath, and only the test-only `test-suite` convention enables its `commonMainImplementation` option. The reporting helpers add no external classpath dependencies. This audit found no further dependency upgrade to isolate in this slice.
 - Separate controls changed JVM warnings-as-errors and the Dashboard task description at a fixed build version. Each changed the fingerprint, and each manifest diff pointed to the changed source and its JAR. Standalone builds resolved the plugins, and the actual catalog updater advanced Kotlinter from 5.7.0 to 5.7.1 in a scratch copy while preserving the shared version reference.
 - Generated a simulated 3.9.12 release fingerprint, restored the unmodified release inputs after the positive controls, and reran the workflow comparison at 3.9.12 with only Kotlinter switched to 5.7.0. The comparison matched and the manifests were byte-identical.
+- The first post-cutover main build passed and published 3.9.12 with the digest and manifest attached. The published manifest lists `tools-plugins-3.9.12.jar` and `dashboard-test-summary-3.9.12.jar` and has no Kotlinter entry. [CI run](https://github.com/robertfmurdock/ze-great-tools/actions/runs/47848951563) · [Release 3.9.12](https://github.com/robertfmurdock/ze-great-tools/releases/tag/3.9.12)
