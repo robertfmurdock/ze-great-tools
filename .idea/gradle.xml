@@ -56,6 +56,12 @@
                   <project path="$PROJECT_DIR$/tools-tests/tagger-test" />
                 </projects>
               </build>
+              <build path="$PROJECT_DIR$/tools-verification" name="tools-verification">
+                <projects>
+                  <project path="$PROJECT_DIR$/tools-verification" />
+                  <project path="$PROJECT_DIR$/tools-verification/lint" />
+                </projects>
+              </build>
             </builds>
           </compositeBuild>
         </compositeConfiguration>
@@ -78,6 +84,8 @@
             <option value="$PROJECT_DIR$/tools-tests/tagger-core-test" />
             <option value="$PROJECT_DIR$/tools-tests/tagger-plugin-test" />
             <option value="$PROJECT_DIR$/tools-tests/tagger-test" />
+            <option value="$PROJECT_DIR$/tools-verification" />
+            <option value="$PROJECT_DIR$/tools-verification/lint" />
             <option value="$PROJECT_DIR$/tools/certifier-plugin" />
             <option value="$PROJECT_DIR$/tools/cli-tools" />
             <option value="$PROJECT_DIR$/tools/dependency-bom" />
