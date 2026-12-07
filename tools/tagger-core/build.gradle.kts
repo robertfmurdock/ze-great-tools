@@ -1,10 +1,7 @@
 @file:Suppress("UnstableApiUsage")
 
-import org.jmailen.gradle.kotlinter.tasks.FormatTask
-import org.jmailen.gradle.kotlinter.tasks.LintTask
-
-
 plugins {
+    id("com.zegreatrob.tools.plugins.lint")
     id("com.zegreatrob.tools.plugins.library")
 }
 
@@ -26,13 +23,4 @@ dependencies {
     commonMainImplementation(libs.org.jetbrains.kotlinx.kotlinx.datetime)
     commonTestImplementation(kotlin("test", embeddedKotlinVersion))
     "jvmTestImplementation"(kotlin("test-junit", embeddedKotlinVersion))
-}
-
-tasks {
-    withType<FormatTask> {
-        exclude { spec -> spec.file.absolutePath.contains("generated-sources") }
-    }
-    withType<LintTask> {
-        exclude { spec -> spec.file.absolutePath.contains("generated-sources") }
-    }
 }

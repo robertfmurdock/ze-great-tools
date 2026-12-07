@@ -1,10 +1,9 @@
 @file:Suppress("UnstableApiUsage")
 
-import org.jmailen.gradle.kotlinter.tasks.FormatTask
-import org.jmailen.gradle.kotlinter.tasks.LintTask
 import java.util.*
 
 plugins {
+    id("com.zegreatrob.tools.plugins.lint")
     `java-gradle-plugin`
     alias(libs.plugins.com.gradle.plugin.publish)
     id("com.zegreatrob.tools.plugins.jvm")
@@ -53,14 +52,7 @@ tasks {
     named<Test>("test") {
         useJUnitPlatform()
     }
-    withType<FormatTask> {
-        exclude { spec -> spec.file.absolutePath.contains("generated-sources") }
-    }
-    withType<LintTask> {
-        exclude { spec -> spec.file.absolutePath.contains("generated-sources") }
-    }
 }
-
 
 signing {
     val signingKey: String? = project.findProperty("signingKey") as String?

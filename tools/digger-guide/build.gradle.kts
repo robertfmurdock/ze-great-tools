@@ -1,6 +1,7 @@
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 
 plugins {
+    id("com.zegreatrob.tools.plugins.lint")
     id("com.zegreatrob.tools.plugins.library")
 }
 

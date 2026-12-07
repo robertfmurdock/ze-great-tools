@@ -1,10 +1,7 @@
 @file:Suppress("UnstableApiUsage")
 
-import org.jmailen.gradle.kotlinter.tasks.FormatTask
-import org.jmailen.gradle.kotlinter.tasks.LintTask
-
-
 plugins {
+    id("com.zegreatrob.tools.plugins.lint")
     id("com.zegreatrob.tools.plugins.library")
 }
 
@@ -19,13 +16,4 @@ kotlin {
 dependencies {
     commonMainApi(project(":digger-model"))
     commonMainApi(project(":git-adapter"))
-}
-
-tasks {
-    withType<FormatTask> {
-        exclude { spec -> spec.file.absolutePath.contains("generated-sources") }
-    }
-    withType<LintTask> {
-        exclude { spec -> spec.file.absolutePath.contains("generated-sources") }
-    }
 }

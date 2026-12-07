@@ -1,9 +1,10 @@
+pluginManagement {
+    includeBuild("../tools-verification")
+}
+
 dependencyResolutionManagement {
     repositories {
         mavenCentral()
-        gradlePluginPortal {
-            content { includeGroup("org.jmailen.gradle") }
-        }
     }
 }
 

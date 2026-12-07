@@ -1,10 +1,7 @@
 @file:Suppress("UnstableApiUsage")
 
-import org.jmailen.gradle.kotlinter.tasks.FormatTask
-import org.jmailen.gradle.kotlinter.tasks.LintTask
-
-
 plugins {
+    id("com.zegreatrob.tools.plugins.lint")
     id("com.zegreatrob.tools.plugins.library")
 }
 
@@ -43,11 +40,5 @@ tasks {
         environment("GIT_CONFIG_SYSTEM", "/dev/null")
         environment("GIT_CONFIG_COUNT", "0")
         environment("GIT_CONFIG_PARAMETERS", "")
-    }
-    withType<FormatTask> {
-        exclude { spec -> spec.file.absolutePath.contains("generated-sources") }
-    }
-    withType<LintTask> {
-        exclude { spec -> spec.file.absolutePath.contains("generated-sources") }
     }
 }

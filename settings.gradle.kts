@@ -1,5 +1,6 @@
 pluginManagement {
     includeBuild("tools-plugins")
+    includeBuild("tools-verification")
     repositories {
         gradlePluginPortal {
             content {

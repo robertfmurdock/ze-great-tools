@@ -26,11 +26,6 @@ subprojects {
             }
         }
     }
-    plugins.withId("org.jmailen.kotlinter") {
-        tasks.matching { it.name == "check" }.configureEach {
-            dependsOn(tasks.matching { it.name == "lintKotlin" })
-        }
-    }
 }
 
 tasks {

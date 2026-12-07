@@ -1,15 +1,13 @@
 
 import nl.littlerobots.vcu.plugin.versionSelector
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
-import org.jmailen.gradle.kotlinter.tasks.FormatTask
-import org.jmailen.gradle.kotlinter.tasks.LintTask
 
 plugins {
     `kotlin-dsl`
     id("java-gradle-plugin")
     id("com.zegreatrob.tools.fingerprint") version "1.8.74"
     alias(libs.plugins.nl.littlerobots.version.catalog.update)
-    alias(libs.plugins.org.jmailen.kotlinter)
+    id("com.zegreatrob.tools.plugins.lint")
 }
 
 group = "com.zegreatrob.tools"
@@ -32,7 +30,6 @@ gradlePlugin {
 
 dependencies {
     implementation(kotlin("gradle-plugin", embeddedKotlinVersion))
-    implementation(libs.org.jmailen.gradle.kotlinter.gradle)
     constraints {
         implementation("org.jetbrains.kotlin:kotlin-stdlib:$embeddedKotlinVersion")
     }
@@ -43,6 +40,10 @@ dependencies {
 }
 
 tasks {
+    generateFingerprint {
+        // Fingerprint hashes archive names, while Gradle's classpath normalization ignores them.
+        inputs.property("artifactVersion", project.version.toString())
+    }
     test { useJUnitPlatform() }
     register("release") {
         group = "publishing"
@@ -53,12 +54,6 @@ tasks {
     }
     assemble { dependsOn(provider { (getTasksByName("assemble", true) - this).toList() }) }
     clean { dependsOn(provider { (getTasksByName("clean", true) - this).toList() }) }
-    withType<FormatTask> {
-        exclude { spec -> spec.file.absolutePath.contains("generated-sources") }
-    }
-    withType<LintTask> {
-        exclude { spec -> spec.file.absolutePath.contains("generated-sources") }
-    }
     withType<KotlinCompile> {
         compilerOptions.allWarningsAsErrors.set(true)
     }

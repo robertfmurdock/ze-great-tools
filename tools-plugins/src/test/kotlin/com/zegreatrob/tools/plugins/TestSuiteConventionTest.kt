@@ -5,6 +5,7 @@ import org.gradle.testkit.runner.GradleRunner
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import kotlin.test.Test
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class TestSuiteConventionTest {
@@ -49,6 +50,6 @@ class TestSuiteConventionTest {
     } verify { result ->
         assertTrue(result.output.contains("com.zegreatrob.testmints:testmints-bom:12.6.70"))
         assertTrue(result.output.contains("collectResults - Collects reports and test results"))
-        assertTrue(result.output.contains("lintKotlin"))
+        assertFalse(result.output.contains("lintKotlin"), "The lint convention is applied separately")
     }
 }

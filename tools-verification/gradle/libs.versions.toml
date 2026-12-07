@@ -1,0 +1,9 @@
+[versions]
+kotlinter = "5.7.1"
+
+[libraries]
+kotlinter-gradle = { module = "org.jmailen.gradle:kotlinter-gradle", version.ref = "kotlinter" }
+
+[plugins]
+kotlinter = { id = "org.jmailen.kotlinter", version.ref = "kotlinter" }
+nl-littlerobots-version-catalog-update = "nl.littlerobots.version-catalog-update:1.1.2"
