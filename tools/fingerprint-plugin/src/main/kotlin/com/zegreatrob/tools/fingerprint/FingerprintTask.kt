@@ -33,6 +33,16 @@ abstract class FingerprintTask : DefaultTask() {
     @get:Classpath
     abstract val publishedArtifacts: ConfigurableFileCollection
 
+    // Classpath normalization omits archive names, which the digest reads.
+    // Preserve collection order so each name stays paired with its normalized content.
+    @get:Input
+    val classpathEntryNames: List<String>
+        get() = classpath.files.map { it.name }
+
+    @get:Input
+    val publishedArtifactNames: List<String>
+        get() = publishedArtifacts.files.map { it.name }
+
     @get:Internal
     abstract val baseDir: DirectoryProperty
 
