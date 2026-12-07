@@ -5,7 +5,7 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 plugins {
     `kotlin-dsl`
     id("java-gradle-plugin")
-    id("com.zegreatrob.tools.fingerprint") version "1.8.74"
+    id("com.zegreatrob.tools.fingerprint") version "3.9.13"
     alias(libs.plugins.nl.littlerobots.version.catalog.update)
     id("com.zegreatrob.tools.plugins.lint")
 }
@@ -40,9 +40,6 @@ dependencies {
 }
 
 tasks {
-    generateFingerprint {
-        inputs.property("versionInArchiveFileNames", project.version.toString())
-    }
     test { useJUnitPlatform() }
     register("release") {
         group = "publishing"

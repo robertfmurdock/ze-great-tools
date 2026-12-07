@@ -30,7 +30,7 @@ The release comparison uses the version of the previous release, so the build th
 
 ## Outcome
 
-The verification split and archive-version fix passed the full Gradle check. A Kotlinter-only change matched a simulated post-cutover release baseline, and shared compiler and Dashboard code changes each invalidated it. Release 3.9.12 established the live baseline. The general Fingerprint input-tracking question is covered by the [follow-up card](../work/align-fingerprint-task-inputs.md).
+The verification split and archive-version fix passed the full Gradle check. A Kotlinter-only change matched a simulated post-cutover release baseline, and shared compiler and Dashboard code changes each invalidated it. Release 3.9.12 established the live baseline. The general Fingerprint input-tracking question is covered by the [follow-up card](align-fingerprint-task-inputs.md).
 
 ## Execution Log
 
