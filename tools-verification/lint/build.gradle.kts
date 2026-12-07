@@ -1,5 +1,4 @@
-import org.jmailen.gradle.kotlinter.tasks.FormatTask
-import org.jmailen.gradle.kotlinter.tasks.LintTask
+import org.jmailen.gradle.kotlinter.tasks.ConfigurableKtLintTask
 
 plugins {
     `kotlin-dsl`
@@ -10,10 +9,7 @@ dependencies {
     implementation(libs.kotlinter.gradle)
 }
 
-// The convention cannot apply itself while it is being built.
-tasks.withType<FormatTask>().configureEach {
-    exclude { spec -> spec.file.absolutePath.contains("generated-sources") }
-}
-tasks.withType<LintTask>().configureEach {
-    exclude { spec -> spec.file.absolutePath.contains("generated-sources") }
+tasks.withType<ConfigurableKtLintTask>().configureEach {
+    val generatedSources = project.layout.buildDirectory.dir("generated-sources")
+    exclude { it.file.startsWith(generatedSources.get().asFile) }
 }

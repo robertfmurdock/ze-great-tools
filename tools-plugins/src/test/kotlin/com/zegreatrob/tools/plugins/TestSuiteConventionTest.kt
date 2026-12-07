@@ -13,7 +13,7 @@ class TestSuiteConventionTest {
     lateinit var directory: File
 
     @Test
-    fun configuresSharedTestDependenciesForMultiplatformProjects() = setup(object {
+    fun configuresMultiplatformTestDependenciesAndReportsWithoutApplyingLint() = setup(object {
         init {
             directory.resolve("settings.gradle.kts").writeText(
                 """

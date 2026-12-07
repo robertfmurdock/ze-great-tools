@@ -22,7 +22,8 @@ Guide for Gradle build logic, dependencies, tasks, and repository automation.
 - Module: `:module/build.gradle.kts` (module-specific config)
 - Convention: `build-logic/` (shared behavior)
 - Versions: `gradle/libs.versions.toml` (dependency versions)
-- Test modules in `tools-tests`: apply `com.zegreatrob.tools.plugins.test-suite` in each module's `plugins` block for lint, reports, and Testmints.
+- Test modules in `tools-tests`: apply `com.zegreatrob.tools.plugins.test-suite` for reports and Testmints.
+- Kotlin modules apply `com.zegreatrob.tools.plugins.lint` alongside their compilation conventions. Its Kotlinter dependency lives in `tools-verification`.
 
 **Task Implementation**
 - Use typed tasks and Kotlin DSL over shell scripts

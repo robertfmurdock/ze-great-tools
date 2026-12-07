@@ -41,8 +41,7 @@ dependencies {
 
 tasks {
     generateFingerprint {
-        // Fingerprint hashes archive names, while Gradle's classpath normalization ignores them.
-        inputs.property("artifactVersion", project.version.toString())
+        inputs.property("versionInArchiveFileNames", project.version.toString())
     }
     test { useJUnitPlatform() }
     register("release") {

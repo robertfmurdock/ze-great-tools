@@ -6,7 +6,6 @@ pluginManagement {
             content {
                 includeGroupAndSubgroups("org.jetbrains.kotlin")
                 includeGroupAndSubgroups("org.jmailen.gradle")
-                includeGroup("org.jmailen.kotlinter")
                 includeGroupAndSubgroups("nl.littlerobots")
                 includeGroupAndSubgroups("io.sdkman")
                 includeGroupAndSubgroups("org.gradle.crypto")
