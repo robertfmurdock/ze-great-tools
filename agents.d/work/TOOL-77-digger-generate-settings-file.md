@@ -4,7 +4,7 @@
 
 ## Goal
 
-Let users discover and adopt effective defaults without reading source: `digger generate-settings-file [--file[=<path>]] [--merge=true|false]`, mirroring `tagger generate-settings-file`, printing Digger's defaults (`majorRegex`, `minorRegex`, `patchRegex`, `noneRegex`, `storyIdRegex`, `easeRegex`, `tagRegex`, `label`) or writing `.digger`. Consider a way to write one shared file containing both tools' defaults. Requested in [issue #410](https://github.com/robertfmurdock/ze-great-tools/issues/410) item 1; reading the files shipped in [TOOL-75](TOOL-75-shared-tagger-digger-conventions.md).
+Let users discover and adopt effective defaults without reading source: `digger generate-settings-file [--file[=<path>]] [--merge=true|false]`, mirroring `tagger generate-settings-file`, printing Digger's defaults (`majorRegex`, `minorRegex`, `patchRegex`, `noneRegex`, `storyIdRegex`, `easeRegex`, `tagRegex`, `label`) or writing `.digger`. Consider a way to write one shared file containing both tools' defaults. Requested in [issue #410](https://github.com/robertfmurdock/ze-great-tools/issues/410) item 1; reading the files shipped in [TOOL-75](../work_completed/TOOL-75-shared-tagger-digger-conventions.md).
 
 ## Flow
 

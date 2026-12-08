@@ -4,7 +4,7 @@
 
 ## Goal
 
-Give users editor completion, documentation, and validation for `.tagger`, `.digger`, and the shared `.ze-great-tools`/`.zegreattools`/`.zgt` file introduced by [TOOL-75](TOOL-75-shared-tagger-digger-conventions.md). Schemas must track the fields each tool actually reads so they cannot drift from the serializers, and must not break existing files or older tool releases.
+Give users editor completion, documentation, and validation for `.tagger`, `.digger`, and the shared `.ze-great-tools`/`.zegreattools`/`.zgt` file introduced by [TOOL-75](../work_completed/TOOL-75-shared-tagger-digger-conventions.md). Schemas must track the fields each tool actually reads so they cannot drift from the serializers, and must not break existing files or older tool releases.
 
 ## Flow
 

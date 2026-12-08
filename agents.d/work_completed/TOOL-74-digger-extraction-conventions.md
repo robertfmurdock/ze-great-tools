@@ -19,7 +19,7 @@ A user consults Digger's guide or entry-point help, learns which commit and tag 
 
 ## Plan
 
-The shared guide documents and demonstrates extraction conventions. [TOOL-75](../work/TOOL-75-shared-tagger-digger-conventions.md) owns the separate shared-configuration investigation.
+The shared guide documents and demonstrates extraction conventions. [TOOL-75](TOOL-75-shared-tagger-digger-conventions.md) owns the separate shared-configuration investigation.
 
 ## Execution log
 
@@ -28,7 +28,7 @@ The shared guide documents and demonstrates extraction conventions. [TOOL-75](..
 - Design review: Digger treats Git history and tags as contribution evidence, leaves interpretation to consumers, and supports private, Git-based use without a service dependency. Any follow-up should preserve those boundaries and weigh maintenance cost against observed workflow friction.
 - Investigation: In a temporary Git repository containing `fix: repair login TICKET-42 -3-`, the CLI (`--patch-regex 'fix:' --story-id-regex '(?<storyId>TICKET-[0-9]+)'`) and Gradle extension (the same two patterns as `Regex` values) produced identical contribution objects with explicit label `example`: Patch, TICKET-42, and ease 3. Replacing only the CLI patch pattern with `bug:` omitted semver while the Gradle result remained Patch. This demonstrates divergence when the separately supplied values differ, not evidence that users have experienced drift. Both commands require their own options; both Gradle tasks use one extension. A script or shared Gradle build logic can supply common values, but requires user-maintained wiring; Digger does not consume Tagger's `.tagger` file, which Tagger's Gradle plugin and CLI can read. Whether this maintenance cost warrants a product capability remains open pending user workflow input; no settings format or precedence is assumed.
 - Documentation slice: The shared guide now lists default patterns, options, matching behavior, labels, and the exercised override, and explains the Tagger boundary. Its existing CLI link returned HTTP 200; IDEA formatting and inspection completed without reported problems. The fixture exercised the JVM CLI and Gradle plugin; it does not establish JS regex compatibility or a real user's maintenance frequency.
-- User direction: Consistency across release tags, commit signals, and the configuration experience for both tools is desirable. Compare extending `.tagger` against a tool-neutral shared file in [TOOL-75](../work/TOOL-75-shared-tagger-digger-conventions.md), independently of the guide improvement.
+- User direction: Consistency across release tags, commit signals, and the configuration experience for both tools is desirable. Compare extending `.tagger` against a tool-neutral shared file in [TOOL-75](TOOL-75-shared-tagger-digger-conventions.md), independently of the guide improvement.
 
 ## Closeout review
 
