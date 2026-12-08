@@ -17,7 +17,7 @@ data class DiggerConfig(
 
 class ConventionFileException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
-val sharedConventionFileNames = listOf(".ze-great-tools", ".zegreattools", ".zgt")
+private val sharedConventionFileNames = listOf(".ze-great-tools", ".zegreattools", ".zgt")
 
 private val conventionJson = Json { ignoreUnknownKeys = true }
 
@@ -27,20 +27,29 @@ fun loadDiggerConfig(readFile: (fileName: String) -> String?): DiggerConfig = li
     readSharedConfig(readFile),
 ).fold(DiggerConfig()) { config, fallback -> config.orElse(fallback) }
 
-private fun readSharedConfig(readFile: (String) -> String?): DiggerConfig? {
-    val found = sharedConventionFileNames.filter { readFile(it) != null }
-    if (found.size > 1) {
-        throw ConventionFileException("Found multiple shared convention files (${found.joinToString()}). Keep only one.")
+fun String?.toConventionRegex(settingName: String, default: Regex): Regex = this?.let { pattern ->
+    try {
+        Regex(pattern)
+    } catch (exception: Throwable) {
+        throw ConventionFileException("Invalid $settingName: ${exception.message}", exception)
     }
-    return found.singleOrNull()?.let { readConfig(it, readFile) }
+} ?: default
+
+private fun readSharedConfig(readFile: (String) -> String?): DiggerConfig? {
+    val found = sharedConventionFileNames.mapNotNull { name -> readFile(name)?.let { name to it } }
+    if (found.size > 1) {
+        throw ConventionFileException("Found multiple shared convention files (${found.joinToString { it.first }}). Keep only one.")
+    }
+    return found.singleOrNull()?.let { (name, contents) -> decodeConfig(name, contents) }
 }
 
-private fun readConfig(fileName: String, readFile: (String) -> String?): DiggerConfig? = readFile(fileName)?.let {
-    try {
-        conventionJson.decodeFromString<DiggerConfig>(it)
-    } catch (exception: Exception) {
-        throw ConventionFileException("Failed to parse $fileName file: ${exception.message}", exception)
-    }
+private fun readConfig(fileName: String, readFile: (String) -> String?): DiggerConfig? = readFile(fileName)
+    ?.let { decodeConfig(fileName, it) }
+
+private fun decodeConfig(fileName: String, contents: String): DiggerConfig = try {
+    conventionJson.decodeFromString<DiggerConfig>(contents)
+} catch (exception: Exception) {
+    throw ConventionFileException("Failed to parse $fileName file: ${exception.message}", exception)
 }
 
 private fun DiggerConfig.commitConventions() = DiggerConfig(
@@ -50,7 +59,7 @@ private fun DiggerConfig.commitConventions() = DiggerConfig(
     noneRegex = noneRegex,
 )
 
-private fun DiggerConfig.orElse(fallback: DiggerConfig) = DiggerConfig(
+fun DiggerConfig.orElse(fallback: DiggerConfig) = DiggerConfig(
     majorRegex = majorRegex ?: fallback.majorRegex,
     minorRegex = minorRegex ?: fallback.minorRegex,
     patchRegex = patchRegex ?: fallback.patchRegex,

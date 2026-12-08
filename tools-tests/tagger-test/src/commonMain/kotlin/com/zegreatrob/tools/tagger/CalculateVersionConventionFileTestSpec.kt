@@ -83,6 +83,17 @@ interface CalculateVersionConventionFileTestSpec : CalculateVersionTestSpec {
     }
 
     @Test
+    fun diggerFileDoesNotConfigureTaggerOnlySettings() = setup(object {}) {
+        configureWithDefaults()
+        initializeGitRepo(commits = listOf("initial", "improve login"), initialTag = "1.2.3")
+        writeConventionFile(".digger", """{"implicitPatch":false}""")
+    } exercise {
+        execute()
+    } verify { result ->
+        result.version().assertIsEqualTo("1.2.4-SNAPSHOT")
+    }
+
+    @Test
     fun diggerFileTakesPrecedenceOverSharedFile() = setup(object {}) {
         configureWithDefaults()
         initializeRepoWithFeatureCommit()

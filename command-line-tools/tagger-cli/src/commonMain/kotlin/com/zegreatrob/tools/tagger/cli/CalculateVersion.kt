@@ -13,14 +13,11 @@ import com.github.ajalt.clikt.parameters.types.boolean
 import com.github.ajalt.clikt.parameters.types.enum
 import com.zegreatrob.tools.adapter.git.GitAdapter
 import com.zegreatrob.tools.cli.loadHelpResource
-import com.zegreatrob.tools.cli.readFromFile
 import com.zegreatrob.tools.tagger.core.SnapshotReason
 import com.zegreatrob.tools.tagger.core.TaggerCore
 import com.zegreatrob.tools.tagger.core.VersionRegex
 import com.zegreatrob.tools.tagger.core.VersionResult
 import com.zegreatrob.tools.tagger.core.calculateNextVersion
-import com.zegreatrob.tools.tagger.json.TaggerConfig
-import kotlinx.serialization.json.Json
 
 enum class OutputFormat {
     TEXT,

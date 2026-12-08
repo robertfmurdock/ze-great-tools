@@ -42,5 +42,6 @@ fun tagSuccessResponse(data: TagData): String = Json.encodeToString(TagSuccessRe
 fun errorResponse(message: String, code: String): String = Json.encodeToString(ErrorResponse.serializer(), ErrorResponse(status = "error", error = message, code = code))
 
 fun configFileHelpSuffix() = """
-    Options can be configured in a .tagger file. See: tagger generate-settings-file --help
+    Options can be configured in a .tagger, .digger, or shared .ze-great-tools/.zegreattools/.zgt file in the target
+    repository. See: tagger generate-settings-file --help
 """.trimIndent()

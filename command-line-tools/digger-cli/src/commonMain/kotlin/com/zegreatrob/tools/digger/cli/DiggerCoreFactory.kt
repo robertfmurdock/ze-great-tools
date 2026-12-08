@@ -1,0 +1,46 @@
+package com.zegreatrob.tools.digger.cli
+
+import com.github.ajalt.clikt.core.CliktCommand
+import com.github.ajalt.clikt.core.CliktError
+import com.zegreatrob.tools.adapter.git.GitAdapter
+import com.zegreatrob.tools.cli.readFromFile
+import com.zegreatrob.tools.digger.core.DiggerCore
+import com.zegreatrob.tools.digger.core.MessageDigger
+import com.zegreatrob.tools.digger.json.ConventionFileException
+import com.zegreatrob.tools.digger.json.DiggerConfig
+import com.zegreatrob.tools.digger.json.loadDiggerConfig
+import com.zegreatrob.tools.digger.json.orElse
+import com.zegreatrob.tools.digger.json.toConventionRegex
+
+fun CliktCommand.createDiggerCore(directory: String, options: DiggerConfig): DiggerCore = reportingErrors {
+    val config = options.orElse(loadDiggerConfig { fileName -> readFromFile("$directory/$fileName") })
+    DiggerCore(
+        label = config.label ?: directory.split("/").lastOrNull(),
+        tagRegex = config.tagRegex.toConventionRegex("tagRegex", DiggerCore.Defaults.tagRegex),
+        gitWrapper = GitAdapter(directory, commandLogger = commandLogger()),
+        messageDigger = config.messageDigger(),
+    )
+}
+
+private fun DiggerConfig.messageDigger() = MessageDigger(
+    majorRegex = majorRegex.toConventionRegex("majorRegex", MessageDigger.Defaults.majorRegex),
+    minorRegex = minorRegex.toConventionRegex("minorRegex", MessageDigger.Defaults.minorRegex),
+    patchRegex = patchRegex.toConventionRegex("patchRegex", MessageDigger.Defaults.patchRegex),
+    noneRegex = noneRegex.toConventionRegex("noneRegex", MessageDigger.Defaults.noneRegex),
+    storyIdRegex = storyIdRegex.toConventionRegex("storyIdRegex", MessageDigger.Defaults.storyIdRegex),
+    easeRegex = easeRegex.toConventionRegex("easeRegex", MessageDigger.Defaults.easeRegex),
+)
+
+private fun CliktCommand.commandLogger(): ((String) -> Unit)? = if (currentContext.findObject<DiggerContext>()?.showCommands == true) {
+    { command: String -> echo(command, err = true) }
+} else {
+    null
+}
+
+private fun <T> reportingErrors(build: () -> T): T = try {
+    build()
+} catch (exception: ConventionFileException) {
+    throw CliktError(exception.message)
+} catch (exception: RuntimeException) {
+    throw CliktError(exception.message)
+}

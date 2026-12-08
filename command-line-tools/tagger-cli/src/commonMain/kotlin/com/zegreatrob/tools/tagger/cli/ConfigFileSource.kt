@@ -15,10 +15,12 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonPrimitive
 
-class ConfigFileSource(private val loadConfig: () -> TaggerConfig?) : ValueSource {
+class ConfigFileSource(loadConfig: () -> TaggerConfig?) : ValueSource {
+    private val configAsElement by lazy { loadConfig()?.let { Json.encodeToJsonElement(it) } }
+
     override fun getValues(context: Context, option: Option): List<ValueSource.Invocation> {
         if (GIT_REPO_OPTION in option.names) return emptyList()
-        val configAsElement = loadConfig()?.let { Json.encodeToJsonElement(it) }
+        val configAsElement = configAsElement
             ?: return emptyList()
         return findInvocations(configAsElement, option)
     }

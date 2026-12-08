@@ -4,14 +4,16 @@ import com.zegreatrob.tools.adapter.git.GitAdapter
 import com.zegreatrob.tools.digger.core.DiggerCore
 import com.zegreatrob.tools.digger.core.MessageDigger
 import com.zegreatrob.tools.digger.json.ConventionFileException
+import com.zegreatrob.tools.digger.json.DiggerConfig
 import com.zegreatrob.tools.digger.json.loadDiggerConfig
+import com.zegreatrob.tools.digger.json.toConventionRegex
 import org.gradle.api.GradleException
 import org.gradle.api.model.ObjectFactory
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Input
 import java.io.File
 
-open class DiggerExtension(objectFactory: ObjectFactory) {
+open class DiggerExtension(private val objectFactory: ObjectFactory) {
     @Input
     var label: Property<String> = objectFactory.property(String::class.java)
 
@@ -19,33 +21,29 @@ open class DiggerExtension(objectFactory: ObjectFactory) {
     var workingDirectory: Property<File> = objectFactory.property(File::class.java)
 
     internal val fileConfig = workingDirectory.map { directory ->
-        try {
-            loadDiggerConfig { fileName -> File(directory, fileName).takeIf(File::isFile)?.readText() }
-        } catch (exception: ConventionFileException) {
-            throw GradleException(exception.message ?: "", exception)
-        }
+        reportedToGradle { loadDiggerConfig { fileName -> File(directory, fileName).takeIf(File::isFile)?.readText() } }
     }
 
     @Input
-    var majorRegex: Property<Regex> = objectFactory.property(Regex::class.java).convention(fileConfig.map { it.majorRegex?.let(::Regex) ?: MessageDigger.Defaults.majorRegex })
+    var majorRegex: Property<Regex> = regexProperty("majorRegex", MessageDigger.Defaults.majorRegex) { it.majorRegex }
 
     @Input
-    var minorRegex: Property<Regex> = objectFactory.property(Regex::class.java).convention(fileConfig.map { it.minorRegex?.let(::Regex) ?: MessageDigger.Defaults.minorRegex })
+    var minorRegex: Property<Regex> = regexProperty("minorRegex", MessageDigger.Defaults.minorRegex) { it.minorRegex }
 
     @Input
-    var patchRegex: Property<Regex> = objectFactory.property(Regex::class.java).convention(fileConfig.map { it.patchRegex?.let(::Regex) ?: MessageDigger.Defaults.patchRegex })
+    var patchRegex: Property<Regex> = regexProperty("patchRegex", MessageDigger.Defaults.patchRegex) { it.patchRegex }
 
     @Input
-    var noneRegex: Property<Regex> = objectFactory.property(Regex::class.java).convention(fileConfig.map { it.noneRegex?.let(::Regex) ?: MessageDigger.Defaults.noneRegex })
+    var noneRegex: Property<Regex> = regexProperty("noneRegex", MessageDigger.Defaults.noneRegex) { it.noneRegex }
 
     @Input
-    var storyIdRegex: Property<Regex> = objectFactory.property(Regex::class.java).convention(fileConfig.map { it.storyIdRegex?.let(::Regex) ?: MessageDigger.Defaults.storyIdRegex })
+    var storyIdRegex: Property<Regex> = regexProperty("storyIdRegex", MessageDigger.Defaults.storyIdRegex) { it.storyIdRegex }
 
     @Input
-    var easeRegex: Property<Regex> = objectFactory.property(Regex::class.java).convention(fileConfig.map { it.easeRegex?.let(::Regex) ?: MessageDigger.Defaults.easeRegex })
+    var easeRegex: Property<Regex> = regexProperty("easeRegex", MessageDigger.Defaults.easeRegex) { it.easeRegex }
 
     @Input
-    var tagRegex: Property<Regex> = objectFactory.property(Regex::class.java).convention(fileConfig.map { it.tagRegex?.let(::Regex) ?: DiggerCore.Defaults.tagRegex })
+    var tagRegex: Property<Regex> = regexProperty("tagRegex", DiggerCore.Defaults.tagRegex) { it.tagRegex }
 
     @Input
     val showCommands: Property<Boolean> = objectFactory.property(Boolean::class.java).convention(false)
@@ -71,6 +69,16 @@ open class DiggerExtension(objectFactory: ObjectFactory) {
                 easeRegex = easeRegex.get(),
             ),
         )
+
+    private fun regexProperty(settingName: String, default: Regex, fromFile: (DiggerConfig) -> String?) = objectFactory
+        .property(Regex::class.java)
+        .convention(fileConfig.map { reportedToGradle { fromFile(it).toConventionRegex(settingName, default) } })
+
+    private fun <T> reportedToGradle(load: () -> T): T = try {
+        load()
+    } catch (exception: ConventionFileException) {
+        throw GradleException(exception.message ?: "", exception)
+    }
 
     fun allContributionData() = core.allContributionData()
 

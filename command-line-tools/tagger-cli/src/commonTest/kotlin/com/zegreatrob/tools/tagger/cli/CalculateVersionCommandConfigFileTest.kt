@@ -6,9 +6,7 @@ import com.zegreatrob.testmints.setup
 import com.zegreatrob.tools.cli.writeToFile
 import com.zegreatrob.tools.tagger.CalculateVersionConfigFileParseFailureTestSpec
 import com.zegreatrob.tools.tagger.CalculateVersionConventionFileTestSpec
-import com.zegreatrob.tools.tagger.CalculateVersionTestSpec
 import com.zegreatrob.tools.tagger.TestResult
-import com.zegreatrob.tools.tagger.assertIsOfType
 import com.zegreatrob.tools.tagger.json.TaggerConfig
 import com.zegreatrob.tools.test.git.createTempDirectory
 import com.zegreatrob.tools.test.git.removeDirectory
@@ -18,7 +16,6 @@ import kotlin.test.Test
 
 @ExperimentalSerializationApi
 class CalculateVersionCommandConfigFileTest :
-    CalculateVersionTestSpec,
     CalculateVersionConventionFileTestSpec,
     CalculateVersionConfigFileParseFailureTestSpec {
 

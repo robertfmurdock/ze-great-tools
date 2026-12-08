@@ -4,7 +4,6 @@ import com.github.ajalt.clikt.testing.test
 import com.zegreatrob.minassert.assertIsEqualTo
 import com.zegreatrob.testmints.setup
 import com.zegreatrob.tools.cli.readFromFile
-import com.zegreatrob.tools.cli.writeToFile
 import com.zegreatrob.tools.digger.CurrentContributionTestSpec
 import com.zegreatrob.tools.digger.core.SemverType
 import kotlinx.serialization.json.Json

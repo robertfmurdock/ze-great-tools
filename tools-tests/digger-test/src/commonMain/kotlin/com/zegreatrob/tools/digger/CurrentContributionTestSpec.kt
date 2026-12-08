@@ -770,6 +770,44 @@ interface CurrentContributionTestSpec : SetupWithOverrides {
     }
 
     @Test
+    fun invalidTagRegexInFileIsRejected() = longAsyncSetup(object {}) {
+        setupWithDefaults()
+        initializeGitRepo(commits = listOf("improve login"))
+        writeConventionFile(".digger", """{"tagRegex":"["}""")
+    } exercise {
+        runCurrentContributionDataExpectingFailure()
+    } verify { output ->
+        output.contains("Invalid tagRegex")
+            .assertIsEqualTo(true, output)
+    }
+
+    @Test
+    fun taggerFileDoesNotConfigureDiggerOnlySettings() = longAsyncSetup(object {}) {
+        setupWithDefaults()
+        initializeGitRepo(commits = listOf("improve login"))
+        writeConventionFile(".tagger", """{"storyIdRegex":"(?<storyId>login)"}""")
+    } exercise {
+        runCurrentContributionData()
+    } verify { result ->
+        parseContribution(result.data)
+            ?.storyId
+            .assertIsEqualTo(null)
+    }
+
+    @Test
+    fun diggerFileConfiguresLabel() = longAsyncSetup(object {}) {
+        setupWithDefaults()
+        initializeGitRepo(commits = listOf("improve login"))
+        writeConventionFile(".digger", """{"label":"from-digger-file"}""")
+    } exercise {
+        runCurrentContributionData()
+    } verify { result ->
+        parseContribution(result.data)
+            ?.label
+            .assertIsEqualTo("from-digger-file")
+    }
+
+    @Test
     fun invalidDiggerFileIsRejected() = longAsyncSetup(object {}) {
         setupWithDefaults()
         initializeGitRepo(commits = listOf("feat: improve login"))

@@ -39,6 +39,10 @@ To see all available tasks:
 
 ## Tasks
 
+Extension values can also come from `.tagger`, `.digger` (semver patterns only), or a shared
+`.ze-great-tools`/`.zegreattools`/`.zgt` file in the project's `workingDirectory`; see the
+[Tagger CLI configuration file docs](../../command-line-tools/tagger-cli/README.md#configuration-file).
+
 The tagger plugin adds a few tasks to your project.
 
 ### CalculateVersion

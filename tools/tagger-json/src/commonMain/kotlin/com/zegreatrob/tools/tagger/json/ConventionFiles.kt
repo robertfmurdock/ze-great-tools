@@ -4,7 +4,7 @@ import kotlinx.serialization.json.Json
 
 class ConventionFileException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
-val sharedConventionFileNames = listOf(".ze-great-tools", ".zegreattools", ".zgt")
+private val sharedConventionFileNames = listOf(".ze-great-tools", ".zegreattools", ".zgt")
 
 private val conventionJson = Json { ignoreUnknownKeys = true }
 
@@ -36,17 +36,18 @@ private fun TaggerConfig.commitConventions() = TaggerConfig(
 )
 
 private fun readSharedConfig(readFile: (String) -> String?): TaggerConfig? {
-    val found = sharedConventionFileNames.filter { readFile(it) != null }
+    val found = sharedConventionFileNames.mapNotNull { name -> readFile(name)?.let { name to it } }
     if (found.size > 1) {
-        throw ConventionFileException("Found multiple shared convention files (${found.joinToString()}). Keep only one.")
+        throw ConventionFileException("Found multiple shared convention files (${found.joinToString { it.first }}). Keep only one.")
     }
-    return found.singleOrNull()?.let { readConfig(it, readFile) }
+    return found.singleOrNull()?.let { (name, contents) -> decodeConfig(name, contents) }
 }
 
-private fun readConfig(fileName: String, readFile: (String) -> String?): TaggerConfig? = readFile(fileName)?.let {
-    try {
-        conventionJson.decodeFromString<TaggerConfig>(it)
-    } catch (exception: Exception) {
-        throw ConventionFileException("Failed to parse $fileName file: ${exception.message}", exception)
-    }
+private fun readConfig(fileName: String, readFile: (String) -> String?): TaggerConfig? = readFile(fileName)
+    ?.let { decodeConfig(fileName, it) }
+
+private fun decodeConfig(fileName: String, contents: String): TaggerConfig = try {
+    conventionJson.decodeFromString<TaggerConfig>(contents)
+} catch (exception: Exception) {
+    throw ConventionFileException("Failed to parse $fileName file: ${exception.message}", exception)
 }
