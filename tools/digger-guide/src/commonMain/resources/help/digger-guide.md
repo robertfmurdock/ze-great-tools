@@ -44,6 +44,29 @@ When customizing extraction patterns, regex overrides MUST include required name
 - easeRegex must contain (?<ease>...) named capture group
   Failure to include these groups will cause runtime errors.
 
+Extraction conventions:
+
+- By default, commit messages match `\[major\]`, `\[minor\]`, `\[patch\]`, and `\[none\]` for semver;
+  `\[(?<storyId>.*?)\]` for story IDs; and `-(?<ease>[1-5])-` for ease. Message matching is case-insensitive and
+  multiline, including overrides. Gradle message regex options are not carried over when patterns are combined; use
+  inline flags if needed. Semver matches take precedence over story IDs at the same position.
+- The default tag pattern is `.*`, so every tag is eligible. `tagRegex` matches the entire tag name and is
+  case-sensitive unless configured otherwise. Matching tags define contribution boundaries; at a tagged HEAD, current
+  data includes the window ending at HEAD.
+- The CLI accepts `--major-regex`, `--minor-regex`, `--patch-regex`, `--none-regex`, `--story-id-regex`, `--ease-regex`,
+  and `--tag-regex` on both contribution commands. Gradle exposes `majorRegex`, `minorRegex`, `patchRegex`, `noneRegex`,
+  `storyIdRegex`, `easeRegex`, and `tagRegex` in the `digger` extension as Kotlin `Regex` values.
+- For example, for a commit `fix: repair login TICKET-42 -3-`, use
+  `--patch-regex 'fix:' --story-id-regex '(?<storyId>TICKET-[0-9]+)'` with the CLI, or configure
+  `patchRegex.set(Regex("fix:"))` and `storyIdRegex.set(Regex("(?<storyId>TICKET-[0-9]+)"))` in Gradle. The resulting
+  contribution includes `semver: "Patch"`, `storyId: "TICKET-42"`, and `ease: 3` when the window contains only that
+  commit. Other commits in the window can change these values.
+- CLI labels default to the last slash-separated component of the supplied repository path; Gradle labels default to the
+  project name. Set `--label` or `label.set(...)` to make them agree.
+- Digger does not read Tagger's `.tagger` settings. If both tools use custom semver signals, configure the patterns for
+  each and check representative commits and tags in both workflows. Gradle build logic or scripts can hold common values
+  when both entry points are under your control.
+
 Workflow philosophy:
 
 - Git history is the source of truth for extracted contribution signals.
