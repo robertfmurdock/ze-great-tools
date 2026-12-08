@@ -41,14 +41,16 @@ class AllContributionData : CliktCommand() {
             label = label.ifBlank { conventions.label ?: dir.split("/").lastOrNull() },
             tagRegex = (tagRegex ?: conventions.tagRegex)?.let(::Regex) ?: DiggerCore.Defaults.tagRegex,
             gitWrapper = GitAdapter(dir, commandLogger = commandLogger),
-            messageDigger = MessageDigger(
-                majorRegex = (majorRegex ?: conventions.majorRegex)?.let(::Regex) ?: MessageDigger.Defaults.majorRegex,
-                minorRegex = (minorRegex ?: conventions.minorRegex)?.let(::Regex) ?: MessageDigger.Defaults.minorRegex,
-                patchRegex = (patchRegex ?: conventions.patchRegex)?.let(::Regex) ?: MessageDigger.Defaults.patchRegex,
-                noneRegex = (noneRegex ?: conventions.noneRegex)?.let(::Regex) ?: MessageDigger.Defaults.noneRegex,
-                storyIdRegex = (storyIdRegex ?: conventions.storyIdRegex)?.let(::Regex) ?: MessageDigger.Defaults.storyIdRegex,
-                easeRegex = (easeRegex ?: conventions.easeRegex)?.let(::Regex) ?: MessageDigger.Defaults.easeRegex,
-            ),
+            messageDigger = reportingInvalidPatterns {
+                MessageDigger(
+                    majorRegex = (majorRegex ?: conventions.majorRegex)?.let(::Regex) ?: MessageDigger.Defaults.majorRegex,
+                    minorRegex = (minorRegex ?: conventions.minorRegex)?.let(::Regex) ?: MessageDigger.Defaults.minorRegex,
+                    patchRegex = (patchRegex ?: conventions.patchRegex)?.let(::Regex) ?: MessageDigger.Defaults.patchRegex,
+                    noneRegex = (noneRegex ?: conventions.noneRegex)?.let(::Regex) ?: MessageDigger.Defaults.noneRegex,
+                    storyIdRegex = (storyIdRegex ?: conventions.storyIdRegex)?.let(::Regex) ?: MessageDigger.Defaults.storyIdRegex,
+                    easeRegex = (easeRegex ?: conventions.easeRegex)?.let(::Regex) ?: MessageDigger.Defaults.easeRegex,
+                )
+            },
         )
     }
 

@@ -206,6 +206,10 @@ The `.tagger` file supports these fields:
 
 **Note:** Command-line options always override `.tagger` file settings.
 
+Tagger also reads `.digger` (semver patterns only) and one shared `.ze-great-tools`, `.zegreattools`, or `.zgt` file,
+which can hold any Tagger or Digger setting. Precedence: command-line options, `.tagger`, `.digger`, the shared file,
+then defaults. All files are read from the target repository.
+
 ### Example Workflows
 
 **Minimal config for standard workflow:**

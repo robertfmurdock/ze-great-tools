@@ -98,6 +98,10 @@ The CLI command remains `digger` - no changes needed to your scripts or workflow
 
 ## Commands
 
+Patterns and the label can also be set in a `.digger` file or a shared `.ze-great-tools`/`.zegreattools`/`.zgt` file
+in the repository; see the [Digger Guide](../../tools/digger-guide/src/commonMain/resources/help/digger-guide.md) for
+precedence.
+
 ### Current Contribution Data
 
 The `current-contribution-data` command will collect the most recent contribution to the repository.

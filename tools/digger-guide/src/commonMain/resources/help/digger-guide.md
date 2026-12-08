@@ -63,9 +63,11 @@ Extraction conventions:
   commit. Other commits in the window can change these values.
 - CLI labels default to the last slash-separated component of the supplied repository path; Gradle labels default to the
   project name. Set `--label` or `label.set(...)` to make them agree.
-- Digger does not read Tagger's `.tagger` settings. If both tools use custom semver signals, configure the patterns for
-  each and check representative commits and tags in both workflows. Gradle build logic or scripts can hold common values
-  when both entry points are under your control.
+- Settings can also come from JSON files in the repository root (CLI: the supplied repository path; Gradle:
+  `workingDirectory`). Precedence: CLI options or extension values, then `.digger` (any setting), then `.tagger`
+  (semver patterns only), then one shared `.ze-great-tools`, `.zegreattools`, or `.zgt` file (any Tagger or Digger
+  setting), then defaults. Use only one shared file name. Tagger reads the same files, so one shared file can configure
+  both tools. Unknown keys are ignored.
 
 Workflow philosophy:
 

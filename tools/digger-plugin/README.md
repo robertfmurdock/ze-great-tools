@@ -35,6 +35,10 @@ To see all available tasks:
 
 ## Tasks
 
+Patterns and the label can also be set in a `.digger` file or a shared `.ze-great-tools`/`.zegreattools`/`.zgt` file
+in the project's `workingDirectory`; see the
+[Digger Guide](../digger-guide/src/commonMain/resources/help/digger-guide.md) for precedence.
+
 ### CurrentContributionData
 
 The `currentContributionData` task will collect the most recent contribution to the repository.

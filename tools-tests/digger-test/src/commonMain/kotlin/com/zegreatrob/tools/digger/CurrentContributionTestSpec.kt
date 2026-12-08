@@ -758,6 +758,18 @@ interface CurrentContributionTestSpec : SetupWithOverrides {
     }
 
     @Test
+    fun storyIdRegexWithoutGroupInFileIsRejected() = longAsyncSetup(object {}) {
+        setupWithDefaults()
+        initializeGitRepo(commits = listOf("improve login TICKET-75"))
+        writeConventionFile(".digger", """{"storyIdRegex":"TICKET-[0-9]+"}""")
+    } exercise {
+        runCurrentContributionDataExpectingFailure()
+    } verify { output ->
+        output.contains("StoryIdRegex must include a storyId group. The regex was: TICKET-[0-9]+")
+            .assertIsEqualTo(true, output)
+    }
+
+    @Test
     fun invalidDiggerFileIsRejected() = longAsyncSetup(object {}) {
         setupWithDefaults()
         initializeGitRepo(commits = listOf("feat: improve login"))

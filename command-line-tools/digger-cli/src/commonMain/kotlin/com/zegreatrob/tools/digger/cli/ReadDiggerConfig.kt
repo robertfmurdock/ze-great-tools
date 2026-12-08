@@ -11,3 +11,9 @@ fun readDiggerConfig(directory: String): DiggerConfig = try {
 } catch (exception: ConventionFileException) {
     throw CliktError(exception.message)
 }
+
+fun <T> reportingInvalidPatterns(build: () -> T): T = try {
+    build()
+} catch (exception: RuntimeException) {
+    throw CliktError(exception.message)
+}
