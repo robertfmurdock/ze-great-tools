@@ -25,7 +25,7 @@ class ConventionSchemasTest {
             .jsonObject
         val file = JsonObject(generatedSettings + ("\$schema" to JsonPrimitive("https://example.com/tagger.schema.json")))
     }) exercise {
-        schema("tagger.schema.json").validate(file)
+        validate("tagger.schema.json", file)
     } verify { errors ->
         errors.assertIsEqualTo(emptyList())
     }
@@ -34,7 +34,7 @@ class ConventionSchemasTest {
     fun taggerSchemaRejectsUnknownKey() = setup(object {
         val file = """{"releaseBranch": "main", "relaseBranch": "main"}"""
     }) exercise {
-        schema("tagger.schema.json").validate(file)
+        validate("tagger.schema.json", file)
     } verify { errors ->
         errors.assertIsEqualTo(listOf("$: property 'relaseBranch' is not evaluated and the schema does not allow unevaluated properties"))
     }
@@ -43,7 +43,7 @@ class ConventionSchemasTest {
     fun taggerSchemaRejectsWrongType() = setup(object {
         val file = """{"implicitPatch": "yes"}"""
     }) exercise {
-        schema("tagger.schema.json").validate(file)
+        validate("tagger.schema.json", file)
     } verify { errors ->
         errors.assertIsEqualTo(listOf("$.implicitPatch: string found, [boolean, null] expected"))
     }
@@ -52,7 +52,7 @@ class ConventionSchemasTest {
     fun taggerSchemaRejectsVersionRegexMissingNamedGroup() = setup(object {
         val file = """{"versionRegex": "(?<major>M)|(?<minor>m)|(?<patch>p)"}"""
     }) exercise {
-        schema("tagger.schema.json").validate(file)
+        validate("tagger.schema.json", file)
     } verify { errors ->
         errors.map { it.substringBefore(" the regex pattern") }
             .assertIsEqualTo(listOf("$.versionRegex: does not match"))
@@ -62,7 +62,7 @@ class ConventionSchemasTest {
     fun taggerSchemaAcceptsVersionRegexWithEveryNamedGroup() = setup(object {
         val file = """{"versionRegex": "(?<major>M)|(?<minor>m)|(?<patch>p)|(?<none>n)"}"""
     }) exercise {
-        schema("tagger.schema.json").validate(file)
+        validate("tagger.schema.json", file)
     } verify { errors ->
         errors.assertIsEqualTo(emptyList())
     }
@@ -71,7 +71,7 @@ class ConventionSchemasTest {
     fun diggerSchemaRejectsStoryIdRegexWithoutNamedGroup() = setup(object {
         val file = """{"storyIdRegex": "\\[(.*?)\\]", "easeRegex": "-(?<ease>[1-5])-"}"""
     }) exercise {
-        schema("digger.schema.json").validate(file)
+        validate("digger.schema.json", file)
     } verify { errors ->
         errors.map { it.substringBefore(" the regex pattern") }
             .assertIsEqualTo(listOf("$.storyIdRegex: does not match"))
@@ -81,7 +81,7 @@ class ConventionSchemasTest {
     fun diggerSchemaRejectsTaggerOnlyKey() = setup(object {
         val file = """{"label": "app", "implicitPatch": true}"""
     }) exercise {
-        schema("digger.schema.json").validate(file)
+        validate("digger.schema.json", file)
     } verify { errors ->
         errors.assertIsEqualTo(listOf("$: property 'implicitPatch' is not evaluated and the schema does not allow unevaluated properties"))
     }
@@ -90,7 +90,7 @@ class ConventionSchemasTest {
     fun sharedSchemaAcceptsSettingsOfBothTools() = setup(object {
         val file = """{"releaseBranch": "main", "implicitPatch": false, "minorRegex": "feat:", "storyIdRegex": "(?<storyId>[A-Z]+-\\d+)", "label": "app"}"""
     }) exercise {
-        schema("ze-great-tools.schema.json").validate(file)
+        validate("ze-great-tools.schema.json", file)
     } verify { errors ->
         errors.assertIsEqualTo(emptyList())
     }
@@ -99,9 +99,19 @@ class ConventionSchemasTest {
     fun sharedSchemaRejectsUnknownKey() = setup(object {
         val file = """{"minorRegex": "feat:", "storyRegex": "(?<storyId>.*)"}"""
     }) exercise {
-        schema("ze-great-tools.schema.json").validate(file)
+        validate("ze-great-tools.schema.json", file)
     } verify { errors ->
         errors.assertIsEqualTo(listOf("$: property 'storyRegex' is not evaluated and the schema does not allow unevaluated properties"))
+    }
+
+    @Test
+    fun sharedSchemaReportsOnlyTheInvalidSetting() = setup(object {
+        val file = """{"releaseBranch": "main", "minorRegex": "feat:", "label": "app", "easeRegex": "-([1-5])-"}"""
+    }) exercise {
+        validate("ze-great-tools.schema.json", file)
+    } verify { errors ->
+        errors.map { it.substringBefore(" the regex pattern") }
+            .assertIsEqualTo(listOf("$.easeRegex: does not match"))
     }
 
     @Test
@@ -119,7 +129,7 @@ class ConventionSchemasTest {
         defaults.assertIsEqualTo(
             mapOf(
                 "majorRegex" to runtimeDefaultConfig.majorRegex,
-                "implicitPatch" to "true",
+                "implicitPatch" to runtimeDefaultConfig.implicitPatch.toString(),
                 "storyIdRegex" to MessageDigger.Defaults.storyIdRegex.pattern,
                 "releaseBranch" to null,
             ),
@@ -144,11 +154,9 @@ private val schemaFactory = JsonSchemaFactory.getInstance(SpecVersion.VersionFla
     }
 }
 
-private fun JsonObject.validate(file: JsonObject): List<String> = validate(file.toString())
+private fun validate(schemaFileName: String, file: JsonObject): List<String> = validate(schemaFileName, file.toString())
 
-private fun JsonObject.validate(file: String): List<String> {
-    val fileName = conventionSchemas().entries.single { it.value == this }.key
-    return schemaFactory.getSchema(SchemaLocation.of(SCHEMA_BASE + fileName))
-        .validate(file, InputFormat.JSON)
-        .map { it.message }
-}
+private fun validate(schemaFileName: String, file: String): List<String> = schemaFactory
+    .getSchema(SchemaLocation.of(SCHEMA_BASE + schemaFileName))
+    .validate(file, InputFormat.JSON)
+    .map { it.message }

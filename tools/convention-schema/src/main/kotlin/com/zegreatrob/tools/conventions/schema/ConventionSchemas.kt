@@ -10,25 +10,24 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.addJsonObject
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
-import kotlinx.serialization.json.putJsonArray
 
 private const val DRAFT_2019_09 = "https://json-schema.org/draft/2019-09/schema"
 private const val TAGGER_SCHEMA = "tagger.schema.json"
 private const val DIGGER_SCHEMA = "digger.schema.json"
 
-// An empty schema name makes a $ref point into the referring file itself.
-private const val THIS_SCHEMA = ""
+private const val SAME_FILE_REFERENCE = ""
 
 fun conventionSchemas(): Map<String, JsonObject> {
     val tagger = settingSchemas(TaggerConfig.serializer(), runtimeDefaultConfig)
     val digger = settingSchemas(DiggerConfig.serializer(), diggerDefaultConfig)
     tagger.requireAgreementWith(digger)
     return mapOf(
-        TAGGER_SCHEMA to fileSchema(".tagger", "Tagger settings.", listOf(THIS_SCHEMA), tagger),
-        DIGGER_SCHEMA to fileSchema(".digger", "Digger settings.", listOf(THIS_SCHEMA), digger),
+        TAGGER_SCHEMA to fileSchema(".tagger", "Tagger settings.", listOf(SAME_FILE_REFERENCE), tagger),
+        DIGGER_SCHEMA to fileSchema(".digger", "Digger settings.", listOf(SAME_FILE_REFERENCE), digger),
         "ze-great-tools.schema.json" to fileSchema(
             title = ".ze-great-tools",
             description = "Settings shared by Tagger and Digger (.ze-great-tools, .zegreattools, or .zgt).",
@@ -52,9 +51,10 @@ private val defaultsJson = Json {
     explicitNulls = false
 }
 
-private fun <T> settingSchemas(serializer: KSerializer<T>, defaults: T): Map<String, JsonObject> = serializer.descriptor
-    .settings()
-    .associate { setting -> setting.name to setting.schema(default = defaultsJson.encodeToJsonElement(serializer, defaults).jsonObject[setting.name]) }
+private fun <T> settingSchemas(serializer: KSerializer<T>, defaults: T): Map<String, JsonObject> {
+    val encodedDefaults = defaultsJson.encodeToJsonElement(serializer, defaults).jsonObject
+    return serializer.descriptor.settings().associate { setting -> setting.name to setting.schema(encodedDefaults[setting.name]) }
+}
 
 internal fun Map<String, JsonObject>.requireAgreementWith(other: Map<String, JsonObject>) = other.forEach { (name, schema) ->
     val existing = this[name]
@@ -75,13 +75,15 @@ private fun fileSchema(
     settings?.let { put("\$defs", toolDefinitions(it)) }
     put("type", "object")
     put("properties", buildJsonObject { put("\$schema", schemaReferenceProperty) })
-    putJsonArray("allOf") {
-        toolSchemas.forEach { schema ->
-            addJsonObject { put("\$ref", "$schema#/\$defs/settings") }
-            addJsonObject { put("\$ref", "$schema#/\$defs/settingNames") }
-        }
-    }
+    put("allOf", toolReferences(toolSchemas))
     put("unevaluatedProperties", false)
+}
+
+private fun toolReferences(toolSchemas: List<String>) = buildJsonArray {
+    toolSchemas.forEach { schema ->
+        addJsonObject { put("\$ref", "$schema#/\$defs/settings") }
+        addJsonObject { put("\$ref", "$schema#/\$defs/settingNames") }
+    }
 }
 
 // A failing subschema discards the properties it evaluated, so names are marked evaluated separately;

@@ -27,6 +27,7 @@ val generatedConventionSchemas = files(
     gradle.includedBuild("tools").projectDir.resolve("convention-schema/build/schemas"),
 ).builtBy(gradle.includedBuild("tools").task(":convention-schema:generateConventionSchemas"))
 val publishedConventionSchemas = layout.projectDirectory.dir("schemas")
+val publishedConventionSchemaFiles = fileTree(publishedConventionSchemas) { include("*.schema.json") }
 
 tagger {
     releaseBranch = "main"
@@ -57,7 +58,7 @@ tagger {
     ).builtBy(tasks.aggregateFingerprints)
     githubReleaseAssets.from(
         fingerprintAssets,
-        fileTree(publishedConventionSchemas),
+        publishedConventionSchemaFiles,
         taggerCliAssets,
         diggerCliAssets,
     )
@@ -70,23 +71,26 @@ val updateConventionSchemas = tasks.register<Sync>("updateConventionSchemas") {
     into(publishedConventionSchemas)
 }
 
-val checkConventionSchemas = tasks.register("checkConventionSchemas") {
+val checkConventionSchemas = tasks.register<CheckConventionSchemas>("checkConventionSchemas") {
     group = "verification"
     description = "Fails when the published convention-file JSON schemas in schemas/ differ from generated output"
     mustRunAfter(updateConventionSchemas)
-    inputs.files(generatedConventionSchemas)
-    inputs.files(fileTree(publishedConventionSchemas))
-    val generatedDirectory = generatedConventionSchemas.singleFile
-    val publishedDirectory = publishedConventionSchemas.asFile
-    doLast {
-        val names = listOf(generatedDirectory, publishedDirectory)
-            .flatMap { directory -> directory.listFiles().orEmpty().map { it.name } }
-            .toSortedSet()
-        val stale = names.filter { name ->
-            val published = publishedDirectory.resolve(name)
-            val generated = generatedDirectory.resolve(name)
-            !published.isFile || !generated.isFile || published.readText() != generated.readText()
-        }
+    generatedSchemas.from(generatedConventionSchemas)
+    publishedSchemas.from(publishedConventionSchemaFiles)
+}
+
+abstract class CheckConventionSchemas : DefaultTask() {
+    @get:InputFiles
+    abstract val generatedSchemas: ConfigurableFileCollection
+
+    @get:InputFiles
+    abstract val publishedSchemas: ConfigurableFileCollection
+
+    @TaskAction
+    fun compare() {
+        val generated = generatedSchemas.asFileTree.associate { it.name to it.readText() }
+        val published = publishedSchemas.associate { it.name to it.readText() }
+        val stale = (generated.keys + published.keys).sorted().filter { generated[it] != published[it] }
         if (stale.isNotEmpty()) {
             throw GradleException("Convention schemas in schemas/ are out of date: ${stale.joinToString()}. Run ./gradlew updateConventionSchemas.")
         }

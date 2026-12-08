@@ -49,7 +49,7 @@ Add a `$schema` key to the file:
 ```
 
 Digger, and Tagger when reading `.digger` or a shared file, ignore unknown keys, so `$schema` works in those files with
-any release. Tagger rejects unknown keys in `.tagger`; it accepts `$schema` there starting with release 3.11.0. On
+every release that reads them (3.10.0 and later). Tagger rejects unknown keys in `.tagger`; it accepts `$schema` there starting with release 3.11.0. On
 older Tagger releases, map the schema in your editor instead of adding `$schema` to `.tagger`.
 
 ## Mapping a Schema in Your Editor
@@ -63,6 +63,8 @@ Because convention files have no `.json` extension, you can also associate a sch
   "files.associations": {
     ".tagger": "json",
     ".digger": "json",
+    ".ze-great-tools": "json",
+    ".zegreattools": "json",
     ".zgt": "json"
   },
   "json.schemas": [
