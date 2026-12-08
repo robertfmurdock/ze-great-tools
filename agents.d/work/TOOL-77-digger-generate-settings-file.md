@@ -14,7 +14,7 @@ A user runs `digger generate-settings-file`, inspects the JSON, writes it to `.d
 
 - Match Tagger's command semantics (stdout by default, `--file` default name, `--merge`, refusal to overwrite) unless a deliberate difference is recorded. Note Tagger writes to `PWD`; decide whether Digger writes to `PWD` or a target directory.
 - Generated output must round-trip: a test that writing then running a contribution command yields default behavior, and that `--merge` preserves user values.
-- Decide whether a shared-file generator belongs in either CLI or neither; one tool emitting the other's keys couples their defaults. [TOOL-76](TOOL-76-convention-file-json-schemas.md) schemas may be the better discovery surface for the shared file.
+- Decide whether a shared-file generator belongs in either CLI or neither; one tool emitting the other's keys couples their defaults. [TOOL-76](../work_completed/TOOL-76-convention-file-json-schemas.md) schemas may be the better discovery surface for the shared file.
 
 ## Plan
 
