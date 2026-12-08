@@ -7,6 +7,7 @@ import com.github.ajalt.clikt.sources.ValueSource
 import com.zegreatrob.tools.cli.readFromFile
 import com.zegreatrob.tools.tagger.json.ConventionFileException
 import com.zegreatrob.tools.tagger.json.TaggerConfig
+import com.zegreatrob.tools.tagger.json.decodeTaggerFile
 import com.zegreatrob.tools.tagger.json.loadConventionConfig
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -71,7 +72,7 @@ fun conventionFileSource(targetDirectory: () -> String?) = ConfigFileSource {
 }
 
 private fun parseTaggerFile(contents: String): TaggerConfig = try {
-    Json.decodeFromString<TaggerConfig>(contents)
+    decodeTaggerFile(contents)
 } catch (e: Exception) {
     throw CliktError("Failed to parse .tagger file: ${e.message}")
 }

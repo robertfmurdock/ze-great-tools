@@ -7,9 +7,9 @@ import com.zegreatrob.tools.tagger.core.calculateNextVersion
 import com.zegreatrob.tools.tagger.core.lastVersionAndTag
 import com.zegreatrob.tools.tagger.json.ConventionFileException
 import com.zegreatrob.tools.tagger.json.TaggerConfig
+import com.zegreatrob.tools.tagger.json.decodeTaggerFile
 import com.zegreatrob.tools.tagger.json.loadConventionConfig
 import com.zegreatrob.tools.tagger.json.orElse
-import kotlinx.serialization.json.Json
 import org.gradle.api.GradleException
 import org.gradle.api.model.ObjectFactory
 import java.io.File
@@ -132,7 +132,7 @@ open class TaggerExtension(
         val taggerFile = File(directory, ".tagger")
         return if (taggerFile.exists()) {
             try {
-                Json.decodeFromString<TaggerConfig>(taggerFile.readText())
+                decodeTaggerFile(taggerFile.readText())
             } catch (e: Exception) {
                 throw GradleException("Failed to parse .tagger file: ${e.message}", e)
             }

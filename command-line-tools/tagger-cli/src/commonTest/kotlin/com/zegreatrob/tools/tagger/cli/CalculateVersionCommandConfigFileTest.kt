@@ -4,8 +4,8 @@ import com.github.ajalt.clikt.testing.test
 import com.zegreatrob.minassert.assertIsEqualTo
 import com.zegreatrob.testmints.setup
 import com.zegreatrob.tools.cli.writeToFile
-import com.zegreatrob.tools.tagger.CalculateVersionConfigFileParseFailureTestSpec
 import com.zegreatrob.tools.tagger.CalculateVersionConventionFileTestSpec
+import com.zegreatrob.tools.tagger.CalculateVersionTaggerFileTestSpec
 import com.zegreatrob.tools.tagger.TestResult
 import com.zegreatrob.tools.tagger.json.TaggerConfig
 import com.zegreatrob.tools.test.git.createTempDirectory
@@ -17,7 +17,7 @@ import kotlin.test.Test
 @ExperimentalSerializationApi
 class CalculateVersionCommandConfigFileTest :
     CalculateVersionConventionFileTestSpec,
-    CalculateVersionConfigFileParseFailureTestSpec {
+    CalculateVersionTaggerFileTestSpec {
 
     override lateinit var projectDir: String
 

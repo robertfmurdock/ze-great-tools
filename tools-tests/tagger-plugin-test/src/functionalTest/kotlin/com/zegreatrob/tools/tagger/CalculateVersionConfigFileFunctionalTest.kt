@@ -2,7 +2,7 @@ package com.zegreatrob.tools.tagger
 
 class CalculateVersionConfigFileFunctionalTest :
     CalculateVersionConventionFileTestSpec,
-    CalculateVersionConfigFileParseFailureTestSpec {
+    CalculateVersionTaggerFileTestSpec {
     override lateinit var projectDir: String
 
     override val addFileNames: Set<String>
