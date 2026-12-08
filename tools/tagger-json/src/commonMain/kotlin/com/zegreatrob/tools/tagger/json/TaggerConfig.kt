@@ -1,21 +1,38 @@
 package com.zegreatrob.tools.tagger.json
 
+import com.zegreatrob.tools.conventions.CommitConventionDescriptions
+import com.zegreatrob.tools.conventions.ConventionSetting
 import com.zegreatrob.tools.tagger.core.VersionRegex
 import kotlinx.serialization.Serializable
 
 @Serializable
 data class TaggerConfig(
+    @ConventionSetting("Branch whose builds produce release versions; other branches produce -SNAPSHOT versions.")
     val releaseBranch: String? = null,
+    @ConventionSetting("Bump the patch version when no commit since the last release matches a version pattern.")
     val implicitPatch: Boolean? = null,
+    @ConventionSetting("Allow version calculation in detached HEAD state, which can produce unreliable versions.")
     val allowDetachedHead: Boolean? = null,
+    @ConventionSetting("Always add the -SNAPSHOT suffix, overriding normal release conditions.")
     val forceSnapshot: Boolean? = null,
+    @ConventionSetting(CommitConventionDescriptions.MAJOR)
     val majorRegex: String? = null,
+    @ConventionSetting(CommitConventionDescriptions.MINOR)
     val minorRegex: String? = null,
+    @ConventionSetting(CommitConventionDescriptions.PATCH)
     val patchRegex: String? = null,
+    @ConventionSetting(CommitConventionDescriptions.NONE)
     val noneRegex: String? = null,
+    @ConventionSetting(
+        "One regex with named groups major, minor, patch, and none; overrides the individual version patterns.",
+        requiredGroups = ["major", "minor", "patch", "none"],
+    )
     val versionRegex: String? = null,
+    @ConventionSetting("Git user name for creating tags; defaults to the repository's git config.")
     val userName: String? = null,
+    @ConventionSetting("Git user email for creating tags; defaults to the repository's git config.")
     val userEmail: String? = null,
+    @ConventionSetting("Treat warnings as errors and exit with a nonzero status.")
     val warningsAsErrors: Boolean? = null,
 )
 

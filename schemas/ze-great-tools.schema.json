@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2019-09/schema",
+  "title": ".ze-great-tools",
+  "description": "Settings shared by Tagger and Digger (.ze-great-tools, .zegreattools, or .zgt).",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "description": "URI of the JSON schema describing this file.",
+      "type": "string"
+    }
+  },
+  "allOf": [
+    {
+      "$ref": "tagger.schema.json#/$defs/settings"
+    },
+    {
+      "$ref": "tagger.schema.json#/$defs/settingNames"
+    },
+    {
+      "$ref": "digger.schema.json#/$defs/settings"
+    },
+    {
+      "$ref": "digger.schema.json#/$defs/settingNames"
+    }
+  ],
+  "unevaluatedProperties": false
+}

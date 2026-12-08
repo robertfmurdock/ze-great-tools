@@ -16,6 +16,8 @@ group = "com.zegreatrob.tools"
 fingerprintConfig {
     includedProjects = setOf(
         "certifier-plugin",
+        "convention-config",
+        "convention-schema",
         "dashboard-test-summary",
         "digger-core",
         "digger-json",

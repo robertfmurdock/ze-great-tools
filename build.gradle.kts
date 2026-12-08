@@ -57,6 +57,41 @@ tagger {
     )
 }
 
+val generatedConventionSchemas = files(
+    gradle.includedBuild("tools").projectDir.resolve("convention-schema/build/schemas"),
+).builtBy(gradle.includedBuild("tools").task(":convention-schema:generateConventionSchemas"))
+val publishedConventionSchemas = layout.projectDirectory.dir("schemas")
+
+val updateConventionSchemas = tasks.register<Sync>("updateConventionSchemas") {
+    group = "build"
+    description = "Rewrites the published convention-file JSON schemas in schemas/ from the Tagger and Digger settings"
+    from(generatedConventionSchemas)
+    into(publishedConventionSchemas)
+}
+
+val checkConventionSchemas = tasks.register("checkConventionSchemas") {
+    group = "verification"
+    description = "Fails when the published convention-file JSON schemas in schemas/ differ from generated output"
+    mustRunAfter(updateConventionSchemas)
+    inputs.files(generatedConventionSchemas)
+    inputs.files(fileTree(publishedConventionSchemas))
+    val generatedDirectory = generatedConventionSchemas.singleFile
+    val publishedDirectory = publishedConventionSchemas.asFile
+    doLast {
+        val names = listOf(generatedDirectory, publishedDirectory)
+            .flatMap { directory -> directory.listFiles().orEmpty().map { it.name } }
+            .toSortedSet()
+        val stale = names.filter { name ->
+            val published = publishedDirectory.resolve(name)
+            val generated = generatedDirectory.resolve(name)
+            !published.isFile || !generated.isFile || published.readText() != generated.readText()
+        }
+        if (stale.isNotEmpty()) {
+            throw GradleException("Convention schemas in schemas/ are out of date: ${stale.joinToString()}. Run ./gradlew updateConventionSchemas.")
+        }
+    }
+}
+
 fingerprintConfig {
     includedBuilds = listOf("command-line-tools", "tools", "tools-plugins")
 }
@@ -91,6 +126,7 @@ tasks {
         finalizedBy(currentContributionData)
     }
     check {
+        dependsOn(checkConventionSchemas)
         dependsOn(provider { gradle.includedBuilds.map { it.task(":check") }.toList() })
     }
     clean {

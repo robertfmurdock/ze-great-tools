@@ -1,23 +1,32 @@
 package com.zegreatrob.tools.digger.json
 
+import com.zegreatrob.tools.conventions.CommitConventionDescriptions
+import com.zegreatrob.tools.conventions.ConventionSetting
+import com.zegreatrob.tools.conventions.sharedConventionFileNames
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 @Serializable
 data class DiggerConfig(
+    @ConventionSetting(CommitConventionDescriptions.MAJOR)
     val majorRegex: String? = null,
+    @ConventionSetting(CommitConventionDescriptions.MINOR)
     val minorRegex: String? = null,
+    @ConventionSetting(CommitConventionDescriptions.PATCH)
     val patchRegex: String? = null,
+    @ConventionSetting(CommitConventionDescriptions.NONE)
     val noneRegex: String? = null,
+    @ConventionSetting("Regex finding the story ID in commit messages; must declare a storyId group.", requiredGroups = ["storyId"])
     val storyIdRegex: String? = null,
+    @ConventionSetting("Regex finding the ease score in commit messages; must declare an ease group.", requiredGroups = ["ease"])
     val easeRegex: String? = null,
+    @ConventionSetting("Regex selecting which tags divide contributions.")
     val tagRegex: String? = null,
+    @ConventionSetting("Label recorded on contribution data; defaults to the repository directory name.")
     val label: String? = null,
 )
 
 class ConventionFileException(message: String, cause: Throwable? = null) : Exception(message, cause)
-
-private val sharedConventionFileNames = listOf(".ze-great-tools", ".zegreattools", ".zgt")
 
 private val conventionJson = Json { ignoreUnknownKeys = true }
 

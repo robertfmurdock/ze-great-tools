@@ -1,0 +1,137 @@
+{
+  "$schema": "https://json-schema.org/draft/2019-09/schema",
+  "title": ".tagger",
+  "description": "Tagger settings.",
+  "$defs": {
+    "settings": {
+      "type": "object",
+      "properties": {
+        "releaseBranch": {
+          "description": "Branch whose builds produce release versions; other branches produce -SNAPSHOT versions.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "implicitPatch": {
+          "description": "Bump the patch version when no commit since the last release matches a version pattern.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": true
+        },
+        "allowDetachedHead": {
+          "description": "Allow version calculation in detached HEAD state, which can produce unreliable versions.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "forceSnapshot": {
+          "description": "Always add the -SNAPSHOT suffix, overriding normal release conditions.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": false
+        },
+        "majorRegex": {
+          "description": "Regex matching commit messages that trigger a major version bump.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": "\\[major\\]"
+        },
+        "minorRegex": {
+          "description": "Regex matching commit messages that trigger a minor version bump.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": "\\[minor\\]"
+        },
+        "patchRegex": {
+          "description": "Regex matching commit messages that trigger a patch version bump.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": "\\[patch\\]"
+        },
+        "noneRegex": {
+          "description": "Regex matching commit messages that do not change the version.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": "\\[none\\]"
+        },
+        "versionRegex": {
+          "description": "One regex with named groups major, minor, patch, and none; overrides the individual version patterns.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^(?=[\\s\\S]*\\?<major>)(?=[\\s\\S]*\\?<minor>)(?=[\\s\\S]*\\?<patch>)(?=[\\s\\S]*\\?<none>)"
+        },
+        "userName": {
+          "description": "Git user name for creating tags; defaults to the repository's git config.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "userEmail": {
+          "description": "Git user email for creating tags; defaults to the repository's git config.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "warningsAsErrors": {
+          "description": "Treat warnings as errors and exit with a nonzero status.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": false
+        }
+      }
+    },
+    "settingNames": {
+      "type": "object",
+      "properties": {
+        "releaseBranch": true,
+        "implicitPatch": true,
+        "allowDetachedHead": true,
+        "forceSnapshot": true,
+        "majorRegex": true,
+        "minorRegex": true,
+        "patchRegex": true,
+        "noneRegex": true,
+        "versionRegex": true,
+        "userName": true,
+        "userEmail": true,
+        "warningsAsErrors": true
+      }
+    }
+  },
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "description": "URI of the JSON schema describing this file.",
+      "type": "string"
+    }
+  },
+  "allOf": [
+    {
+      "$ref": "#/$defs/settings"
+    },
+    {
+      "$ref": "#/$defs/settingNames"
+    }
+  ],
+  "unevaluatedProperties": false
+}

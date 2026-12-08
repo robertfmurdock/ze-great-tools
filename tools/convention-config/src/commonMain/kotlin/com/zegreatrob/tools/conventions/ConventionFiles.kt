@@ -1,0 +1,12 @@
+package com.zegreatrob.tools.conventions
+
+/** Aliases for the one convention file shared by every tool; more than one present is an error. */
+val sharedConventionFileNames = listOf(".ze-great-tools", ".zegreattools", ".zgt")
+
+/** Descriptions of the commit-message patterns every tool reads, shared so each file documents them identically. */
+object CommitConventionDescriptions {
+    const val MAJOR = "Regex matching commit messages that trigger a major version bump."
+    const val MINOR = "Regex matching commit messages that trigger a minor version bump."
+    const val PATCH = "Regex matching commit messages that trigger a patch version bump."
+    const val NONE = "Regex matching commit messages that do not change the version."
+}

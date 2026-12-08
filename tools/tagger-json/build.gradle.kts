@@ -16,6 +16,7 @@ kotlin {
 dependencies {
     commonMainImplementation(platform(project(":dependency-bom")))
     commonMainApi(project(":tagger-core"))
+    commonMainApi(project(":convention-config"))
     commonMainImplementation("org.jetbrains.kotlinx:kotlinx-serialization-json")
     commonTestImplementation(kotlin("test"))
     constraints {

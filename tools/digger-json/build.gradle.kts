@@ -17,6 +17,7 @@ kotlin {
 dependencies {
     commonMainImplementation(platform(project(":plugin-dependency-bom")))
     commonMainApi(project(":digger-model"))
+    commonMainApi(project(":convention-config"))
     commonMainImplementation("org.jetbrains.kotlinx:kotlinx-serialization-json")
     commonTestImplementation(kotlin("test"))
     constraints {

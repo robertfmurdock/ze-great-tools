@@ -1,10 +1,9 @@
 package com.zegreatrob.tools.tagger.json
 
+import com.zegreatrob.tools.conventions.sharedConventionFileNames
 import kotlinx.serialization.json.Json
 
 class ConventionFileException(message: String, cause: Throwable? = null) : Exception(message, cause)
-
-private val sharedConventionFileNames = listOf(".ze-great-tools", ".zegreattools", ".zgt")
 
 private val conventionJson = Json { ignoreUnknownKeys = true }
 

@@ -21,11 +21,15 @@ A user creates or edits a convention file, points their editor at the published 
 
 ## Plan
 
-1. **Owner: unassigned.** After TOOL-75 lands, choose generation source, schema set, and URL scheme; record the decision here before implementing.
-2. Generate schemas in the build with drift tests.
-3. Decide and implement `$schema` handling for `.tagger`.
-4. Publish and document (READMEs, `generate-settings-file` output and help where relevant).
+1. **Owner: Claude.** Generate schemas in the build with drift checks: `@ConventionSetting` annotations on the config properties (new published `tools/convention-config`) document each setting; JVM module `tools/convention-schema` renders the three schemas from the serial descriptors; root `checkConventionSchemas` fails `check` when `schemas/` is stale and `updateConventionSchemas` rewrites it. Tests validate representative good and bad files.
+2. Accept `$schema` in `.tagger` (Tagger CLI and Gradle), still rejecting other unknown keys.
+3. Publish as release assets (`githubReleaseAssets`) and document raw and release URLs (READMEs, Digger guide).
 
 ## Execution log
 
 - Origin: TOOL-75 let one `.zgt` hold every Tagger and Digger setting with lenient parsing; the user asked for a follow-up to generate JSON schema(s) so that file and the tool-specific files are discoverable and validated.
+- Decision (user): generate schemas with a Gradle task, not hand-written. Publish both as release assets and as checked-in files under top-level `schemas/` served from raw GitHub URLs (`…/<tag>/schemas/…` pinned, `…/main/…` latest); builds fail when the checked-in copy differs from generated output. `.tagger` accepts `$schema` from the next release.
+- Design: schemas are draft-07 and flattened (`tagger`, `digger`, `ze-great-tools` = union) with `additionalProperties: false` plus `$schema`, so the `unevaluatedProperties` editor-support question does not arise; shared keys must agree in type, description, and default or generation fails. Keys and types come from `TaggerConfig`/`DiggerConfig` serial descriptors, defaults from `runtimeDefaultConfig` and `MessageDigger.Defaults`/`DiggerCore.Defaults`; a description table in the generator must cover every key or generation fails. Every key also allows `null` because `tagger generate-settings-file` writes explicit nulls and both parsers accept them. `.digger` and the shared file stay lenient at runtime; the schema flags unknown keys in the editor only.
+- Decision (user): schema and parser share one structure. `@ConventionSetting(description, requiredGroups)` is a `@SerialInfo` annotation on `TaggerConfig`/`DiggerConfig` properties, so the generator reads only the parser's serial descriptor; generation fails for an undocumented property. It lives in a new published KMP module `convention-config` (user choice over per-module copies), which also holds the shared file-name aliases and commit-pattern descriptions. `ConventionFileException` stays duplicated because moving it would break binary compatibility.
+- Decision (user), superseding the flattened design: the shared schema is a real union, draft 2019-09 — `allOf` of each tool's `$defs/settings` closed with `unevaluatedProperties: false`. Editor support verified in source: vscode-json-languageservice supports `unevaluatedProperties` since 5.0 (2022); IntelliJ has a 2019-09 strategy. Finding: a failing subschema discards its evaluated properties, so one invalid value also reported every other key of that tool as unknown; each tool schema therefore also publishes `$defs/settingNames` (all names → `true`), which the file schemas include. Schemas carry no `$id`, so relative refs resolve against wherever the file was fetched (a pinned tag pulls pinned siblings).
+

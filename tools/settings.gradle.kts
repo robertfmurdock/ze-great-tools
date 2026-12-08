@@ -35,6 +35,8 @@ rootProject.name = "tools"
 
 include("certifier-plugin")
 include("cli-tools")
+include("convention-config")
+include("convention-schema")
 include("dependency-bom")
 include("plugin-dependency-bom")
 include("digger-core")
