@@ -41,7 +41,8 @@ To see all available tasks:
 
 Extension values can also come from `.tagger`, `.digger` (semver patterns only), or a shared
 `.ze-great-tools`/`.zegreattools`/`.zgt` file in the project's `workingDirectory`; see the
-[Tagger CLI configuration file docs](../../command-line-tools/tagger-cli/README.md#configuration-file).
+[Tagger CLI configuration file docs](../../command-line-tools/tagger-cli/README.md#configuration-file) and the
+[convention file schemas](../../docs/convention-file-schemas.md) for editor validation.
 
 The tagger plugin adds a few tasks to your project.
 

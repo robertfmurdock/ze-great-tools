@@ -100,7 +100,7 @@ The CLI command remains `digger` - no changes needed to your scripts or workflow
 
 Patterns and the label can also be set in a `.digger` file or a shared `.ze-great-tools`/`.zegreattools`/`.zgt` file
 in the repository; see the [Digger Guide](../../tools/digger-guide/src/commonMain/resources/help/digger-guide.md) for
-precedence.
+precedence, and the [convention file schemas](../../docs/convention-file-schemas.md) for editor validation.
 
 ### Current Contribution Data
 
@@ -135,8 +135,8 @@ Any "Instant" in the specification is an ISO 8601 date-time. Any Duration is an 
 
 ## Transparency and Audit
 
-The `--show-commands` flag prints all git commands to stderr before execution, providing transparency for security audits
-and troubleshooting:
+The `--show-commands` flag prints all git commands to stderr before execution, providing transparency for security
+audits and troubleshooting:
 
 ```bash
 digger --show-commands current-contribution-data $(pwd)
@@ -327,7 +327,8 @@ digger guide
 
 Documentation is also available as markdown files in the repository:
 
-- [Digger Guide](../../tools/digger-guide/src/commonMain/resources/help/digger-guide.md) - Fit assessment, philosophy, and workflow guidance
+- [Digger Guide](../../tools/digger-guide/src/commonMain/resources/help/digger-guide.md) - Fit assessment, philosophy,
+  and workflow guidance
 - [Digger Help](src/commonMain/resources/help/digger.md) - Main command overview and options
 - [Current Contribution Data Help](src/commonMain/resources/help/current-contribution-data.md) - Command details and
   output format
@@ -336,10 +337,14 @@ Documentation is also available as markdown files in the repository:
 
 ## Security & Provenance
 
-- **NPM Build Provenance**: Published releases of `@continuous-excellence/digger` include cryptographic build provenance attestations (`--provenance`) signed by Sigstore via GitHub Actions OIDC.
-- **Git CLI Execution Safety**: Process execution is strictly bounded. Git commands are invoked directly without intermediate shells (`shell: false`, `windowsHide: true`) and arguments are structured as immutable lists rather than interpolated strings.
+- **NPM Build Provenance**: Published releases of `@continuous-excellence/digger` include cryptographic build provenance
+  attestations (`--provenance`) signed by Sigstore via GitHub Actions OIDC.
+- **Git CLI Execution Safety**: Process execution is strictly bounded. Git commands are invoked directly without
+  intermediate shells (`shell: false`, `windowsHide: true`) and arguments are structured as immutable lists rather than
+  interpolated strings.
 - **Runtime Auditing**: Use `--show-commands` to log every Git command executed to `stderr`.
-- **Details**: See [SECURITY.md](../../SECURITY.md) and [socket.yml](../../socket.yml) for repository capability declarations.
+- **Details**: See [SECURITY.md](../../SECURITY.md) and [socket.yml](../../socket.yml) for repository capability
+  declarations.
 
 ## License
 

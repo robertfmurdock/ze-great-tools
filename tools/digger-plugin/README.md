@@ -3,7 +3,7 @@
 ![GitHub tag (latest by date)](https://img.shields.io/github/v/tag/robertfmurdock/ze-great-tools?label=Release)
 [![Gradle Plugin Portal](https://img.shields.io/gradle-plugin-portal/v/com.zegreatrob.tools.digger?label=Digger%20Plugin)](https://plugins.gradle.org/plugin/com.zegreatrob.tools.digger)
 
-A plugin for extracting 'contribution data' from git repositories into JSON files. 
+A plugin for extracting 'contribution data' from git repositories into JSON files.
 
 ## Setup
 
@@ -37,19 +37,22 @@ To see all available tasks:
 
 Patterns and the label can also be set in a `.digger` file or a shared `.ze-great-tools`/`.zegreattools`/`.zgt` file
 in the project's `workingDirectory`; see the
-[Digger Guide](../digger-guide/src/commonMain/resources/help/digger-guide.md) for precedence.
+[Digger Guide](../digger-guide/src/commonMain/resources/help/digger-guide.md) for precedence, and the
+[convention file schemas](../../docs/convention-file-schemas.md) for editor validation.
 
 ### CurrentContributionData
 
 The `currentContributionData` task will collect the most recent contribution to the repository.
 
-The most recent contribution is calculated by looking for the most recent, non-HEAD tag, and then including every commit after that until the current HEAD.
+The most recent contribution is calculated by looking for the most recent, non-HEAD tag, and then including every commit
+after that until the current HEAD.
 
 #### Output
 
 The contribution data JSON is created at `./build/digger/current.json`.
 
-It will include all fields listed [here](../digger-json/src/commonMain/kotlin/com/zegreatrob/tools/digger/json/ContributionDataJson.kt).
+It will include all fields
+listed [here](../digger-json/src/commonMain/kotlin/com/zegreatrob/tools/digger/json/ContributionDataJson.kt).
 
 Any "Instant" in the specification is an ISO 8601 date-time. Any Duration is an ISO 8601 duration.
 
@@ -63,7 +66,8 @@ This is calculated by subdividing the repository by its tags, and each section b
 
 The contribution data JSON is created at `./build/digger/all.json`, as a JSON array.
 
-It will include all fields listed [here](../digger-json/src/commonMain/kotlin/com/zegreatrob/tools/digger/json/ContributionDataJson.kt).
+It will include all fields
+listed [here](../digger-json/src/commonMain/kotlin/com/zegreatrob/tools/digger/json/ContributionDataJson.kt).
 
 Any "Instant" in the specification is an ISO 8601 date-time. Any Duration is an ISO 8601 duration.
 

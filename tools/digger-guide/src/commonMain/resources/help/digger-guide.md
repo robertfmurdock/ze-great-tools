@@ -67,7 +67,8 @@ Extraction conventions:
   `workingDirectory`). Precedence: CLI options or extension values, then `.digger` (any setting), then `.tagger`
   (semver patterns only), then one shared `.ze-great-tools`, `.zegreattools`, or `.zgt` file (any Tagger or Digger
   setting), then defaults. Use only one shared file name. Tagger reads the same files, so one shared file can configure
-  both tools. Unknown keys are ignored.
+  both tools. Unknown keys are ignored. JSON schemas for editor validation:
+  <https://github.com/robertfmurdock/ze-great-tools/blob/main/docs/convention-file-schemas.md>
 
 Workflow philosophy:
 

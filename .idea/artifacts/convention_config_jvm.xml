@@ -1,0 +1,8 @@
+<component name="ArtifactManager">
+  <artifact type="jar" name="convention-config-jvm">
+    <output-path>$PROJECT_DIR$/tools/convention-config/build/libs</output-path>
+    <root id="archive" name="convention-config-jvm.jar">
+      <element id="module-output" name="tools.convention-config.jvmMain" />
+    </root>
+  </artifact>
+</component>

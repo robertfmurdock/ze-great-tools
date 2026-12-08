@@ -23,6 +23,11 @@ tasks.named("dashboardTestSummary") {
     )
 }
 
+val generatedConventionSchemas = files(
+    gradle.includedBuild("tools").projectDir.resolve("convention-schema/build/schemas"),
+).builtBy(gradle.includedBuild("tools").task(":convention-schema:generateConventionSchemas"))
+val publishedConventionSchemas = layout.projectDirectory.dir("schemas")
+
 tagger {
     releaseBranch = "main"
     githubReleaseEnabled.set(true)
@@ -52,15 +57,11 @@ tagger {
     ).builtBy(tasks.aggregateFingerprints)
     githubReleaseAssets.from(
         fingerprintAssets,
+        fileTree(publishedConventionSchemas),
         taggerCliAssets,
         diggerCliAssets,
     )
 }
-
-val generatedConventionSchemas = files(
-    gradle.includedBuild("tools").projectDir.resolve("convention-schema/build/schemas"),
-).builtBy(gradle.includedBuild("tools").task(":convention-schema:generateConventionSchemas"))
-val publishedConventionSchemas = layout.projectDirectory.dir("schemas")
 
 val updateConventionSchemas = tasks.register<Sync>("updateConventionSchemas") {
     group = "build"
