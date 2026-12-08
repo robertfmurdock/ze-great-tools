@@ -4,9 +4,11 @@ import com.github.ajalt.clikt.testing.test
 import com.zegreatrob.minassert.assertIsEqualTo
 import com.zegreatrob.testmints.setup
 import com.zegreatrob.tools.cli.readFromFile
+import com.zegreatrob.tools.cli.writeToFile
 import com.zegreatrob.tools.digger.CurrentContributionTestSpec
 import com.zegreatrob.tools.digger.core.SemverType
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
@@ -64,6 +66,136 @@ class CurrentContributionDataTest : CurrentContributionTestSpec {
     override fun verifyOutput(result: CurrentContributionTestSpec.CurrentContributionDataResult) {
         result.output.assertIsEqualTo("Data written to ${outputFile}\n")
     }
+
+    @Test
+    fun diggerFileConfiguresCurrentContribution() = setup(object {}) {
+        initializeGitRepo(commits = listOf("feat: improve login TICKET-75 -4-"))
+        """{"minorRegex":"feat:","storyIdRegex":"(?<storyId>TICKET-[0-9]+)"}"""
+            .writeToFile("$projectDir/.digger")
+    } exercise {
+        runJsonCurrentContribution()
+    } verify { data ->
+        data.semver.assertIsEqualTo("Minor")
+        data.storyId.assertIsEqualTo("TICKET-75")
+    }
+
+    @Test
+    fun sharedFileConfiguresCommitConventions() = setup(object {}) {
+        initializeGitRepo(commits = listOf("feat: improve login"))
+        """{"minorRegex":"feat:","releaseBranch":"main"}""".writeToFile("$projectDir/.ze-great-tools")
+    } exercise {
+        runJsonCurrentContribution()
+    } verify { data ->
+        data.semver.assertIsEqualTo("Minor")
+    }
+
+    @Test
+    fun zegreattoolsFileIsASharedFile() = setup(object {}) {
+        initializeGitRepo(commits = listOf("feat: improve login"))
+        """{"minorRegex":"feat:"}""".writeToFile("$projectDir/.zegreattools")
+    } exercise {
+        runJsonCurrentContribution()
+    } verify { data ->
+        data.semver.assertIsEqualTo("Minor")
+    }
+
+    @Test
+    fun zgtFileIsASharedFile() = setup(object {}) {
+        initializeGitRepo(commits = listOf("feat: improve login"))
+        """{"minorRegex":"feat:"}""".writeToFile("$projectDir/.zgt")
+    } exercise {
+        runJsonCurrentContribution()
+    } verify { data ->
+        data.semver.assertIsEqualTo("Minor")
+    }
+
+    @Test
+    fun sharedFileDoesNotConfigureDiggerOnlySettings() = setup(object {}) {
+        initializeGitRepo(commits = listOf("improve login TICKET-75"))
+        """{"storyIdRegex":"(?<storyId>TICKET-[0-9]+)"}""".writeToFile("$projectDir/.ze-great-tools")
+    } exercise {
+        runJsonCurrentContribution()
+    } verify { data ->
+        data.storyId.assertIsEqualTo(null)
+    }
+
+    @Test
+    fun taggerFileConfiguresCommitConventions() = setup(object {}) {
+        initializeGitRepo(commits = listOf("feat: improve login"))
+        """{"minorRegex":"feat:","releaseBranch":"main"}""".writeToFile("$projectDir/.tagger")
+    } exercise {
+        runJsonCurrentContribution()
+    } verify { data ->
+        data.semver.assertIsEqualTo("Minor")
+    }
+
+    @Test
+    fun diggerFileTakesPrecedenceOverTaggerFile() = setup(object {}) {
+        initializeGitRepo(commits = listOf("feat: improve login"))
+        """{"minorRegex":"feat:"}""".writeToFile("$projectDir/.digger")
+        """{"minorRegex":"bug:"}""".writeToFile("$projectDir/.tagger")
+    } exercise {
+        runJsonCurrentContribution()
+    } verify { data ->
+        data.semver.assertIsEqualTo("Minor")
+    }
+
+    @Test
+    fun taggerFileTakesPrecedenceOverSharedFile() = setup(object {}) {
+        initializeGitRepo(commits = listOf("feat: improve login"))
+        """{"minorRegex":"feat:"}""".writeToFile("$projectDir/.tagger")
+        """{"minorRegex":"bug:"}""".writeToFile("$projectDir/.zgt")
+    } exercise {
+        runJsonCurrentContribution()
+    } verify { data ->
+        data.semver.assertIsEqualTo("Minor")
+    }
+
+    @Test
+    fun explicitRegexOverridesDiggerFile() = setup(object {}) {
+        initializeGitRepo(commits = listOf("feat: improve login"))
+        """{"minorRegex":"bug:"}""".writeToFile("$projectDir/.digger")
+    } exercise {
+        runJsonCurrentContribution("--minor-regex=feat:")
+    } verify { data ->
+        data.semver.assertIsEqualTo("Minor")
+    }
+
+    @Test
+    fun multipleSharedFilesAreRejected() = setup(object {}) {
+        initializeGitRepo(commits = listOf("feat: improve login"))
+        """{"minorRegex":"feat:"}""".writeToFile("$projectDir/.zgt")
+        """{"minorRegex":"bug:"}""".writeToFile("$projectDir/.ze-great-tools")
+    } exercise {
+        CurrentContributionData().test(listOf("--format=json", projectDir))
+    } verify { result ->
+        result.statusCode.assertIsEqualTo(1)
+        result.stderr.trim()
+            .assertIsEqualTo("Found multiple shared convention files (.ze-great-tools, .zgt). Keep only one.")
+    }
+
+    @Test
+    fun invalidDiggerFileIsRejected() = setup(object {}) {
+        initializeGitRepo(commits = listOf("feat: improve login"))
+        "not json".writeToFile("$projectDir/.digger")
+    } exercise {
+        CurrentContributionData().test(listOf("--format=json", projectDir))
+    } verify { result ->
+        result.statusCode.assertIsEqualTo(1)
+        result.stderr.startsWith("Failed to parse .digger file:")
+            .assertIsEqualTo(true, result.stderr)
+    }
+
+    private fun runJsonCurrentContribution(vararg options: String): ContributionFields {
+        val result = CurrentContributionData().test(listOf("--format=json", *options, projectDir))
+        val data = Json.parseToJsonElement(result.stdout).jsonObject["data"]?.jsonObject
+        return ContributionFields(
+            semver = data?.get("semver")?.jsonPrimitive?.contentOrNull,
+            storyId = data?.get("storyId")?.jsonPrimitive?.contentOrNull,
+        )
+    }
+
+    private data class ContributionFields(val semver: String?, val storyId: String?)
 
     @Test
     fun withFormatJsonOutputsValidJson() = setup(object {

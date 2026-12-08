@@ -3,6 +3,9 @@ package com.zegreatrob.tools.digger
 import com.zegreatrob.tools.adapter.git.GitAdapter
 import com.zegreatrob.tools.digger.core.DiggerCore
 import com.zegreatrob.tools.digger.core.MessageDigger
+import com.zegreatrob.tools.digger.json.ConventionFileException
+import com.zegreatrob.tools.digger.json.loadDiggerConfig
+import org.gradle.api.GradleException
 import org.gradle.api.model.ObjectFactory
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Input
@@ -15,26 +18,34 @@ open class DiggerExtension(objectFactory: ObjectFactory) {
     @Input
     var workingDirectory: Property<File> = objectFactory.property(File::class.java)
 
-    @Input
-    var majorRegex: Property<Regex> = objectFactory.property(Regex::class.java).convention(MessageDigger.Defaults.majorRegex)
+    internal val fileConfig = workingDirectory.map { directory ->
+        try {
+            loadDiggerConfig { fileName -> File(directory, fileName).takeIf(File::isFile)?.readText() }
+        } catch (exception: ConventionFileException) {
+            throw GradleException(exception.message ?: "", exception)
+        }
+    }
 
     @Input
-    var minorRegex: Property<Regex> = objectFactory.property(Regex::class.java).convention(MessageDigger.Defaults.minorRegex)
+    var majorRegex: Property<Regex> = objectFactory.property(Regex::class.java).convention(fileConfig.map { it.majorRegex?.let(::Regex) ?: MessageDigger.Defaults.majorRegex })
 
     @Input
-    var patchRegex: Property<Regex> = objectFactory.property(Regex::class.java).convention(MessageDigger.Defaults.patchRegex)
+    var minorRegex: Property<Regex> = objectFactory.property(Regex::class.java).convention(fileConfig.map { it.minorRegex?.let(::Regex) ?: MessageDigger.Defaults.minorRegex })
 
     @Input
-    var noneRegex: Property<Regex> = objectFactory.property(Regex::class.java).convention(MessageDigger.Defaults.noneRegex)
+    var patchRegex: Property<Regex> = objectFactory.property(Regex::class.java).convention(fileConfig.map { it.patchRegex?.let(::Regex) ?: MessageDigger.Defaults.patchRegex })
 
     @Input
-    var storyIdRegex: Property<Regex> = objectFactory.property(Regex::class.java).convention(MessageDigger.Defaults.storyIdRegex)
+    var noneRegex: Property<Regex> = objectFactory.property(Regex::class.java).convention(fileConfig.map { it.noneRegex?.let(::Regex) ?: MessageDigger.Defaults.noneRegex })
 
     @Input
-    var easeRegex: Property<Regex> = objectFactory.property(Regex::class.java).convention(MessageDigger.Defaults.easeRegex)
+    var storyIdRegex: Property<Regex> = objectFactory.property(Regex::class.java).convention(fileConfig.map { it.storyIdRegex?.let(::Regex) ?: MessageDigger.Defaults.storyIdRegex })
 
     @Input
-    var tagRegex: Property<Regex> = objectFactory.property(Regex::class.java).convention(DiggerCore.Defaults.tagRegex)
+    var easeRegex: Property<Regex> = objectFactory.property(Regex::class.java).convention(fileConfig.map { it.easeRegex?.let(::Regex) ?: MessageDigger.Defaults.easeRegex })
+
+    @Input
+    var tagRegex: Property<Regex> = objectFactory.property(Regex::class.java).convention(fileConfig.map { it.tagRegex?.let(::Regex) ?: DiggerCore.Defaults.tagRegex })
 
     @Input
     val showCommands: Property<Boolean> = objectFactory.property(Boolean::class.java).convention(false)

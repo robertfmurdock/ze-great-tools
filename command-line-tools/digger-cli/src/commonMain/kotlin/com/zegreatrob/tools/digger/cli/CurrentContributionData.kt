@@ -30,6 +30,7 @@ class CurrentContributionData : CliktCommand() {
         .default(OutputFormat.TEXT)
 
     private fun createCore(): DiggerCore {
+        val conventions = readDiggerConfig(dir)
         val diggerContext = currentContext.findObject<DiggerContext>()
         val commandLogger = if (diggerContext?.showCommands == true) {
             { command: String -> echo(command, err = true) }
@@ -37,17 +38,17 @@ class CurrentContributionData : CliktCommand() {
             null
         }
         return DiggerCore(
-            label = label.ifBlank { dir.split("/").lastOrNull() },
+            label = label.ifBlank { conventions.label ?: dir.split("/").lastOrNull() },
             gitWrapper = GitAdapter(dir, commandLogger = commandLogger),
             messageDigger = MessageDigger(
-                majorRegex = majorRegex?.let(::Regex) ?: MessageDigger.Defaults.majorRegex,
-                minorRegex = minorRegex?.let(::Regex) ?: MessageDigger.Defaults.minorRegex,
-                patchRegex = patchRegex?.let(::Regex) ?: MessageDigger.Defaults.patchRegex,
-                noneRegex = noneRegex?.let(::Regex) ?: MessageDigger.Defaults.noneRegex,
-                storyIdRegex = storyIdRegex?.let(::Regex) ?: MessageDigger.Defaults.storyIdRegex,
-                easeRegex = easeRegex?.let(::Regex) ?: MessageDigger.Defaults.easeRegex,
+                majorRegex = (majorRegex ?: conventions.majorRegex)?.let(::Regex) ?: MessageDigger.Defaults.majorRegex,
+                minorRegex = (minorRegex ?: conventions.minorRegex)?.let(::Regex) ?: MessageDigger.Defaults.minorRegex,
+                patchRegex = (patchRegex ?: conventions.patchRegex)?.let(::Regex) ?: MessageDigger.Defaults.patchRegex,
+                noneRegex = (noneRegex ?: conventions.noneRegex)?.let(::Regex) ?: MessageDigger.Defaults.noneRegex,
+                storyIdRegex = (storyIdRegex ?: conventions.storyIdRegex)?.let(::Regex) ?: MessageDigger.Defaults.storyIdRegex,
+                easeRegex = (easeRegex ?: conventions.easeRegex)?.let(::Regex) ?: MessageDigger.Defaults.easeRegex,
             ),
-            tagRegex = tagRegex?.let(::Regex) ?: DiggerCore.Defaults.tagRegex,
+            tagRegex = (tagRegex ?: conventions.tagRegex)?.let(::Regex) ?: DiggerCore.Defaults.tagRegex,
         )
     }
 

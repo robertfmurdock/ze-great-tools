@@ -25,7 +25,7 @@ class DiggerPlugin : Plugin<Project> {
 
     private fun createDiggerExtension(project: Project): DiggerExtension {
         val digger = project.extensions.create("digger", DiggerExtension::class.java)
-        digger.label.convention(project.name)
+        digger.label.convention(digger.fileConfig.map { it.label ?: project.name })
         digger.workingDirectory.convention(project.rootDir)
         return digger
     }
