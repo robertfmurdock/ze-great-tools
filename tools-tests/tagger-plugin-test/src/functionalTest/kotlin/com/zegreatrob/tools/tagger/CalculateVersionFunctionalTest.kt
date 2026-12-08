@@ -3,7 +3,7 @@ package com.zegreatrob.tools.tagger
 import org.gradle.testkit.runner.GradleRunner
 import java.io.File
 
-class CalculateVersionFunctionalTest : CalculateVersionTestSpec {
+class CalculateVersionFunctionalTest : CalculateVersionConventionFileTestSpec {
     override lateinit var projectDir: String
 
     private val buildFile by lazy { "$projectDir/${"build.gradle.kts"}" }

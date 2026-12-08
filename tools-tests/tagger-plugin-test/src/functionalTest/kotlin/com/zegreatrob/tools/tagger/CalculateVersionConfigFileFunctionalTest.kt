@@ -2,6 +2,7 @@ package com.zegreatrob.tools.tagger
 
 class CalculateVersionConfigFileFunctionalTest :
     CalculateVersionTestSpec,
+    CalculateVersionConventionFileTestSpec,
     CalculateVersionConfigFileParseFailureTestSpec {
     override lateinit var projectDir: String
 

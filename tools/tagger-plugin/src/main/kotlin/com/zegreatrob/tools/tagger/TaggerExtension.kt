@@ -5,7 +5,10 @@ import com.zegreatrob.tools.tagger.core.TaggerCore
 import com.zegreatrob.tools.tagger.core.VersionRegex
 import com.zegreatrob.tools.tagger.core.calculateNextVersion
 import com.zegreatrob.tools.tagger.core.lastVersionAndTag
+import com.zegreatrob.tools.tagger.json.ConventionFileException
 import com.zegreatrob.tools.tagger.json.TaggerConfig
+import com.zegreatrob.tools.tagger.json.loadCommitConventions
+import com.zegreatrob.tools.tagger.json.withCommitConventionsFrom
 import kotlinx.serialization.json.Json
 import org.gradle.api.GradleException
 import org.gradle.api.model.ObjectFactory
@@ -19,6 +22,8 @@ open class TaggerExtension(
     val githubReleaseAssets = objectFactory.fileCollection()
 
     private val fileConfig = workingDirectory.map { dir -> readTaggerFileFrom(dir.asFile) ?: TaggerConfig() }
+    private val conventionConfig = workingDirectory.map { dir -> readCommitConventionsFrom(dir.asFile) }
+    private val mergedConfig = fileConfig.zip(conventionConfig, TaggerConfig::withCommitConventionsFrom)
 
     internal val releaseBranchProperty = objectFactory.property(String::class.java).apply {
         convention(fileConfig.map { it.releaseBranch })
@@ -85,19 +90,19 @@ open class TaggerExtension(
     }
 
     val noneRegex = objectFactory.property(Regex::class.java).apply {
-        convention(fileConfig.map { it.noneRegex?.let { pattern -> Regex(pattern) } ?: VersionRegex.Defaults.none })
+        convention(mergedConfig.map { it.noneRegex?.let { pattern -> Regex(pattern) } ?: VersionRegex.Defaults.none })
     }
 
     val patchRegex = objectFactory.property(Regex::class.java).apply {
-        convention(fileConfig.map { it.patchRegex?.let { pattern -> Regex(pattern) } ?: VersionRegex.Defaults.patch })
+        convention(mergedConfig.map { it.patchRegex?.let { pattern -> Regex(pattern) } ?: VersionRegex.Defaults.patch })
     }
 
     val minorRegex = objectFactory.property(Regex::class.java).apply {
-        convention(fileConfig.map { it.minorRegex?.let { pattern -> Regex(pattern) } ?: VersionRegex.Defaults.minor })
+        convention(mergedConfig.map { it.minorRegex?.let { pattern -> Regex(pattern) } ?: VersionRegex.Defaults.minor })
     }
 
     val majorRegex = objectFactory.property(Regex::class.java).apply {
-        convention(fileConfig.map { it.majorRegex?.let { pattern -> Regex(pattern) } ?: VersionRegex.Defaults.major })
+        convention(mergedConfig.map { it.majorRegex?.let { pattern -> Regex(pattern) } ?: VersionRegex.Defaults.major })
     }
 
     val core get() = TaggerCore(GitAdapter(workingDirectory.get().asFile.absolutePath))
@@ -134,6 +139,12 @@ open class TaggerExtension(
         } else {
             null
         }
+    }
+
+    private fun readCommitConventionsFrom(directory: File): TaggerConfig = try {
+        loadCommitConventions { fileName -> File(directory, fileName).takeIf(File::isFile)?.readText() }
+    } catch (exception: ConventionFileException) {
+        throw GradleException(exception.message ?: "", exception)
     }
 }
 

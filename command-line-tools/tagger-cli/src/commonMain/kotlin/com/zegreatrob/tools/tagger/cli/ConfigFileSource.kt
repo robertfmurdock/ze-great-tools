@@ -5,7 +5,9 @@ import com.github.ajalt.clikt.core.Context
 import com.github.ajalt.clikt.parameters.options.Option
 import com.github.ajalt.clikt.sources.ValueSource
 import com.zegreatrob.tools.cli.readFromFile
+import com.zegreatrob.tools.tagger.json.ConventionFileException
 import com.zegreatrob.tools.tagger.json.TaggerConfig
+import com.zegreatrob.tools.tagger.json.loadCommitConventions
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -13,9 +15,10 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonPrimitive
 
-class ConfigFileSource(val envvarReader: (key: String) -> String?) : ValueSource {
+class ConfigFileSource(private val loadConfig: () -> TaggerConfig?) : ValueSource {
     override fun getValues(context: Context, option: Option): List<ValueSource.Invocation> {
-        val configAsElement = readConfigFileAsJsonElement()
+        if (GIT_REPO_OPTION in option.names) return emptyList()
+        val configAsElement = loadConfig()?.let { Json.encodeToJsonElement(it) }
             ?: return emptyList()
         return findInvocations(configAsElement, option)
     }
@@ -49,18 +52,26 @@ class ConfigFileSource(val envvarReader: (key: String) -> String?) : ValueSource
         val pattern = "-[a-z]".toRegex()
         return replace(pattern) { it.value.last().uppercase() }
     }
+}
 
-    private fun readConfigFileAsJsonElement(): JsonElement? {
-        val pwd = envvarReader("PWD")
-        val fileContents = readFromFile("$pwd/.tagger")
-            ?: return null
+fun taggerFileSource(targetDirectory: () -> String?) = ConfigFileSource {
+    targetDirectory()?.let { readFromFile("$it/.tagger") }?.let(::parseTaggerFile)
+}
 
-        val config = try {
-            Json.decodeFromString<TaggerConfig>(fileContents)
-        } catch (e: Exception) {
-            throw CliktError("Failed to parse .tagger file: ${e.message}")
+fun commitConventionSource(targetDirectory: () -> String?) = ConfigFileSource {
+    targetDirectory()?.let { directory ->
+        try {
+            loadCommitConventions { fileName -> readFromFile("$directory/$fileName") }
+        } catch (exception: ConventionFileException) {
+            throw CliktError(exception.message)
         }
-        val configAsElement = Json.encodeToJsonElement(config)
-        return configAsElement
     }
 }
+
+private fun parseTaggerFile(contents: String): TaggerConfig = try {
+    Json.decodeFromString<TaggerConfig>(contents)
+} catch (e: Exception) {
+    throw CliktError("Failed to parse .tagger file: ${e.message}")
+}
+
+private const val GIT_REPO_OPTION = "--git-repo"

@@ -30,7 +30,12 @@ enum class OutputFormat {
 class CalculateVersion : CliktCommand() {
 
     init {
-        context { valueSources(ConfigFileSource(readEnvvar)) }
+        context {
+            valueSources(
+                taggerFileSource { gitRepoArgument ?: gitRepoOption },
+                commitConventionSource { gitRepoArgument ?: gitRepoOption },
+            )
+        }
     }
 
     override fun help(context: Context) = "${loadHelpResource("help/calculate-version.md")}\n\n${configFileHelpSuffix()}".trim()

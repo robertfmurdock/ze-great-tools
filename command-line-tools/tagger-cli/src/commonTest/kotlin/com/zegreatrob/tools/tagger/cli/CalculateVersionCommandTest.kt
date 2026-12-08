@@ -4,6 +4,7 @@ import com.github.ajalt.clikt.testing.test
 import com.zegreatrob.minassert.assertIsEqualTo
 import com.zegreatrob.testmints.setup
 import com.zegreatrob.tools.adapter.git.GitAdapter
+import com.zegreatrob.tools.tagger.CalculateVersionConventionFileTestSpec
 import com.zegreatrob.tools.tagger.CalculateVersionTestSpec
 import com.zegreatrob.tools.tagger.TestResult
 import com.zegreatrob.tools.tagger.core.SnapshotReason
@@ -18,7 +19,7 @@ import kotlin.test.Test
 import kotlin.test.assertNotNull
 import kotlin.test.fail
 
-class CalculateVersionCommandTest : CalculateVersionTestSpec {
+class CalculateVersionCommandTest : CalculateVersionConventionFileTestSpec {
     @Test
     fun tagReportGroupsTagsByLocalYearAndWeek() = setup(object {
         val tagName = "1.2.3"
@@ -45,6 +46,17 @@ class CalculateVersionCommandTest : CalculateVersionTestSpec {
             emptyList(),
             "Help must document every SnapshotReason enum name. Missing: $undocumentedReasons",
         )
+    }
+
+    @Test
+    fun helpTextShowsCommitConventionDefaults() = setup(object {
+        val command = cli()
+    }) exercise {
+        command.test("calculate-version --help", width = 400)
+    } verify { result ->
+        listOf("major", "minor", "patch", "none")
+            .filterNot { result.output.contains(Regex("--$it-regex=<text>\\s+\\(default:")) }
+            .assertIsEqualTo(emptyList(), result.output)
     }
 
     @Test

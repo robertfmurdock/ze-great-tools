@@ -18,10 +18,9 @@ A user chooses commit and release-tag conventions, configures the tools they use
 
 ## Plan
 
-1. **Owner: implementing contributor.** Move file-convention scenarios from per-form-factor tests into `CurrentContributionTestSpec` (and `AllContributionTestSpec` where useful) so CLI and Gradle share them.
-2. Tagger CLI and Gradle: read `.digger` and the shared aliases with the same precedence, scenarios in `CalculateVersionTestSpec`/config-file specs. Note Tagger CLI reads `.tagger` from `PWD`; new files are read from the target repository.
-3. Document file names, precedence, and key scope in both guides/READMEs; full validation.
-4. Keep the card open until issue #410's requested Digger workflow has a disposition.
+1. **Owner: implementing contributor.** Land the Tagger slice (CLI and Gradle read `.digger` and the shared aliases; Tagger CLI reads `.tagger` from the target repository) after full validation.
+2. Document file names, precedence, key scope, and the `.tagger` location change in both guides/READMEs and CLI help; full validation.
+3. Final refactor review and closeout. Keep the card open until issue #410's requested Digger workflow has a disposition.
 
 ## Execution log
 
@@ -30,3 +29,6 @@ A user chooses commit and release-tag conventions, configures the tools they use
 - Work in progress: `.ze-great-tools` is the candidate shared file. Digger CLI tests for current and all contributions failed first with missing `Minor` and then passed after reading the shared file. Gradle and Tagger integration, precedence and error-path tests, documentation, and full validation remain. Do not close [issue #410](https://github.com/robertfmurdock/ze-great-tools/issues/410) until its settings generation and validation requirements have been addressed or explicitly resolved with the user.
 - Decision (user): support `.tagger`, `.digger`, `.ze-great-tools`, `.zegreattools`, `.zgt`. Every tool reads all of them. Own file (`.tagger` for Tagger, `.digger` for Digger) carries all of that tool's settings; the other tool's file and the shared file contribute only commit conventions (`majorRegex`, `minorRegex`, `patchRegex`, `noneRegex`). Precedence: explicit option/extension > own file > other tool's file > shared file > defaults. The three shared names are aliases; more than one present is an error. New files ignore unknown keys for forward compatibility; `.tagger` keeps rejecting unknown keys in Tagger.
 - Digger slice: `loadDiggerConfig` in `digger-json` takes a file reader so the CLI (target directory) and Gradle plugin (`workingDirectory`) share discovery and precedence. Precedence tests were made discriminating (winning source is the only way to get `Minor`) and confirmed by reversing the order temporarily. Shared alias list is duplicated in `tagger-json` once Tagger lands, since there is no common module both json modules depend on.
+- Landed: Digger slice (`c010a8e7`), then scenarios moved into `CurrentContributionTestSpec`/`AllContributionTestSpec` (`226f45a8`) so JVM CLI, JS CLI, and Gradle run the same cases; errors go through a `runCurrentContributionDataExpectingFailure` adapter. `digger-test` now uses `cli-tools`' existing `writeToFile` instead of a new helper.
+- Tagger slice: `loadCommitConventions` in `tagger-json` (`.digger` > shared alias) feeds the CLI (`option ?: .tagger ?: conventions ?: default`) and the plugin (`.tagger` merged over conventions). Scenarios live in `CalculateVersionConventionFileTestSpec`, implemented by the CLI option, CLI `.tagger`, Gradle DSL, and Gradle `.tagger` tests.
+- Decision (user): Tagger CLI reads `.tagger` from the target repository (git-repo argument, else `--git-repo`/`PWD`) instead of `PWD`, for both `calculate-version` and `tag`. `ConfigFileSource` resolves the directory lazily (Clikt finalizes arguments first and retries options that read unfinalized ones) and skips `--git-repo` itself to avoid a cycle. "Target repository" means the directory Tagger is pointed at, not Git's top level. `generate-settings-file` still writes to `PWD` since it has no target argument.

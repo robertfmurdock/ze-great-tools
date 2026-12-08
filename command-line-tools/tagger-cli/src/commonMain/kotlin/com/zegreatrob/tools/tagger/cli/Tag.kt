@@ -20,7 +20,7 @@ import com.zegreatrob.tools.tagger.core.tag
 class Tag : CliktCommand() {
 
     init {
-        context { valueSources(ConfigFileSource(readEnvvar)) }
+        context { valueSources(taggerFileSource { gitRepoArgument ?: gitRepoOption }) }
     }
 
     override fun help(context: Context) = "${loadHelpResource("help/tag.md")}\n\n${configFileHelpSuffix()}".trim()
