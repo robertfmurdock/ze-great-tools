@@ -1,11 +1,7 @@
 package com.zegreatrob.tools.digger
 
-import com.zegreatrob.minassert.assertIsEqualTo
-import com.zegreatrob.testmints.setup
-import com.zegreatrob.tools.digger.json.ContributionParser.parseContribution
 import org.gradle.testkit.runner.GradleRunner
 import java.io.File
-import kotlin.test.Test
 
 class CurrentContributionFunctionalTest : CurrentContributionTestSpec {
     override lateinit var projectDir: String
@@ -28,48 +24,6 @@ class CurrentContributionFunctionalTest : CurrentContributionTestSpec {
     }
 
     private var enableTransparency: Boolean = false
-
-    @Test
-    fun diggerFileConfiguresCurrentContribution() = setup(object {}) {
-        setupWithDefaults()
-        initializeGitRepo(commits = listOf("feat: improve login TICKET-75"))
-        File(projectDir, ".digger").writeText(
-            """{"minorRegex":"feat:","storyIdRegex":"(?<storyId>TICKET-[0-9]+)"}""",
-        )
-    } exercise {
-        runCurrentContributionData()
-    } verify { result ->
-        val contribution = parseContribution(result.data)
-        contribution?.semver.assertIsEqualTo("Minor")
-        contribution?.storyId.assertIsEqualTo("TICKET-75")
-    }
-
-    @Test
-    fun taggerFileTakesPrecedenceOverSharedFile() = setup(object {}) {
-        setupWithDefaults()
-        initializeGitRepo(commits = listOf("feat: improve login"))
-        File(projectDir, ".tagger").writeText("""{"minorRegex":"feat:"}""")
-        File(projectDir, ".zgt").writeText("""{"minorRegex":"fix:"}""")
-    } exercise {
-        runCurrentContributionData()
-    } verify { result ->
-        parseContribution(result.data)
-            ?.semver
-            .assertIsEqualTo("Minor")
-    }
-
-    @Test
-    fun extensionOverridesDiggerFile() = setup(object {}) {
-        setupWithOverrides(minorRegex = "feat:")
-        initializeGitRepo(commits = listOf("feat: improve login"))
-        File(projectDir, ".digger").writeText("""{"minorRegex":"bug:"}""")
-    } exercise {
-        runCurrentContributionData()
-    } verify { result ->
-        parseContribution(result.data)
-            ?.semver
-            .assertIsEqualTo("Minor")
-    }
 
     override fun setupWithDefaults() {
         enableTransparency = false
@@ -130,4 +84,10 @@ class CurrentContributionFunctionalTest : CurrentContributionTestSpec {
             data = File(currentOutput).readText(),
         )
     }
+
+    override fun runCurrentContributionDataExpectingFailure(): String = GradleRunner.create()
+        .withArguments("currentContributionData", "-q")
+        .withProjectDir(File(projectDir))
+        .buildAndFail()
+        .output
 }

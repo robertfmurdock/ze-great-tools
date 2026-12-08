@@ -16,6 +16,7 @@ kotlin {
 dependencies {
     commonMainImplementation("com.zegreatrob.tools:digger-core")
     commonMainImplementation("com.zegreatrob.tools:digger-json")
+    commonMainImplementation("com.zegreatrob.tools:cli-tools")
     commonMainImplementation(libs.testmints.async)
     commonMainImplementation(libs.testmints.minassert)
     commonMainImplementation(libs.testmints.standard)

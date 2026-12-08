@@ -4,6 +4,7 @@ import com.zegreatrob.minassert.assertIsEqualTo
 import com.zegreatrob.testmints.async.asyncSetup
 import com.zegreatrob.tools.adapter.git.CommitRef
 import com.zegreatrob.tools.adapter.git.TagRef
+import com.zegreatrob.tools.cli.writeToFile
 import com.zegreatrob.tools.digger.json.ContributionParser.parseContribution
 import com.zegreatrob.tools.digger.model.Contribution
 import com.zegreatrob.tools.test.git.addCommitWithMessage
@@ -33,6 +34,7 @@ interface CurrentContributionTestSpec : SetupWithOverrides {
     fun setupWithDefaults()
     fun runCurrentContributionData(): CurrentContributionDataResult
     fun verifyOutput(result: CurrentContributionDataResult) = Unit
+    fun runCurrentContributionDataExpectingFailure(): String
     private fun <C : Any> longAsyncSetup(
         context: C,
         additionalActions: suspend C.() -> Unit = {},
@@ -619,6 +621,140 @@ interface CurrentContributionTestSpec : SetupWithOverrides {
         commitCount = expectedCommitCount,
         semver = expectedSemver,
     )
+    private fun writeConventionFile(fileName: String, contents: String) = contents.writeToFile("$projectDir/$fileName")
+
+    private fun CurrentContributionDataResult.semver() = parseContribution(data)?.semver
+
+    @Test
+    fun diggerFileConfiguresCurrentContribution() = longAsyncSetup(object {}) {
+        setupWithDefaults()
+        initializeGitRepo(commits = listOf("feat: improve login TICKET-75"))
+        writeConventionFile(".digger", """{"minorRegex":"feat:","storyIdRegex":"(?<storyId>TICKET-[0-9]+)"}""")
+    } exercise {
+        runCurrentContributionData()
+    } verify { result ->
+        parseContribution(result.data)
+            ?.let { it.semver to it.storyId }
+            .assertIsEqualTo("Minor" to "TICKET-75")
+    }
+
+    @Test
+    fun sharedFileConfiguresCommitConventions() = longAsyncSetup(object {}) {
+        setupWithDefaults()
+        initializeGitRepo(commits = listOf("feat: improve login"))
+        writeConventionFile(".ze-great-tools", """{"minorRegex":"feat:","releaseBranch":"main"}""")
+    } exercise {
+        runCurrentContributionData()
+    } verify { result ->
+        result.semver().assertIsEqualTo("Minor")
+    }
+
+    @Test
+    fun zegreattoolsFileIsASharedFile() = longAsyncSetup(object {}) {
+        setupWithDefaults()
+        initializeGitRepo(commits = listOf("feat: improve login"))
+        writeConventionFile(".zegreattools", """{"minorRegex":"feat:"}""")
+    } exercise {
+        runCurrentContributionData()
+    } verify { result ->
+        result.semver().assertIsEqualTo("Minor")
+    }
+
+    @Test
+    fun zgtFileIsASharedFile() = longAsyncSetup(object {}) {
+        setupWithDefaults()
+        initializeGitRepo(commits = listOf("feat: improve login"))
+        writeConventionFile(".zgt", """{"minorRegex":"feat:"}""")
+    } exercise {
+        runCurrentContributionData()
+    } verify { result ->
+        result.semver().assertIsEqualTo("Minor")
+    }
+
+    @Test
+    fun sharedFileDoesNotConfigureDiggerOnlySettings() = longAsyncSetup(object {}) {
+        setupWithDefaults()
+        initializeGitRepo(commits = listOf("improve login TICKET-75"))
+        writeConventionFile(".ze-great-tools", """{"storyIdRegex":"(?<storyId>TICKET-[0-9]+)"}""")
+    } exercise {
+        runCurrentContributionData()
+    } verify { result ->
+        parseContribution(result.data)
+            ?.storyId
+            .assertIsEqualTo(null)
+    }
+
+    @Test
+    fun taggerFileConfiguresCommitConventions() = longAsyncSetup(object {}) {
+        setupWithDefaults()
+        initializeGitRepo(commits = listOf("feat: improve login"))
+        writeConventionFile(".tagger", """{"minorRegex":"feat:","releaseBranch":"main"}""")
+    } exercise {
+        runCurrentContributionData()
+    } verify { result ->
+        result.semver().assertIsEqualTo("Minor")
+    }
+
+    @Test
+    fun diggerFileTakesPrecedenceOverTaggerFile() = longAsyncSetup(object {}) {
+        setupWithDefaults()
+        initializeGitRepo(commits = listOf("feat: improve login"))
+        writeConventionFile(".digger", """{"minorRegex":"feat:"}""")
+        writeConventionFile(".tagger", """{"minorRegex":"bug:"}""")
+    } exercise {
+        runCurrentContributionData()
+    } verify { result ->
+        result.semver().assertIsEqualTo("Minor")
+    }
+
+    @Test
+    fun taggerFileTakesPrecedenceOverSharedFile() = longAsyncSetup(object {}) {
+        setupWithDefaults()
+        initializeGitRepo(commits = listOf("feat: improve login"))
+        writeConventionFile(".tagger", """{"minorRegex":"feat:"}""")
+        writeConventionFile(".zgt", """{"minorRegex":"bug:"}""")
+    } exercise {
+        runCurrentContributionData()
+    } verify { result ->
+        result.semver().assertIsEqualTo("Minor")
+    }
+
+    @Test
+    fun explicitRegexOverridesDiggerFile() = longAsyncSetup(object {}) {
+        setupWithOverrides(minorRegex = "feat:")
+        initializeGitRepo(commits = listOf("feat: improve login"))
+        writeConventionFile(".digger", """{"minorRegex":"bug:"}""")
+    } exercise {
+        runCurrentContributionData()
+    } verify { result ->
+        result.semver().assertIsEqualTo("Minor")
+    }
+
+    @Test
+    fun multipleSharedFilesAreRejected() = longAsyncSetup(object {}) {
+        setupWithDefaults()
+        initializeGitRepo(commits = listOf("feat: improve login"))
+        writeConventionFile(".zgt", """{"minorRegex":"feat:"}""")
+        writeConventionFile(".ze-great-tools", """{"minorRegex":"bug:"}""")
+    } exercise {
+        runCurrentContributionDataExpectingFailure()
+    } verify { output ->
+        output.contains("Found multiple shared convention files (.ze-great-tools, .zgt). Keep only one.")
+            .assertIsEqualTo(true, output)
+    }
+
+    @Test
+    fun invalidDiggerFileIsRejected() = longAsyncSetup(object {}) {
+        setupWithDefaults()
+        initializeGitRepo(commits = listOf("feat: improve login"))
+        writeConventionFile(".digger", "not json")
+    } exercise {
+        runCurrentContributionDataExpectingFailure()
+    } verify { output ->
+        output.contains("Failed to parse .digger file:")
+            .assertIsEqualTo(true, output)
+    }
+
     fun initializeGitRepo(commits: List<String>) = initializeGitRepo(
         directory = projectDir,
         addFileNames = addFileNames,

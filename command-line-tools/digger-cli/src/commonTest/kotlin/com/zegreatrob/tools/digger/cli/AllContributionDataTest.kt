@@ -4,10 +4,8 @@ import com.github.ajalt.clikt.testing.test
 import com.zegreatrob.minassert.assertIsEqualTo
 import com.zegreatrob.testmints.setup
 import com.zegreatrob.tools.cli.readFromFile
-import com.zegreatrob.tools.cli.writeToFile
 import com.zegreatrob.tools.digger.AllContributionTestSpec
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
@@ -67,20 +65,6 @@ class AllContributionDataTest : AllContributionTestSpec {
 
     override fun verifyOutput(result: AllContributionTestSpec.AllContributionDataResult) {
         result.output.assertIsEqualTo("Data written to ${outputFile}\n")
-    }
-
-    @Test
-    fun diggerFileConfiguresAllContributions() = setup(object {}) {
-        initializeGitRepo(commits = listOf("feat: improve login TICKET-75"))
-        """{"minorRegex":"feat:","storyIdRegex":"(?<storyId>TICKET-[0-9]+)"}"""
-            .writeToFile("$projectDir/.digger")
-    } exercise {
-        AllContributionData().test(listOf("--format=json", projectDir))
-    } verify { result ->
-        result.statusCode.assertIsEqualTo(0)
-        val data = Json.parseToJsonElement(result.stdout).jsonObject["data"]?.jsonArray?.single()?.jsonObject
-        data?.get("semver")?.jsonPrimitive?.content.assertIsEqualTo("Minor")
-        data?.get("storyId")?.jsonPrimitive?.content.assertIsEqualTo("TICKET-75")
     }
 
     @Test

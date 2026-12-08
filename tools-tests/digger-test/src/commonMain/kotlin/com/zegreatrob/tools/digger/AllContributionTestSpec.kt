@@ -4,6 +4,8 @@ import com.zegreatrob.minassert.assertIsEqualTo
 import com.zegreatrob.testmints.async.asyncSetup
 import com.zegreatrob.tools.adapter.git.CommitRef
 import com.zegreatrob.tools.adapter.git.TagRef
+import com.zegreatrob.tools.cli.writeToFile
+import com.zegreatrob.tools.digger.json.ContributionParser.parseContributions
 import com.zegreatrob.tools.digger.model.Contribution
 import com.zegreatrob.tools.test.git.addCommitWithMessage
 import com.zegreatrob.tools.test.git.addTag
@@ -54,6 +56,19 @@ interface AllContributionTestSpec : SetupWithOverrides {
     @AfterTest
     fun tearDown() {
         removeDirectory(projectDir)
+    }
+
+    @Test
+    fun diggerFileConfiguresAllContributions() = longAsyncSetup(object {}) {
+        setupWithDefaults()
+        initializeGitRepo(commits = listOf("feat: improve login TICKET-75"))
+        """{"minorRegex":"feat:","storyIdRegex":"(?<storyId>TICKET-[0-9]+)"}""".writeToFile("$projectDir/.digger")
+    } exercise {
+        runAllContributionData()
+    } verify { result ->
+        parseContributions(result.data)
+            .map { it.semver to it.storyId }
+            .assertIsEqualTo(listOf("Minor" to "TICKET-75"))
     }
 
     @Test
