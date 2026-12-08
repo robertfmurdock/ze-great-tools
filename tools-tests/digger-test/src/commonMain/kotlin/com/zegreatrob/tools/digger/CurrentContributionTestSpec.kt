@@ -672,16 +672,30 @@ interface CurrentContributionTestSpec : SetupWithOverrides {
     }
 
     @Test
-    fun sharedFileDoesNotConfigureDiggerOnlySettings() = longAsyncSetup(object {}) {
+    fun sharedFileConfiguresDiggerOnlySettings() = longAsyncSetup(object {}) {
         setupWithDefaults()
         initializeGitRepo(commits = listOf("improve login TICKET-75"))
-        writeConventionFile(".ze-great-tools", """{"storyIdRegex":"(?<storyId>TICKET-[0-9]+)"}""")
+        writeConventionFile(".zgt", """{"storyIdRegex":"(?<storyId>TICKET-[0-9]+)","releaseBranch":"main"}""")
     } exercise {
         runCurrentContributionData()
     } verify { result ->
         parseContribution(result.data)
             ?.storyId
-            .assertIsEqualTo(null)
+            .assertIsEqualTo("TICKET-75")
+    }
+
+    @Test
+    fun diggerFileTakesPrecedenceOverSharedFileForDiggerSettings() = longAsyncSetup(object {}) {
+        setupWithDefaults()
+        initializeGitRepo(commits = listOf("improve login TICKET-75"))
+        writeConventionFile(".digger", """{"storyIdRegex":"(?<storyId>TICKET-[0-9]+)"}""")
+        writeConventionFile(".zgt", """{"storyIdRegex":"(?<storyId>login)"}""")
+    } exercise {
+        runCurrentContributionData()
+    } verify { result ->
+        parseContribution(result.data)
+            ?.storyId
+            .assertIsEqualTo("TICKET-75")
     }
 
     @Test

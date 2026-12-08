@@ -7,8 +7,8 @@ import com.zegreatrob.tools.tagger.core.calculateNextVersion
 import com.zegreatrob.tools.tagger.core.lastVersionAndTag
 import com.zegreatrob.tools.tagger.json.ConventionFileException
 import com.zegreatrob.tools.tagger.json.TaggerConfig
-import com.zegreatrob.tools.tagger.json.loadCommitConventions
-import com.zegreatrob.tools.tagger.json.withCommitConventionsFrom
+import com.zegreatrob.tools.tagger.json.loadConventionConfig
+import com.zegreatrob.tools.tagger.json.orElse
 import kotlinx.serialization.json.Json
 import org.gradle.api.GradleException
 import org.gradle.api.model.ObjectFactory
@@ -22,11 +22,11 @@ open class TaggerExtension(
     val githubReleaseAssets = objectFactory.fileCollection()
 
     private val fileConfig = workingDirectory.map { dir -> readTaggerFileFrom(dir.asFile) ?: TaggerConfig() }
-    private val conventionConfig = workingDirectory.map { dir -> readCommitConventionsFrom(dir.asFile) }
-    private val mergedConfig = fileConfig.zip(conventionConfig, TaggerConfig::withCommitConventionsFrom)
+    private val conventionConfig = workingDirectory.map { dir -> readConventionConfigFrom(dir.asFile) }
+    private val mergedConfig = fileConfig.zip(conventionConfig, TaggerConfig::orElse)
 
     internal val releaseBranchProperty = objectFactory.property(String::class.java).apply {
-        convention(fileConfig.map { it.releaseBranch })
+        convention(mergedConfig.map { it.releaseBranch })
     }
     var releaseBranch: String?
         get() = releaseBranchProperty.orNull
@@ -35,7 +35,7 @@ open class TaggerExtension(
         }
 
     internal val userNameProperty = objectFactory.property(String::class.java).apply {
-        convention(fileConfig.map { it.userName })
+        convention(mergedConfig.map { it.userName })
     }
     var userName: String?
         get() = userNameProperty.orNull
@@ -44,7 +44,7 @@ open class TaggerExtension(
         }
 
     internal val userEmailProperty = objectFactory.property(String::class.java).apply {
-        convention(fileConfig.map { it.userEmail })
+        convention(mergedConfig.map { it.userEmail })
     }
     var userEmail: String?
         get() = userEmailProperty.orNull
@@ -53,11 +53,11 @@ open class TaggerExtension(
         }
 
     val warningsAsErrors = objectFactory.property(Boolean::class.java).apply {
-        convention(fileConfig.map { it.warningsAsErrors ?: false })
+        convention(mergedConfig.map { it.warningsAsErrors ?: false })
     }
 
     val implicitPatch = objectFactory.property(Boolean::class.java).apply {
-        convention(fileConfig.map { it.implicitPatch ?: true })
+        convention(mergedConfig.map { it.implicitPatch ?: true })
     }
 
     /**
@@ -67,7 +67,7 @@ open class TaggerExtension(
      * See: https://github.com/robertfmurdock/ze-great-tools/blob/main/docs/tagger-detached-head.md
      */
     internal val allowDetachedHeadProperty = objectFactory.property(Boolean::class.java).apply {
-        convention(fileConfig.map { it.allowDetachedHead })
+        convention(mergedConfig.map { it.allowDetachedHead })
     }
     var allowDetachedHead: Boolean?
         get() = allowDetachedHeadProperty.orNull
@@ -76,7 +76,7 @@ open class TaggerExtension(
         }
 
     val forceSnapshot = objectFactory.property(Boolean::class.java).apply {
-        convention(fileConfig.map { it.forceSnapshot ?: false })
+        convention(mergedConfig.map { it.forceSnapshot ?: false })
     }
 
     val githubReleaseEnabled = objectFactory.property(Boolean::class.java).convention(false)
@@ -86,7 +86,7 @@ open class TaggerExtension(
     val showCommands = objectFactory.property(Boolean::class.java).convention(false)
 
     val versionRegex = objectFactory.property(Regex::class.java).apply {
-        convention(fileConfig.map { it.versionRegex?.let { pattern -> Regex(pattern) } })
+        convention(mergedConfig.map { it.versionRegex?.let { pattern -> Regex(pattern) } })
     }
 
     val noneRegex = objectFactory.property(Regex::class.java).apply {
@@ -141,8 +141,8 @@ open class TaggerExtension(
         }
     }
 
-    private fun readCommitConventionsFrom(directory: File): TaggerConfig = try {
-        loadCommitConventions { fileName -> File(directory, fileName).takeIf(File::isFile)?.readText() }
+    private fun readConventionConfigFrom(directory: File): TaggerConfig = try {
+        loadConventionConfig { fileName -> File(directory, fileName).takeIf(File::isFile)?.readText() }
     } catch (exception: ConventionFileException) {
         throw GradleException(exception.message ?: "", exception)
     }

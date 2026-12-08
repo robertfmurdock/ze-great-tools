@@ -33,7 +33,7 @@ class CalculateVersion : CliktCommand() {
         context {
             valueSources(
                 taggerFileSource { gitRepoArgument ?: gitRepoOption },
-                commitConventionSource { gitRepoArgument ?: gitRepoOption },
+                conventionFileSource { gitRepoArgument ?: gitRepoOption },
             )
         }
     }

@@ -50,14 +50,25 @@ interface CalculateVersionConventionFileTestSpec : CalculateVersionTestSpec {
     }
 
     @Test
-    fun sharedFileDoesNotConfigureTaggerOnlySettings() = setup(object {}) {
+    fun sharedFileConfiguresTaggerOnlySettings() = setup(object {}) {
         configureWithDefaults()
         initializeGitRepo(commits = listOf("initial", "improve login"), initialTag = "1.2.3")
-        writeConventionFile(".zgt", """{"implicitPatch":false}""")
+        writeConventionFile(".zgt", """{"implicitPatch":false,"storyIdRegex":"(?<storyId>.*)"}""")
     } exercise {
         execute()
     } verify { result ->
-        result.version().assertIsEqualTo("1.2.4-SNAPSHOT")
+        result.version().assertIsEqualTo("1.2.3-SNAPSHOT")
+    }
+
+    @Test
+    fun configuredSettingTakesPrecedenceOverSharedFile() = setup(object {}) {
+        configureWithOverrides(implicitPatch = false)
+        initializeGitRepo(commits = listOf("initial", "improve login"), initialTag = "1.2.3")
+        writeConventionFile(".zgt", """{"implicitPatch":true}""")
+    } exercise {
+        execute()
+    } verify { result ->
+        result.version().assertIsEqualTo("1.2.3-SNAPSHOT")
     }
 
     @Test

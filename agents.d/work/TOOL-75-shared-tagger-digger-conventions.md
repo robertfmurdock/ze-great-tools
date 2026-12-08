@@ -18,7 +18,7 @@ A user chooses commit and release-tag conventions, configures the tools they use
 
 ## Plan
 
-1. **Owner: implementing contributor.** Land the Tagger slice (CLI and Gradle read `.digger` and the shared aliases; Tagger CLI reads `.tagger` from the target repository) after full validation.
+1. **Owner: implementing contributor.** Land "shared file carries every setting" after full validation.
 2. Document file names, precedence, key scope, and the `.tagger` location change in both guides/READMEs and CLI help; full validation.
 3. Final refactor review and closeout. Keep the card open until issue #410's requested Digger workflow has a disposition.
 
@@ -32,3 +32,5 @@ A user chooses commit and release-tag conventions, configures the tools they use
 - Landed: Digger slice (`c010a8e7`), then scenarios moved into `CurrentContributionTestSpec`/`AllContributionTestSpec` (`226f45a8`) so JVM CLI, JS CLI, and Gradle run the same cases; errors go through a `runCurrentContributionDataExpectingFailure` adapter. `digger-test` now uses `cli-tools`' existing `writeToFile` instead of a new helper.
 - Tagger slice: `loadCommitConventions` in `tagger-json` (`.digger` > shared alias) feeds the CLI (`option ?: .tagger ?: conventions ?: default`) and the plugin (`.tagger` merged over conventions). Scenarios live in `CalculateVersionConventionFileTestSpec`, implemented by the CLI option, CLI `.tagger`, Gradle DSL, and Gradle `.tagger` tests.
 - Decision (user): Tagger CLI reads `.tagger` from the target repository (git-repo argument, else `--git-repo`/`PWD`) instead of `PWD`, for both `calculate-version` and `tag`. `ConfigFileSource` resolves the directory lazily (Clikt finalizes arguments first and retries options that read unfinalized ones) and skips `--git-repo` itself to avoid a cycle. "Target repository" means the directory Tagger is pointed at, not Git's top level. `generate-settings-file` still writes to `PWD` since it has no target argument.
+- Landed: Tagger slice (`bf752e07`). Audit against `885866fc` found no pre-existing test assertions changed; it did find the WIP had dropped `.default(...)` from Tagger's `--*-regex` options, removing `(default: …)` from help. Fixed by making `.tagger` and the convention files ordered Clikt value sources, restoring the original option declarations; `helpTextShowsCommitConventionDefaults` guards it.
+- Decision (user): any shared file (`.ze-great-tools`/`.zegreattools`/`.zgt`) may hold every Tagger and Digger setting so one file can configure both tools. Each tool reads the keys it knows from it; the other tool's file still contributes only commit conventions. Precedence: option/extension > own file > other tool's file (commit conventions) > shared file > defaults. `tag` now also consults the shared file (`releaseBranch`, user identity). Lenient parsing means typos in the shared file are ignored; [TOOL-76](TOOL-76-convention-file-json-schemas.md) covers schemas that can flag them.

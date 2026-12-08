@@ -8,16 +8,31 @@ val sharedConventionFileNames = listOf(".ze-great-tools", ".zegreattools", ".zgt
 
 private val conventionJson = Json { ignoreUnknownKeys = true }
 
-fun loadCommitConventions(readFile: (fileName: String) -> String?): TaggerConfig = listOfNotNull(
-    readConfig(".digger", readFile),
+fun loadConventionConfig(readFile: (fileName: String) -> String?): TaggerConfig = listOfNotNull(
+    readConfig(".digger", readFile)?.commitConventions(),
     readSharedConfig(readFile),
-).fold(TaggerConfig()) { config, fallback -> config.withCommitConventionsFrom(fallback) }
+).fold(TaggerConfig(), TaggerConfig::orElse)
 
-fun TaggerConfig.withCommitConventionsFrom(fallback: TaggerConfig) = copy(
+fun TaggerConfig.orElse(fallback: TaggerConfig) = TaggerConfig(
+    releaseBranch = releaseBranch ?: fallback.releaseBranch,
+    implicitPatch = implicitPatch ?: fallback.implicitPatch,
+    allowDetachedHead = allowDetachedHead ?: fallback.allowDetachedHead,
+    forceSnapshot = forceSnapshot ?: fallback.forceSnapshot,
     majorRegex = majorRegex ?: fallback.majorRegex,
     minorRegex = minorRegex ?: fallback.minorRegex,
     patchRegex = patchRegex ?: fallback.patchRegex,
     noneRegex = noneRegex ?: fallback.noneRegex,
+    versionRegex = versionRegex ?: fallback.versionRegex,
+    userName = userName ?: fallback.userName,
+    userEmail = userEmail ?: fallback.userEmail,
+    warningsAsErrors = warningsAsErrors ?: fallback.warningsAsErrors,
+)
+
+private fun TaggerConfig.commitConventions() = TaggerConfig(
+    majorRegex = majorRegex,
+    minorRegex = minorRegex,
+    patchRegex = patchRegex,
+    noneRegex = noneRegex,
 )
 
 private fun readSharedConfig(readFile: (String) -> String?): TaggerConfig? {

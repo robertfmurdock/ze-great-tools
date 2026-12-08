@@ -7,7 +7,7 @@ import com.github.ajalt.clikt.sources.ValueSource
 import com.zegreatrob.tools.cli.readFromFile
 import com.zegreatrob.tools.tagger.json.ConventionFileException
 import com.zegreatrob.tools.tagger.json.TaggerConfig
-import com.zegreatrob.tools.tagger.json.loadCommitConventions
+import com.zegreatrob.tools.tagger.json.loadConventionConfig
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -58,10 +58,10 @@ fun taggerFileSource(targetDirectory: () -> String?) = ConfigFileSource {
     targetDirectory()?.let { readFromFile("$it/.tagger") }?.let(::parseTaggerFile)
 }
 
-fun commitConventionSource(targetDirectory: () -> String?) = ConfigFileSource {
+fun conventionFileSource(targetDirectory: () -> String?) = ConfigFileSource {
     targetDirectory()?.let { directory ->
         try {
-            loadCommitConventions { fileName -> readFromFile("$directory/$fileName") }
+            loadConventionConfig { fileName -> readFromFile("$directory/$fileName") }
         } catch (exception: ConventionFileException) {
             throw CliktError(exception.message)
         }

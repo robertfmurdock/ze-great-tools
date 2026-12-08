@@ -24,7 +24,7 @@ private val conventionJson = Json { ignoreUnknownKeys = true }
 fun loadDiggerConfig(readFile: (fileName: String) -> String?): DiggerConfig = listOfNotNull(
     readConfig(".digger", readFile),
     readConfig(".tagger", readFile)?.commitConventions(),
-    readSharedConfig(readFile)?.commitConventions(),
+    readSharedConfig(readFile),
 ).fold(DiggerConfig()) { config, fallback -> config.orElse(fallback) }
 
 private fun readSharedConfig(readFile: (String) -> String?): DiggerConfig? {

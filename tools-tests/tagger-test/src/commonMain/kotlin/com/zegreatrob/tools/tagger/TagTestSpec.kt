@@ -5,6 +5,7 @@ import com.zegreatrob.minassert.assertIsNotEqualTo
 import com.zegreatrob.testmints.setup
 import com.zegreatrob.tools.adapter.git.GitAdapter
 import com.zegreatrob.tools.adapter.git.runProcess
+import com.zegreatrob.tools.cli.writeToFile
 import com.zegreatrob.tools.tagger.core.TagErrors
 import com.zegreatrob.tools.test.git.addCommitWithMessage
 import com.zegreatrob.tools.test.git.createTempDirectory
@@ -102,6 +103,24 @@ interface TagTestSpec {
     )
 
     fun execute(version: String): TestResult
+
+    @Test
+    fun sharedFileConfiguresTagSettings() = setup(object {
+        val expectedVersion = "1.0.0"
+        lateinit var gitAdapter: GitAdapter
+    }) {
+        configureWithOverrides()
+        val (originDirectory) = createOrigin()
+        gitAdapter = initializeGitRepo(listOf("init", "[patch] commit 1"), remoteUrl = originDirectory)
+        gitAdapter.push()
+        """{"releaseBranch":"master","userName":"RoB as Test","userEmail":"test@zegreatrob.com","storyIdRegex":"(?<storyId>.*)"}"""
+            .writeToFile("$projectDir/.zgt")
+    } exercise {
+        execute(expectedVersion)
+    } verify { result ->
+        result.assertIsOfType<TestResult.Success>()
+        gitAdapter.showTag("HEAD")?.name.assertIsEqualTo(expectedVersion)
+    }
 
     @Test
     fun whenUserNameAndEmailAreConfiguredTagWillTagAndPush() = setup(object {
