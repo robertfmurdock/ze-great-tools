@@ -1,7 +1,7 @@
 [versions]
 kotlin = "2.5.0"
 kotlinx-coroutines = "1.11.0"
-testmints = "12.7.21"
+testmints = "12.7.22"
 
 [libraries]
 org-jetbrains-kotlin-kotlin-stdlib = { module = "org.jetbrains.kotlin:kotlin-stdlib", version.ref = "kotlin" }
