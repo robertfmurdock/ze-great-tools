@@ -18,7 +18,7 @@ A user runs `digger generate-settings-file` (stdout) or `--file[=<name>]` (writt
 
 ## Outcome
 
-`digger generate-settings-file [--file[=<name>]] [--merge=true|false]` prints or writes Digger's defaults; a generated `.digger` behaves like no file in every Digger entry point; the guide, root help, and README point to it, including the Tagger-then-Digger `.zgt` chain. No shared-file generator (user decision). Related: [TOOL-78](../work/TOOL-78-commit-pattern-case-sensitivity.md) owns the Tagger Gradle case-sensitivity gap for generated `.tagger` files. Follow-up: [TOOL-79](../work/TOOL-79-settings-file-merge-and-schema-reference.md) gives Tagger the same merge and has both generators write `$schema`. Not done, optional: a specific "must be a JSON object" message for a non-object file under `--merge` (it already fails cleanly with `Failed to parse <file> file: ...`).
+`digger generate-settings-file [--file[=<name>]] [--merge=true|false]` prints or writes Digger's defaults; a generated `.digger` behaves like no file in every Digger entry point; the guide, root help, and README point to it, including the Tagger-then-Digger `.zgt` chain. No shared-file generator (user decision). Related: [TOOL-78](../work/TOOL-78-commit-pattern-case-sensitivity.md) owns the Tagger Gradle case-sensitivity gap for generated `.tagger` files. Follow-up: [TOOL-79](TOOL-79-settings-file-merge-and-schema-reference.md) gives Tagger the same merge and has both generators write `$schema`. Not done, optional: a specific "must be a JSON object" message for a non-object file under `--merge` (it already fails cleanly with `Failed to parse <file> file: ...`).
 
 ## Component map
 
