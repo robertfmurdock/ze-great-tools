@@ -200,19 +200,19 @@ The `.tagger` file supports these fields:
 - `implicitPatch`: Auto-bump patch version when no version-tagged commits exist (default: true)
 - `allowDetachedHead`: Allow version calculation in detached HEAD state (default: false)
 - `forceSnapshot`: Always add -SNAPSHOT suffix regardless of conditions (default: false)
-- `majorRegex`: Pattern to detect major version bumps in commit messages
+- `majorRegex`: Pattern to detect major version bumps in commit subjects
 - `minorRegex`: Pattern to detect minor version bumps
 - `patchRegex`: Pattern to detect patch version bumps
 - `noneRegex`: Pattern to detect commits that don't affect version
 - `versionRegex`: Unified regex with named groups (major, minor, patch, none). Overrides individual regex patterns if
   set. It may match anywhere in the commit subject; the highest-priority group that matches wins.
-
-  Version patterns ignore case, so `feat:` also matches `FEAT:`. Wrap the part that must match exact case in
-  `(?-i:...)`, for example `(?-i:BREAKING)`.
 - `userName`: Git user name for creating tags (defaults to git config)
 - `userEmail`: Git user email for creating tags (defaults to git config)
 - `warningsAsErrors`: Enable strict mode - treat warnings as errors (exit non-zero) (default: false).
   See [Warnings and Strict Mode](#warnings-and-strict-mode) for details.
+
+Version patterns are matched against the commit subject and ignore case, so `feat:` also matches `FEAT:`. Wrap the
+part that must match exact case in `(?-i:...)`, for example `(?-i:BREAKING)`.
 
 **Note:** Command-line options always override `.tagger` file settings.
 

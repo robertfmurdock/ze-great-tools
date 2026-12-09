@@ -87,7 +87,8 @@ produces: { storyId: "Cowdog-42" }
 
 ### Semver
 
-This is parsed out of the commit message by looking for the strings "[major]", "[minor]", "[patch]", or "[none]".
+This is parsed out of the commit subject (its first line) by looking for the strings "[major]", "[minor]", "[patch]", or
+"[none]". Markers in the commit body do not affect semver.
 
 eg:
 commit message: `[Cowdog-42] [patch] I did that thing`

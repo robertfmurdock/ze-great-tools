@@ -74,12 +74,12 @@ private fun findAppropriateIncrement(
     gitAdapter: GitAdapter,
     previousTag: String,
     implicitPatch: Boolean,
-    minorRegex: VersionRegex,
+    versionRegex: VersionRegex,
 ): ChangeType? {
     val commits = gitAdapter.logWithRange("HEAD", "^$previousTag")
     if (commits.isEmpty()) return null
 
-    val changeTypes = commits.map { it.changeType(minorRegex) ?: if (implicitPatch) ChangeType.Patch else null }
+    val changeTypes = commits.map { it.changeType(versionRegex) ?: if (implicitPatch) ChangeType.Patch else null }
     val highest = changeTypes.fold(null, ::highestPriority)
     return highest ?: if (implicitPatch) ChangeType.Patch else ChangeType.None
 }
@@ -180,7 +180,7 @@ private fun TagRef.weekNumber() = (dateTime.toLocalDateTime(TimeZone.currentSyst
 
 private fun String.padWeekNumber() = if (length == 1) "0$this" else this
 
-fun VersionRegex.changeType(message: String): ChangeType? = when {
+internal fun VersionRegex.changeType(message: String): ChangeType? = when {
     unified?.containsMatchIn(message) == true -> findMatchType(message, unified)
     major.containsMatchIn(message) -> ChangeType.Major
     minor.containsMatchIn(message) -> ChangeType.Minor

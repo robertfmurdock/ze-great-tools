@@ -55,16 +55,12 @@ class MessageDigger(
         .filter { (_, regex) -> regex.containsMatchIn(subject) }
         .maxOfOrNull { (type, _) -> type }
 
-    private fun tokens(input: String) = tokenRegexes
-        .flatMap { (kind, regex) -> regex.findAll(input).filterNot { it.value.isEmpty() }.map { Token(kind, it) } }
-        .sortedWith(compareBy({ it.match.range.first }, { it.kind.ordinal }))
-        .fold(emptyList<Token>()) { accepted, token ->
-            if (accepted.isEmpty() || token.match.range.first > accepted.last().match.range.last) {
-                accepted + token
-            } else {
-                accepted
-            }
-        }
+    private fun tokens(input: String) = generateSequence(firstToken(input, 0)) { firstToken(input, it.match.range.last + 1) }
+        .toList()
+
+    private fun firstToken(input: String, from: Int) = tokenRegexes
+        .mapNotNull { (kind, regex) -> regex.firstNonEmptyMatch(input, from)?.let { Token(kind, it) } }
+        .minWithOrNull(compareBy({ it.match.range.first }, { it.kind.ordinal }))
 }
 
 private enum class TokenKind { Semver, StoryId, Ease, CoAuthor }
@@ -76,6 +72,8 @@ private val coAuthorRegex = Regex("Co-authored-by: .* <(?<coAuthors>.*)>", setOf
 private fun List<Token>.values(kind: TokenKind, group: String) = asSequence()
     .filter { it.kind == kind }
     .mapNotNull { it.match.groups[group]?.value }
+
+private fun Regex.firstNonEmptyMatch(input: String, from: Int) = findAll(input, from).firstOrNull { it.value.isNotEmpty() }
 
 private fun String.subject() = lineSequence().firstOrNull()?.trim().orEmpty()
 

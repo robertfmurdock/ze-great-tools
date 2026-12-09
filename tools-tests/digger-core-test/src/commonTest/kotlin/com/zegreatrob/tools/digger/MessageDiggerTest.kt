@@ -331,6 +331,26 @@ class MessageDiggerTest {
     }
 
     @Test
+    fun greedyStoryIdRegexStillFindsStoryAfterSemverMarker() = setup(object {
+        val messageDigger = MessageDigger(storyIdRegex = Regex("\\[(?<storyId>.*)\\]"))
+    }) exercise {
+        messageDigger.digIntoMessage("[patch] [ABC-123] fix")
+    } verify { result ->
+        (result.semver to result.storyId)
+            .assertIsEqualTo(SemverType.Patch to "ABC-123")
+    }
+
+    @Test
+    fun easeMarkerInsideStoryIdIsNotEase() = setup(object {
+        val input = "[ABC-3-] fix"
+    }) exercise {
+        MessageDigger().digIntoMessage(input)
+    } verify { result ->
+        (result.storyId to result.ease)
+            .assertIsEqualTo("ABC-3-" to null)
+    }
+
+    @Test
     fun settingStoryRegexWithoutGroupWillFail() = setup(object {
         @Suppress("RegExpRedundantEscape")
         val badRegex = Regex("\\[.*\\]")

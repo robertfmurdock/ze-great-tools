@@ -12,7 +12,8 @@ Fields in the resulting contribution object:
 Override parsing behavior with:
 `--major-regex`, `--minor-regex`, `--patch-regex`, `--none-regex`, `--story-id-regex`, `--ease-regex`, `--tag-regex`.
 
-Message patterns ignore case; wrap the part that must match exact case in `(?-i:...)`, for example `(?-i:FEAT):`.
+Semver patterns are matched against the commit subject; story ID, ease, and co-author patterns against the whole
+message. Message patterns ignore case; wrap the part that must match exact case in `(?-i:...)`, for example `(?-i:FEAT):`.
 
 ## CI Examples
 

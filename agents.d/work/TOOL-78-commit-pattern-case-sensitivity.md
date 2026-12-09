@@ -8,12 +8,12 @@ The same commit pattern should classify the same commit identically in the Tagge
 
 ## Flow
 
-A user writes a version or message pattern once (CLI option, Gradle DSL `Regex`, `.tagger`, `.digger`, or shared file) and runs any entry point. Tagger CLI and plugin hand a `VersionRegex` to Tagger core, which matches commit subjects case-insensitively regardless of each `Regex`'s own options (`VersionRegex.ignoringCase()` in `calculateNextVersion`). Digger CLI and plugin hand patterns to `MessageDigger`, which already recombines them into one `IGNORE_CASE` regex. A user who needs exact case wraps that part of the pattern in an inline `(?-i:...)` group, which the JVM and Node 23+ both support; the npm packages declare `engines.node >=23.0.0`.
+A user writes a version or message pattern once (CLI option, Gradle DSL `Regex`, `.tagger`, `.digger`, or shared file) and runs any entry point. Tagger CLI and plugin hand a `VersionRegex` to Tagger core, which matches commit subjects case-insensitively regardless of each `Regex`'s own options (`VersionRegex.ignoringCase()` in `calculateNextVersion`). Digger CLI and plugin hand patterns to `MessageDigger`, which applies `IGNORE_CASE` to each pattern ([TOOL-80](TOOL-80-commit-classification-parity.md) replaced its single combined regex). A user who needs exact case wraps that part of the pattern in an inline `(?-i:...)` group, which the JVM and Node 23+ both support; the npm packages declare `engines.node >=23.0.0`.
 
 ## Constraints and acceptance evidence
 
 - Shared specs prove every form factor (Tagger CLI JVM/JS, Tagger plugin, Digger CLI JVM/JS, Digger plugin) gives the same result for a mixed-case commit, for option/DSL patterns and for shared-file patterns, and that `(?-i:...)` restores exact-case matching: `CalculateVersionTestSpec.replacedRegexIgnoresCase`, `unifiedGroupRegexIgnoresCase`, `inlineFlagMakesReplacedRegexCaseSensitive`; `CalculateVersionConventionFileTestSpec.sharedFilePatternsIgnoreCase`; `CurrentContributionTestSpec.sharedFilePatternsIgnoreCase`, `replacedRegexIgnoresCase`, `inlineFlagMakesReplacedRegexCaseSensitive`.
-- `NpmCliPluginTest.npmTasksCanBeConfiguredBeforeKotlinTargetsAreDeclared` proves the generated `package.json` declares the Node floor. npm only warns on `engines` unless `engine-strict` is set; older Node fails at pattern compile only when a pattern uses `(?-i:...)`.
+- `NpmCliPluginTest.packageJsonRequiresNodeThatSupportsInlineRegexModifiers` proves the generated `package.json` declares the Node floor. npm only warns on `engines` unless `engine-strict` is set; older Node fails at pattern compile only when a pattern uses `(?-i:...)`.
 - Release: `[major]`. Tagger plugin users whose DSL `Regex` or file patterns relied on case-sensitive matching may see different computed versions; npm users on Node <23 are outside the declared support range.
 
 ## Plan

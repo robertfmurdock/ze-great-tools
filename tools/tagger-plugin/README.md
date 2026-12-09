@@ -80,7 +80,7 @@ variable that will survive multiple tasks:
 As you can see, this will export to a GitHub Actions environment variable called "TAGGER_VERSION", which can be used to
 set the correct version number for subsequent builds.
 
-By default, tagger will look for `[none]`, `[patch]`, `[minor]`, and `[major]` in commit messages in order to determine
+By default, tagger will look for `[none]`, `[patch]`, `[minor]`, and `[major]` in commit subjects in order to determine
 the correct next version.
 
 If you'd like to change these tokens, you can configure whatever regex you like:

@@ -54,6 +54,37 @@ class NpmCliPluginTest {
         val packageJson = JsonSlurper().parse(directory.resolve("build/js/packages/fixture/package.json")) as Map<*, *>
         assertEquals("@continuous-excellence/fixture", packageJson["name"])
         assertEquals("Fixture CLI", packageJson["description"])
+    }
+
+    @Test
+    fun packageJsonRequiresNodeThatSupportsInlineRegexModifiers() = setup(object {
+        init {
+            directory.resolve("settings.gradle.kts").writeText(
+                """
+                rootProject.name = "fixture"
+                dependencyResolutionManagement { repositories { mavenCentral() } }
+                """.trimIndent(),
+            )
+            directory.resolve("build.gradle.kts").writeText(
+                """
+                plugins {
+                    id("com.zegreatrob.tools.plugins.npm-cli")
+                    id("org.jetbrains.kotlin.multiplatform")
+                }
+                kotlin {
+                    js { nodejs() }
+                }
+                """.trimIndent(),
+            )
+        }
+        val build = GradleRunner.create()
+            .withProjectDir(directory)
+            .withPluginClasspath()
+            .withArguments("jsPackageJson")
+    }) exercise {
+        build.build()
+    } verify {
+        val packageJson = JsonSlurper().parse(directory.resolve("build/js/packages/fixture/package.json")) as Map<*, *>
         assertEquals(mapOf("node" to ">=23.0.0"), packageJson["engines"])
     }
 
