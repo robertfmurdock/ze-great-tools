@@ -22,11 +22,10 @@ Standards for git operations: commits, history analysis.
 - Commit exactly the tree that passed `./gradlew check`; never split or backdate work into commits whose state was never checked. When slices pile up uncommitted, commit them together once green, then continue on top
 - Don't edit tracked files while a check runs, or the commit won't match what was tested
 - NEVER skip hooks, update git config, or force push to main/master
-- NEVER push commits when operating in interactive mode — let user push manually
 - Always create NEW commits (never amend unless explicitly requested)
 - When pre-commit hook fails, commit did NOT happen — fix and create NEW commit
 - Stage specific files by name (avoid `git add -A` or `git add .`)
-- NEVER commit without explicit user request
+- Local commits for completed, validated changes within the requested scope are authorized by default. Honor any instruction to leave changes uncommitted.
 - Exclude secrets: `.env`, `credentials.json`, etc.
 
 ### Commit Message Format
@@ -65,8 +64,7 @@ Guidelines:
 - Use exact SHAs
 
 ## Constraints
-- **NEVER `git push` in interactive mode** — user pushes manually
-- No push unless explicitly requested (automation/CI context only)
+- Obtain explicit user permission for each push, including retries. Commit authorization does not authorize a push.
 - No `-i` flag (interactive not supported)
 - No `--no-edit` with `git rebase`
 - No empty commits
@@ -84,11 +82,9 @@ Guidelines:
 
 ## Common Mistakes
 - **Forgetting semver marker at start of commit message**
-- **Pushing commits in interactive mode (user must push)**
+- **Pushing without explicit permission for that push**
 - `git add -A` committing sensitive files
 - Amending after failed hook (destroys previous commit)
 - Skipping hooks without permission
-- Force pushing without request
 - Forgetting co-author line
 - Using `-uall` with `git status`
-- Committing without user request
