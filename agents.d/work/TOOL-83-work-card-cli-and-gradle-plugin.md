@@ -6,7 +6,7 @@
 
 Make a work-card walkthrough start with one read-only command, whether the caller is using a standalone CLI or a Gradle build. Extract the repository's `explainWorkCard` task into shared work-card logic with CLI and project-plugin adapters. Keep `./gradlew explainWorkCard -Pcard=TOOLS-65 -q --console=plain` working here.
 
-Support configurable card locations so other repositories can adopt the tool. Keep lookup and output formatting callable independently so future commands can reuse the same card data. The first release provides `explain` with text output. Additional commands and formats can follow when there is a caller for them.
+Support configurable card locations so other repositories can adopt the tool. Keep lookup and output formatting callable independently so future commands can reuse the same card data. The first release provides `explain` with text output. Additional commands and formats can follow when there is a caller for them. Publishing belongs to [TOOL-86](TOOL-86-publish-work-card-cli-and-plugin.md).
 
 ## Flow
 
@@ -21,14 +21,14 @@ Use [Digger's core](../../tools/digger-core/build.gradle.kts), [CLI](../../comma
 - Shared contract tests cover `TOOL-65` and `TOOLS-65`, exact ID matching, active and archived results, reference paths and anchors, configurable locations, and missing or duplicate matches. References come from the card. Recorded validation remains attributable to the card.
 - Run the packaged CLI against a fixture checkout and apply the Gradle plugin in a TestKit fixture. Check that both produce the same report for the same card and diagnose a missing card through the caller's normal error channel. Run the Gradle fixture twice to verify configuration-cache reuse.
 - Dogfood with [TOOL-65](../work_completed/TOOL-65-dashboard-test-summary-context.md) and a linked archived card. Confirm the existing Gradle command produces the walkthrough input without scheduling project build or test tasks.
-- Confirm package names and publication channels before fixing public coordinates. For public distribution, run the repository's existing release checks for the selected channels, including stable and snapshot task graphs and the plugin marker and implementation POMs. Hosted availability is verified by the maintainer after a normal release. Local packaging and a dry run establish package contents and task selection.
+- Publication is out of scope. [TOOL-86](TOOL-86-publish-work-card-cli-and-plugin.md) owns coordinates, channels, and release evidence. New modules must not add publication tasks to the existing release.
 
 ## Plan
 
 1. Extract and test the shared lookup and formatter. Apply the project plugin in this repository and remove the inline task in the same slice so existing callers keep their entry point. The implementing contributor owns this slice next.
 2. Add the standalone CLI, its packaged entry point, and cross-adapter checks. Document both entry points and the settings needed for a different card layout.
-3. Wire the agreed distribution channels into the existing release workflow and verify the release evidence above.
 
 ## Execution Log
 
 - `e4ef0b5d` established the root task as the compatibility baseline. TOOL-65 exposes the limit of link-based evidence because the card records implementation details in prose and supplies no local Markdown links.
+- Moved publication to TOOL-86 at the maintainer's request so core commands can land first. This card completes when both adapters work from this repository.
