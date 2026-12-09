@@ -241,7 +241,7 @@ class DashboardTestSummaryTest {
                 "GITHUB_RUN_ID" to runId.toString(),
                 "GITHUB_RUN_ATTEMPT" to runAttempt.toString(),
                 "GITHUB_SHA" to headSha,
-            ) else mapOf("GITHUB_ACTIONS" to "false"),
+            ) else emptyMap(),
         )
         .withArguments("dashboardTestSummary", "--continue", "--configuration-cache", "--console=plain")
 

@@ -20,7 +20,7 @@ Use [Digger's core](../../tools/digger-core/build.gradle.kts), [CLI](../../comma
 
 - Shared contract tests cover `TOOL-65` and `TOOLS-65`, exact ID matching, active and archived results, reference paths and anchors, configurable locations, and missing or duplicate matches. References come from the card. Recorded validation remains attributable to the card.
 - Run the packaged CLI against a fixture checkout and apply the Gradle plugin in a TestKit fixture. Check that both produce the same report for the same card and diagnose a missing card through the caller's normal error channel. Run the Gradle fixture twice to verify configuration-cache reuse.
-- Dogfood with [TOOL-65](TOOL-65-dashboard-test-summary-context.md) and a linked archived card. Confirm the existing Gradle command produces the walkthrough input without scheduling project build or test tasks.
+- Dogfood with [TOOL-65](../work_completed/TOOL-65-dashboard-test-summary-context.md) and a linked archived card. Confirm the existing Gradle command produces the walkthrough input without scheduling project build or test tasks.
 - Confirm package names and publication channels before fixing public coordinates. For public distribution, run the repository's existing release checks for the selected channels, including stable and snapshot task graphs and the plugin marker and implementation POMs. Hosted availability is verified by the maintainer after a normal release. Local packaging and a dry run establish package contents and task selection.
 
 ## Plan
