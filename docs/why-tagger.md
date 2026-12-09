@@ -15,13 +15,16 @@ If those sound wrong for your team, Tagger is likely a poor fit.
 ## Not For You If...
 
 - You want version truth to come from an artifact repository or build metadata instead of Git tags.
-- You need multi-stream version lines as a first-class workflow.
+- You need independent version streams for multiple packages in one repository.
 - You want a single atomic command to orchestrate the entire release lifecycle.
 - You are not willing to enforce Git/CI prerequisites (full history, tags, branch context).
 
 ## Scope Boundary
 
 Tagger is responsible for version calculation and tagging policy enforcement.
+
+Each calculation produces one version from the selected Git tag history. A revert follows the configured convention
+for its own commit message, just as any other commit does.
 
 Tagger is not a full release platform. It does not solve deployment orchestration, rollout strategy, incident response,
 or product delivery management.
@@ -56,11 +59,17 @@ fully atomic "one command does everything" release orchestration.
 Tagger treats tags as durable VCS release metadata and keeps version identity separate from build mechanics:
 `code -> tag -> build -> artifact`.[^o1]
 
-### "Why commit tokens instead of Conventional Commits / PR labels / manifests?"
+### "What makes a good commit convention for Tagger?"
 
-The default favors low-friction signaling – we want programmers to habitually think in semver when working on libraries.
-Alternative signaling schemes are valid; Tagger's core position is that bump intent should be explicit and
-machine-readable. Other schemes may be explicitly supported in the future.[^o2]
+The default tokens make release intent quick to write and easy to spot. Teams can use regexes to express the
+conventions they already follow. A readable convention lets someone see why a commit implies a particular release
+bump without having to infer it from the code change.[^o2]
+
+Conventional Commits is a useful benchmark because a feature or fix can also declare a breaking change, either in the
+header or in a footer. A unified `versionRegex` keeps those rules in one expression. Set
+`"versionRegexScope": "fullMessage"` when the expression needs to see the footer. Subject matching is the default,
+and the highest-priority named group wins. Teams can try the expression against complete example messages in a regex
+tester and commit it in a shared convention file so Tagger and Digger use the same release rules.
 
 ### "Why split `calculate version` and `tag` into two steps?"
 

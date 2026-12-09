@@ -23,6 +23,9 @@ If those sound wrong for your team, Digger is likely a poor fit.
 
 Digger is responsible for extracting contribution data from git (commits, tags, timing, contributors, metadata).
 
+Digger groups contributions by the selected Git tag history. Each commit, including a revert, is interpreted using
+its own message and the repository's configured conventions.
+
 Digger is not responsible for visualization, statistical analysis, pairing correlation, actionable insights, validation,
 or enforcement. It surfaces data in a consistent shape; consuming tools (e.g., Coupling) handle interpretation and
 presentation.
@@ -66,6 +69,16 @@ service APIs for contribution analytics.
 - Full git history required for `all-contribution-data`; at least back to last tag for `current-contribution-data`
 - CI environments must avoid shallow clones that truncate tag history
 - Requires downstream tooling for value realization (extraction alone provides no insights)
+
+### Choosing commit conventions
+
+Keep release signals and contribution metadata easy to distinguish in the message. For example, a version marker and a
+story ID can both be enclosed in brackets. A version group should capture just the marker so Digger can use that span
+to resolve an overlap with the story ID pattern.
+
+Use the same version rules in Digger and Tagger through a shared convention file. A unified `versionRegex` can express
+Conventional Commits header and footer rules together when `versionRegexScope` is set to `fullMessage`. Digger reads
+story IDs, ease, and co-authors from the full message under their own extraction rules.
 
 ## Failure Modes
 
