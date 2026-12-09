@@ -4,7 +4,7 @@
 
 ## Goal
 
-The same commit pattern should classify the same commit identically in the Tagger CLI, the Tagger Gradle plugin, and Digger (CLI and Gradle). Today the Tagger CLI compiles `majorRegex`/`minorRegex`/`patchRegex`/`noneRegex`/`versionRegex` with `RegexOption.IGNORE_CASE` (`command-line-tools/tagger-cli/.../CalculateVersion.kt`), while the Tagger plugin (`TaggerExtension.kt`) and Digger (`createDiggerCore`, `DiggerExtension.kt`) compile them case-sensitively. Since [TOOL-75](../work_completed/TOOL-75-shared-tagger-digger-conventions.md), one shared file feeds all of them, so `"minorRegex":"feat:"` matches `FEAT: ...` only in the Tagger CLI. Resolve this deliberately, preserving compatibility where users likely depend on current behavior.
+The same commit pattern should classify the same commit identically in the Tagger CLI, the Tagger Gradle plugin, and Digger (CLI and Gradle). Today the Tagger CLI compiles `majorRegex`/`minorRegex`/`patchRegex`/`noneRegex`/`versionRegex` with `RegexOption.IGNORE_CASE` (`command-line-tools/tagger-cli/.../CalculateVersion.kt`), while the Tagger plugin (`TaggerExtension.kt`) compiles them case-sensitively and Tagger core honors each regex's own options. Digger (CLI and Gradle) always matches case-insensitively: `MessageDigger` recombines every pattern into one `IGNORE_CASE` regex, dropping per-pattern options. Since [TOOL-75](../work_completed/TOOL-75-shared-tagger-digger-conventions.md), one shared file feeds all of them, so `"minorRegex":"feat:"` matches `FEAT: ...` in the Tagger CLI and Digger but not the Tagger plugin. A `.tagger` written by `tagger generate-settings-file` also makes the plugin case-sensitive for the default `[major]`-style markers, which match case-insensitively when no file is present. Resolve this deliberately, preserving compatibility where users likely depend on current behavior.
 
 ## Flow
 
@@ -25,3 +25,4 @@ A user writes a pattern once (option, extension, `.tagger`, `.digger`, or shared
 ## Execution log
 
 - Origin: TOOL-75's final refactor review found the divergence; the user asked for a card to investigate and resolve it intelligently.
+- Correction (TOOL-77): Digger was described as case-sensitive; tracing `MessageDigger` showed it always ignores case, and a `.digger` holding the generated defaults classifies `[MINOR]` like the built-in defaults (`CurrentContributionTestSpec.diggerFileWithDefaultSettingsKeepsDefaultBehavior`). The remaining divergence is the Tagger Gradle plugin. An inline `(?i:...)` default was considered and dropped: Node supports regex modifiers only from 23, and the gap belongs here.

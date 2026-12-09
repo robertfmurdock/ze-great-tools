@@ -88,7 +88,7 @@ tagger [--version] <command>
   calculate-version [--format=json] [<git-repo>]  # next semver from git history
   tag --version <VERSION> [<git-repo>]            # create + push annotated tag
   guide                                           # fit assessment + workflow
-  generate-settings-file                          # create .tagger.yml template
+  generate-settings-file                          # create .tagger template
 ```
 
 **Digger:**
@@ -96,6 +96,7 @@ tagger [--version] <command>
 digger [--version] <command>
   current-contribution-data [<options>] <git-repo>  # data since latest tag → currentContributionData.json
   all-contribution-data [<options>] <git-repo>      # data across all tags → allContributionData.json
+  generate-settings-file [--file[=<path>]] [--merge=true]  # default .digger settings (stdout or PWD file)
   guide                                             # fit assessment + workflow
 ```
 
