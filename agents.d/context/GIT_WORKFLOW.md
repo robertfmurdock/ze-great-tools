@@ -36,7 +36,7 @@ Standards for git operations: commits, history analysis.
 
 <optional 1-2 sentence details>
 
-Co-Authored-By: <Agent Name> <noreply@<agent-provider>.com>
+<Co-author trailers when applicable>
 ```
 
 Semver marker (REQUIRED first character):
@@ -50,18 +50,8 @@ Guidelines:
 - Concise summary (why, not what)
 - Accurate verbs: `add` = new feature, `update` = enhancement, `fix` = bug fix
 - Check `git log` for repository style
-- Always end with: `Co-Authored-By: <Agent Name> <noreply@<agent-provider>.com>`
-- Use HEREDOC:
-```bash
-git commit -m "$(cat <<'EOF'
-[none] Add semver marker here.
-
-Details here.
-
-Co-Authored-By: <Agent Name> <noreply@<agent-provider>.com>
-EOF
-)"
-```
+- Follow the active attribution and signing instructions. Add a co-author trailer for a collaborator when those instructions call for it. An agent recorded as the author needs no co-author trailer for itself.
+- Write the full message to a temporary file, then pass it to `git commit -F` in a separate command call. This preserves message formatting and lets command-prefix approvals match the commit invocation.
 
 ### Commit Workflow
 1. Parallel: `git status` (never `-uall`), `git diff`, `git log`
@@ -90,7 +80,6 @@ EOF
 ## Decisions
 - NEW commits over amending (preserves work)
 - Specific file staging over bulk add (avoids secrets)
-- HEREDOC for messages (proper formatting)
 - `gh` CLI for GitHub operations
 
 ## Common Mistakes
