@@ -17,9 +17,11 @@ class ExplainWorkCardCoreTest : ExplainWorkCardTestSpec {
         is WorkCardLookup.Failure -> ExplainOutcome.Failure(lookup.message)
     }
 
-    private fun layout() = WorkCardLayout(workspace = workspace)
-        .let { layout -> settings.activeDirectory?.let { layout.copy(activeDirectory = it) } ?: layout }
-        .let { layout -> settings.archivedDirectory?.let { layout.copy(archivedDirectory = it) } ?: layout }
-        .let { layout -> settings.idPrefix?.let { layout.copy(idPrefix = it) } ?: layout }
-        .copy(idAliases = settings.idAliases.toSet())
+    private fun layout() = WorkCardLayout(
+        workspace = workspace,
+        activeDirectory = settings.activeDirectory ?: WorkCardLayout.DEFAULT_ACTIVE_DIRECTORY,
+        archivedDirectory = settings.archivedDirectory ?: WorkCardLayout.DEFAULT_ARCHIVED_DIRECTORY,
+        idPrefix = settings.idPrefix ?: WorkCardLayout.DEFAULT_ID_PREFIX,
+        idAliases = settings.idAliases.toSet(),
+    )
 }

@@ -4,7 +4,7 @@
 
 ## Goal
 
-Make the work card tooling from [TOOL-83](TOOL-83-work-card-cli-and-gradle-plugin.md) installable outside this repository. Choose package names and publication channels for the shared library, the standalone CLI, and the Gradle project plugin, then publish them through the existing commit-triggered release. Start after the core commands the maintainer plans as follow-up cards have settled the public surface.
+Make the work card tooling from [TOOL-83](../work_completed/TOOL-83-work-card-cli-and-gradle-plugin.md) installable outside this repository. Choose package names and publication channels for the shared library, the standalone CLI, and the Gradle project plugin, then publish them through the existing commit-triggered release. Start after the core commands the maintainer plans as follow-up cards have settled the public surface.
 
 ## Flow
 
