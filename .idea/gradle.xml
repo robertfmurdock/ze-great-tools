@@ -19,6 +19,8 @@
                   <project path="$PROJECT_DIR$/tools" />
                   <project path="$PROJECT_DIR$/tools/certifier-plugin" />
                   <project path="$PROJECT_DIR$/tools/cli-tools" />
+                  <project path="$PROJECT_DIR$/tools/convention-config" />
+                  <project path="$PROJECT_DIR$/tools/convention-schema" />
                   <project path="$PROJECT_DIR$/tools/dependency-bom" />
                   <project path="$PROJECT_DIR$/tools/digger-core" />
                   <project path="$PROJECT_DIR$/tools/digger-gradle" />
@@ -88,6 +90,8 @@
             <option value="$PROJECT_DIR$/tools-verification/lint" />
             <option value="$PROJECT_DIR$/tools/certifier-plugin" />
             <option value="$PROJECT_DIR$/tools/cli-tools" />
+            <option value="$PROJECT_DIR$/tools/convention-config" />
+            <option value="$PROJECT_DIR$/tools/convention-schema" />
             <option value="$PROJECT_DIR$/tools/dependency-bom" />
             <option value="$PROJECT_DIR$/tools/digger-core" />
             <option value="$PROJECT_DIR$/tools/digger-gradle" />
