@@ -25,10 +25,10 @@ Use [Digger's core](../../tools/digger-core/build.gradle.kts), [CLI](../../comma
 
 ## Plan
 
-1. Extract and test the shared lookup and formatter. Apply the project plugin in this repository and remove the inline task in the same slice so existing callers keep their entry point. The implementing contributor owns this slice next.
-2. Add the standalone CLI, its packaged entry point, and cross-adapter checks. Document both entry points and the settings needed for a different card layout.
+1. Add the standalone CLI, its packaged entry point, and cross-adapter checks. Document both entry points and the settings needed for a different card layout.
 
 ## Execution Log
 
 - `e4ef0b5d` established the root task as the compatibility baseline. TOOL-65 exposes the limit of link-based evidence because the card records implementation details in prose and supplies no local Markdown links.
 - Moved publication to TOOL-86 at the maintainer's request so core commands can land first. This card completes when both adapters work from this repository.
+- Slice 1 landed: [work-cards-core](../../tools/work-cards-core/src/main/kotlin/com/zegreatrob/tools/workcards/FindWorkCard.kt) owns lookup and the text formatter, and [work-cards-plugin](../../tools/work-cards-plugin/src/main/kotlin/com/zegreatrob/tools/workcards/WorkCardsPlugin.kt) (`com.zegreatrob.tools.work-cards`) replaces the root inline task. `TOOLS-` is now a configured alias for the canonical `TOOL` prefix, and the repository guidance line is root configuration. [ExplainWorkCardTestSpec](../../tools-tests/work-cards-test/src/main/kotlin/com/zegreatrob/tools/workcards/ExplainWorkCardTestSpec.kt) holds exact-report contract scenarios shared by every adapter. Core and TestKit implementations pass it, and the plugin tests cover the missing `-Pcard` failure, configuration-cache reuse, and a task graph limited to `explainWorkCard`. The only output change from the baseline is that blank card lines no longer end with a trailing space. Neither module adds publication tasks.

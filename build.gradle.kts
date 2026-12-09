@@ -4,6 +4,7 @@ plugins {
     id("com.zegreatrob.tools.digger")
     id("com.zegreatrob.tools.plugins.lint")
     id("com.zegreatrob.tools.fingerprint")
+    id("com.zegreatrob.tools.work-cards")
     base
 }
 
@@ -23,71 +24,9 @@ tasks.named("dashboardTestSummary") {
     )
 }
 
-tasks.register<ExplainWorkCard>("explainWorkCard") {
-    group = "help"
-    description = "Prints a work card and its local references. Use -Pcard=TOOL-65."
-    cardId.set(providers.gradleProperty("card"))
-    repository.set(layout.projectDirectory)
-    cards.from(fileTree("agents.d") { include("work/TOOL-*.md", "work_completed/TOOL-*.md") })
-}
-
-@org.gradle.work.DisableCachingByDefault(because = "The task prints to the console")
-abstract class ExplainWorkCard : DefaultTask() {
-    @get:Input
-    @get:Optional
-    abstract val cardId: Property<String>
-
-    @get:Internal
-    abstract val repository: DirectoryProperty
-
-    @get:InputFiles
-    @get:PathSensitive(PathSensitivity.RELATIVE)
-    abstract val cards: ConfigurableFileCollection
-
-    @TaskAction
-    fun explain() {
-        val id = Regex("TOOLS?-([1-9][0-9]*)", RegexOption.IGNORE_CASE)
-            .matchEntire(cardId.orNull?.trim().orEmpty())
-            ?.groupValues?.get(1)
-            ?.let { "TOOL-$it" }
-            ?: throw GradleException("Supply a work card ID, for example -Pcard=TOOL-65.")
-        val root = repository.get().asFile
-        val card = findCard(id, root)
-        val lines = card.readLines()
-        val status = if (card.parentFile.name == "work") "active" else "archived"
-        logger.quiet("$id ($status) — ${card.relativeTo(root).invariantSeparatorsPath}")
-        lines.forEachIndexed { index, line -> logger.quiet("${index + 1} | $line") }
-        val references = localReferences(card, lines, root)
-        if (references.isNotEmpty()) {
-            logger.quiet("\nLocal references (card line → target)")
-            references.forEach { logger.quiet(it) }
-        }
-        logger.quiet("\nRepo guidance: agents.d/context/index.md and agents.d/context/WORK_CHECKLIST.md. Validation entries reflect what the card records.")
-    }
-
-    private fun findCard(id: String, root: File): File {
-        val matches = cards.files.filter { it.name.startsWith("$id-") }.sorted()
-        return when (matches.size) {
-            0 -> throw GradleException("No work card $id in agents.d/work or agents.d/work_completed.")
-            1 -> matches.single()
-            else -> throw GradleException("Multiple work cards match $id: ${matches.joinToString { it.relativeTo(root).invariantSeparatorsPath }}")
-        }
-    }
-
-    private fun localReferences(card: File, lines: List<String>, root: File): List<String> {
-        val link = Regex("""\]\(<?([^\s>)]+)>?\)""")
-        return lines.flatMapIndexed { index, line ->
-            link.findAll(line).mapNotNull { match ->
-                val destination = match.groupValues[1]
-                val path = destination.substringBefore('#')
-                if (path.isBlank() || ':' in path || path.startsWith('/')) return@mapNotNull null
-                val target = card.parentFile.resolve(path).normalize()
-                if (!target.startsWith(root)) return@mapNotNull null
-                val anchor = destination.substring(path.length)
-                "${index + 1} → ${target.relativeTo(root).invariantSeparatorsPath}$anchor"
-            }.toList()
-        }
-    }
+workCards {
+    idAliases.add("TOOLS")
+    guidance.set("Repo guidance: agents.d/context/index.md and agents.d/context/WORK_CHECKLIST.md. Validation entries reflect what the card records.")
 }
 
 val generatedConventionSchemas = files(

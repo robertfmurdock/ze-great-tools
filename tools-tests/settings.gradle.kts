@@ -41,5 +41,7 @@ include("digger-core-test")
 include("digger-json-test")
 include("digger-test")
 include("digger-plugin-test")
+include("work-cards-test")
+include("work-cards-plugin-test")
 
 

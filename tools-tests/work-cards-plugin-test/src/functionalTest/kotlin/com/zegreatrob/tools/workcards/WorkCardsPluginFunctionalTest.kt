@@ -1,0 +1,63 @@
+package com.zegreatrob.tools.workcards
+
+import com.zegreatrob.minassert.assertIsEqualTo
+import com.zegreatrob.testmints.setup
+import com.zegreatrob.tools.workcards.ExplainWorkCardTestSpec.WorkCardSettings
+import kotlin.io.path.createTempDirectory
+import kotlin.test.Test
+
+class WorkCardsPluginFunctionalTest {
+    private fun workspaceWithCard() = createTempDirectory("work-cards-plugin").toFile().apply {
+        resolve("settings.gradle.kts").writeText("")
+        resolve("build.gradle.kts").writeText(workCardsBuildScript(WorkCardSettings()))
+        resolve("agents.d/work").mkdirs()
+        resolve("agents.d/work/TOOL-1-card.md").writeText("# TOOL-1")
+    }
+
+    @Test
+    fun missingCardPropertyExplainsHowToSupplyOne() = setup(object {
+        val workspace = workspaceWithCard()
+    }) exercise {
+        workCardsRunner(workspace, "explainWorkCard", "-q").buildAndFail()
+    } verifyAnd { result ->
+        result.output
+            .contains("Supply a work card ID, for example -Pcard=TOOL-65.")
+            .assertIsEqualTo(true, result.output)
+    } teardown {
+        workspace.deleteRecursively()
+    }
+
+    @Test
+    fun secondRunReusesConfigurationCacheAndPrintsSameReport() = setup(object {
+        val workspace = workspaceWithCard()
+        fun explain() = workCardsRunner(workspace, "explainWorkCard", "-Pcard=TOOL-1", "--configuration-cache").build()
+    }) {
+        explain()
+    } exercise {
+        explain()
+    } verifyAnd { result ->
+        result.output
+            .contains("Configuration cache entry reused.")
+            .assertIsEqualTo(true, result.output)
+        result.output
+            .contains("TOOL-1 (active) — agents.d/work/TOOL-1-card.md\n1 | # TOOL-1\n")
+            .assertIsEqualTo(true, result.output)
+    } teardown {
+        workspace.deleteRecursively()
+    }
+
+    @Test
+    fun explainingCardSchedulesNoOtherTasks() = setup(object {
+        val workspace = workspaceWithCard().apply {
+            resolve("build.gradle.kts").appendText("\napply(plugin = \"java\")\n")
+        }
+    }) exercise {
+        workCardsRunner(workspace, "explainWorkCard", "-Pcard=TOOL-1").build()
+    } verifyAnd { result ->
+        result.tasks
+            .map { it.path }
+            .assertIsEqualTo(listOf(":explainWorkCard"))
+    } teardown {
+        workspace.deleteRecursively()
+    }
+}
