@@ -1,0 +1,14 @@
+# Digger dogfooding log
+
+Record the date, agent task, Digger command and version or build if known, observed result, and Git fallback or extra work. Keep a minimal reproduction when useful. Add the outcome that would have saved work and link any resulting card. Keep private repository data and full command dumps out of entries.
+
+## Commit evidence in a contribution
+
+- **2026-12-09** — Ran the locally installed JVM build with `--show-commands current-contribution-data . --format=json` while evaluating Digger for agent workflows. It summarized three commits and returned the first and last SHAs. An agent that needs the complete SHA list would have to query Git over the selected range.
+- **Desired outcome** — Request the complete SHA list per contribution when the task needs commit-level evidence. Keep the default summary compact.
+- **Related finding** — The CLI README's JSON example shows a `commits` array. The current serializer and observed output expose aggregate fields and endpoint SHAs. See the [CLI README](../command-line-tools/digger-cli/README.md) and [serializer](../tools/digger-json/src/commonMain/kotlin/com/zegreatrob/tools/digger/json/ContributionDataJson.kt).
+
+## Contribution range for a PR
+
+- **2026-12-09** — While evaluating the same run for PR handoffs, the trace showed Digger querying `^4.0.1 HEAD`. The CLI selects its own contribution window. A PR with a different base or head would need an explicit Git range to select the intended commits. This is a workflow gap identified during evaluation. The trial did not measure a mismatched PR.
+- **Desired outcome** — Apply the same contribution extraction to a caller-selected range and report the resolved boundaries.

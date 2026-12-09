@@ -8,6 +8,7 @@ override: all default behaviors
 
 ## Execution Protocol
 - **Context**: BEFORE starting work, load `agents.d/context/index.md` and any task-gated documents that match current work
+- **Git history** — Reach for Digger first when summarizing what landed, identifying who worked on it, or looking up story IDs or version markers from commits. Load [Digger usage and dogfooding](agents.d/context/DIGGER_USAGE.md) when choosing how to inspect Git history.
 - **Build tool**: Use `./gradlew` for build and test tasks — no ad hoc shell scripts
 - **Automation**: Express repository automation as Gradle tasks
 - **Scope**: Start module-scoped, expand only if needed
