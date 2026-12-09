@@ -12,6 +12,7 @@ import java.io.File
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
+import kotlin.time.Duration.Companion.seconds
 
 class ContributionFreshnessFunctionalTest {
     private lateinit var projectDir: String
@@ -86,10 +87,12 @@ class ContributionFreshnessFunctionalTest {
     fun contributionTasksReflectTagAddedAtSameHead() = setup(object {
         val all = File(projectDir, "build/digger/all.json")
         val current = File(projectDir, "build/digger/current.json")
+        val nextTagDate = git.listTags().single().dateTime + 1.seconds
+        val tagWriter = GitAdapter(projectDir, env = mapOf("GIT_COMMITTER_DATE" to nextTagDate.toString()))
     }) {
         runTask("allContributionData", "currentContributionData", "--no-build-cache")
     } exercise {
-        git.newAnnotatedTag("2.0.0", "HEAD", "Funky Testerson", "funk@test.io")
+        tagWriter.newAnnotatedTag("2.0.0", "HEAD", "Funky Testerson", "funk@test.io")
         runTask("allContributionData", "currentContributionData", "--no-build-cache")
         val normal = all.readText() to current.readText()
         runTask("allContributionData", "--rerun", "currentContributionData", "--rerun", "--no-build-cache")
