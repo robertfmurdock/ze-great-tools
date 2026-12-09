@@ -8,7 +8,7 @@ class TagConfigFileFunctionalTest : TagTestSpec {
         get() = ConfigFileFunctionalTestSupport.addFileNames()
 
     override fun configureWithDefaults() {
-        ConfigFileFunctionalTestSupport.setupConfigFileBuild(projectDir)
+        ConfigFileFunctionalTestSupport.setupConfigFileBuild(projectDir, usePluginClasspath = true)
         ConfigFileFunctionalTestSupport.writeTaggerFile(projectDir, listOf("\"releaseBranch\": \"master\""))
     }
 
@@ -19,7 +19,7 @@ class TagConfigFileFunctionalTest : TagTestSpec {
         warningsAsErrors: Boolean?,
         allowDetachedHead: Boolean?,
     ) {
-        ConfigFileFunctionalTestSupport.setupConfigFileBuild(projectDir)
+        ConfigFileFunctionalTestSupport.setupConfigFileBuild(projectDir, usePluginClasspath = true)
         ConfigFileFunctionalTestSupport.writeTaggerFile(
             projectDir,
             listOfNotNull(
@@ -33,7 +33,7 @@ class TagConfigFileFunctionalTest : TagTestSpec {
     }
 
     override fun execute(version: String): TestResult {
-        val output = ConfigFileFunctionalTestSupport.gradleOutput(projectDir, "tag", "-Pversion=$version")
+        val output = ConfigFileFunctionalTestSupport.gradleOutput(projectDir, "tag", "-Pversion=$version", usePluginClasspath = true)
         return output.fold(
             onSuccess = { TestResult.Success(it.trim()) },
             onFailure = { TestResult.Failure(it.message!!.trim()) },

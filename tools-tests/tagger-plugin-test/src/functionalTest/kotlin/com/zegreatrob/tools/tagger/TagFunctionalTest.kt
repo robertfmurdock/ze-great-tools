@@ -14,7 +14,7 @@ class TagFunctionalTest : TagTestSpec {
         get() = setOf(buildFile, settingsFile, ignoreFile).map { it.split("/").last() }.toSet()
 
     private fun setup() {
-        File(settingsFile).writeText("includeBuild(\"\${System.getProperty(\"user.dir\")}/../../tools\")")
+        File(settingsFile).writeText("")
         File(ignoreFile).writeText(".gradle")
     }
 
@@ -57,7 +57,7 @@ class TagFunctionalTest : TagTestSpec {
     }
 
     override fun execute(version: String): TestResult {
-        val runner = GradleRunner.create()
+        val runner = GradleRunner.create().withPluginClasspath()
         runner.forwardOutput()
         runner.withArguments("tag", "-Pversion=$version")
         runner.withProjectDir(File(projectDir))

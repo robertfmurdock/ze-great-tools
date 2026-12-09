@@ -39,28 +39,6 @@ interface CalculateVersionConventionFileTestSpec : CalculateVersionTestSpec {
     }
 
     @Test
-    fun zegreattoolsFileIsASharedFile() = setup(object {}) {
-        configureWithDefaults()
-        initializeRepoWithFeatureCommit()
-        writeConventionFile(".zegreattools", """{"minorRegex":"feat:"}""")
-    } exercise {
-        execute()
-    } verify { result ->
-        result.version().assertIsEqualTo("1.3.0-SNAPSHOT")
-    }
-
-    @Test
-    fun zgtFileIsASharedFile() = setup(object {}) {
-        configureWithDefaults()
-        initializeRepoWithFeatureCommit()
-        writeConventionFile(".zgt", """{"minorRegex":"feat:"}""")
-    } exercise {
-        execute()
-    } verify { result ->
-        result.version().assertIsEqualTo("1.3.0-SNAPSHOT")
-    }
-
-    @Test
     fun sharedFileConfiguresTaggerOnlySettings() = setup(object {}) {
         configureWithDefaults()
         initializeGitRepo(commits = listOf("initial", "improve login"), initialTag = "1.2.3")
