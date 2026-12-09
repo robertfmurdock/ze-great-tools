@@ -32,6 +32,7 @@ Guide for Gradle build logic, dependencies, tasks, and repository automation.
 - Expose `Property<T>` or `Provider<T>` directly (no getter/setter wrappers)
 - Declare inputs/outputs for incremental builds
 - Configuration-cache compatible
+- Take per-invocation task arguments as `@Option` task options (`./gradlew task --name=value`), not `-P` project properties. Options are scoped to the task, listed by `help --task`, and validated when typed as an enum. Use `-P` only for values the whole build reads
 
 **Property Types**
 - Configurable: `Property<T>`
@@ -107,6 +108,7 @@ tasks.withType<ProcessResources>().configureEach {
 - Missing `group`/`description` on tasks
 - Wrapping `Property<T>` with getters/setters
 - No task inputs/outputs declared
+- Reading a per-task argument from a `-P` project property instead of an `@Option`
 - Breaking configuration cache
 - Duplicating logic instead of using conventions
 - Separating build logic from consumer updates
