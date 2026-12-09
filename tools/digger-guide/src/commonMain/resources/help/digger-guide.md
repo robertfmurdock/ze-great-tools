@@ -42,6 +42,7 @@ When customizing extraction patterns, regex overrides MUST include required name
 
 - storyIdRegex must contain (?<storyId>...) named capture group
 - easeRegex must contain (?<ease>...) named capture group
+- versionRegex must contain (?<major>...), (?<minor>...), (?<patch>...), and (?<none>...) named capture groups
   Failure to include these groups will cause runtime errors.
 
 Extraction conventions:
@@ -51,12 +52,15 @@ Extraction conventions:
   story IDs, ease, and co-authors come from the whole message. Message matching is case-insensitive and multiline,
   including overrides, and Gradle `Regex` values keep their other options. Wrap the part that must match exact case in
   `(?-i:...)`, for example `(?-i:FEAT):`. Semver markers take precedence over story IDs at the same position.
+- A `versionRegex` replaces the four semver patterns, as in Tagger: it may match anywhere in the commit subject, and
+  the highest-priority group that matches wins. Digger also reads it from `.tagger` and shared convention files.
 - The default tag pattern is `.*`, so every tag is eligible. `tagRegex` matches the entire tag name and is
   case-sensitive unless configured otherwise. Matching tags define contribution boundaries; at a tagged HEAD, current
   data includes the window ending at HEAD.
-- The CLI accepts `--major-regex`, `--minor-regex`, `--patch-regex`, `--none-regex`, `--story-id-regex`, `--ease-regex`,
-  and `--tag-regex` on both contribution commands. Gradle exposes `majorRegex`, `minorRegex`, `patchRegex`, `noneRegex`,
-  `storyIdRegex`, `easeRegex`, and `tagRegex` in the `digger` extension as Kotlin `Regex` values.
+- The CLI accepts `--major-regex`, `--minor-regex`, `--patch-regex`, `--none-regex`, `--version-regex`,
+  `--story-id-regex`, `--ease-regex`, and `--tag-regex` on both contribution commands. Gradle exposes `majorRegex`,
+  `minorRegex`, `patchRegex`, `noneRegex`, `versionRegex`, `storyIdRegex`, `easeRegex`, and `tagRegex` in the `digger`
+  extension as Kotlin `Regex` values.
 - For example, for a commit `fix: repair login TICKET-42 -3-`, use
   `--patch-regex 'fix:' --story-id-regex '(?<storyId>TICKET-[0-9]+)'` with the CLI, or configure
   `patchRegex.set(Regex("fix:"))` and `storyIdRegex.set(Regex("(?<storyId>TICKET-[0-9]+)"))` in Gradle. The resulting

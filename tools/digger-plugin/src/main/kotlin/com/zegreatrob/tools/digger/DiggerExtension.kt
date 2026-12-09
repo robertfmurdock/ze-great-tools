@@ -11,6 +11,7 @@ import org.gradle.api.GradleException
 import org.gradle.api.model.ObjectFactory
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Input
+import org.gradle.api.tasks.Optional
 import java.io.File
 
 open class DiggerExtension(private val objectFactory: ObjectFactory) {
@@ -35,6 +36,11 @@ open class DiggerExtension(private val objectFactory: ObjectFactory) {
 
     @Input
     var noneRegex: Property<Regex> = regexProperty("noneRegex", MessageDigger.Defaults.noneRegex) { it.noneRegex }
+
+    @Optional
+    @Input
+    val versionRegex: Property<Regex> = objectFactory.property(Regex::class.java)
+        .convention(fileConfig.map { reportedToGradle { it.versionRegex?.toConventionRegex("versionRegex") } })
 
     @Input
     var storyIdRegex: Property<Regex> = regexProperty("storyIdRegex", MessageDigger.Defaults.storyIdRegex) { it.storyIdRegex }
@@ -67,6 +73,7 @@ open class DiggerExtension(private val objectFactory: ObjectFactory) {
                 noneRegex = noneRegex.get(),
                 storyIdRegex = storyIdRegex.get(),
                 easeRegex = easeRegex.get(),
+                versionRegex = versionRegex.orNull,
             ),
         )
 

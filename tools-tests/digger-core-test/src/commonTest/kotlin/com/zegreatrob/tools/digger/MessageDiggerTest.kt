@@ -331,6 +331,29 @@ class MessageDiggerTest {
     }
 
     @Test
+    fun versionRegexAloneDecidesSemver() = setup(object {
+        val messageDigger = MessageDigger(
+            versionRegex = Regex("(?<major>BIG)|(?<minor>MID)|(?<patch>FIX)|(?<none>NOPE)"),
+        )
+    }) exercise {
+        listOf("[major] mid-sized change", "[minor] improve login")
+            .map { messageDigger.digIntoMessage(it).semver }
+    } verify { result ->
+        result.assertIsEqualTo(listOf(SemverType.Minor, null))
+    }
+
+    @Test
+    fun versionRegexWithoutAllGroupsWillFail() = setup(object {
+        val badRegex = Regex("(?<major>BIG)|(?<minor>MID)")
+    }) exercise {
+        kotlin.runCatching { MessageDigger(versionRegex = badRegex) }.exceptionOrNull()
+    } verify { result ->
+        result?.message.assertIsEqualTo(
+            "VersionRegex must include groups named 'major', 'minor', 'patch', and 'none'. The regex was: ${badRegex.pattern}",
+        )
+    }
+
+    @Test
     fun greedyStoryIdRegexStillFindsStoryAfterSemverMarker() = setup(object {
         val messageDigger = MessageDigger(storyIdRegex = Regex("\\[(?<storyId>.*)\\]"))
     }) exercise {

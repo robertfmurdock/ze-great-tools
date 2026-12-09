@@ -33,6 +33,8 @@ import kotlin.time.Duration.Companion.seconds
 
 private val defaultsJson = Json { encodeDefaults = true }
 
+private const val UNIFIED_REGEX = "(?<major>BIG)|(?<minor>MID)|(?<patch>FIX)|(?<none>NOPE)"
+
 interface CurrentContributionTestSpec : SetupWithOverrides {
     data class CurrentContributionDataResult(
         val output: String,
@@ -705,6 +707,38 @@ interface CurrentContributionTestSpec : SetupWithOverrides {
         parseContribution(result.data)
             ?.let { it.semver to it.storyId }
             .assertIsEqualTo("Patch" to "TICKET-80")
+    }
+
+    @Test
+    fun versionRegexAloneDecidesSemver() = longAsyncSetup(object {}) {
+        setupWithOverrides(versionRegex = UNIFIED_REGEX)
+        initializeGitRepo(commits = listOf("[major] improve MID-tier login"))
+    } exercise {
+        runCurrentContributionData()
+    } verify { result ->
+        result.semver().assertIsEqualTo("Minor")
+    }
+
+    @Test
+    fun sharedFileVersionRegexDecidesSemver() = longAsyncSetup(object {}) {
+        setupWithDefaults()
+        initializeGitRepo(commits = listOf("[major] improve MID-tier login"))
+        writeConventionFile(".zgt", """{"versionRegex":"$UNIFIED_REGEX"}""")
+    } exercise {
+        runCurrentContributionData()
+    } verify { result ->
+        result.semver().assertIsEqualTo("Minor")
+    }
+
+    @Test
+    fun taggerFileVersionRegexDecidesSemver() = longAsyncSetup(object {}) {
+        setupWithDefaults()
+        initializeGitRepo(commits = listOf("[major] improve MID-tier login"))
+        writeConventionFile(".tagger", """{"versionRegex":"$UNIFIED_REGEX"}""")
+    } exercise {
+        runCurrentContributionData()
+    } verify { result ->
+        result.semver().assertIsEqualTo("Minor")
     }
 
     @Test

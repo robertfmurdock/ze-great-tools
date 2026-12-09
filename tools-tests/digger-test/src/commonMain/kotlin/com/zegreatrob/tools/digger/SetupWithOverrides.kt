@@ -10,6 +10,7 @@ interface SetupWithOverrides {
         storyRegex: String? = null,
         easeRegex: String? = null,
         tagRegex: String? = null,
+        versionRegex: String? = null,
         showCommands: Boolean? = null,
     )
 }

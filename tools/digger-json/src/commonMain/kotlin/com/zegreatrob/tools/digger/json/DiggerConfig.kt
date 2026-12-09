@@ -18,6 +18,8 @@ data class DiggerConfig(
     val patchRegex: String? = null,
     @ConventionSetting(CommitConventionDescriptions.NONE)
     val noneRegex: String? = null,
+    @ConventionSetting(CommitConventionDescriptions.VERSION, requiredGroups = ["major", "minor", "patch", "none"])
+    val versionRegex: String? = null,
     @ConventionSetting("Regex finding the story ID in commit messages; must declare a storyId group.", requiredGroups = ["storyId"])
     val storyIdRegex: String? = null,
     @ConventionSetting("Regex finding the ease score in commit messages; must declare an ease group.", requiredGroups = ["ease"])
@@ -48,13 +50,13 @@ fun loadDiggerConfig(readFile: (fileName: String) -> String?): DiggerConfig = li
     readSharedConfig(readFile),
 ).fold(DiggerConfig()) { config, fallback -> config.orElse(fallback) }
 
-fun String?.toConventionRegex(settingName: String, default: Regex): Regex = this?.let { pattern ->
-    try {
-        Regex(pattern)
-    } catch (exception: Throwable) {
-        throw ConventionFileException("Invalid $settingName: ${exception.message}", exception)
-    }
-} ?: default
+fun String?.toConventionRegex(settingName: String, default: Regex): Regex = this?.toConventionRegex(settingName) ?: default
+
+fun String.toConventionRegex(settingName: String): Regex = try {
+    Regex(this)
+} catch (exception: Throwable) {
+    throw ConventionFileException("Invalid $settingName: ${exception.message}", exception)
+}
 
 private fun readSharedConfig(readFile: (String) -> String?): DiggerConfig? {
     val found = sharedConventionFileNames.mapNotNull { name -> readFile(name)?.let { name to it } }
@@ -78,6 +80,7 @@ private fun DiggerConfig.commitConventions() = DiggerConfig(
     minorRegex = minorRegex,
     patchRegex = patchRegex,
     noneRegex = noneRegex,
+    versionRegex = versionRegex,
 )
 
 fun DiggerConfig.orElse(fallback: DiggerConfig) = DiggerConfig(
@@ -85,6 +88,7 @@ fun DiggerConfig.orElse(fallback: DiggerConfig) = DiggerConfig(
     minorRegex = minorRegex ?: fallback.minorRegex,
     patchRegex = patchRegex ?: fallback.patchRegex,
     noneRegex = noneRegex ?: fallback.noneRegex,
+    versionRegex = versionRegex ?: fallback.versionRegex,
     storyIdRegex = storyIdRegex ?: fallback.storyIdRegex,
     easeRegex = easeRegex ?: fallback.easeRegex,
     tagRegex = tagRegex ?: fallback.tagRegex,

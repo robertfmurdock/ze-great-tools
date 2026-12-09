@@ -32,6 +32,7 @@ private fun TaggerConfig.commitConventions() = TaggerConfig(
     minorRegex = minorRegex,
     patchRegex = patchRegex,
     noneRegex = noneRegex,
+    versionRegex = versionRegex,
 )
 
 private fun readSharedConfig(readFile: (String) -> String?): TaggerConfig? {

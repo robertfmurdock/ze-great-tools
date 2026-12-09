@@ -5,8 +5,9 @@ val sharedConventionFileNames = listOf(".ze-great-tools", ".zegreattools", ".zgt
 
 /** Descriptions of the commit-message patterns every tool reads, shared so each file documents them identically. */
 object CommitConventionDescriptions {
-    const val MAJOR = "Regex matching commit messages that trigger a major version bump."
-    const val MINOR = "Regex matching commit messages that trigger a minor version bump."
-    const val PATCH = "Regex matching commit messages that trigger a patch version bump."
-    const val NONE = "Regex matching commit messages that do not change the version."
+    const val MAJOR = "Regex matching commit subjects that trigger a major version bump."
+    const val MINOR = "Regex matching commit subjects that trigger a minor version bump."
+    const val PATCH = "Regex matching commit subjects that trigger a patch version bump."
+    const val NONE = "Regex matching commit subjects that do not change the version."
+    const val VERSION = "One regex with named groups major, minor, patch, and none; overrides the individual version patterns."
 }

@@ -7,7 +7,7 @@
       "type": "object",
       "properties": {
         "majorRegex": {
-          "description": "Regex matching commit messages that trigger a major version bump.",
+          "description": "Regex matching commit subjects that trigger a major version bump.",
           "type": [
             "string",
             "null"
@@ -15,7 +15,7 @@
           "default": "\\[major\\]"
         },
         "minorRegex": {
-          "description": "Regex matching commit messages that trigger a minor version bump.",
+          "description": "Regex matching commit subjects that trigger a minor version bump.",
           "type": [
             "string",
             "null"
@@ -23,7 +23,7 @@
           "default": "\\[minor\\]"
         },
         "patchRegex": {
-          "description": "Regex matching commit messages that trigger a patch version bump.",
+          "description": "Regex matching commit subjects that trigger a patch version bump.",
           "type": [
             "string",
             "null"
@@ -31,12 +31,20 @@
           "default": "\\[patch\\]"
         },
         "noneRegex": {
-          "description": "Regex matching commit messages that do not change the version.",
+          "description": "Regex matching commit subjects that do not change the version.",
           "type": [
             "string",
             "null"
           ],
           "default": "\\[none\\]"
+        },
+        "versionRegex": {
+          "description": "One regex with named groups major, minor, patch, and none; overrides the individual version patterns.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^(?=[\\s\\S]*\\?<major>)(?=[\\s\\S]*\\?<minor>)(?=[\\s\\S]*\\?<patch>)(?=[\\s\\S]*\\?<none>)"
         },
         "storyIdRegex": {
           "description": "Regex finding the story ID in commit messages; must declare a storyId group.",
@@ -80,6 +88,7 @@
         "minorRegex": true,
         "patchRegex": true,
         "noneRegex": true,
+        "versionRegex": true,
         "storyIdRegex": true,
         "easeRegex": true,
         "tagRegex": true,

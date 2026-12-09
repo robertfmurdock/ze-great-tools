@@ -35,6 +35,7 @@ class CurrentContributionDataTest : CurrentContributionTestSpec {
         storyRegex: String?,
         easeRegex: String?,
         tagRegex: String?,
+        versionRegex: String?,
         showCommands: Boolean?,
     ) {
         val baseFlags = if (showCommands == true) listOf("--show-commands") else emptyList()
@@ -50,6 +51,7 @@ class CurrentContributionDataTest : CurrentContributionTestSpec {
             storyRegex?.let { "--story-id-regex=$it" },
             easeRegex?.let { "--ease-regex=$it" },
             tagRegex?.let { "--tag-regex=$it" },
+            versionRegex?.let { "--version-regex=$it" },
         )
     }
 

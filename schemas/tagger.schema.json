@@ -37,7 +37,7 @@
           "default": false
         },
         "majorRegex": {
-          "description": "Regex matching commit messages that trigger a major version bump.",
+          "description": "Regex matching commit subjects that trigger a major version bump.",
           "type": [
             "string",
             "null"
@@ -45,7 +45,7 @@
           "default": "\\[major\\]"
         },
         "minorRegex": {
-          "description": "Regex matching commit messages that trigger a minor version bump.",
+          "description": "Regex matching commit subjects that trigger a minor version bump.",
           "type": [
             "string",
             "null"
@@ -53,7 +53,7 @@
           "default": "\\[minor\\]"
         },
         "patchRegex": {
-          "description": "Regex matching commit messages that trigger a patch version bump.",
+          "description": "Regex matching commit subjects that trigger a patch version bump.",
           "type": [
             "string",
             "null"
@@ -61,7 +61,7 @@
           "default": "\\[patch\\]"
         },
         "noneRegex": {
-          "description": "Regex matching commit messages that do not change the version.",
+          "description": "Regex matching commit subjects that do not change the version.",
           "type": [
             "string",
             "null"

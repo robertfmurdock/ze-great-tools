@@ -23,10 +23,7 @@ data class TaggerConfig(
     val patchRegex: String? = null,
     @ConventionSetting(CommitConventionDescriptions.NONE)
     val noneRegex: String? = null,
-    @ConventionSetting(
-        "One regex with named groups major, minor, patch, and none; overrides the individual version patterns.",
-        requiredGroups = ["major", "minor", "patch", "none"],
-    )
+    @ConventionSetting(CommitConventionDescriptions.VERSION, requiredGroups = ["major", "minor", "patch", "none"])
     val versionRegex: String? = null,
     @ConventionSetting("Git user name for creating tags; defaults to the repository's git config.")
     val userName: String? = null,

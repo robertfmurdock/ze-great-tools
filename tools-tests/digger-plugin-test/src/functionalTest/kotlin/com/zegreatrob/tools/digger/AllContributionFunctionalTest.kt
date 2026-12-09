@@ -45,6 +45,7 @@ class AllContributionFunctionalTest : AllContributionTestSpec {
         storyRegex: String?,
         easeRegex: String?,
         tagRegex: String?,
+        versionRegex: String?,
         showCommands: Boolean?,
     ) {
         enableTransparency = showCommands == true
@@ -63,6 +64,7 @@ class AllContributionFunctionalTest : AllContributionTestSpec {
                 ${if (storyRegex != null) "storyIdRegex.set(Regex(\"${storyRegex.replace("\\", "\\\\")}\"))" else ""}
                 ${if (easeRegex != null) "easeRegex.set(Regex(\"${easeRegex.replace("\\", "\\\\")}\"))" else ""}
                 ${if (tagRegex != null) "tagRegex.set(Regex(\"${tagRegex.replace("\\", "\\\\")}\"))" else ""}
+                ${if (versionRegex != null) """versionRegex.set(Regex("${versionRegex.replace("\\", "\\\\")}"))""" else ""}
                 ${if (showCommands != null) "showCommands.set($showCommands)" else ""}
             }
             """.trimIndent(),

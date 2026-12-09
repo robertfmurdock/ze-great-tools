@@ -10,7 +10,9 @@ Fields in the resulting contribution object:
 ## Regex Customization
 
 Override parsing behavior with:
-`--major-regex`, `--minor-regex`, `--patch-regex`, `--none-regex`, `--story-id-regex`, `--ease-regex`, `--tag-regex`.
+`--major-regex`, `--minor-regex`, `--patch-regex`, `--none-regex`, `--version-regex`, `--story-id-regex`, `--ease-regex`,
+`--tag-regex`. `--version-regex` replaces the four semver patterns with one regex declaring `major`, `minor`, `patch`, and
+`none` groups.
 
 Semver patterns are matched against the commit subject; story ID, ease, and co-author patterns against the whole
 message. Message patterns ignore case; wrap the part that must match exact case in `(?-i:...)`, for example `(?-i:FEAT):`.

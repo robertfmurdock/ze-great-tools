@@ -7,6 +7,7 @@ class MessageDigger(
     noneRegex: Regex = Defaults.noneRegex,
     storyIdRegex: Regex = Defaults.storyIdRegex,
     easeRegex: Regex = Defaults.easeRegex,
+    versionRegex: Regex? = null,
 ) {
     init {
         if (!storyIdRegex.pattern.contains("?<storyId>")) {
@@ -14,6 +15,11 @@ class MessageDigger(
         }
         if (!easeRegex.pattern.contains("?<ease>")) {
             throw RuntimeException("EaseRegex must include an ease group. The regex was: ${easeRegex.pattern}")
+        }
+        if (versionRegex != null && !versionRegex.pattern.containsAllSemverGroups()) {
+            throw RuntimeException(
+                "VersionRegex must include groups named 'major', 'minor', 'patch', and 'none'. The regex was: ${versionRegex.pattern}",
+            )
         }
     }
 
@@ -34,7 +40,11 @@ class MessageDigger(
         SemverType.None to noneRegex,
     ).map { (type, regex) -> type to regex.forMessages() }
 
-    private val tokenRegexes = semverRegexes.map { (_, regex) -> TokenKind.Semver to regex } +
+    private val unifiedRegex = versionRegex?.forMessages()
+
+    private val semverTokenRegexes = unifiedRegex?.let(::listOf) ?: semverRegexes.map { (_, regex) -> regex }
+
+    private val tokenRegexes = semverTokenRegexes.map { TokenKind.Semver to it } +
         listOf(
             TokenKind.StoryId to storyIdRegex.forMessages(),
             TokenKind.Ease to easeRegex.forMessages(),
@@ -51,7 +61,13 @@ class MessageDigger(
         )
     }
 
-    private fun semverOf(subject: String) = semverRegexes
+    private fun semverOf(subject: String) = if (unifiedRegex != null) {
+        unifiedRegex.highestSemverGroup(subject)
+    } else {
+        individualSemverOf(subject)
+    }
+
+    private fun individualSemverOf(subject: String) = semverRegexes
         .filter { (_, regex) -> regex.containsMatchIn(subject) }
         .maxOfOrNull { (type, _) -> type }
 

@@ -4,6 +4,8 @@ import com.zegreatrob.tools.adapter.git.CommitRef
 import com.zegreatrob.tools.adapter.git.GitAdapter
 import com.zegreatrob.tools.adapter.git.GitStatus
 import com.zegreatrob.tools.adapter.git.TagRef
+import com.zegreatrob.tools.digger.core.SemverType
+import com.zegreatrob.tools.digger.core.highestSemverGroup
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 
@@ -192,15 +194,11 @@ internal fun VersionRegex.changeType(message: String): ChangeType? = when {
 private fun findMatchType(
     message: String,
     regex: Regex,
-): ChangeType? = regex.findAll(message)
-    .flatMap { match -> namedChangeTypes.filter { (name, _) -> match.groups.groupExists(name) }.map { it.second } }
-    .maxByOrNull(ChangeType::priority)
+): ChangeType? = regex.highestSemverGroup(message)?.toChangeType()
 
-private val namedChangeTypes = listOf(
-    "major" to ChangeType.Major,
-    "minor" to ChangeType.Minor,
-    "patch" to ChangeType.Patch,
-    "none" to ChangeType.None,
-)
-
-private fun MatchGroupCollection?.groupExists(groupName: String): Boolean = runCatching { this?.get(groupName) != null }.getOrDefault(false)
+private fun SemverType.toChangeType() = when (this) {
+    SemverType.Major -> ChangeType.Major
+    SemverType.Minor -> ChangeType.Minor
+    SemverType.Patch -> ChangeType.Patch
+    SemverType.None -> ChangeType.None
+}

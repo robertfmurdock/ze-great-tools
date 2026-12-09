@@ -1,6 +1,7 @@
 package com.zegreatrob.tools.tagger.core
 
 import com.zegreatrob.tools.digger.core.MessageDigger
+import com.zegreatrob.tools.digger.core.containsAllSemverGroups
 
 data class VersionRegex(
     val none: Regex,
@@ -26,10 +27,7 @@ data class VersionRegex(
 
     companion object {
 
-        fun containsAllGroups(regexPattern: String) = regexPattern.contains("?<major>") &&
-            regexPattern.contains("?<minor>") &&
-            regexPattern.contains("?<patch>") &&
-            regexPattern.contains("?<none>")
+        fun containsAllGroups(regexPattern: String) = regexPattern.containsAllSemverGroups()
 
         const val MISSING_GROUP_ERROR = "version regex must include groups named 'major', 'minor', 'patch', and 'none'."
     }
