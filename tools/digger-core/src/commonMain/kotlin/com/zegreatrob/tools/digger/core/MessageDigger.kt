@@ -33,44 +33,34 @@ class MessageDigger(
         val easeRegex = Regex("-(?<ease>[1-5])-")
     }
 
-    private val semverRegexes = listOf(
-        SemverType.Major to majorRegex,
-        SemverType.Minor to minorRegex,
-        SemverType.Patch to patchRegex,
-        SemverType.None to noneRegex,
-    ).map { (type, regex) -> type to regex.forMessages() }
+    private val classifier = CommitSubjectClassifier(majorRegex, minorRegex, patchRegex, noneRegex, versionRegex)
 
-    private val unifiedRegex = versionRegex?.forMessages()
+    private val unifiedTokenRegex = versionRegex?.forMessages()
 
-    private val tokenRegexes = (if (unifiedRegex == null) semverRegexes.map { (_, regex) -> TokenKind.Semver to regex } else emptyList()) +
-        listOf(
-            TokenKind.StoryId to storyIdRegex.forMessages(),
-            TokenKind.Ease to easeRegex.forMessages(),
-            TokenKind.CoAuthor to coAuthorRegex,
-        )
+    private val semverTokens = if (unifiedTokenRegex == null) {
+        classifier.individualPatterns.map { (_, regex) -> TokenKind.Semver to regex.forMessages() }
+    } else {
+        emptyList()
+    }
+
+    private val tokenRegexes = semverTokens + listOf(
+        TokenKind.StoryId to storyIdRegex.forMessages(),
+        TokenKind.Ease to easeRegex.forMessages(),
+        TokenKind.CoAuthor to coAuthorRegex,
+    )
 
     fun digIntoMessage(input: String): MessageDigResult {
         val tokens = tokens(input)
         return MessageDigResult(
             coauthors = tokens.values(TokenKind.CoAuthor, "coAuthors").toList(),
-            semver = semverOf(input.subject()),
+            semver = classifier.classify(input),
             storyId = tokens.values(TokenKind.StoryId, "storyId").firstOrNull(),
             ease = tokens.values(TokenKind.Ease, "ease").firstOrNull()?.toIntOrNull(),
         )
     }
 
-    private fun semverOf(subject: String) = if (unifiedRegex != null) {
-        unifiedRegex.highestSemverGroup(subject)
-    } else {
-        individualSemverOf(subject)
-    }
-
-    private fun individualSemverOf(subject: String) = semverRegexes
-        .filter { (_, regex) -> regex.containsMatchIn(subject) }
-        .maxOfOrNull { (type, _) -> type }
-
     private fun tokens(input: String): List<Token> {
-        val semver = unifiedRegex?.semverRanges(input).orEmpty()
+        val semver = unifiedTokenRegex?.semverRanges(input).orEmpty()
         return generateSequence(firstToken(input, 0, semver)) { firstToken(input, it.range.last + 1, semver) }.toList()
     }
 
@@ -98,8 +88,6 @@ private val coAuthorRegex = Regex("Co-authored-by: .* <(?<coAuthors>.*)>", setOf
 private fun List<Token>.values(kind: TokenKind, group: String) = asSequence()
     .filter { it.kind == kind }
     .mapNotNull { it.match?.groups?.get(group)?.value }
-
-private fun String.subject() = lineSequence().firstOrNull()?.trim().orEmpty()
 
 private fun Regex.forMessages() = Regex(pattern, options + RegexOption.IGNORE_CASE + RegexOption.MULTILINE)
 

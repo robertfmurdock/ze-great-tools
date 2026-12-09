@@ -331,6 +331,15 @@ class MessageDiggerTest {
     }
 
     @Test
+    fun higherPriorityMarkerWinsWhenIndividualPatternsOverlap() = setup(object {
+        val digger = MessageDigger(minorRegex = Regex("ab"), majorRegex = Regex("bc"))
+    }) exercise {
+        digger.digIntoMessage("abc")
+    } verify { result ->
+        result.semver.assertIsEqualTo(SemverType.Major)
+    }
+
+    @Test
     fun versionRegexAloneDecidesSemver() = setup(object {
         val messageDigger = MessageDigger(
             versionRegex = Regex("(?<major>BIG)|(?<minor>MID)|(?<patch>FIX)|(?<none>NOPE)"),

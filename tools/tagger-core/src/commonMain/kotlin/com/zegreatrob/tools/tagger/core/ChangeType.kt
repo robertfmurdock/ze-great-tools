@@ -4,7 +4,6 @@ import com.zegreatrob.tools.adapter.git.CommitRef
 import com.zegreatrob.tools.adapter.git.GitStatus
 import com.zegreatrob.tools.adapter.git.TagRef
 import com.zegreatrob.tools.digger.core.SemverType
-import com.zegreatrob.tools.digger.core.highestSemverGroup
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 
@@ -32,7 +31,7 @@ fun TaggerCore.calculateNextVersion(
         ?: return VersionResult.Failure(listOf(FailureVersionReasons.VersionMissingElements))
 
     val commits = adapter.logWithRange("HEAD", "^$lastTagDescription")
-    val incrementComponent = findAppropriateIncrement(commits, implicitPatch, versionRegex.ignoringCase())
+    val incrementComponent = findAppropriateIncrement(commits, implicitPatch, versionRegex)
     val currentVersionNumber = incrementComponent?.increment(previousVersionComponents) ?: previousVersionNumber
 
     val reasonsToUseSnapshot = snapshotReasons(
@@ -79,7 +78,9 @@ internal fun findAppropriateIncrement(
 ): ChangeType? {
     if (commits.isEmpty()) return null
 
-    val changeTypes = commits.map { it.changeType(versionRegex) ?: if (implicitPatch) ChangeType.Patch else null }
+    val classifier = versionRegex.classifier()
+    val fallback = if (implicitPatch) ChangeType.Patch else null
+    val changeTypes = commits.map { classifier.classify(it.fullMessage)?.toChangeType() ?: fallback }
     val highest = changeTypes.fold(null, ::highestPriority)
     return highest ?: if (implicitPatch) ChangeType.Patch else ChangeType.None
 }
@@ -93,10 +94,6 @@ private fun highestPriority(
     left.priority > right.priority -> left
     else -> right
 }
-
-private fun CommitRef.changeType(versionRegex: VersionRegex) = versionRegex.changeType(subject())
-
-private fun CommitRef.subject(): String = fullMessage.lineSequence().firstOrNull()?.trim() ?: ""
 
 enum class ChangeType(val priority: Int) {
     Major(3) {
@@ -179,20 +176,6 @@ private fun TagRef.weekNumber() = (dateTime.toLocalDateTime(TimeZone.currentSyst
     .padWeekNumber()
 
 private fun String.padWeekNumber() = if (length == 1) "0$this" else this
-
-internal fun VersionRegex.changeType(message: String): ChangeType? = when {
-    unified != null -> findMatchType(message, unified)
-    major.containsMatchIn(message) -> ChangeType.Major
-    minor.containsMatchIn(message) -> ChangeType.Minor
-    patch.containsMatchIn(message) -> ChangeType.Patch
-    none.containsMatchIn(message) -> ChangeType.None
-    else -> null
-}
-
-private fun findMatchType(
-    message: String,
-    regex: Regex,
-): ChangeType? = regex.highestSemverGroup(message)?.toChangeType()
 
 private fun SemverType.toChangeType() = when (this) {
     SemverType.Major -> ChangeType.Major

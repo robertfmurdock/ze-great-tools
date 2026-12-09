@@ -7,6 +7,15 @@ import kotlin.test.Test
 
 class MessageDiggerRegexOptionsTest {
     @Test
+    fun subjectAnchorsDoNotImplicitlyMatchAfterUnicodeLineSeparators() = setup(object {
+        val messageDigger = MessageDigger(minorRegex = Regex("^feat:"))
+    }) exercise {
+        messageDigger.digIntoMessage("fix typo\u0085feat: example")
+    } verify { result ->
+        result.semver.assertIsEqualTo(null)
+    }
+
+    @Test
     fun semverRegexKeepsItsOwnOptions() = setup(object {
         val messageDigger = MessageDigger(minorRegex = Regex("[feat]", RegexOption.LITERAL))
     }) exercise {

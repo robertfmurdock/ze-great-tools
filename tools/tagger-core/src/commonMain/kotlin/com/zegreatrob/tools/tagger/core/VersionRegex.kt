@@ -1,5 +1,6 @@
 package com.zegreatrob.tools.tagger.core
 
+import com.zegreatrob.tools.digger.core.CommitSubjectClassifier
 import com.zegreatrob.tools.digger.core.MessageDigger
 import com.zegreatrob.tools.digger.core.containsAllSemverGroups
 
@@ -10,13 +11,7 @@ data class VersionRegex(
     val major: Regex,
     val unified: Regex?,
 ) {
-    internal fun ignoringCase() = VersionRegex(
-        none = none.ignoringCase(),
-        patch = patch.ignoringCase(),
-        minor = minor.ignoringCase(),
-        major = major.ignoringCase(),
-        unified = unified?.ignoringCase(),
-    )
+    internal fun classifier() = CommitSubjectClassifier(major, minor, patch, none, unified)
 
     object Defaults {
         val none = MessageDigger.Defaults.noneRegex
@@ -32,5 +27,3 @@ data class VersionRegex(
         const val MISSING_GROUP_ERROR = "version regex must include groups named 'major', 'minor', 'patch', and 'none'."
     }
 }
-
-private fun Regex.ignoringCase() = Regex(pattern, options + RegexOption.IGNORE_CASE)
