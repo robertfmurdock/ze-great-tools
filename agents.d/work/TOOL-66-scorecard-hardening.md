@@ -1,46 +1,31 @@
 # TOOL-66 — Scorecard hardening
 
-**Work card protocol: 2**
+**Work card protocol: 4**
 
 ## Goal
 
 Reduce GitHub Actions supply-chain risk while preserving direct pushes to main and the existing release and maintenance flows.
 
-## Baseline and decisions
+## Flow
 
-- Initial CLI baseline was 4.6/10. Code-Review was 0/10 and Branch-Protection was 3/10. Review-related deductions are accepted for the trunk workflow. Build remains the only required check.
-- The [first hosted run](https://github.com/robertfmurdock/ze-great-tools/actions/runs/43305542964) succeeded. Its verified SARIF contained 30 findings and occupied 18,504 bytes with five-day retention. Scorecard remains advisory, with public API publishing disabled.
-- Initial hosted findings included workflow-wide contents write access, missing permission defaults, mutable action references, the floating npm install, and dependency advisories.
+- [OpenSSF Scorecard](../../.github/workflows/scorecard.yml) runs on its schedule, a push to main that changes its workflow, or manual dispatch. It checks the repository and uploads `scorecard-sarif` with five-day retention and public API publishing disabled. The artifact is available for advisory review.
+- A branch push or manual dispatch starts [Build](../../.github/workflows/main.yml). Build calculates the version and passes it to `./gradlew check` and `./gradlew release`. The build job retains contents write for releases and ID-token write for npm provenance. The Gradle release step receives signing and Sonatype credentials. A stable release exercises publication.
+- A scheduled or manually dispatched [Gradle Update](../../.github/workflows/gradle-update.yml) or [Update Gradle Wrapper](../../.github/workflows/update-gradle-wrapper.yml) run passes generated changes to the PR creation step. Both workflows use SSH for checkout and a PAT to enable automerge on newly created PRs. Gradle Update also uses the PAT to create its PR. Update Gradle Wrapper grants its job contents and pull-requests write so it can create its PR with the GitHub token.
 
-## Changes
+## Constraints and acceptance evidence
 
-- Build workflow defaults to contents read. The existing build-and-release job retains contents write for releases and ID-token write for npm provenance. Signing and Sonatype credentials are scoped to the Gradle release step.
-- Gradle Update defaults to contents read and retains its PAT and SSH authentication. Update Gradle Wrapper defaults to contents read and grants its maintenance job contents and pull-requests write for the existing GitHub token PR step. Both retain PAT-based automerge.
-- Pins by entry point:
-  - Build: checkout, setup-java, setup-gradle, setup-node, setup-testspace, upload-artifact, coupling-contribution-action.
-  - Gradle Update: checkout, setup-java, setup-gradle, create-pull-request.
-  - Update Gradle Wrapper: checkout, setup-java, setup-gradle, wrapper-validation, create-pull-request.
-  - GitHub Action test: checkout. Root composite action: setup-node.
+- Keep Build as the only required check. The initial CLI baseline was 4.6/10, with Code-Review at 0/10 and Branch-Protection at 3/10. The trunk workflow accepts those deductions. Dependency advisories and the floating npm installation are deferred.
+- **Scorecard verified.** The [first hosted run](https://github.com/robertfmurdock/ze-great-tools/actions/runs/43305542964) produced SARIF with 30 findings. The [post-hardening run](https://github.com/robertfmurdock/ze-great-tools/actions/runs/43306654638) reported nine. The three token-permission findings and all action-pin findings cleared. The report emitted no findings for the retained job-level permissions. Pinned-Dependencies rose from 1/10 to 9/10. The floating npm install remained flagged.
+- **Build verified through the snapshot path.** The [hardening Build run](https://github.com/robertfmurdock/ze-great-tools/actions/runs/43306318419) passed and skipped the stable release summary. Stable publication remains open for closeout. A normal stable Build run must show that the published artifacts are signed and the published npm package has provenance.
+- **Maintenance PR creation and automerge remain open for closeout.** Each maintenance workflow needs an ordinary hosted run that generates changes and creates a PR. Capture the PR and evidence that automerge was enabled or completed. A successful run without changes leaves those write paths unexercised.
 
-| Action | Existing tag | Resolved commit |
-| --- | --- | --- |
-| actions/checkout | v7 | `3d3c42e5aac5ba805825da76410c181273ba90b1` |
-| actions/setup-java | v5 | `b6effb05e454b25005698d916606bdc6ffcbf961` |
-| actions/setup-node | v7 | `949feb2413d6458794dcd2491c4babbbce0c15c1` |
-| actions/upload-artifact | v7 | `cf430e030ddbb5b0abf93d22962f4752f3646cd9` |
-| gradle/actions/setup-gradle and wrapper-validation | v6 | `8da46b539cd8fe6ab27ca75128919a18d757604c` |
-| peter-evans/create-pull-request | v8 | `3ffccacd46053766916f087ce41d627c0b8cf2d1` |
-| robertfmurdock/coupling-contribution-action | v4 | `c8981f90e56de0e69a4cc23808d61a168054ce7c` |
-| testspace-com/setup-testspace | v1 | `5fc620521eddeba83c1c0dd58f5a524adf474c93` |
+## Plan
 
-Dependency advisories and the floating npm installation are deferred. Job-level write access remains necessary for the existing release and wrapper PR workflows.
+1. **Collect hosted compatibility evidence.** The contributor resuming TOOL-66 should first check existing post-hardening Build runs, published artifacts, and maintenance PRs against the acceptance criteria above. If qualifying evidence is missing, the repository maintainer can verify the next normal stable release and the next run of each maintenance workflow that creates a PR. Those eligible events are the blocker only where existing evidence is insufficient.
+2. **Close out TOOL-66.** Once the evidence is complete, record it, review the integrated change, and add the component map and test walkthrough before archiving.
 
-## Hosted verification
+## Execution log
 
-- [Build on the hardening commit](https://github.com/robertfmurdock/ze-great-tools/actions/runs/43306318419) passed. The release step succeeded and the stable release summary was skipped, so signing and npm provenance still need evidence from a normal release.
-- [Scorecard rerun](https://github.com/robertfmurdock/ze-great-tools/actions/runs/43306654638) passed. The SARIF dropped from 30 findings to nine. The three token-permission findings and all action-pin findings cleared. Pinned-Dependencies rose from 1/10 to 9/10, with the floating npm install still flagged. The report emitted no findings for the retained job-level permissions.
-- The [Tagger action smoke test](https://github.com/robertfmurdock/ze-great-tools/actions/runs/43306318421) failed with `option --force-snapshot requires a value`. The [previous smoke test](https://github.com/robertfmurdock/ze-great-tools/actions/runs/43281504161) had the same error before the hardening. See the [Tagger wrapper work card](../work_completed/TOOL-50-create-github-action-wrapper.md#tagger-smoke-test-addendum) for the fix.
-
-## Resume note
-
-Verify the first post-hardening maintenance runs that have changes to submit, plus signing and npm provenance on the next normal release. Move this card to work_completed after recording that evidence.
+- Established the advisory Scorecard baseline. The initial hosted SARIF identified token-permission issues, mutable action references, the floating npm install, and dependency advisories.
+- Landed read-only workflow defaults with narrowly scoped job grants and release credentials. Pinned external actions in the Build, Gradle Update, Update Gradle Wrapper, and GitHub Action test workflows and in the root composite action. The hosted comparison and remaining compatibility checks are recorded above.
+- The [Tagger action smoke test](https://github.com/robertfmurdock/ze-great-tools/actions/runs/43306318421) failed with `option --force-snapshot requires a value`. The [pre-hardening run](https://github.com/robertfmurdock/ze-great-tools/actions/runs/43281504161) showed the same failure. The [Tagger wrapper work card](../work_completed/TOOL-50-create-github-action-wrapper.md#tagger-smoke-test-addendum) records the fix.
