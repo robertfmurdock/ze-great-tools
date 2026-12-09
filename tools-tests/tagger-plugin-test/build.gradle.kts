@@ -14,6 +14,11 @@ testing {
 }
 
 configurations["functionalTestImplementation"].extendsFrom(configurations["testImplementation"])
+val testedPlugin = configurations.create("testedPlugin") { isCanBeConsumed = false }
+
+gradlePlugin {
+    testSourceSets(sourceSets["test"], sourceSets["functionalTest"])
+}
 
 dependencies {
     testImplementation(libs.testmints.minassert)
@@ -23,6 +28,7 @@ dependencies {
     testImplementation("org.junit.jupiter:junit-jupiter-api")
     testImplementation("org.junit.jupiter:junit-jupiter-engine")
     testImplementation("com.zegreatrob.tools:tagger-plugin")
+    add("testedPlugin", "com.zegreatrob.tools:tagger-plugin")
 
     "functionalTestImplementation"(gradleTestKit())
     "functionalTestImplementation"(platform(libs.org.jetbrains.kotlinx.kotlinx.serialization.bom))
@@ -30,6 +36,9 @@ dependencies {
 }
 
 tasks {
+    pluginUnderTestMetadata {
+        pluginClasspath.from(testedPlugin)
+    }
     "functionalTest" {
         dependsOn(gradle.includedBuild("tools").task(":tagger-plugin:assemble"))
         // Both suites launch TestKit builds that share tools → tools-plugins outputs; parallel runs can corrupt them.

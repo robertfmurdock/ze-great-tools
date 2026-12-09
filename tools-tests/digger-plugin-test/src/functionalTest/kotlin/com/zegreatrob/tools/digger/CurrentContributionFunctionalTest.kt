@@ -19,7 +19,7 @@ class CurrentContributionFunctionalTest : CurrentContributionTestSpec {
     }
 
     private fun setup() {
-        File(settingsFile).writeText("includeBuild(\"\${System.getProperty(\"user.dir\")}/../../tools\")")
+        File(settingsFile).writeText("")
         File(ignoreFile).writeText(".gradle")
     }
 
@@ -76,6 +76,7 @@ class CurrentContributionFunctionalTest : CurrentContributionTestSpec {
         val currentOutput by lazy { "$projectDir/build/digger/current.json" }
         val args = if (enableTransparency) listOf("currentContributionData") else listOf("currentContributionData", "-q")
         val output = GradleRunner.create()
+            .withPluginClasspath()
             .forwardOutput()
             .withArguments(args)
             .withProjectDir(File(projectDir))
@@ -88,6 +89,7 @@ class CurrentContributionFunctionalTest : CurrentContributionTestSpec {
     }
 
     override fun runCurrentContributionDataExpectingFailure(): String = GradleRunner.create()
+        .withPluginClasspath()
         .withArguments("currentContributionData", "-q")
         .withProjectDir(File(projectDir))
         .buildAndFail()

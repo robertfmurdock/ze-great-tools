@@ -20,7 +20,7 @@ class AllContributionFunctionalTest : AllContributionTestSpec {
     }
 
     private fun setup() {
-        File(settingsFile).writeText("includeBuild(\"\${System.getProperty(\"user.dir\")}/../../tools\")")
+        File(settingsFile).writeText("")
         File(ignoreFile).writeText(".gradle")
     }
 
@@ -76,6 +76,7 @@ class AllContributionFunctionalTest : AllContributionTestSpec {
     override fun runAllContributionData(): AllContributionTestSpec.AllContributionDataResult {
         val args = if (enableTransparency) listOf("allContributionData") else listOf("allContributionData", "-q")
         val output = GradleRunner.create()
+            .withPluginClasspath()
             .forwardOutput()
             .withDebug(false)
             .withArguments(args)

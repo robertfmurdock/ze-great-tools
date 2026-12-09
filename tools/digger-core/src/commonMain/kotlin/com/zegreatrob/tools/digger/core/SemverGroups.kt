@@ -1,6 +1,6 @@
 package com.zegreatrob.tools.digger.core
 
-private val semverGroups = listOf(
+internal val semverGroups = listOf(
     "major" to SemverType.Major,
     "minor" to SemverType.Minor,
     "patch" to SemverType.Patch,

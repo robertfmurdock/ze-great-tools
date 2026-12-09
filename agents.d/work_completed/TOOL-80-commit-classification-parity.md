@@ -29,7 +29,7 @@ A user configures patterns (CLI option, Gradle DSL `Regex`, `.tagger`, `.digger`
 
 ## Outcome
 
-Tagger and Digger classify a commit's semver identically from the same patterns: case-insensitive, from the commit subject, with a configured `versionRegex` alone deciding by find-all and highest-priority group. Gradle `Regex` options are honored, and patterns are ordinary regexes everywhere. Shipped as unreleased `[major]` commits `d998fe39`, `face2191`, `fc5a7bb0`, and `2b76ebd9`, plus the `[patch]` review fix `d148f824`. Follow-up: [TOOL-81](../work/TOOL-81-check-runtime-without-losing-confidence.md) (check runtime).
+Tagger and Digger classify a commit's semver identically from the same patterns: case-insensitive, from the commit subject, with a configured `versionRegex` alone deciding by find-all and highest-priority group. Gradle `Regex` options are honored, and patterns are ordinary regexes everywhere. Shipped as unreleased `[major]` commits `d998fe39`, `face2191`, `fc5a7bb0`, and `2b76ebd9`, plus the `[patch]` review fix `d148f824`. Follow-up: [TOOL-81](TOOL-81-check-runtime-without-losing-confidence.md) (check runtime).
 
 ## Component map
 

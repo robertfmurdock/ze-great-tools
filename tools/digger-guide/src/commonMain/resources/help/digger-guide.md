@@ -53,7 +53,10 @@ Extraction conventions:
   including overrides, and Gradle `Regex` values keep their other options. Wrap the part that must match exact case in
   `(?-i:...)`, for example `(?-i:FEAT):`. Semver markers take precedence over story IDs at the same position.
 - A `versionRegex` replaces the four semver patterns, as in Tagger: it may match anywhere in the commit subject, and
-  the highest-priority group that matches wins. Digger also reads it from `.tagger` and shared convention files.
+  the highest-priority group that matches wins. For message extraction, a named group inside a metadata token takes
+  precedence; when a group contains a smaller metadata token, Digger keeps that token. A broadly
+  padded group can therefore make a version marker look like a story ID; keep the marker inside the named group and
+  padding outside it to avoid ambiguity. Digger also reads it from `.tagger` and shared convention files.
 - The default tag pattern is `.*`, so every tag is eligible. `tagRegex` matches the entire tag name and is
   case-sensitive unless configured otherwise. Matching tags define contribution boundaries; at a tagged HEAD, current
   data includes the window ending at HEAD.

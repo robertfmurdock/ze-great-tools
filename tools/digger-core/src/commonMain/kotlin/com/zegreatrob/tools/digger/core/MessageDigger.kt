@@ -42,9 +42,7 @@ class MessageDigger(
 
     private val unifiedRegex = versionRegex?.forMessages()
 
-    private val semverTokenRegexes = unifiedRegex?.let(::listOf) ?: semverRegexes.map { (_, regex) -> regex }
-
-    private val tokenRegexes = semverTokenRegexes.map { TokenKind.Semver to it } +
+    private val tokenRegexes = (if (unifiedRegex == null) semverRegexes.map { (_, regex) -> TokenKind.Semver to regex } else emptyList()) +
         listOf(
             TokenKind.StoryId to storyIdRegex.forMessages(),
             TokenKind.Ease to easeRegex.forMessages(),
@@ -71,30 +69,35 @@ class MessageDigger(
         .filter { (_, regex) -> regex.containsMatchIn(subject) }
         .maxOfOrNull { (type, _) -> type }
 
-    private fun tokens(input: String) = generateSequence(firstToken(input, 0)) { firstToken(input, it.match.range.last + 1) }
-        .toList()
+    private fun tokens(input: String): List<Token> {
+        val semver = unifiedRegex?.semverRanges(input).orEmpty()
+        return generateSequence(firstToken(input, 0, semver)) { firstToken(input, it.range.last + 1, semver) }.toList()
+    }
 
-    private fun firstToken(input: String, from: Int) = tokenRegexes
-        .mapNotNull { (kind, regex) ->
-            regex.findAll(input, from).firstOrNull { match ->
-                match.value.isNotEmpty() && (kind != TokenKind.Semver || unifiedRegex == null || match.hasSemverGroup())
-            }?.let { Token(kind, it) }
+    private fun firstToken(input: String, from: Int, semverRanges: List<IntRange>): Token? {
+        val candidates = tokenRegexes.mapNotNull { (kind, regex) ->
+            regex.findAll(input, from).firstOrNull { it.value.isNotEmpty() }?.let { Token(kind, it.range, it) }
         }
-        .minWithOrNull(compareBy({ it.match.range.first }, { it.kind.ordinal }))
+        val semver = semverRanges.filter { it.first >= from }.map { Token(TokenKind.Semver, it, null) }
+        val relevantSemver = semver.filterNot { span -> candidates.any { it.kind != TokenKind.Semver && span.range.strictlyContains(it.range) } }
+        return (candidates.filterNot { token -> relevantSemver.any { token.range.contains(it.range) } } + relevantSemver)
+            .minWithOrNull(compareBy({ it.range.first }, { it.kind.ordinal }))
+    }
 }
 
 private enum class TokenKind { Semver, StoryId, Ease, CoAuthor }
 
-private data class Token(val kind: TokenKind, val match: MatchResult)
+private data class Token(val kind: TokenKind, val range: IntRange, val match: MatchResult?)
+
+private fun IntRange.contains(other: IntRange) = first <= other.first && last >= other.last
+
+private fun IntRange.strictlyContains(other: IntRange) = contains(other) && this != other
 
 private val coAuthorRegex = Regex("Co-authored-by: .* <(?<coAuthors>.*)>", setOf(RegexOption.IGNORE_CASE, RegexOption.MULTILINE))
 
 private fun List<Token>.values(kind: TokenKind, group: String) = asSequence()
     .filter { it.kind == kind }
-    .mapNotNull { it.match.groups[group]?.value }
-
-private fun MatchResult.hasSemverGroup() = listOf("major", "minor", "patch", "none")
-    .any { groups[it]?.value?.isNotEmpty() == true }
+    .mapNotNull { it.match?.groups?.get(group)?.value }
 
 private fun String.subject() = lineSequence().firstOrNull()?.trim().orEmpty()
 

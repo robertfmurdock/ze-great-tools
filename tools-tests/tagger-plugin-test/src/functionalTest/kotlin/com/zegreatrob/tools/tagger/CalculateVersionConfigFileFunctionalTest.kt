@@ -1,5 +1,7 @@
 package com.zegreatrob.tools.tagger
 
+import java.io.File
+
 class CalculateVersionConfigFileFunctionalTest :
     CalculateVersionConventionFileTestSpec,
     CalculateVersionTaggerFileTestSpec {
@@ -12,12 +14,12 @@ class CalculateVersionConfigFileFunctionalTest :
 
     override fun configureWithDefaults() {
         enableTransparency = false
-        ConfigFileFunctionalTestSupport.setupConfigFileBuild(projectDir)
+        ConfigFileFunctionalTestSupport.setupConfigFileBuild(projectDir, usePluginClasspath = true)
         ConfigFileFunctionalTestSupport.writeTaggerFile(projectDir, listOf("\"releaseBranch\": \"master\""))
     }
 
     override fun configureWithRawTaggerConfig(contents: String) {
-        ConfigFileFunctionalTestSupport.setupConfigFileBuild(projectDir)
+        ConfigFileFunctionalTestSupport.setupConfigFileBuild(projectDir, usePluginClasspath = true)
         ConfigFileFunctionalTestSupport.writeRawTaggerFile(projectDir, contents)
     }
 
@@ -34,7 +36,8 @@ class CalculateVersionConfigFileFunctionalTest :
         showCommands: Boolean?,
     ) {
         enableTransparency = showCommands == true
-        ConfigFileFunctionalTestSupport.setupConfigFileBuild(projectDir)
+        ConfigFileFunctionalTestSupport.setupConfigFileBuild(projectDir, usePluginClasspath = true)
+        if (showCommands != null) File(projectDir, "build.gradle.kts").appendText("\ntagger { showCommands.set($showCommands) }\n")
         ConfigFileFunctionalTestSupport.writeTaggerFile(
             projectDir,
             listOfNotNull(
@@ -54,7 +57,7 @@ class CalculateVersionConfigFileFunctionalTest :
 
     override fun execute(): TestResult {
         val args = if (enableTransparency) arrayOf("calculateVersion") else arrayOf("calculateVersion", "-q")
-        val output = ConfigFileFunctionalTestSupport.gradleOutput(projectDir, *args)
+        val output = ConfigFileFunctionalTestSupport.gradleOutput(projectDir, *args, usePluginClasspath = true)
         return output.fold(
             onSuccess = ConfigFileFunctionalTestSupport::parseCalculateVersion,
             onFailure = { TestResult.Failure(it.message!!) },

@@ -15,7 +15,7 @@ class CalculateVersionFunctionalTest : CalculateVersionConventionFileTestSpec {
     private var enableTransparency: Boolean = false
 
     private fun setup() {
-        File(settingsFile).writeText("""includeBuild("${System.getProperty("user.dir")}/../../tools")""")
+        File(settingsFile).writeText("")
         File(ignoreFile).writeText(".gradle")
     }
 
@@ -83,6 +83,7 @@ class CalculateVersionFunctionalTest : CalculateVersionConventionFileTestSpec {
 
     override fun execute(): TestResult {
         val runner = GradleRunner.create()
+        runner.withPluginClasspath()
         runner.forwardOutput()
         val args = if (enableTransparency) listOf("calculateVersion") else listOf("calculateVersion", "-q")
         runner.withArguments(args)

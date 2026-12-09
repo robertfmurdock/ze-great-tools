@@ -356,6 +356,39 @@ class MessageDiggerTest {
     }
 
     @Test
+    fun unifiedVersionPatternKeepsOverlappingStoryId() = setup(object {
+        val digger = MessageDigger(
+            versionRegex = Regex("(?<major>BIG)|(?<minor>.*MID.*)|(?<patch>FIX)|(?<none>NOPE)"),
+        )
+    }) exercise {
+        digger.digIntoMessage("[ABC-123] MID change")
+    } verify { result ->
+        (result.storyId to result.semver).assertIsEqualTo("ABC-123" to SemverType.Minor)
+    }
+
+    @Test
+    fun unifiedVersionGroupTakesPrecedenceOverStoryId() = setup(object {
+        val digger = MessageDigger(
+            versionRegex = Regex("(?<major>BIG)|(?<minor>\\[MID\\])|(?<patch>FIX)|(?<none>NOPE)"),
+        )
+    }) exercise {
+        digger.digIntoMessage("[MID] [ABC-123] change")
+    } verify { result ->
+        (result.storyId to result.semver).assertIsEqualTo("ABC-123" to SemverType.Minor)
+    }
+
+    @Test
+    fun unifiedVersionGroupInsideStoryMarkerTakesPrecedence() = setup(object {
+        val digger = MessageDigger(
+            versionRegex = Regex("\\[(?<major>BIG)\\]|\\[(?<minor>MID)\\]|(?<patch>FIX)|(?<none>NOPE)"),
+        )
+    }) exercise {
+        digger.digIntoMessage("[MID] [ABC-123] change")
+    } verify { result ->
+        (result.storyId to result.semver).assertIsEqualTo("ABC-123" to SemverType.Minor)
+    }
+
+    @Test
     fun versionRegexWithoutAllGroupsWillFail() = setup(object {
         val badRegex = Regex("(?<major>BIG)|(?<minor>MID)")
     }) exercise {

@@ -14,6 +14,11 @@ testing {
 }
 
 configurations["functionalTestImplementation"].extendsFrom(configurations["testImplementation"])
+val testedPlugin = configurations.create("testedPlugin") { isCanBeConsumed = false }
+
+gradlePlugin {
+    testSourceSets(sourceSets["test"], sourceSets["functionalTest"])
+}
 
 dependencies {
     testImplementation(libs.testmints.minassert)
@@ -23,12 +28,16 @@ dependencies {
     testImplementation("org.junit.jupiter:junit-jupiter-api")
     testImplementation("org.junit.jupiter:junit-jupiter-engine")
     testImplementation("com.zegreatrob.tools:digger-plugin")
+    add("testedPlugin", "com.zegreatrob.tools:digger-plugin")
 
     "functionalTestImplementation"(gradleTestKit())
     "functionalTestImplementation"("com.zegreatrob.tools:digger-test")
 }
 
 tasks {
+    pluginUnderTestMetadata {
+        pluginClasspath.from(testedPlugin)
+    }
     "functionalTest" {
         dependsOn(gradle.includedBuild("tools").task(":digger-plugin:assemble"))
     }

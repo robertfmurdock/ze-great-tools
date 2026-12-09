@@ -8,8 +8,9 @@ internal object ConfigFileFunctionalTestSupport {
 
     fun addFileNames(): Set<String> = setOf("build.gradle.kts", "settings.gradle", ".gitignore", ".tagger")
 
-    fun setupConfigFileBuild(projectDir: String) {
-        file(projectDir, "settings.gradle").writeText("""includeBuild("${System.getProperty("user.dir")}/../../tools")""")
+    fun setupConfigFileBuild(projectDir: String, usePluginClasspath: Boolean = false) {
+        val settings = if (usePluginClasspath) "" else """includeBuild("${System.getProperty("user.dir")}/../../tools")"""
+        file(projectDir, "settings.gradle").writeText(settings)
         file(projectDir, ".gitignore").writeText(".gradle")
         file(projectDir, "build.gradle.kts").writeText(
             """
@@ -34,13 +35,13 @@ internal object ConfigFileFunctionalTestSupport {
         file(projectDir, ".tagger").writeText(contents)
     }
 
-    fun gradleOutput(projectDir: String, vararg arguments: String): Result<String> = runCatching {
-        GradleRunner.create()
+    fun gradleOutput(projectDir: String, vararg arguments: String, usePluginClasspath: Boolean = false): Result<String> = runCatching {
+        val runner = GradleRunner.create()
             .forwardOutput()
             .withArguments(*arguments)
             .withProjectDir(File(projectDir))
-            .build()
-            .output
+        if (usePluginClasspath) runner.withPluginClasspath()
+        runner.build().output
     }
 
     fun parseCalculateVersion(output: String): TestResult.Success {
