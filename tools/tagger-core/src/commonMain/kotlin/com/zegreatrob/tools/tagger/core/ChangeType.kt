@@ -181,7 +181,7 @@ private fun TagRef.weekNumber() = (dateTime.toLocalDateTime(TimeZone.currentSyst
 private fun String.padWeekNumber() = if (length == 1) "0$this" else this
 
 internal fun VersionRegex.changeType(message: String): ChangeType? = when {
-    unified?.containsMatchIn(message) == true -> findMatchType(message, unified)
+    unified != null -> findMatchType(message, unified)
     major.containsMatchIn(message) -> ChangeType.Major
     minor.containsMatchIn(message) -> ChangeType.Minor
     patch.containsMatchIn(message) -> ChangeType.Patch

@@ -463,6 +463,19 @@ interface CalculateVersionTestSpec {
     }
 
     @Test
+    fun unifiedGroupRegexAloneDecidesWhenItFindsNothing() = setup(object {
+        val versionRegex = "(?<major>BIG)|(?<minor>MID)|(?<patch>FIX)|(?<none>NOPE)"
+        val commits = listOf("init", "[minor] improve login")
+    }) {
+        configureWithOverrides(implicitPatch = false, versionRegex = versionRegex)
+        initializeGitRepo(commits = commits, initialTag = "1.2.3")
+    } exercise {
+        execute()
+    } verify { result ->
+        result.assertIsOfType<TestResult.Success>().message.assertIsEqualTo("1.2.3-SNAPSHOT")
+    }
+
+    @Test
     fun unifiedGroupRegexIgnoresCase() = setup(object {
         val versionRegex = "(?<major>.*big.*)?(?<minor>.*mid.*)?(?<patch>.*widdle.*)?(?<none>.*no.*)?"
         val commits = listOf("init", "commit (MIDDLE) 2")
