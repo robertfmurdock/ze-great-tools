@@ -1,7 +1,7 @@
 ---
 load_when: modifying source code (excludes testing, see TESTING.md)
 cost: ~700 tokens
-brief: function size, data flow, backward compatibility, API deprecation, formatting
+brief: function size, data flow, minimal surface, backward compatibility, API deprecation, formatting
 ---
 
 # Code Style Playbook
@@ -37,6 +37,11 @@ See `agents.d/context/TESTING.md` for complete TDD cycle, TestMints patterns, an
 - Refactor: scope is any file touching changed lines
 - Keep edits minimal; preserve behavior unless task changes it
 
+### Minimal Surface
+- Start new tools and APIs bare-bones: add a setting, option, or parameter only when a current caller sets it and a test exercises it
+- Never leave a parameter, setting, or option that no caller uses
+- When porting behavior, question output or options you cannot explain instead of preserving them by default
+
 ### Comments
 - Refactor into code (names, structure, extracted functions)
 - Keep only WHY that cannot be expressed in code
@@ -70,6 +75,7 @@ Example:
 
 ## Common Mistakes
 
+- Adding speculative configurability "for future adopters"
 - Writing multiple tests before implementing any
 - Feature first, tests second
 - Batched `./gradlew check -q --console=plain` without seeing individual failures
