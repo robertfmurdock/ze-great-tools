@@ -31,6 +31,8 @@ data class TaggerConfig(
     val userEmail: String? = null,
     @ConventionSetting("Treat warnings as errors and exit with a nonzero status.")
     val warningsAsErrors: Boolean? = null,
+    @ConventionSetting(CommitConventionDescriptions.VERSION_SCOPE)
+    val versionRegexScope: String? = null,
 )
 
 val runtimeDefaultConfig = TaggerConfig(

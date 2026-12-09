@@ -3,6 +3,7 @@ package com.zegreatrob.tools.tagger
 import com.zegreatrob.minassert.assertIsEqualTo
 import com.zegreatrob.testmints.setup
 import com.zegreatrob.tools.cli.writeToFile
+import com.zegreatrob.tools.test.git.conventionalCommitConfig
 import kotlin.test.Test
 
 interface CalculateVersionConventionFileTestSpec : CalculateVersionTestSpec {
@@ -15,6 +16,42 @@ interface CalculateVersionConventionFileTestSpec : CalculateVersionTestSpec {
     )
 
     private fun TestResult.version() = (this as? TestResult.Success)?.message ?: this
+
+    @Test
+    fun sharedConventionalConfigPrioritizesBreakingFeatureHeader() = setup(object {}) {
+        configureWithDefaults()
+        initializeGitRepo(commits = listOf("initial", "feat(api)!: remove legacy endpoint"), initialTag = "1.2.3")
+        writeConventionFile(".ze-great-tools", conventionalCommitConfig)
+    } exercise {
+        execute()
+    } verify { result ->
+        result.version().assertIsEqualTo("2.0.0-SNAPSHOT")
+    }
+
+    @Test
+    fun sharedConventionalConfigRecognizesBreakingFooter() = setup(object {}) {
+        configureWithDefaults()
+        initializeGitRepo(
+            commits = listOf("initial", "fix(api): remove legacy endpoint\n\nBREAKING CHANGE: update clients"),
+            initialTag = "1.2.3",
+        )
+        writeConventionFile(".ze-great-tools", conventionalCommitConfig)
+    } exercise {
+        execute()
+    } verify { result ->
+        result.version().assertIsEqualTo("2.0.0-SNAPSHOT")
+    }
+
+    @Test
+    fun sharedConventionalConfigKeepsVersionForDocsOnly() = setup(object {}) {
+        configureWithDefaults()
+        initializeGitRepo(commits = listOf("initial", "docs(api): describe migration"), initialTag = "1.2.3")
+        writeConventionFile(".ze-great-tools", conventionalCommitConfig)
+    } exercise {
+        execute()
+    } verify { result ->
+        result.version().assertIsEqualTo("1.2.3-SNAPSHOT")
+    }
 
     @Test
     fun sharedFileConfiguresCommitConventions() = setup(object {}) {

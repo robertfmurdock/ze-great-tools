@@ -30,6 +30,7 @@ private fun DiggerConfig.messageDigger() = MessageDigger(
     storyIdRegex = storyIdRegex.toConventionRegex("storyIdRegex", MessageDigger.Defaults.storyIdRegex),
     easeRegex = easeRegex.toConventionRegex("easeRegex", MessageDigger.Defaults.easeRegex),
     versionRegex = versionRegex?.toConventionRegex("versionRegex"),
+    versionRegexScope = versionRegexScope,
 )
 
 private fun CliktCommand.commandLogger(): ((String) -> Unit)? = if (currentContext.findObject<DiggerContext>()?.showCommands == true) {

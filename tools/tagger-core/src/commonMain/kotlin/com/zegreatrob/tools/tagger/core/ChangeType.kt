@@ -78,7 +78,7 @@ internal fun findAppropriateIncrement(
 ): ChangeType? {
     if (commits.isEmpty()) return null
 
-    val classifier = versionRegex.classifier()
+    val classifier = versionRegex.classifier
     val fallback = if (implicitPatch) ChangeType.Patch else null
     val changeTypes = commits.map { classifier.classify(it.fullMessage)?.toChangeType() ?: fallback }
     val highest = changeTypes.fold(null, ::highestPriority)

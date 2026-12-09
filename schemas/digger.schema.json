@@ -78,6 +78,13 @@
             "string",
             "null"
           ]
+        },
+        "versionRegexScope": {
+          "description": "Input to versionRegex: subject (default) or fullMessage. Full-message matching requires versionRegex.",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       }
     },
@@ -92,7 +99,8 @@
         "storyIdRegex": true,
         "easeRegex": true,
         "tagRegex": true,
-        "label": true
+        "label": true,
+        "versionRegexScope": true
       }
     }
   },

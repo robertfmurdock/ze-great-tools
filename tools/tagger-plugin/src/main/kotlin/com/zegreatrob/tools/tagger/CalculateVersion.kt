@@ -59,6 +59,10 @@ abstract class CalculateVersion : DefaultTask() {
     abstract val versionRegex: Property<Regex>
 
     @get:Input
+    @get:Optional
+    abstract val versionRegexScope: Property<String>
+
+    @get:Input
     abstract val exportToGithubEnv: Property<Boolean>
 
     @get:Input
@@ -90,6 +94,7 @@ abstract class CalculateVersion : DefaultTask() {
                 minor = minorRegex.get(),
                 major = majorRegex.get(),
                 unified = versionRegex.orNull?.also { it.validateVersionRegex() },
+                versionRegexScope = versionRegexScope.orNull,
             ),
             allowDetachedHead = resolveAllowDetachedHead(),
             forceSnapshot = forceSnapshot.get(),

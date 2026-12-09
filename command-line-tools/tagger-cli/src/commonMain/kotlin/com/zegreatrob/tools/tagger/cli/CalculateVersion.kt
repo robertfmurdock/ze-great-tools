@@ -64,6 +64,7 @@ class CalculateVersion : CliktCommand() {
     private val minorRegex by option().default(VersionRegex.Defaults.minor.pattern)
     private val patchRegex by option().default(VersionRegex.Defaults.patch.pattern)
     private val noneRegex by option().default(VersionRegex.Defaults.none.pattern)
+    private val versionRegexScope by option(help = "Input to versionRegex: subject (default) or fullMessage.")
     private val versionRegex by option().check(
         message = VersionRegex.MISSING_GROUP_ERROR,
         validator = VersionRegex.Companion::containsAllGroups,
@@ -162,11 +163,16 @@ class CalculateVersion : CliktCommand() {
         echo(jsonOutput)
     }
 
-    private fun buildVersionRegex() = VersionRegex(
-        none = Regex(noneRegex),
-        patch = Regex(patchRegex),
-        minor = Regex(minorRegex),
-        major = Regex(majorRegex),
-        unified = versionRegex?.let(::Regex),
-    )
+    private fun buildVersionRegex() = try {
+        VersionRegex(
+            none = Regex(noneRegex),
+            patch = Regex(patchRegex),
+            minor = Regex(minorRegex),
+            major = Regex(majorRegex),
+            unified = versionRegex?.let(::Regex),
+            versionRegexScope = versionRegexScope,
+        )
+    } catch (exception: IllegalArgumentException) {
+        throw CliktError(exception.message)
+    }
 }

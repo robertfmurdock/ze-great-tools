@@ -10,8 +10,9 @@ data class VersionRegex(
     val minor: Regex,
     val major: Regex,
     val unified: Regex?,
+    val versionRegexScope: String? = null,
 ) {
-    internal fun classifier() = CommitSubjectClassifier(major, minor, patch, none, unified)
+    internal val classifier = CommitSubjectClassifier(major, minor, patch, none, unified, versionRegexScope)
 
     object Defaults {
         val none = MessageDigger.Defaults.noneRegex

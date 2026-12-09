@@ -13,11 +13,11 @@ kotlin {
 
 dependencies {
     commonTestImplementation("com.zegreatrob.tools:digger-core")
+    commonTestImplementation("com.zegreatrob.tools:git-test")
     commonTestImplementation(libs.testmints.minassert)
     commonTestImplementation(libs.testmints.standard)
     commonTestImplementation(libs.org.jetbrains.kotlin.kotlin.test)
     "jvmTestImplementation"(libs.org.jetbrains.kotlin.kotlin.test.junit5)
-    "jvmTestImplementation"("com.zegreatrob.tools:git-test")
 }
 
 tasks {

@@ -8,6 +8,7 @@ class MessageDigger(
     storyIdRegex: Regex = Defaults.storyIdRegex,
     easeRegex: Regex = Defaults.easeRegex,
     versionRegex: Regex? = null,
+    versionRegexScope: String? = null,
 ) {
     init {
         if (!storyIdRegex.pattern.contains("?<storyId>")) {
@@ -33,9 +34,13 @@ class MessageDigger(
         val easeRegex = Regex("-(?<ease>[1-5])-")
     }
 
-    private val classifier = CommitSubjectClassifier(majorRegex, minorRegex, patchRegex, noneRegex, versionRegex)
+    private val classifier = CommitSubjectClassifier(majorRegex, minorRegex, patchRegex, noneRegex, versionRegex, versionRegexScope)
 
-    private val unifiedTokenRegex = versionRegex?.forMessages()
+    private val unifiedTokenRegex = if (classifier.matchFullMessage) {
+        classifier.unifiedPattern
+    } else {
+        versionRegex?.forMessages()
+    }
 
     private val semverTokens = if (unifiedTokenRegex == null) {
         classifier.individualPatterns.map { (_, regex) -> TokenKind.Semver to regex.forMessages() }

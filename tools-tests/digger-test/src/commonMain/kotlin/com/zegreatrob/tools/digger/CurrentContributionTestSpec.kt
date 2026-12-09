@@ -15,6 +15,7 @@ import com.zegreatrob.tools.tagger.json.TaggerConfig
 import com.zegreatrob.tools.tagger.json.runtimeDefaultConfig
 import com.zegreatrob.tools.test.git.addCommitWithMessage
 import com.zegreatrob.tools.test.git.addTag
+import com.zegreatrob.tools.test.git.conventionalCommitConfig
 import com.zegreatrob.tools.test.git.createTempDirectory
 import com.zegreatrob.tools.test.git.defaultAuthors
 import com.zegreatrob.tools.test.git.getEnvironmentVariable
@@ -695,6 +696,25 @@ interface CurrentContributionTestSpec : SetupWithOverrides {
         runCurrentContributionData()
     } verify { result ->
         result.semver().assertIsEqualTo("Minor")
+    }
+
+    @Test
+    fun sharedConventionalConfigRecognizesBreakingFooterAndKeepsMetadata() = longAsyncSetup(object {}) {
+        setupWithDefaults()
+        initializeGitRepo(
+            commits = listOf(
+                "fix(api): remove legacy endpoint\n\nUpdate callers [TICKET-85].\n\n" +
+                    "Co-authored-by: Example <example@example.com>\nBREAKING-CHANGE: update clients",
+            ),
+        )
+        writeConventionFile(".ze-great-tools", conventionalCommitConfig)
+    } exercise {
+        runCurrentContributionData()
+    } verify { result ->
+        val contribution = parseContribution(result.data)
+        contribution?.semver.assertIsEqualTo("Major")
+        contribution?.storyId.assertIsEqualTo("TICKET-85")
+        contribution?.authors?.contains("example@example.com").assertIsEqualTo(true)
     }
 
     @Test

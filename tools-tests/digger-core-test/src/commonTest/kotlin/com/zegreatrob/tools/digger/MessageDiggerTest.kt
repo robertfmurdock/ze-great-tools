@@ -340,6 +340,18 @@ class MessageDiggerTest {
     }
 
     @Test
+    fun fullMessageVersionAnchorsUseTheSameFlagsForMetadata() = setup(object {
+        val digger = MessageDigger(
+            versionRegex = Regex("(?<major>^\\[major\\])|(?<minor>MID)|(?<patch>FIX)|(?<none>NOPE)"),
+            versionRegexScope = "fullMessage",
+        )
+    }) exercise {
+        digger.digIntoMessage("Update docs\n\n[major] is the story identifier")
+    } verify { result ->
+        (result.semver to result.storyId).assertIsEqualTo(null to "major")
+    }
+
+    @Test
     fun versionRegexAloneDecidesSemver() = setup(object {
         val messageDigger = MessageDigger(
             versionRegex = Regex("(?<major>BIG)|(?<minor>MID)|(?<patch>FIX)|(?<none>NOPE)"),

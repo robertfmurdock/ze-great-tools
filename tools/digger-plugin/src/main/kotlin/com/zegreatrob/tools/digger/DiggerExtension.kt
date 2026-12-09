@@ -39,6 +39,11 @@ open class DiggerExtension(private val objectFactory: ObjectFactory) {
 
     @Optional
     @Input
+    val versionRegexScope: Property<String> = objectFactory.property(String::class.java)
+        .convention(fileConfig.map { it.versionRegexScope })
+
+    @Optional
+    @Input
     val versionRegex: Property<Regex> = objectFactory.property(Regex::class.java)
         .convention(fileConfig.map { reportedToGradle { it.versionRegex?.toConventionRegex("versionRegex") } })
 
@@ -74,6 +79,7 @@ open class DiggerExtension(private val objectFactory: ObjectFactory) {
                 storyIdRegex = storyIdRegex.get(),
                 easeRegex = easeRegex.get(),
                 versionRegex = versionRegex.orNull,
+                versionRegexScope = versionRegexScope.orNull,
             ),
         )
 

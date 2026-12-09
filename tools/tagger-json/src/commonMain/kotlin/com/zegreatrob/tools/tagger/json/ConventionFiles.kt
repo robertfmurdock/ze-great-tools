@@ -22,6 +22,7 @@ fun TaggerConfig.orElse(fallback: TaggerConfig) = TaggerConfig(
     patchRegex = patchRegex ?: fallback.patchRegex,
     noneRegex = noneRegex ?: fallback.noneRegex,
     versionRegex = versionRegex ?: fallback.versionRegex,
+    versionRegexScope = versionRegexScope ?: fallback.versionRegexScope,
     userName = userName ?: fallback.userName,
     userEmail = userEmail ?: fallback.userEmail,
     warningsAsErrors = warningsAsErrors ?: fallback.warningsAsErrors,
@@ -33,6 +34,7 @@ private fun TaggerConfig.commitConventions() = TaggerConfig(
     patchRegex = patchRegex,
     noneRegex = noneRegex,
     versionRegex = versionRegex,
+    versionRegexScope = versionRegexScope,
 )
 
 private fun readSharedConfig(readFile: (String) -> String?): TaggerConfig? {

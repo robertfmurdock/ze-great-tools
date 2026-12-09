@@ -20,6 +20,7 @@ class AllContributionData : CliktCommand() {
     private val minorRegex by option()
     private val patchRegex by option()
     private val noneRegex by option()
+    private val versionRegexScope by option(help = "Input to versionRegex: subject (default) or fullMessage.")
     private val versionRegex by option()
     private val storyIdRegex by option()
     private val easeRegex by option()
@@ -36,6 +37,7 @@ class AllContributionData : CliktCommand() {
             patchRegex = patchRegex,
             noneRegex = noneRegex,
             versionRegex = versionRegex,
+            versionRegexScope = versionRegexScope,
             storyIdRegex = storyIdRegex,
             easeRegex = easeRegex,
             tagRegex = tagRegex,

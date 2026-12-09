@@ -28,6 +28,8 @@ data class DiggerConfig(
     val tagRegex: String? = null,
     @ConventionSetting("Label recorded on contribution data; defaults to the repository directory name.")
     val label: String? = null,
+    @ConventionSetting(CommitConventionDescriptions.VERSION_SCOPE)
+    val versionRegexScope: String? = null,
 )
 
 val diggerDefaultConfig = DiggerConfig(
@@ -81,6 +83,7 @@ private fun DiggerConfig.commitConventions() = DiggerConfig(
     patchRegex = patchRegex,
     noneRegex = noneRegex,
     versionRegex = versionRegex,
+    versionRegexScope = versionRegexScope,
 )
 
 fun DiggerConfig.orElse(fallback: DiggerConfig) = DiggerConfig(
@@ -89,6 +92,7 @@ fun DiggerConfig.orElse(fallback: DiggerConfig) = DiggerConfig(
     patchRegex = patchRegex ?: fallback.patchRegex,
     noneRegex = noneRegex ?: fallback.noneRegex,
     versionRegex = versionRegex ?: fallback.versionRegex,
+    versionRegexScope = versionRegexScope ?: fallback.versionRegexScope,
     storyIdRegex = storyIdRegex ?: fallback.storyIdRegex,
     easeRegex = easeRegex ?: fallback.easeRegex,
     tagRegex = tagRegex ?: fallback.tagRegex,

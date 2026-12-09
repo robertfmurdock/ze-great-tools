@@ -97,6 +97,13 @@
             "null"
           ],
           "default": false
+        },
+        "versionRegexScope": {
+          "description": "Input to versionRegex: subject (default) or fullMessage. Full-message matching requires versionRegex.",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       }
     },
@@ -114,7 +121,8 @@
         "versionRegex": true,
         "userName": true,
         "userEmail": true,
-        "warningsAsErrors": true
+        "warningsAsErrors": true,
+        "versionRegexScope": true
       }
     }
   },

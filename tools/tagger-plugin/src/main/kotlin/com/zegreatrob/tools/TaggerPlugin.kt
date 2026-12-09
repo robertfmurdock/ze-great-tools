@@ -97,6 +97,7 @@ class TaggerPlugin : Plugin<Project> {
             tagger.allowDetachedHeadProperty.orNull?.let { task.allowDetachedHead.set(it) }
             task.forceSnapshot.set(tagger.forceSnapshot)
             task.versionRegex.set(tagger.versionRegex)
+            task.versionRegexScope.set(tagger.versionRegexScope)
             task.noneRegex.set(tagger.noneRegex)
             task.patchRegex.set(tagger.patchRegex)
             task.minorRegex.set(tagger.minorRegex)

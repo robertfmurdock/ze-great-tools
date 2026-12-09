@@ -6,6 +6,7 @@ class CommitSubjectClassifier(
     patch: Regex,
     none: Regex,
     unified: Regex?,
+    versionRegexScope: String? = null,
 ) {
     internal val individualPatterns = listOf(
         SemverType.Major to major,
@@ -14,14 +15,25 @@ class CommitSubjectClassifier(
         SemverType.None to none,
     ).map { (type, regex) -> type to regex.ignoringCase() }
 
-    private val unifiedPattern = unified?.ignoringCase()
+    internal val unifiedPattern = unified?.ignoringCase()
+
+    internal val matchFullMessage = when (versionRegexScope) {
+        null, "subject" -> false
+
+        "fullMessage" -> {
+            require(unified != null) { "versionRegexScope fullMessage requires versionRegex." }
+            true
+        }
+
+        else -> throw IllegalArgumentException("versionRegexScope must be subject or fullMessage.")
+    }
 
     fun classify(message: String): SemverType? {
-        val subject = message.lineSequence().firstOrNull()?.trim().orEmpty()
+        val input = if (matchFullMessage) message else message.lineSequence().firstOrNull()?.trim().orEmpty()
         return if (unifiedPattern != null) {
-            unifiedPattern.highestSemverGroup(subject)
+            unifiedPattern.highestSemverGroup(input)
         } else {
-            individualPatterns.firstOrNull { (_, regex) -> regex.containsMatchIn(subject) }?.first
+            individualPatterns.firstOrNull { (_, regex) -> regex.containsMatchIn(input) }?.first
         }
     }
 }

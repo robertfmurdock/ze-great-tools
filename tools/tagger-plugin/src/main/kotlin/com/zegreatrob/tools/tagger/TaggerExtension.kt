@@ -85,6 +85,9 @@ open class TaggerExtension(
 
     val showCommands = objectFactory.property(Boolean::class.java).convention(false)
 
+    val versionRegexScope = objectFactory.property(String::class.java)
+        .convention(mergedConfig.map { it.versionRegexScope })
+
     val versionRegex = objectFactory.property(Regex::class.java).apply {
         convention(mergedConfig.map { it.versionRegex?.let { pattern -> Regex(pattern) } })
     }
@@ -126,6 +129,7 @@ open class TaggerExtension(
         minor = minorRegex.get(),
         major = majorRegex.get(),
         unified = versionRegex.orNull?.also { it.validateVersionRegex() },
+        versionRegexScope = versionRegexScope.orNull,
     )
 
     private fun readTaggerFileFrom(directory: File): TaggerConfig? {
