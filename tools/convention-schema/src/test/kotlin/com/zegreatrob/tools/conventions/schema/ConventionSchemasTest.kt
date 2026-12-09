@@ -1,9 +1,11 @@
 package com.zegreatrob.tools.conventions.schema
 
 import com.networknt.schema.InputFormat
-import com.networknt.schema.JsonSchemaFactory
 import com.networknt.schema.SchemaLocation
-import com.networknt.schema.SpecVersion
+import com.networknt.schema.SchemaRegistry
+import com.networknt.schema.SchemaRegistryConfig
+import com.networknt.schema.SpecificationVersion
+import com.networknt.schema.path.PathType
 import com.zegreatrob.minassert.assertIsEqualTo
 import com.zegreatrob.testmints.setup
 import com.zegreatrob.tools.conventions.ConventionTool
@@ -184,15 +186,14 @@ private fun JsonObject.setting(name: String) = getValue("\$defs").jsonObject
 
 private const val SCHEMA_BASE = "https://schemas.example.test/"
 
-private val schemaFactory = JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V201909) { builder ->
-    builder.schemaLoaders { loaders ->
-        loaders.schemas(conventionSchemas().map { (name, schema) -> SCHEMA_BASE + name to schema.toString() }.toMap())
-    }
+private val schemaRegistry = SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2019_09) { builder ->
+    builder.schemaRegistryConfig(SchemaRegistryConfig.builder().pathType(PathType.JSON_PATH).build())
+    builder.schemas(conventionSchemas().entries.associate { (name, schema) -> SCHEMA_BASE + name to schema.toString() })
 }
 
 private fun validate(schemaFileName: String, file: JsonObject): List<String> = validate(schemaFileName, file.toString())
 
-private fun validate(schemaFileName: String, file: String): List<String> = schemaFactory
+private fun validate(schemaFileName: String, file: String): List<String> = schemaRegistry
     .getSchema(SchemaLocation.of(SCHEMA_BASE + schemaFileName))
     .validate(file, InputFormat.JSON)
-    .map { it.message }
+    .map { "${it.instanceLocation}: ${it.message}" }
