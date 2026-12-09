@@ -696,6 +696,49 @@ interface CurrentContributionTestSpec : SetupWithOverrides {
     }
 
     @Test
+    fun semverComesFromCommitSubjectWhileStoryIdMayComeFromBody() = longAsyncSetup(object {}) {
+        setupWithDefaults()
+        initializeGitRepo(commits = listOf("[patch] improve login\n\nA later [major] change will follow [TICKET-80]"))
+    } exercise {
+        runCurrentContributionData()
+    } verify { result ->
+        parseContribution(result.data)
+            ?.let { it.semver to it.storyId }
+            .assertIsEqualTo("Patch" to "TICKET-80")
+    }
+
+    @Test
+    fun sharedFilePatternsIgnoreCase() = longAsyncSetup(object {}) {
+        setupWithDefaults()
+        initializeGitRepo(commits = listOf("FEAT: improve login"))
+        writeConventionFile(".zgt", """{"minorRegex":"feat:"}""")
+    } exercise {
+        runCurrentContributionData()
+    } verify { result ->
+        result.semver().assertIsEqualTo("Minor")
+    }
+
+    @Test
+    fun replacedRegexIgnoresCase() = longAsyncSetup(object {}) {
+        setupWithOverrides(minorRegex = "feat:")
+        initializeGitRepo(commits = listOf("FEAT: improve login"))
+    } exercise {
+        runCurrentContributionData()
+    } verify { result ->
+        result.semver().assertIsEqualTo("Minor")
+    }
+
+    @Test
+    fun inlineFlagMakesReplacedRegexCaseSensitive() = longAsyncSetup(object {}) {
+        setupWithOverrides(minorRegex = "(?-i:feat):")
+        initializeGitRepo(commits = listOf("FEAT: shout about login", "[patch] fix login"))
+    } exercise {
+        runCurrentContributionData()
+    } verify { result ->
+        result.semver().assertIsEqualTo("Patch")
+    }
+
+    @Test
     fun zegreattoolsFileIsASharedFile() = longAsyncSetup(object {}) {
         setupWithDefaults()
         initializeGitRepo(commits = listOf("feat: improve login"))

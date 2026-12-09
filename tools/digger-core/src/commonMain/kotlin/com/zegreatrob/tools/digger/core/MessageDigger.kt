@@ -27,30 +27,59 @@ class MessageDigger(
         val easeRegex = Regex("-(?<ease>[1-5])-")
     }
 
-    private val regexes =
-        mapOf(
-            "major" to majorRegex,
-            "minor" to minorRegex,
-            "patch" to patchRegex,
-            "none" to noneRegex,
+    private val semverRegexes = listOf(
+        SemverType.Major to majorRegex,
+        SemverType.Minor to minorRegex,
+        SemverType.Patch to patchRegex,
+        SemverType.None to noneRegex,
+    ).map { (type, regex) -> type to regex.forMessages() }
+
+    private val tokenRegexes = semverRegexes.map { (_, regex) -> TokenKind.Semver to regex } +
+        listOf(
+            TokenKind.StoryId to storyIdRegex.forMessages(),
+            TokenKind.Ease to easeRegex.forMessages(),
+            TokenKind.CoAuthor to coAuthorRegex,
         )
 
-    private val allSemverRegex =
-        regexes.map { (group, regex) ->
-            "(?<$group>${regex.cleaned()})?"
-        }.joinToString("")
+    fun digIntoMessage(input: String): MessageDigResult {
+        val tokens = tokens(input)
+        return MessageDigResult(
+            coauthors = tokens.values(TokenKind.CoAuthor, "coAuthors").toList(),
+            semver = semverOf(input.subject()),
+            storyId = tokens.values(TokenKind.StoryId, "storyId").firstOrNull(),
+            ease = tokens.values(TokenKind.Ease, "ease").firstOrNull()?.toIntOrNull(),
+        )
+    }
 
-    private val cleanedStoryIdRegex = "(${storyIdRegex.cleaned()})?"
-    private val cleanedEaseRegex = "(${easeRegex.cleaned()})?"
-    private val coAuthorRegex = "(Co-authored-by: .* <(?<coAuthors>.*)>)?"
+    private fun semverOf(subject: String) = semverRegexes
+        .filter { (_, regex) -> regex.containsMatchIn(subject) }
+        .maxOfOrNull { (type, _) -> type }
 
-    private val allRegex = Regex(
-        pattern = "$allSemverRegex$cleanedStoryIdRegex$cleanedEaseRegex$coAuthorRegex",
-        options = setOf(RegexOption.IGNORE_CASE, RegexOption.MULTILINE),
-    )
-
-    fun digIntoMessage(input: String): MessageDigResult = allRegex.findAll(input).messageDigResult()
+    private fun tokens(input: String) = tokenRegexes
+        .flatMap { (kind, regex) -> regex.findAll(input).filterNot { it.value.isEmpty() }.map { Token(kind, it) } }
+        .sortedWith(compareBy({ it.match.range.first }, { it.kind.ordinal }))
+        .fold(emptyList<Token>()) { accepted, token ->
+            if (accepted.isEmpty() || token.match.range.first > accepted.last().match.range.last) {
+                accepted + token
+            } else {
+                accepted
+            }
+        }
 }
+
+private enum class TokenKind { Semver, StoryId, Ease, CoAuthor }
+
+private data class Token(val kind: TokenKind, val match: MatchResult)
+
+private val coAuthorRegex = Regex("Co-authored-by: .* <(?<coAuthors>.*)>", setOf(RegexOption.IGNORE_CASE, RegexOption.MULTILINE))
+
+private fun List<Token>.values(kind: TokenKind, group: String) = asSequence()
+    .filter { it.kind == kind }
+    .mapNotNull { it.match.groups[group]?.value }
+
+private fun String.subject() = lineSequence().firstOrNull()?.trim().orEmpty()
+
+private fun Regex.forMessages() = Regex(cleaned(), options + RegexOption.IGNORE_CASE + RegexOption.MULTILINE)
 
 private fun Regex.cleaned(): String {
     val first = pattern.firstOrNull()
@@ -61,23 +90,5 @@ private fun Regex.cleaned(): String {
         pattern
     }
 }
-
-private fun Sequence<MatchResult>.messageDigResult() = MessageDigResult(
-    coauthors = mapNotNull { it.groups["coAuthors"]?.value }.toList(),
-    semver = mapNotNull { getSemver(it) }.maxOrNull(),
-    storyId = firstNotNullOfOrNull { it.groups["storyId"] }?.value,
-    ease = firstNotNullOfOrNull { it.groups["ease"] }?.value?.toIntOrNull(),
-)
-
-private fun getSemver(it: MatchResult) = when {
-    it.groupMatches("major") -> SemverType.Major
-    it.groupMatches("minor") -> SemverType.Minor
-    it.groupMatches("patch") -> SemverType.Patch
-    it.groupMatches("none") -> SemverType.None
-    else -> null
-}
-
-private fun MatchResult.groupMatches(groupName: String) = runCatching { this@groupMatches.groups[groupName] }
-    .getOrNull() != null
 
 fun List<SemverType>.highestPrioritySemver() = maxOrNull()

@@ -54,6 +54,7 @@ class NpmCliPluginTest {
         val packageJson = JsonSlurper().parse(directory.resolve("build/js/packages/fixture/package.json")) as Map<*, *>
         assertEquals("@continuous-excellence/fixture", packageJson["name"])
         assertEquals("Fixture CLI", packageJson["description"])
+        assertEquals(mapOf("node" to ">=23.0.0"), packageJson["engines"])
     }
 
     @Test

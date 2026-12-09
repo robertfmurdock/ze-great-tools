@@ -28,6 +28,17 @@ interface CalculateVersionConventionFileTestSpec : CalculateVersionTestSpec {
     }
 
     @Test
+    fun sharedFilePatternsIgnoreCase() = setup(object {}) {
+        configureWithDefaults()
+        initializeGitRepo(commits = listOf("initial", "FEAT: improve login"), initialTag = "1.2.3")
+        writeConventionFile(".zgt", """{"minorRegex":"feat:"}""")
+    } exercise {
+        execute()
+    } verify { result ->
+        result.version().assertIsEqualTo("1.3.0-SNAPSHOT")
+    }
+
+    @Test
     fun zegreattoolsFileIsASharedFile() = setup(object {}) {
         configureWithDefaults()
         initializeRepoWithFeatureCommit()

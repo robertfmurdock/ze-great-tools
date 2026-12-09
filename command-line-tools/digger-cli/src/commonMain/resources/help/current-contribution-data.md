@@ -12,6 +12,8 @@ Fields in the resulting contribution object:
 Override parsing behavior with:
 `--major-regex`, `--minor-regex`, `--patch-regex`, `--none-regex`, `--story-id-regex`, `--ease-regex`, `--tag-regex`.
 
+Message patterns ignore case; wrap the part that must match exact case in `(?-i:...)`, for example `(?-i:FEAT):`.
+
 ## CI Examples
 
 Extract story ID in a script:

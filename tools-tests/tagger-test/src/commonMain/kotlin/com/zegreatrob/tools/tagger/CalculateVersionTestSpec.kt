@@ -438,6 +438,56 @@ interface CalculateVersionTestSpec {
     }
 
     @Test
+    fun replacedRegexIgnoresCase() = setup(object {
+        val commits = listOf("init", "FEAT: improve login")
+    }) {
+        configureWithOverrides(implicitPatch = false, minorRegex = "feat:")
+        initializeGitRepo(commits = commits, initialTag = "1.2.3")
+    } exercise {
+        execute()
+    } verify { result ->
+        result.assertIsOfType<TestResult.Success>().message.assertIsEqualTo("1.3.0")
+    }
+
+    @Test
+    fun unifiedGroupRegexMayMatchPartOfSubject() = setup(object {
+        val versionRegex = "(?<major>\\[big\\])?(?<minor>\\[mid\\])?(?<patch>\\[widdle\\])?(?<none>\\[no\\])?"
+        val commits = listOf("init", "improve login [mid]")
+    }) {
+        configureWithOverrides(implicitPatch = false, versionRegex = versionRegex)
+        initializeGitRepo(commits = commits, initialTag = "1.2.3")
+    } exercise {
+        execute()
+    } verify { result ->
+        result.assertIsOfType<TestResult.Success>().message.assertIsEqualTo("1.3.0")
+    }
+
+    @Test
+    fun unifiedGroupRegexIgnoresCase() = setup(object {
+        val versionRegex = "(?<major>.*big.*)?(?<minor>.*mid.*)?(?<patch>.*widdle.*)?(?<none>.*no.*)?"
+        val commits = listOf("init", "commit (MIDDLE) 2")
+    }) {
+        configureWithOverrides(implicitPatch = false, versionRegex = versionRegex)
+        initializeGitRepo(commits = commits, initialTag = "1.2.3")
+    } exercise {
+        execute()
+    } verify { result ->
+        result.assertIsOfType<TestResult.Success>().message.assertIsEqualTo("1.3.0")
+    }
+
+    @Test
+    fun inlineFlagMakesReplacedRegexCaseSensitive() = setup(object {
+        val commits = listOf("init", "FEAT: improve login")
+    }) {
+        configureWithOverrides(implicitPatch = true, minorRegex = "(?-i:feat):")
+        initializeGitRepo(commits = commits, initialTag = "1.2.3")
+    } exercise {
+        execute()
+    } verify { result ->
+        result.assertIsOfType<TestResult.Success>().message.assertIsEqualTo("1.2.4")
+    }
+
+    @Test
     fun unifiedGroupCanReplaceNoneRegex() = setup(object {
         val versionRegex = "(?<major>.*big.*)?(?<minor>.*mid.*)?(?<patch>.*widdle.*)?(?<none>.*no.*)?"
         val commits = listOf("init", "commit (no) 1")

@@ -9,6 +9,14 @@ data class VersionRegex(
     val major: Regex,
     val unified: Regex?,
 ) {
+    internal fun ignoringCase() = VersionRegex(
+        none = none.ignoringCase(),
+        patch = patch.ignoringCase(),
+        minor = minor.ignoringCase(),
+        major = major.ignoringCase(),
+        unified = unified?.ignoringCase(),
+    )
+
     object Defaults {
         val none = MessageDigger.Defaults.noneRegex
         val patch = MessageDigger.Defaults.patchRegex
@@ -26,3 +34,5 @@ data class VersionRegex(
         const val MISSING_GROUP_ERROR = "version regex must include groups named 'major', 'minor', 'patch', and 'none'."
     }
 }
+
+private fun Regex.ignoringCase() = Regex(pattern, options + RegexOption.IGNORE_CASE)

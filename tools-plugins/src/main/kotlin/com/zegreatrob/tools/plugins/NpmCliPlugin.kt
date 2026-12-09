@@ -40,7 +40,7 @@ abstract class NpmCliExtension {
         homepage.convention("https://github.com/robertfmurdock/ze-great-tools")
         repositoryUrl.convention("https://github.com/robertfmurdock/ze-great-tools.git")
         bugsUrl.convention("https://github.com/robertfmurdock/ze-great-tools/issues")
-        nodeEngine.convention(">=18.0.0")
+        nodeEngine.convention(">=23.0.0")
         files.convention(listOf("kotlin", "README.md", "LICENSE"))
     }
 }

@@ -163,10 +163,10 @@ class CalculateVersion : CliktCommand() {
     }
 
     private fun buildVersionRegex() = VersionRegex(
-        none = Regex(noneRegex, RegexOption.IGNORE_CASE),
-        patch = Regex(patchRegex, RegexOption.IGNORE_CASE),
-        minor = Regex(minorRegex, RegexOption.IGNORE_CASE),
-        major = Regex(majorRegex, RegexOption.IGNORE_CASE),
-        unified = versionRegex?.let { Regex(it, RegexOption.IGNORE_CASE) },
+        none = Regex(noneRegex),
+        patch = Regex(patchRegex),
+        minor = Regex(minorRegex),
+        major = Regex(majorRegex),
+        unified = versionRegex?.let(::Regex),
     )
 }

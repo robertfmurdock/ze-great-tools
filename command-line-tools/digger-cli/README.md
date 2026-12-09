@@ -9,7 +9,7 @@ A program for extracting 'contribution data' from git repositories into JSON fil
 
 ### NPM Installation (Recommended)
 
-You can install the tool using any NPM-like system.
+You can install the tool using any NPM-like system. The npm package requires Node.js 23 or newer.
 
 #### Local Example
 

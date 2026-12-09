@@ -47,9 +47,10 @@ When customizing extraction patterns, regex overrides MUST include required name
 Extraction conventions:
 
 - By default, commit messages match `\[major\]`, `\[minor\]`, `\[patch\]`, and `\[none\]` for semver;
-  `\[(?<storyId>.*?)\]` for story IDs; and `-(?<ease>[1-5])-` for ease. Message matching is case-insensitive and
-  multiline, including overrides. Gradle message regex options are not carried over when patterns are combined; use
-  inline flags if needed. Semver matches take precedence over story IDs at the same position.
+  `\[(?<storyId>.*?)\]` for story IDs; and `-(?<ease>[1-5])-` for ease. Semver comes from the commit subject;
+  story IDs, ease, and co-authors come from the whole message. Message matching is case-insensitive and multiline,
+  including overrides, and Gradle `Regex` values keep their other options. Wrap the part that must match exact case in
+  `(?-i:...)`, for example `(?-i:FEAT):`. Semver markers take precedence over story IDs at the same position.
 - The default tag pattern is `.*`, so every tag is eligible. `tagRegex` matches the entire tag name and is
   case-sensitive unless configured otherwise. Matching tags define contribution boundaries; at a tagged HEAD, current
   data includes the window ending at HEAD.

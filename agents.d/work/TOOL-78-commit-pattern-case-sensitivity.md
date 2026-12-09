@@ -8,21 +8,21 @@ The same commit pattern should classify the same commit identically in the Tagge
 
 ## Flow
 
-A user writes a pattern once (option, extension, `.tagger`, `.digger`, or shared file) and runs any entry point; each computes the same semver classification for the same commit. Start by establishing current behavior and its history before choosing a direction.
+A user writes a version or message pattern once (CLI option, Gradle DSL `Regex`, `.tagger`, `.digger`, or shared file) and runs any entry point. Tagger CLI and plugin hand a `VersionRegex` to Tagger core, which matches commit subjects case-insensitively regardless of each `Regex`'s own options (`VersionRegex.ignoringCase()` in `calculateNextVersion`). Digger CLI and plugin hand patterns to `MessageDigger`, which already recombines them into one `IGNORE_CASE` regex. A user who needs exact case wraps that part of the pattern in an inline `(?-i:...)` group, which the JVM and Node 23+ both support; the npm packages declare `engines.node >=23.0.0`.
 
 ## Constraints and acceptance evidence
 
-- Investigate first: Git history for when and why the CLI added `IGNORE_CASE`, whether the plugin ever had it, whether default patterns (`[major]`, `[minor]`, ...) or docs imply either behavior, and whether Tagger core or tests already assume one. Record findings before choosing.
-- Options to weigh: case-insensitive everywhere (matches CLI; could reclassify commits for Gradle/Digger users), case-sensitive everywhere (matches plugin/Digger; could change CLI versions), or explicit control (inline `(?i)` already works in Java and JS regexes; possibly a documented flag). Consider which change could silently alter computed versions or contribution data, and whether that warrants a major release or a deprecation path.
-- Digger CLI also runs on JS: confirm the chosen behavior matches between JVM and JS regex engines.
-- Evidence: a scenario in the shared specs (`CalculateVersionTestSpec`, `CurrentContributionTestSpec`) using a mixed-case commit, so every form factor proves the same result.
+- Shared specs prove every form factor (Tagger CLI JVM/JS, Tagger plugin, Digger CLI JVM/JS, Digger plugin) gives the same result for a mixed-case commit, for option/DSL patterns and for shared-file patterns, and that `(?-i:...)` restores exact-case matching: `CalculateVersionTestSpec.replacedRegexIgnoresCase`, `unifiedGroupRegexIgnoresCase`, `inlineFlagMakesReplacedRegexCaseSensitive`; `CalculateVersionConventionFileTestSpec.sharedFilePatternsIgnoreCase`; `CurrentContributionTestSpec.sharedFilePatternsIgnoreCase`, `replacedRegexIgnoresCase`, `inlineFlagMakesReplacedRegexCaseSensitive`.
+- `NpmCliPluginTest.npmTasksCanBeConfiguredBeforeKotlinTargetsAreDeclared` proves the generated `package.json` declares the Node floor. npm only warns on `engines` unless `engine-strict` is set; older Node fails at pattern compile only when a pattern uses `(?-i:...)`.
+- Release: `[major]`. Tagger plugin users whose DSL `Regex` or file patterns relied on case-sensitive matching may see different computed versions; npm users on Node <23 are outside the declared support range.
 
 ## Plan
 
-1. **Owner: unassigned.** Investigate history and current behavior across entry points; record findings and a recommendation for the maintainer.
-2. Implement the agreed behavior with shared-spec scenarios; update docs only where behavior is described.
+1. Closeout review (component map, test walkthrough, final refactor review), then archive.
 
 ## Execution log
 
 - Origin: TOOL-75's final refactor review found the divergence; the user asked for a card to investigate and resolve it intelligently.
 - Correction (TOOL-77): Digger was described as case-sensitive; tracing `MessageDigger` showed it always ignores case, and a `.digger` holding the generated defaults classifies `[MINOR]` like the built-in defaults (`CurrentContributionTestSpec.diggerFileWithDefaultSettingsKeepsDefaultBehavior`). The remaining divergence is the Tagger Gradle plugin. An inline `(?i:...)` default was considered and dropped: Node supports regex modifiers only from 23, and the gap belongs here.
+- Findings (2026-12-08): case-insensitivity was the deliberate default. `c68f40d2` (2023-08) added it to Digger with mixed-case co-author tests; `5c2215b1` (2024-08) changed the plugin's default markers to `IGNORE_CASE`; the CLI was created with `IGNORE_CASE` on every user pattern (`1bb0093b`) and `ff7d96cc` unified the defaults. The plugin never applied it to user patterns: its DSL takes `Regex` objects, and the `.tagger` path (`9b9b24a2`, `e4f25204`, stated goal "matching CLI behavior") compiled strings with plain `Regex(pattern)`, contrary to that goal. Digger's DSL drops `Regex` options and documents it. No test exercised a mixed-case commit against a custom pattern. JVM (`CASE_INSENSITIVE | UNICODE_CASE`) and JS (`i`) agree for ASCII; `(?-i:...)` works on JVM and Node 23+, while bare `(?-i)` is rejected by JS.
+- Decision (maintainer): ignore case everywhere in Tagger core, including DSL `Regex` objects, with `(?-i:...)` as the documented opt-out; raise the npm Node floor to 23; ship as one `[major]` commit. Tagger CLI's own `IGNORE_CASE` became redundant and was removed so core owns the rule.

@@ -30,7 +30,7 @@ fun TaggerCore.calculateNextVersion(
     val previousVersionComponents = previousVersionNumber.asSemverComponents()
         ?: return VersionResult.Failure(listOf(FailureVersionReasons.VersionMissingElements))
 
-    val incrementComponent = findAppropriateIncrement(adapter, lastTagDescription, implicitPatch, versionRegex)
+    val incrementComponent = findAppropriateIncrement(adapter, lastTagDescription, implicitPatch, versionRegex.ignoringCase())
     val currentVersionNumber = incrementComponent?.increment(previousVersionComponents) ?: previousVersionNumber
 
     val reasonsToUseSnapshot = snapshotReasons(
@@ -192,15 +192,15 @@ fun VersionRegex.changeType(message: String): ChangeType? = when {
 private fun findMatchType(
     message: String,
     regex: Regex,
-): ChangeType? {
-    val groups = regex.matchEntire(message)?.groups
-    return when {
-        (groups.groupExists("major")) -> ChangeType.Major
-        (groups.groupExists("minor")) -> ChangeType.Minor
-        (groups.groupExists("patch")) -> ChangeType.Patch
-        (groups.groupExists("none")) -> ChangeType.None
-        else -> null
-    }
-}
+): ChangeType? = regex.findAll(message)
+    .flatMap { match -> namedChangeTypes.filter { (name, _) -> match.groups.groupExists(name) }.map { it.second } }
+    .maxByOrNull(ChangeType::priority)
+
+private val namedChangeTypes = listOf(
+    "major" to ChangeType.Major,
+    "minor" to ChangeType.Minor,
+    "patch" to ChangeType.Patch,
+    "none" to ChangeType.None,
+)
 
 private fun MatchGroupCollection?.groupExists(groupName: String): Boolean = runCatching { this?.get(groupName) != null }.getOrDefault(false)

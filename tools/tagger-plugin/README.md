@@ -94,6 +94,10 @@ tagger {
 }
 ```
 
+These patterns ignore case, whether they come from this block, a `.tagger` file, or a shared convention file, so
+`middle` also matches `MIDDLE`. Wrap the part that must match exact case in `(?-i:...)`, for example
+`Regex(".*(?-i:BIG-BOI).*")`.
+
 By default, tagger will use a 'patch' version if it does not match any of the regexes. This behavior can be changed if
 you prefer "none":
 

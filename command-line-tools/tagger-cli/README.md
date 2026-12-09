@@ -11,7 +11,7 @@ Tagger is available as both an npm package and a JVM distribution.
 
 ### NPM Installation
 
-You can install the tool using any NPM-like system.
+You can install the tool using any NPM-like system. The npm package requires Node.js 23 or newer.
 
 #### Local Example
 
@@ -205,7 +205,10 @@ The `.tagger` file supports these fields:
 - `patchRegex`: Pattern to detect patch version bumps
 - `noneRegex`: Pattern to detect commits that don't affect version
 - `versionRegex`: Unified regex with named groups (major, minor, patch, none). Overrides individual regex patterns if
-  set.
+  set. It may match anywhere in the commit subject; the highest-priority group that matches wins.
+
+  Version patterns ignore case, so `feat:` also matches `FEAT:`. Wrap the part that must match exact case in
+  `(?-i:...)`, for example `(?-i:BREAKING)`.
 - `userName`: Git user name for creating tags (defaults to git config)
 - `userEmail`: Git user email for creating tags (defaults to git config)
 - `warningsAsErrors`: Enable strict mode - treat warnings as errors (exit non-zero) (default: false).
@@ -242,7 +245,7 @@ tagger tag --version 1.2.3  # no --release-branch needed
 ```json
 {
   "releaseBranch": "production",
-  "majorRegex": "\\bBREAKING[: ]",
+  "majorRegex": "\\b(?-i:BREAKING)[: ]",
   "minorRegex": "\\bfeat[:(]",
   "patchRegex": "\\bfix[:(]"
 }
