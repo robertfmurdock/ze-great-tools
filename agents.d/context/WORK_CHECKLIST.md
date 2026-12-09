@@ -44,7 +44,7 @@ Keep Flow, Plan, and Execution Log in that order when present. Write for the nex
 
 On resume, inspect Git state, delivery commits, tests, and prior evidence. Carry forward valid results. If paused or blocked, keep the card active with the next action, concrete blocker, and enough context to resume uncommitted work.
 
-Once acceptance evidence is complete, review the whole change, including earlier slices and their integration points. Perform the [final refactor review](REFACTOR_AGENT.md), fix warranted in-scope findings through normal slice validation, and refresh the closeout review after those fixes. Reconcile old checklist items against valid delivery evidence or an explicit owner decision. Give distinct follow-up outcomes their own cards.
+Once acceptance evidence is complete, review the whole change, including earlier slices and their integration points. Perform the [final refactor review](REFACTOR_AGENT.md) in the main session and use its delegation criteria for focused independent checks. Fix warranted in-scope findings through normal slice validation, and refresh the closeout review after those fixes. Reconcile old checklist items against valid delivery evidence or an explicit owner decision. Give distinct follow-up outcomes their own cards.
 
 ### Closeout review
 

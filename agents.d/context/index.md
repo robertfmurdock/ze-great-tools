@@ -11,7 +11,7 @@ Load cost: tokens shown are approximate full file size.
 - [GRADLE_PLUGIN_ARCHITECTURE.md](GRADLE_PLUGIN_ARCHITECTURE.md) (~800t) — plugin types, commit-triggered stable release wiring, coordinate rules, and publication traps. Load when designing, adding, moving, or publishing a Gradle plugin.
 - [GITHUB_ACTIONS_PLAYBOOK.md](GITHUB_ACTIONS_PLAYBOOK.md) (~500t) — CI/CD orchestration. Load when adding/changing workflows.
 - [GIT_WORKFLOW.md](GIT_WORKFLOW.md) (~350t) — commit standards. Load when creating commits, or analyzing git history.
-- [REFACTOR_AGENT.md](REFACTOR_AGENT.md) (~1100t) — mandatory quality audit checklist. Load only for final refactor pass (subagent required).
+- [REFACTOR_AGENT.md](REFACTOR_AGENT.md) (~300t) — final quality checks and when to delegate.
 
 ## Situational
 - [PERSONA.md](PERSONA.md) (~500t) — values, constraints, decision heuristics. Load when facing ambiguity or needing project philosophy guidance.
