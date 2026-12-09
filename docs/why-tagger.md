@@ -65,8 +65,8 @@ The default tokens make release intent quick to write and easy to spot. Teams ca
 conventions they already follow. A readable convention lets someone see why a commit implies a particular release
 bump without having to infer it from the code change.[^o2]
 
-Conventional Commits is a useful benchmark because a feature or fix can also declare a breaking change, either in the
-header or in a footer. A unified `versionRegex` keeps those rules in one expression. Set
+If your team uses Conventional Commits, a unified `versionRegex` can recognize features, fixes, and breaking changes
+in one expression. Set
 `"versionRegexScope": "fullMessage"` when the expression needs to see the footer. Subject matching is the default,
 and the highest-priority named group wins. Teams can try the expression against complete example messages in a regex
 tester and commit it in a shared convention file so Tagger and Digger use the same release rules.
