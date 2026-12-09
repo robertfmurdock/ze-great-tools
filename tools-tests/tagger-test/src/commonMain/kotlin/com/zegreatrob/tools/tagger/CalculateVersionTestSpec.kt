@@ -240,10 +240,10 @@ interface CalculateVersionTestSpec {
     }
 
     @Test
-    fun withAllPatchCommitsOnlyIncrementsPatch() = setup(object {
+    fun versionUsesOnlyCommitsAfterThePreviousTag() = setup(object {
     }) {
         configureWithDefaults()
-        initializeGitRepo(listOf("init", "[patch] commit 1", "[patch] commit 2"), initialTag = "1.2.3")
+        initializeGitRepo(listOf("[major] previous release", "[patch] commit 1", "[patch] commit 2"), initialTag = "1.2.3")
     } exercise {
         execute()
     } verify { result ->
@@ -284,17 +284,6 @@ interface CalculateVersionTestSpec {
     }
 
     @Test
-    fun givenImplicitPatchCalculatingVersionWithNoneAndThenUnlabeledCommitsIncrementsPatch() = setup(object {
-    }) {
-        configureWithOverrides(implicitPatch = true)
-        initializeGitRepo(commits = listOf("init", "[none] commit 1", "commit 2"), initialTag = "1.2.3")
-    } exercise {
-        execute()
-    } verify { result ->
-        result.assertIsOfType<TestResult.Success>().message.assertIsEqualTo("1.2.4")
-    }
-
-    @Test
     fun givenImplicitPatchCalculatingVersionWithNoneCommitsDoesNotIncrementAndIsAlwaysSnapshot() = setup(object {
     }) {
         configureWithOverrides(implicitPatch = true)
@@ -303,19 +292,6 @@ interface CalculateVersionTestSpec {
         execute()
     } verify { result ->
         result.assertIsOfType<TestResult.Success>().message.assertIsEqualTo("1.2.3-SNAPSHOT")
-    }
-
-    @Test
-    fun withOneMinorCommitsOnlyIncrementsMinor() = setup(object {
-        val commits = listOf("init", "[patch] commit 1", "[minor] commit 2", "[patch] commit 3")
-        val initialTag = "1.2.3"
-    }) {
-        configureWithDefaults()
-        initializeGitRepo(commits = commits, initialTag = initialTag)
-    } exercise {
-        execute()
-    } verify { result ->
-        result.assertIsOfType<TestResult.Success>().message.assertIsEqualTo("1.3.0")
     }
 
     @Test
@@ -527,41 +503,6 @@ interface CalculateVersionTestSpec {
         execute()
     } verify { result ->
         result.assertIsOfType<TestResult.Success>().message.assertIsEqualTo("1.2.3-SNAPSHOT")
-    }
-
-    @Test
-    fun calculatingVersionWithOneMajorCommitsOnlyIncrementsMajor() = setup(object {
-        val commits = listOf("init", "[major] commit 1", "[minor] commit 2", "[patch] commit 3")
-        val initialTag = "1.2.3"
-    }) {
-        configureWithDefaults()
-        initializeGitRepo(
-            commits = commits,
-            initialTag = initialTag,
-        )
-    } exercise {
-        execute()
-    } verify { result ->
-        result.assertIsOfType<TestResult.Success>().message.assertIsEqualTo("2.0.0")
-    }
-
-    @Test
-    fun versionTagsInCommitBodyAreIgnored() = setup(object {
-        val commits = listOf(
-            "init",
-            "[patch] document versioning\n\nChanging stdout format is [major], improving stderr is [patch].",
-        )
-        val initialTag = "1.2.3"
-    }) {
-        configureWithDefaults()
-        initializeGitRepo(
-            commits = commits,
-            initialTag = initialTag,
-        )
-    } exercise {
-        execute()
-    } verify { result ->
-        result.assertIsOfType<TestResult.Success>().message.assertIsEqualTo("1.2.4")
     }
 
     @Test

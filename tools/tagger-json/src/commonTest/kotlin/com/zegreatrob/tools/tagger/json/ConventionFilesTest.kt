@@ -5,6 +5,18 @@ import kotlin.test.assertEquals
 
 class ConventionFilesTest {
     @Test
+    fun diggerFileOverridesSharedMinorRegex() {
+        val files = mapOf(
+            ".digger" to """{"minorRegex":"feat:"}""",
+            ".zgt" to """{"minorRegex":"bug:"}""",
+        )
+
+        val config = loadConventionConfig(files::get)
+
+        assertEquals("feat:", config.minorRegex)
+    }
+
+    @Test
     fun zegreattoolsIsASharedFile() = assertSharedFileAlias(".zegreattools")
 
     @Test

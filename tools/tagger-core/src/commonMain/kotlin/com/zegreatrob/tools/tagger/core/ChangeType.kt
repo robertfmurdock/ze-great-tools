@@ -1,7 +1,6 @@
 package com.zegreatrob.tools.tagger.core
 
 import com.zegreatrob.tools.adapter.git.CommitRef
-import com.zegreatrob.tools.adapter.git.GitAdapter
 import com.zegreatrob.tools.adapter.git.GitStatus
 import com.zegreatrob.tools.adapter.git.TagRef
 import com.zegreatrob.tools.digger.core.SemverType
@@ -32,7 +31,8 @@ fun TaggerCore.calculateNextVersion(
     val previousVersionComponents = previousVersionNumber.asSemverComponents()
         ?: return VersionResult.Failure(listOf(FailureVersionReasons.VersionMissingElements))
 
-    val incrementComponent = findAppropriateIncrement(adapter, lastTagDescription, implicitPatch, versionRegex.ignoringCase())
+    val commits = adapter.logWithRange("HEAD", "^$lastTagDescription")
+    val incrementComponent = findAppropriateIncrement(commits, implicitPatch, versionRegex.ignoringCase())
     val currentVersionNumber = incrementComponent?.increment(previousVersionComponents) ?: previousVersionNumber
 
     val reasonsToUseSnapshot = snapshotReasons(
@@ -72,13 +72,11 @@ private fun snapshotReasons(
     forceSnapshot = forceSnapshot,
 ).let { statusCheck -> SnapshotReason.entries.filter { reason -> reason.reasonIsValid(statusCheck) } }
 
-private fun findAppropriateIncrement(
-    gitAdapter: GitAdapter,
-    previousTag: String,
+internal fun findAppropriateIncrement(
+    commits: List<CommitRef>,
     implicitPatch: Boolean,
     versionRegex: VersionRegex,
 ): ChangeType? {
-    val commits = gitAdapter.logWithRange("HEAD", "^$previousTag")
     if (commits.isEmpty()) return null
 
     val changeTypes = commits.map { it.changeType(versionRegex) ?: if (implicitPatch) ChangeType.Patch else null }

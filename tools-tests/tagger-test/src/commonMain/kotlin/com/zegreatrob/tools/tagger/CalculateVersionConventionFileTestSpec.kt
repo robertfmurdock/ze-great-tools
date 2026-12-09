@@ -94,18 +94,6 @@ interface CalculateVersionConventionFileTestSpec : CalculateVersionTestSpec {
     }
 
     @Test
-    fun diggerFileTakesPrecedenceOverSharedFile() = setup(object {}) {
-        configureWithDefaults()
-        initializeRepoWithFeatureCommit()
-        writeConventionFile(".digger", """{"minorRegex":"feat:"}""")
-        writeConventionFile(".zgt", """{"minorRegex":"bug:"}""")
-    } exercise {
-        execute()
-    } verify { result ->
-        result.version().assertIsEqualTo("1.3.0-SNAPSHOT")
-    }
-
-    @Test
     fun configuredRegexTakesPrecedenceOverDiggerFile() = setup(object {}) {
         configureWithOverrides(minorRegex = "feat:")
         initializeRepoWithFeatureCommit()

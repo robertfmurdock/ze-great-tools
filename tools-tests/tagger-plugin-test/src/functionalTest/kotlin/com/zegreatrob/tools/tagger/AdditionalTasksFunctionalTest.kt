@@ -12,7 +12,7 @@ import kotlin.test.Test
 
 class AdditionalTasksFunctionalTest {
     private open class TemporaryProject : AutoCloseable {
-        val projectDir = createTempDirectory()
+        val projectDir = createTempDirectory().also { File(it, "settings.gradle").writeText("") }
 
         override fun close() {
             removeDirectory(projectDir)
@@ -51,7 +51,6 @@ class AdditionalTasksFunctionalTest {
     ) = setup(object : TemporaryProject() {
         val output = File(projectDir, "gh-called.txt")
     }) {
-        writeSettings(projectDir)
         val bin = File(projectDir, "bin").apply { mkdirs() }
         File(bin, "gh").apply {
             writeText(
@@ -83,8 +82,7 @@ class AdditionalTasksFunctionalTest {
             """.trimIndent(),
         )
     } exercise {
-        GradleRunner.create()
-            .withProjectDir(File(projectDir))
+        pluginRunner(projectDir)
             .withArguments("githubReleasePublish", "-x", "githubReleaseUpload", "-Pversion=1.2.3", "--configuration-cache", "--console=plain")
             .build()
     } verify { result ->
@@ -97,7 +95,6 @@ class AdditionalTasksFunctionalTest {
     fun generatedDraftSettingControlsReleaseCreation() = setup(object : TemporaryProject() {
         val output = File(projectDir, "gh-create-arguments.txt")
     }) {
-        writeSettings(projectDir)
         val bin = File(projectDir, "bin").apply { mkdirs() }
         File(bin, "gh").apply {
             writeText(
@@ -129,8 +126,7 @@ class AdditionalTasksFunctionalTest {
             """.trimIndent(),
         )
     } exercise {
-        val runner = GradleRunner.create()
-            .withProjectDir(File(projectDir))
+        val runner = pluginRunner(projectDir)
             .withArguments("githubRelease", "-x", "tag", "-Pversion=1.2.3", "--configuration-cache", "--console=plain")
         val first = runner.build()
         val firstArguments = output.takeIf { it.exists() }?.readLines().orEmpty()
@@ -146,7 +142,6 @@ class AdditionalTasksFunctionalTest {
 
     @Test
     fun uploadSkipsWhenNoReleaseAssetsExist() = setup(TemporaryProject()) {
-        writeSettings(projectDir)
         File(projectDir, "distributions").apply { mkdirs() }
             .resolve("unmatched.txt").writeText("unmatched")
         File(projectDir, "build.gradle.kts").writeText(
@@ -160,8 +155,7 @@ class AdditionalTasksFunctionalTest {
             """.trimIndent(),
         )
     } exercise {
-        GradleRunner.create()
-            .withProjectDir(File(projectDir))
+        pluginRunner(projectDir)
             .withArguments("githubReleaseUpload", "-x", "githubRelease", "-Pversion=1.2.3", "--console=plain")
             .build()
     } verify { result ->
@@ -174,7 +168,6 @@ class AdditionalTasksFunctionalTest {
     fun generatedReleaseAssetIsUploaded() = setup(object : TemporaryProject() {
         val output = File(projectDir, "gh-arguments.txt")
     }) {
-        writeSettings(projectDir)
         val bin = File(projectDir, "bin").apply { mkdirs() }
         File(bin, "gh").apply {
             writeText(
@@ -210,8 +203,7 @@ class AdditionalTasksFunctionalTest {
             """.trimIndent(),
         )
     } exercise {
-        val runner = GradleRunner.create()
-            .withProjectDir(File(projectDir))
+        val runner = pluginRunner(projectDir)
             .withArguments("githubReleaseUpload", "-x", "githubRelease", "-Pversion=1.2.3", "--configuration-cache", "--console=plain")
         val first = runner.build()
         val firstArguments = output.takeIf { it.exists() }?.readLines().orEmpty()
@@ -231,7 +223,6 @@ class AdditionalTasksFunctionalTest {
         val events = File(projectDir, "events.txt")
         val createArguments = File(projectDir, "create-arguments")
     }) {
-        writeSettings(projectDir)
         val bin = File(projectDir, "bin").apply { mkdirs() }
         File(bin, "gh").apply {
             writeText(
@@ -282,8 +273,7 @@ class AdditionalTasksFunctionalTest {
             """.trimIndent(),
         )
     } exercise {
-        val runner = GradleRunner.create()
-            .withProjectDir(File(projectDir))
+        val runner = pluginRunner(projectDir)
             .withArguments("mockRelease", "-x", "tag", "--console=plain")
         val firstAttempt = runner.buildAndFail()
         val retry = runner.build()
@@ -300,7 +290,6 @@ class AdditionalTasksFunctionalTest {
     fun versionAndReportTasksReadTheConfiguredRepository() = setup(object : TemporaryProject() {
         val initialTag = "1.2.3"
     }) {
-        writeSettings(projectDir)
         writeBuildFile(projectDir)
         writeGitIgnore(projectDir)
         initializeGitRepo(
@@ -311,8 +300,7 @@ class AdditionalTasksFunctionalTest {
             commits = listOf("init", "[patch] commit 1"),
         )
     } exercise {
-        GradleRunner.create()
-            .withProjectDir(File(projectDir))
+        pluginRunner(projectDir)
             .withArguments("previousVersion", "commitReport", "-q", "--console=plain")
             .build()
     } verify { result ->
@@ -328,7 +316,7 @@ class AdditionalTasksFunctionalTest {
     fun releaseDryRunAvoidsImplicitGitHeadDependency() = setup(object : TemporaryProject() {
         val addFileNames = setOf("build.gradle.kts", "settings.gradle", ".gitignore")
     }) {
-        writeSettings(projectDir)
+        writeCompositeSettings(projectDir)
         writeBuildFileWithDigger(projectDir)
         writeGitIgnore(projectDir)
         initializeGitRepo(
@@ -351,7 +339,11 @@ class AdditionalTasksFunctionalTest {
             .assertIsEqualTo(false, "Unexpected validation problems output.\n$output")
     }
 
-    private fun writeSettings(projectDir: String) {
+    private fun pluginRunner(projectDir: String) = GradleRunner.create()
+        .withProjectDir(File(projectDir))
+        .withPluginClasspath()
+
+    private fun writeCompositeSettings(projectDir: String) {
         File("$projectDir/settings.gradle").writeText(
             "includeBuild(\"${System.getProperty("user.dir")}/../../tools\")",
         )
@@ -394,7 +386,6 @@ class AdditionalTasksFunctionalTest {
         val missingAsset = File(projectDir, "missing.zip")
         val invocations = File(projectDir, "gh-invocations.txt")
     }) {
-        writeSettings(projectDir)
         val bin = File(projectDir, "bin").apply { mkdirs() }
         File(bin, "gh").apply {
             writeText(
@@ -418,8 +409,7 @@ class AdditionalTasksFunctionalTest {
             """.trimIndent(),
         )
     } exercise {
-        val runner = GradleRunner.create()
-            .withProjectDir(File(projectDir))
+        val runner = pluginRunner(projectDir)
             .withArguments("githubReleaseUpload", "-x", "githubRelease", "-Pversion=1.2.3", "--console=plain")
         runCatching { runner.buildAndFail() }
     } verify { build ->

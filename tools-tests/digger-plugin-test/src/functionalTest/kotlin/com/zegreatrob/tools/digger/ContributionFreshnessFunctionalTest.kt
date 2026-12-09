@@ -20,7 +20,7 @@ class ContributionFreshnessFunctionalTest {
     @BeforeTest
     fun prepare() {
         projectDir = createTempDirectory()
-        File(projectDir, "settings.gradle").writeText("""includeBuild("${System.getProperty("user.dir")}/../../tools")""")
+        File(projectDir, "settings.gradle").writeText("")
         File(projectDir, ".gitignore").writeText(".gradle\nbuild\n")
         writeLabel("before")
         git = initializeGitRepo(projectDir, projectDir, setOf("settings.gradle", "build.gradle.kts", ".gitignore"), listOf("init", "[patch] change"), "1.0.0")
@@ -129,14 +129,16 @@ class ContributionFreshnessFunctionalTest {
         )
     }
 
-    private fun runTask(vararg arguments: String) = GradleRunner.create()
+    private fun runTask(vararg arguments: String) = runner()
         .withArguments(*arguments)
-        .withProjectDir(File(projectDir))
         .build()
 
-    private fun runExport(environment: Map<String, String>) = GradleRunner.create()
+    private fun runExport(environment: Map<String, String>) = runner()
         .withArguments("allContributionData", "currentContributionData", "-PexportToGithub", "--build-cache")
         .withEnvironment(environment)
-        .withProjectDir(File(projectDir))
         .build()
+
+    private fun runner() = GradleRunner.create()
+        .withProjectDir(File(projectDir))
+        .withPluginClasspath()
 }

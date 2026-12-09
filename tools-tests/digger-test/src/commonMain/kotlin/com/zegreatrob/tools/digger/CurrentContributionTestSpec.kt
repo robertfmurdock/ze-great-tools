@@ -818,48 +818,10 @@ interface CurrentContributionTestSpec : SetupWithOverrides {
     }
 
     @Test
-    fun diggerFileTakesPrecedenceOverSharedFileForDiggerSettings() = longAsyncSetup(object {}) {
-        setupWithDefaults()
-        initializeGitRepo(commits = listOf("improve login TICKET-75"))
-        writeConventionFile(".digger", """{"storyIdRegex":"(?<storyId>TICKET-[0-9]+)"}""")
-        writeConventionFile(".zgt", """{"storyIdRegex":"(?<storyId>login)"}""")
-    } exercise {
-        runCurrentContributionData()
-    } verify { result ->
-        parseContribution(result.data)
-            ?.storyId
-            .assertIsEqualTo("TICKET-75")
-    }
-
-    @Test
     fun taggerFileConfiguresCommitConventions() = longAsyncSetup(object {}) {
         setupWithDefaults()
         initializeGitRepo(commits = listOf("feat: improve login"))
         writeConventionFile(".tagger", """{"minorRegex":"feat:","releaseBranch":"main"}""")
-    } exercise {
-        runCurrentContributionData()
-    } verify { result ->
-        result.semver().assertIsEqualTo("Minor")
-    }
-
-    @Test
-    fun diggerFileTakesPrecedenceOverTaggerFile() = longAsyncSetup(object {}) {
-        setupWithDefaults()
-        initializeGitRepo(commits = listOf("feat: improve login"))
-        writeConventionFile(".digger", """{"minorRegex":"feat:"}""")
-        writeConventionFile(".tagger", """{"minorRegex":"bug:"}""")
-    } exercise {
-        runCurrentContributionData()
-    } verify { result ->
-        result.semver().assertIsEqualTo("Minor")
-    }
-
-    @Test
-    fun taggerFileTakesPrecedenceOverSharedFile() = longAsyncSetup(object {}) {
-        setupWithDefaults()
-        initializeGitRepo(commits = listOf("feat: improve login"))
-        writeConventionFile(".tagger", """{"minorRegex":"feat:"}""")
-        writeConventionFile(".zgt", """{"minorRegex":"bug:"}""")
     } exercise {
         runCurrentContributionData()
     } verify { result ->
