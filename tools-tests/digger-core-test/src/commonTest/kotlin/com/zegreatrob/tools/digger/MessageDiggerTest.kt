@@ -343,6 +343,19 @@ class MessageDiggerTest {
     }
 
     @Test
+    fun paddedVersionRegexKeepsOtherMessageTokens() = setup(object {
+        val digger = MessageDigger(
+            versionRegex = Regex(".*(?<major>\\[major\\])?.*(?<minor>\\[minor\\])?.*(?<patch>\\[patch\\])?.*(?<none>\\[none\\])?.*"),
+        )
+    }) exercise {
+        digger.digIntoMessage("[ABC-123] -3- change\nCo-authored-by: Example <example@example.com>")
+    } verify { result ->
+        result.assertIsEqualTo(
+            MessageDigResult("ABC-123", 3, listOf("example@example.com"), null),
+        )
+    }
+
+    @Test
     fun versionRegexWithoutAllGroupsWillFail() = setup(object {
         val badRegex = Regex("(?<major>BIG)|(?<minor>MID)")
     }) exercise {

@@ -38,7 +38,7 @@ class ContributionFreshnessFunctionalTest {
     } exercise {
         runTask("allContributionData", "--no-build-cache")
         val normal = output.readText()
-        runTask("allContributionData", "--rerun-tasks", "--no-build-cache")
+        runTask("allContributionData", "--rerun", "--no-build-cache")
         normal to output.readText()
     } verify { (normal, fresh) ->
         normal.contains("\"label\":\"after\"").assertIsEqualTo(true)
@@ -72,7 +72,7 @@ class ContributionFreshnessFunctionalTest {
         val commit = git.addCommitWithMessage("[NEW-123] new contribution")
         runTask("allContributionData", "currentContributionData", "--build-cache")
         val normal = listOf(all.readText(), current.readText(), head.readText())
-        runTask("allContributionData", "currentContributionData", "--rerun-tasks", "--no-build-cache")
+        runTask("allContributionData", "--rerun", "currentContributionData", "--rerun", "--no-build-cache")
         Triple(commit.id, normal, listOf(all.readText(), current.readText(), head.readText()))
     } verify { (commit, normal, fresh) ->
         val (all, current, head) = normal
@@ -92,7 +92,7 @@ class ContributionFreshnessFunctionalTest {
         git.newAnnotatedTag("2.0.0", "HEAD", "Funky Testerson", "funk@test.io")
         runTask("allContributionData", "currentContributionData", "--no-build-cache")
         val normal = all.readText() to current.readText()
-        runTask("allContributionData", "currentContributionData", "--rerun-tasks", "--no-build-cache")
+        runTask("allContributionData", "--rerun", "currentContributionData", "--rerun", "--no-build-cache")
         normal to (all.readText() to current.readText())
     } verify { (normal, fresh) ->
         val (all, current) = normal

@@ -75,7 +75,11 @@ class MessageDigger(
         .toList()
 
     private fun firstToken(input: String, from: Int) = tokenRegexes
-        .mapNotNull { (kind, regex) -> regex.firstNonEmptyMatch(input, from)?.let { Token(kind, it) } }
+        .mapNotNull { (kind, regex) ->
+            regex.findAll(input, from).firstOrNull { match ->
+                match.value.isNotEmpty() && (kind != TokenKind.Semver || unifiedRegex == null || match.hasSemverGroup())
+            }?.let { Token(kind, it) }
+        }
         .minWithOrNull(compareBy({ it.match.range.first }, { it.kind.ordinal }))
 }
 
@@ -89,7 +93,8 @@ private fun List<Token>.values(kind: TokenKind, group: String) = asSequence()
     .filter { it.kind == kind }
     .mapNotNull { it.match.groups[group]?.value }
 
-private fun Regex.firstNonEmptyMatch(input: String, from: Int) = findAll(input, from).firstOrNull { it.value.isNotEmpty() }
+private fun MatchResult.hasSemverGroup() = listOf("major", "minor", "patch", "none")
+    .any { groups[it]?.value?.isNotEmpty() == true }
 
 private fun String.subject() = lineSequence().firstOrNull()?.trim().orEmpty()
 
