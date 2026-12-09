@@ -1,8 +1,7 @@
 package com.zegreatrob.tools.conventions.schema
 
-import com.zegreatrob.tools.digger.core.DiggerCore
-import com.zegreatrob.tools.digger.core.MessageDigger
 import com.zegreatrob.tools.digger.json.DiggerConfig
+import com.zegreatrob.tools.digger.json.diggerDefaultConfig
 import com.zegreatrob.tools.tagger.json.TaggerConfig
 import com.zegreatrob.tools.tagger.json.runtimeDefaultConfig
 import kotlinx.serialization.KSerializer
@@ -35,16 +34,6 @@ fun conventionSchemas(): Map<String, JsonObject> {
         ),
     )
 }
-
-private val diggerDefaultConfig = DiggerConfig(
-    majorRegex = MessageDigger.Defaults.majorRegex.pattern,
-    minorRegex = MessageDigger.Defaults.minorRegex.pattern,
-    patchRegex = MessageDigger.Defaults.patchRegex.pattern,
-    noneRegex = MessageDigger.Defaults.noneRegex.pattern,
-    storyIdRegex = MessageDigger.Defaults.storyIdRegex.pattern,
-    easeRegex = MessageDigger.Defaults.easeRegex.pattern,
-    tagRegex = DiggerCore.Defaults.tagRegex.pattern,
-)
 
 private val defaultsJson = Json {
     encodeDefaults = true

@@ -28,6 +28,8 @@ class Digger : CliktCommand() {
 
     override fun run() {
         currentContext.findOrSetObject { DiggerContext(showCommands = showCommands) }
-        echo("Welcome to Digger CLI.")
+        if (currentContext.invokedSubcommand == null) {
+            echo("Welcome to Digger CLI.")
+        }
     }
 }

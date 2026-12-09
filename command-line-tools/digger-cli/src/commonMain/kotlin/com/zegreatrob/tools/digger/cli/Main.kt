@@ -11,5 +11,6 @@ fun cli() = Digger()
     .subcommands(
         CurrentContributionData(),
         AllContributionData(),
+        GenerateSettingsFile(),
         Guide(),
     )

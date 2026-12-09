@@ -6,6 +6,8 @@ import com.zegreatrob.tools.adapter.git.CommitRef
 import com.zegreatrob.tools.adapter.git.TagRef
 import com.zegreatrob.tools.cli.writeToFile
 import com.zegreatrob.tools.digger.json.ContributionParser.parseContribution
+import com.zegreatrob.tools.digger.json.DiggerConfig
+import com.zegreatrob.tools.digger.json.diggerDefaultConfig
 import com.zegreatrob.tools.digger.model.Contribution
 import com.zegreatrob.tools.test.git.addCommitWithMessage
 import com.zegreatrob.tools.test.git.addTag
@@ -17,6 +19,7 @@ import com.zegreatrob.tools.test.git.mergeInBranch
 import com.zegreatrob.tools.test.git.removeDirectory
 import com.zegreatrob.tools.test.git.switchToNewBranch
 import kotlinx.coroutines.delay
+import kotlinx.serialization.json.Json
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -636,6 +639,25 @@ interface CurrentContributionTestSpec : SetupWithOverrides {
         parseContribution(result.data)
             ?.let { it.semver to it.storyId }
             .assertIsEqualTo("Minor" to "TICKET-75")
+    }
+
+    @Test
+    fun diggerFileWithDefaultSettingsKeepsDefaultBehavior() = longAsyncSetup(object {
+        val defaultSettings = Json.encodeToString(DiggerConfig.serializer(), diggerDefaultConfig)
+    }) {
+        setupWithDefaults()
+        initializeGitRepo(commits = listOf("init", "[MINOR] improve login -3-", "[Patch] [TICKET-75] fix login"))
+    } exercise {
+        val withoutFile = runCurrentContributionData()
+        writeConventionFile(".digger", defaultSettings)
+        withoutFile to runCurrentContributionData()
+    } verify { (withoutFile, withFile) ->
+        val defaultContribution = parseContribution(withoutFile.data)
+        defaultContribution
+            ?.let { listOf(it.semver, it.storyId, it.ease?.toString()) }
+            .assertIsEqualTo(listOf("Minor", "TICKET-75", "3"))
+        parseContribution(withFile.data)
+            .assertIsEqualTo(defaultContribution)
     }
 
     @Test

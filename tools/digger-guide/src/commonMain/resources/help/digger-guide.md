@@ -69,6 +69,11 @@ Extraction conventions:
   setting), then defaults. Use only one shared file name. Tagger reads the same files, so one shared file can configure
   both tools. Unknown keys are ignored. JSON schemas for editor validation:
   <https://github.com/robertfmurdock/ze-great-tools/blob/main/docs/convention-file-schemas.md>
+- Run `digger generate-settings-file --file` to write a `.digger` holding every default, then edit it. Without
+  `--file` it prints the settings instead. If the target file already has content, even when printing, it stops unless
+  you add `--merge=true`, which keeps the file's values and other keys and fills in missing defaults. For one shared file, run `tagger generate-settings-file --file=.zgt` and
+  then `digger generate-settings-file --file=.zgt --merge=true`, in that order: Tagger's merge drops keys it does not
+  know.
 
 Workflow philosophy:
 

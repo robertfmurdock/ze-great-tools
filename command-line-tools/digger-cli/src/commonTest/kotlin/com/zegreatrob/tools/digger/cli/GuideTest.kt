@@ -14,6 +14,17 @@ class GuideTest {
     } verify { result ->
         assertGuideOutput(result.statusCode, result.output)
     }
+
+    @Test
+    fun guidePointsToSettingsFileGenerator() = setup(object {
+        val command = cli()
+    }) exercise {
+        command.test("guide")
+    } verify { result ->
+        result.output
+            .contains(Regex("digger\\s+generate-settings-file\\s+--file"))
+            .assertIsEqualTo(true, "Expected guide to show how to generate .digger. Output:\n${result.output}")
+    }
 }
 
 private val requiredGuidePhrases = listOf(

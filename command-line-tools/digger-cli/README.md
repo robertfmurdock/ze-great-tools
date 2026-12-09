@@ -102,6 +102,24 @@ Patterns and the label can also be set in a `.digger` file or a shared `.ze-grea
 in the repository; see the [Digger Guide](../../tools/digger-guide/src/commonMain/resources/help/digger-guide.md) for
 precedence, and the [convention file schemas](../../docs/convention-file-schemas.md) for editor validation.
 
+### Generate Settings File
+
+The `generate-settings-file` command prints Digger's default settings. Add `--file` to write them to `.digger` in the
+current directory (or `--file=<name>` for another file there), then edit what you need:
+
+```bash
+digger generate-settings-file --file
+```
+
+If the target file already has content, the command stops, even when printing. Add `--merge=true` to keep that file's
+values and keys and fill in missing defaults. To write one shared file for both tools, generate Tagger's settings first, because Tagger's merge drops keys
+it does not know:
+
+```bash
+tagger generate-settings-file --file=.zgt
+digger generate-settings-file --file=.zgt --merge=true
+```
+
 ### Current Contribution Data
 
 The `current-contribution-data` command will collect the most recent contribution to the repository.

@@ -87,6 +87,39 @@ class CurrentContributionDataTest : CurrentContributionTestSpec {
     }
 
     @Test
+    fun withFormatJsonThroughDiggerOutputsOnlyJson() = setup(object {
+        val commits = listOf("[major] initial commit")
+    }) {
+        initializeGitRepo(commits = commits)
+    } exercise {
+        cli().test(listOf("current-contribution-data", "--format=json", projectDir))
+    } verify { result ->
+        Json.parseToJsonElement(result.stdout)
+            .jsonObject["status"]
+            ?.jsonPrimitive
+            ?.content
+            .assertIsEqualTo("success")
+    }
+
+    @Test
+    fun generatedSettingsFileKeepsDefaultBehavior() = setup(object {
+        val runArguments = listOf("--output-file=$outputFile", projectDir)
+    }) {
+        initializeGitRepo(commits = listOf("init", "[MINOR] improve login -3-", "[Patch] [TICKET-75] fix login"))
+    } exercise {
+        CurrentContributionData().test(runArguments)
+        val withoutFile = readFromFile(outputFile)
+        cli().test(listOf("generate-settings-file", "--file"), envvars = mapOf("PWD" to projectDir))
+        CurrentContributionData().test(runArguments)
+        withoutFile to readFromFile(outputFile)
+    } verify { (withoutFile, withFile) ->
+        readFromFile("$projectDir/.digger")
+            ?.contains("\"label\": null")
+            .assertIsEqualTo(true, "Expected the generated file to carry explicit nulls")
+        withFile.assertIsEqualTo(withoutFile)
+    }
+
+    @Test
     fun withFormatTextPreservesCurrentBehavior() = setup(object {
         val commits = listOf("[major] initial commit", "[minor] add feature")
     }) {

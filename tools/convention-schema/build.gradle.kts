@@ -8,7 +8,7 @@ dependencies {
     implementation(platform(project(":plugin-dependency-bom")))
     implementation(project(":tagger-json"))
     implementation(project(":digger-json"))
-    implementation(project(":digger-core"))
+    testImplementation(project(":digger-core"))
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json")
     testImplementation(kotlin("test-junit5", embeddedKotlinVersion))
     testImplementation(libs.testmints.minassert)

@@ -3,6 +3,8 @@ package com.zegreatrob.tools.digger.json
 import com.zegreatrob.tools.conventions.CommitConventionDescriptions
 import com.zegreatrob.tools.conventions.ConventionSetting
 import com.zegreatrob.tools.conventions.sharedConventionFileNames
+import com.zegreatrob.tools.digger.core.DiggerCore
+import com.zegreatrob.tools.digger.core.MessageDigger
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -24,6 +26,16 @@ data class DiggerConfig(
     val tagRegex: String? = null,
     @ConventionSetting("Label recorded on contribution data; defaults to the repository directory name.")
     val label: String? = null,
+)
+
+val diggerDefaultConfig = DiggerConfig(
+    majorRegex = MessageDigger.Defaults.majorRegex.pattern,
+    minorRegex = MessageDigger.Defaults.minorRegex.pattern,
+    patchRegex = MessageDigger.Defaults.patchRegex.pattern,
+    noneRegex = MessageDigger.Defaults.noneRegex.pattern,
+    storyIdRegex = MessageDigger.Defaults.storyIdRegex.pattern,
+    easeRegex = MessageDigger.Defaults.easeRegex.pattern,
+    tagRegex = DiggerCore.Defaults.tagRegex.pattern,
 )
 
 class ConventionFileException(message: String, cause: Throwable? = null) : Exception(message, cause)

@@ -14,9 +14,11 @@ kotlin {
 }
 
 dependencies {
+    commonMainImplementation(platform(libs.org.jetbrains.kotlinx.kotlinx.serialization.bom))
     commonMainImplementation("com.zegreatrob.tools:digger-core")
     commonMainImplementation("com.zegreatrob.tools:digger-json")
     commonMainImplementation("com.zegreatrob.tools:cli-tools")
+    commonMainImplementation("org.jetbrains.kotlinx:kotlinx-serialization-json")
     commonMainImplementation(libs.testmints.async)
     commonMainImplementation(libs.testmints.minassert)
     commonMainImplementation(libs.testmints.standard)
