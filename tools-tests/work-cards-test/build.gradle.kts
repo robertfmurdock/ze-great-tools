@@ -7,6 +7,10 @@ plugins {
 
 group = "com.zegreatrob.tools"
 
+kotlin {
+    jvmToolchain(21)
+}
+
 dependencies {
     implementation(platform(libs.testmints.bom))
     implementation(libs.testmints.minassert)

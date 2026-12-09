@@ -28,6 +28,10 @@ subprojects {
     }
 }
 
+fingerprintConfig {
+    includedProjects = setOf("digger-cli", "tagger-cli")
+}
+
 tasks {
     assemble { dependsOn(provider { (getTasksByName("assemble", true) - this).toList() }) }
     check { dependsOn(provider { (getTasksByName("check", true) - this).toList() }) }

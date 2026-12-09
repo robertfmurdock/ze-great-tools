@@ -37,5 +37,6 @@ includeBuild("../tools-tests")
 
 include("digger-cli")
 include("tagger-cli")
+include("work-cards-cli")
 
 
