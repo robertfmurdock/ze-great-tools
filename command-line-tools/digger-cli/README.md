@@ -104,16 +104,17 @@ precedence, and the [convention file schemas](../../docs/convention-file-schemas
 
 ### Generate Settings File
 
-The `generate-settings-file` command prints Digger's default settings. Add `--file` to write them to `.digger` in the
-current directory (or `--file=<name>` for another file there), then edit what you need:
+The `generate-settings-file` command prints Digger's default settings under a `$schema` reference, so editors can
+validate the file (see the [convention file schemas](../../docs/convention-file-schemas.md)). Add `--file` to write them
+to `.digger` in the current directory (or `--file=<name>` for another file there), then edit what you need:
 
 ```bash
 digger generate-settings-file --file
 ```
 
 If the target file already has content, the command stops, even when printing. Add `--merge=true` to keep that file's
-values and keys and fill in missing defaults. To write one shared file for both tools, generate Tagger's settings first, because Tagger's merge drops keys
-it does not know:
+values and keys, fill in missing defaults, and update a recognized `$schema` reference. To write one shared file for
+both tools, run both generators on it, in either order:
 
 ```bash
 tagger generate-settings-file --file=.zgt

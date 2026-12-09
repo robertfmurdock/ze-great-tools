@@ -2,6 +2,13 @@ package com.zegreatrob.tools.tagger
 
 import com.zegreatrob.minassert.assertIsEqualTo
 import com.zegreatrob.testmints.setup
+import com.zegreatrob.tools.conventions.ConventionTool
+import com.zegreatrob.tools.conventions.settingsFile
+import com.zegreatrob.tools.tagger.json.TaggerConfig
+import com.zegreatrob.tools.tagger.json.runtimeDefaultConfig
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
 
 interface CalculateVersionTaggerFileTestSpec : CalculateVersionTestSpec {
@@ -42,6 +49,23 @@ interface CalculateVersionTaggerFileTestSpec : CalculateVersionTestSpec {
     }) {
         configureWithRawTaggerConfig(taggerFile)
         initializeGitRepo(commits = listOf("init", "feat: improve login"), initialTag = "1.0.0")
+    } exercise {
+        execute()
+    } verify { result ->
+        result.assertIsOfType<TestResult.Success>().message
+            .assertIsEqualTo("1.1.0")
+    }
+
+    @Test
+    fun generatedTaggerFileIsReadWithItsSchemaReference() = setup(object {
+        val defaults = Json { encodeDefaults = true }
+            .encodeToJsonElement(TaggerConfig.serializer(), runtimeDefaultConfig)
+            .jsonObject
+        val generated = ConventionTool.TAGGER.settingsFile(".tagger", defaults, null, merge = false, version = "3.12.0")
+        val taggerFile = Json.encodeToString(generated + ("releaseBranch" to JsonPrimitive("master")))
+    }) {
+        configureWithRawTaggerConfig(taggerFile)
+        initializeGitRepo(commits = listOf("init", "[minor] improve login"), initialTag = "1.0.0")
     } exercise {
         execute()
     } verify { result ->

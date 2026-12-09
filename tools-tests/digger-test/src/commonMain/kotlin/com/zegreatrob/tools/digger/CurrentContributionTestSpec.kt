@@ -5,10 +5,14 @@ import com.zegreatrob.testmints.async.asyncSetup
 import com.zegreatrob.tools.adapter.git.CommitRef
 import com.zegreatrob.tools.adapter.git.TagRef
 import com.zegreatrob.tools.cli.writeToFile
+import com.zegreatrob.tools.conventions.ConventionTool
+import com.zegreatrob.tools.conventions.generateSettingsFile
 import com.zegreatrob.tools.digger.json.ContributionParser.parseContribution
 import com.zegreatrob.tools.digger.json.DiggerConfig
 import com.zegreatrob.tools.digger.json.diggerDefaultConfig
 import com.zegreatrob.tools.digger.model.Contribution
+import com.zegreatrob.tools.tagger.json.TaggerConfig
+import com.zegreatrob.tools.tagger.json.runtimeDefaultConfig
 import com.zegreatrob.tools.test.git.addCommitWithMessage
 import com.zegreatrob.tools.test.git.addTag
 import com.zegreatrob.tools.test.git.createTempDirectory
@@ -20,10 +24,14 @@ import com.zegreatrob.tools.test.git.removeDirectory
 import com.zegreatrob.tools.test.git.switchToNewBranch
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.time.Duration.Companion.seconds
+
+private val defaultsJson = Json { encodeDefaults = true }
 
 interface CurrentContributionTestSpec : SetupWithOverrides {
     data class CurrentContributionDataResult(
@@ -626,6 +634,12 @@ interface CurrentContributionTestSpec : SetupWithOverrides {
     )
     private fun writeConventionFile(fileName: String, contents: String) = contents.writeToFile("$projectDir/$fileName")
 
+    private val diggerDefaults get() = defaultsJson.encodeToJsonElement(DiggerConfig.serializer(), diggerDefaultConfig).jsonObject
+
+    private val taggerDefaults get() = defaultsJson.encodeToJsonElement(TaggerConfig.serializer(), runtimeDefaultConfig).jsonObject
+
+    private fun generatedSettings(tool: ConventionTool, fileName: String, defaults: JsonObject, existing: String? = null) = tool.generateSettingsFile(fileName, projectDir, defaults, merge = existing != null, version = "3.12.0") { existing }.contents
+
     private fun CurrentContributionDataResult.semver() = parseContribution(data)?.semver
 
     @Test
@@ -642,14 +656,24 @@ interface CurrentContributionTestSpec : SetupWithOverrides {
     }
 
     @Test
-    fun diggerFileWithDefaultSettingsKeepsDefaultBehavior() = longAsyncSetup(object {
-        val defaultSettings = Json.encodeToString(DiggerConfig.serializer(), diggerDefaultConfig)
+    fun generatedDiggerFileKeepsDefaultBehavior() = defaultBehaviorWithFile(".digger") {
+        generatedSettings(ConventionTool.DIGGER, ".digger", diggerDefaults)
+    }
+
+    @Test
+    fun sharedFileGeneratedByTaggerThenDiggerKeepsDefaultBehavior() = defaultBehaviorWithFile(".zgt") {
+        val taggerFile = generatedSettings(ConventionTool.TAGGER, ".zgt", taggerDefaults)
+        generatedSettings(ConventionTool.DIGGER, ".zgt", diggerDefaults, existing = taggerFile)
+    }
+
+    private fun defaultBehaviorWithFile(fileName: String, contents: () -> String) = longAsyncSetup(object {
+        val settings = contents()
     }) {
         setupWithDefaults()
         initializeGitRepo(commits = listOf("init", "[MINOR] improve login -3-", "[Patch] [TICKET-75] fix login"))
     } exercise {
         val withoutFile = runCurrentContributionData()
-        writeConventionFile(".digger", defaultSettings)
+        writeConventionFile(fileName, settings)
         withoutFile to runCurrentContributionData()
     } verify { (withoutFile, withFile) ->
         val defaultContribution = parseContribution(withoutFile.data)

@@ -8,59 +8,49 @@ import com.github.ajalt.clikt.parameters.options.optionalValue
 import com.github.ajalt.clikt.parameters.types.boolean
 import com.zegreatrob.tools.cli.readFromFile
 import com.zegreatrob.tools.cli.writeToFile
+import com.zegreatrob.tools.conventions.ConventionTool
+import com.zegreatrob.tools.conventions.SettingsFileException
+import com.zegreatrob.tools.conventions.generateSettingsFile
 import com.zegreatrob.tools.digger.json.diggerDefaultConfig
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonNull
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonObject
 
-private const val DEFAULT_FILE_NAME = ".digger"
+private val defaultsJson = Json { encodeDefaults = true }
+
+private val tool = ConventionTool.DIGGER
 
 class GenerateSettingsFile : CliktCommand() {
 
-    override fun help(context: Context) = "Generate a $DEFAULT_FILE_NAME convention file with Digger's default settings. Without --file, prints to stdout."
+    override fun help(context: Context) = "Generate a ${tool.fileName} convention file with Digger's default settings and a \$schema reference for editor validation. Without --file, prints to stdout."
 
     private val file by option(
-        help = "Save settings to the specified file in the current directory. Use --file to save to $DEFAULT_FILE_NAME. --file='' is also supported.",
-    ).optionalValue(DEFAULT_FILE_NAME)
+        help = "Save settings to the specified file in the current directory. Use --file to save to ${tool.fileName}. --file='' is also supported.",
+    ).optionalValue(tool.fileName)
     private val merge by option(
-        help = "Merge with an existing file, preserving its values and other keys (such as \$schema or Tagger settings) and adding missing defaults.",
-    ).boolean()
-
-    private val prettyJson = Json {
-        prettyPrint = true
-        encodeDefaults = true
-    }
+        help = "Merge with an existing file, preserving its values and other keys (such as Tagger settings), adding missing defaults, and updating a recognized \$schema reference.",
+    ).boolean().optionalValue(true)
 
     override fun run() {
-        val fileName = file.orEmpty().ifBlank { DEFAULT_FILE_NAME }
-        val settingsFile = "${currentContext.readEnvvar("PWD")}/$fileName"
-        val output = prettyJson.encodeToString(settings(fileName, existing = readFromFile(settingsFile)?.ifBlank { null }))
+        val generated = generate()
         if (file == null) {
-            echo(output)
+            echo(generated.contents)
         } else {
-            output.writeToFile(settingsFile)
-            echo("Saved to $fileName")
+            generated.contents.writeToFile(generated.path)
+            echo("Saved to ${generated.fileName}")
         }
     }
 
-    private fun settings(fileName: String, existing: String?): JsonObject {
-        val defaults = prettyJson.encodeToJsonElement(diggerDefaultConfig).jsonObject
-        return when {
-            existing == null -> defaults
-            merge == true -> parseSettings(fileName, existing).withMissingValuesFrom(defaults)
-            else -> throw CliktError("File already exists.")
-        }
+    private fun generate() = try {
+        tool.generateSettingsFile(
+            file = file,
+            directory = "${currentContext.readEnvvar("PWD")}",
+            defaults = defaultsJson.encodeToJsonElement(diggerDefaultConfig).jsonObject,
+            merge = merge == true,
+            version = Versions.diggerVersion,
+            readFile = ::readFromFile,
+        )
+    } catch (exception: SettingsFileException) {
+        throw CliktError(exception.message)
     }
 }
-
-private fun parseSettings(fileName: String, contents: String): JsonObject = try {
-    Json.parseToJsonElement(contents).jsonObject
-} catch (exception: IllegalArgumentException) {
-    throw CliktError("Failed to parse $fileName file: ${exception.message}")
-}
-
-private fun JsonObject.withMissingValuesFrom(defaults: JsonObject) = JsonObject(
-    this + defaults.filter { (key, _) -> this[key] == null || this[key] == JsonNull },
-)

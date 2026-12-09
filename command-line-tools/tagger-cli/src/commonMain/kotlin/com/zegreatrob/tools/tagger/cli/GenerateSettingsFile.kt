@@ -8,74 +8,49 @@ import com.github.ajalt.clikt.parameters.options.optionalValue
 import com.github.ajalt.clikt.parameters.types.boolean
 import com.zegreatrob.tools.cli.readFromFile
 import com.zegreatrob.tools.cli.writeToFile
+import com.zegreatrob.tools.conventions.ConventionTool
+import com.zegreatrob.tools.conventions.SettingsFileException
+import com.zegreatrob.tools.conventions.generateSettingsFile
 import com.zegreatrob.tools.tagger.json.runtimeDefaultConfig
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
+
+private val defaultsJson = Json { encodeDefaults = true }
+
+private val tool = ConventionTool.TAGGER
 
 class GenerateSettingsFile : CliktCommand() {
 
-    override fun help(context: Context) = "Generate a .tagger configuration file with default settings. Without --file, prints to stdout."
+    override fun help(context: Context) = "Generate a ${tool.fileName} configuration file with default settings and a \$schema reference for editor validation. Without --file, prints to stdout."
 
     private val file by option(
-        help = "Save configuration to specified file. Use --file to save to .tagger in current directory. --file='' is also supported.",
-    ).optionalValue(".tagger")
+        help = "Save configuration to specified file. Use --file to save to ${tool.fileName} in current directory. --file='' is also supported.",
+    ).optionalValue(tool.fileName)
     private val merge by option(
-        help = "Merge with existing file, preserving current values and adding missing defaults.",
-    ).boolean()
+        help = "Merge with existing file, preserving current values and other keys, adding missing defaults, and updating a recognized \$schema reference.",
+    ).boolean().optionalValue(true)
 
     override fun run() {
-        val prettyJsonFormatter = kotlinx.serialization.json.Json {
-            prettyPrint = true
-            encodeDefaults = true
-        }
-        val defaultConfig = prettyJsonFormatter.encodeToJsonElement(runtimeDefaultConfig)
-        val writeToFile = file != null
-        val fileName = file.orEmpty().ifBlank { ".tagger" }
-        val pwd = currentContext.readEnvvar("PWD")
-        val settingsFile = "$pwd/$fileName"
-        val existingFileData = readFromFile(settingsFile)
-        val outputConfig = if (existingFileData != null) {
-            if (merge == true) {
-                val originalData = prettyJsonFormatter.parseToJsonElement(existingFileData)
-                mergeJson(defaultConfig, originalData)
-            } else {
-                throw CliktError("File already exists.")
-            }
+        val generated = generate()
+        if (file == null) {
+            echo(generated.contents)
         } else {
-            defaultConfig
-        }
-
-        if (!writeToFile) {
-            echo(prettyJsonFormatter.encodeToString(outputConfig))
-        } else {
-            prettyJsonFormatter.encodeToString(outputConfig).writeToFile(settingsFile)
-            echo("Saved to $fileName")
+            generated.contents.writeToFile(generated.path)
+            echo("Saved to ${generated.fileName}")
         }
     }
 
-    private fun mergeJson(
-        defaultConfig: JsonElement,
-        originalData: JsonElement,
-    ): JsonObject {
-        val mergeData = buildJsonObject {
-            defaultConfig.jsonObject.forEach { (key, value) ->
-                val originalValue = originalData.jsonObject[key]
-                val hasValue = originalValue?.jsonPrimitive?.contentOrNull != null
-                put(
-                    key,
-                    if (hasValue) {
-                        originalValue
-                    } else {
-                        value
-                    },
-                )
-            }
-        }
-        return mergeData
+    private fun generate() = try {
+        tool.generateSettingsFile(
+            file = file,
+            directory = "${currentContext.readEnvvar("PWD")}",
+            defaults = defaultsJson.encodeToJsonElement(runtimeDefaultConfig).jsonObject,
+            merge = merge == true,
+            version = Versions.taggerVersion,
+            readFile = ::readFromFile,
+        )
+    } catch (exception: SettingsFileException) {
+        throw CliktError(exception.message)
     }
 }

@@ -151,8 +151,11 @@ Generate a template with default values:
 tagger generate-settings-file --file
 ```
 
-This creates `.tagger` in the current directory. Edit it to customize behavior. (`--file=''` is also supported for
-backward compatibility.)
+This creates `.tagger` in the current directory, starting with a `$schema` reference so editors can validate it (see the
+[convention file schemas](../../docs/convention-file-schemas.md); Tagger reads `$schema` in `.tagger` from release
+3.11.0). Edit it to customize behavior. (`--file=''` is also supported for backward compatibility.) Use
+`--file=.zgt` to write a shared file that Digger's generator can merge into, in either order. Tagger will not write into
+`.digger`.
 
 **Print to stdout without creating file:**
 
@@ -165,6 +168,10 @@ tagger generate-settings-file
 ```bash
 tagger generate-settings-file --file --merge
 ```
+
+Merging keeps the file's values, keys, and key order, fills in missing defaults, and points a recognized `$schema` at the
+schema matching the file. Keys Tagger does not know are kept, so a misspelled or removed setting still fails with an error
+naming it.
 
 ### Configuration Options
 

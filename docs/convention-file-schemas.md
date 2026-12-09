@@ -38,7 +38,15 @@ refers to the other two by relative path, so keep all three at the same location
 
 ## Referencing a Schema
 
-Add a `$schema` key to the file:
+`tagger generate-settings-file` and `digger generate-settings-file` write a `$schema` reference for you. They choose the
+schema from the file name (`.tagger`, `.digger`, or a shared name) and pin it to the generating release (development
+builds use the latest release). For another file name, they reference the shared schema when the file has keys outside
+the generating tool's settings, such as the other tool's settings. With `--merge=true`, a reference whose file name is
+one of the three schemas is switched to the matching schema, keeping its location. A release-asset or raw-tag URL from
+[Schema URLs](#schema-urls) that is pinned to a version is moved to the generating release. Any other reference is left
+as it is.
+
+To add one by hand, add a `$schema` key to the file:
 
 ```json
 {

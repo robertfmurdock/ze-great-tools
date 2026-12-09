@@ -6,7 +6,11 @@ import com.networknt.schema.SchemaLocation
 import com.networknt.schema.SpecVersion
 import com.zegreatrob.minassert.assertIsEqualTo
 import com.zegreatrob.testmints.setup
+import com.zegreatrob.tools.conventions.ConventionTool
+import com.zegreatrob.tools.conventions.settingsFile
 import com.zegreatrob.tools.digger.core.MessageDigger
+import com.zegreatrob.tools.digger.json.DiggerConfig
+import com.zegreatrob.tools.digger.json.diggerDefaultConfig
 import com.zegreatrob.tools.tagger.json.TaggerConfig
 import com.zegreatrob.tools.tagger.json.runtimeDefaultConfig
 import kotlinx.serialization.json.Json
@@ -28,6 +32,38 @@ class ConventionSchemasTest {
         validate("tagger.schema.json", file)
     } verify { errors ->
         errors.assertIsEqualTo(emptyList())
+    }
+
+    @Test
+    fun generatedSettingsFilesValidateAgainstTheSchemaTheyReference() = setup(object {
+        val tagger = settingsFileJson.encodeToJsonElement(TaggerConfig.serializer(), runtimeDefaultConfig).jsonObject
+        val digger = settingsFileJson.encodeToJsonElement(DiggerConfig.serializer(), diggerDefaultConfig).jsonObject
+        fun ConventionTool.generate(fileName: String, defaults: JsonObject, existing: JsonObject? = null) = settingsFile(fileName, defaults, existing?.toString(), merge = existing != null, version = "3.12.0")
+        val taggerThenDigger = ConventionTool.DIGGER.generate(".zgt", digger, ConventionTool.TAGGER.generate(".zgt", tagger))
+        val diggerThenTagger = ConventionTool.TAGGER.generate(".zgt", tagger, ConventionTool.DIGGER.generate(".zgt", digger))
+        val files = mapOf(
+            ".tagger" to ConventionTool.TAGGER.generate(".tagger", tagger),
+            ".digger" to ConventionTool.DIGGER.generate(".digger", digger),
+            ".zgt tagger then digger" to taggerThenDigger,
+            ".zgt digger then tagger" to diggerThenTagger,
+            "settings.json digger over tagger" to ConventionTool.DIGGER.generate("settings.json", digger, ConventionTool.TAGGER.generate("settings.json", tagger)),
+        )
+    }) exercise {
+        files.mapValues { (_, file) ->
+            val schemaFileName = file.getValue("\$schema").jsonPrimitive.content.substringAfterLast('/')
+            schemaFileName to validate(schemaFileName, file)
+        }
+    } verify { results ->
+        results.assertIsEqualTo(
+            mapOf(
+                ".tagger" to ("tagger.schema.json" to emptyList()),
+                ".digger" to ("digger.schema.json" to emptyList()),
+                ".zgt tagger then digger" to ("ze-great-tools.schema.json" to emptyList()),
+                ".zgt digger then tagger" to ("ze-great-tools.schema.json" to emptyList()),
+                "settings.json digger over tagger" to ("ze-great-tools.schema.json" to emptyList<String>()),
+            ),
+        )
+        taggerThenDigger.assertIsEqualTo(diggerThenTagger, "Both chain orders should hold the same settings")
     }
 
     @Test

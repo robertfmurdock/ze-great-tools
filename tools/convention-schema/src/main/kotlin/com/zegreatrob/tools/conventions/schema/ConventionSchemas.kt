@@ -1,5 +1,7 @@
 package com.zegreatrob.tools.conventions.schema
 
+import com.zegreatrob.tools.conventions.ConventionTool
+import com.zegreatrob.tools.conventions.SHARED_SCHEMA_FILE_NAME
 import com.zegreatrob.tools.digger.json.DiggerConfig
 import com.zegreatrob.tools.digger.json.diggerDefaultConfig
 import com.zegreatrob.tools.tagger.json.TaggerConfig
@@ -15,8 +17,8 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 
 private const val DRAFT_2019_09 = "https://json-schema.org/draft/2019-09/schema"
-private const val TAGGER_SCHEMA = "tagger.schema.json"
-private const val DIGGER_SCHEMA = "digger.schema.json"
+private val TAGGER_SCHEMA = ConventionTool.TAGGER.schemaFileName
+private val DIGGER_SCHEMA = ConventionTool.DIGGER.schemaFileName
 
 private const val SAME_FILE_REFERENCE = ""
 
@@ -27,7 +29,7 @@ fun conventionSchemas(): Map<String, JsonObject> {
     return mapOf(
         TAGGER_SCHEMA to fileSchema(".tagger", "Tagger settings.", listOf(SAME_FILE_REFERENCE), tagger),
         DIGGER_SCHEMA to fileSchema(".digger", "Digger settings.", listOf(SAME_FILE_REFERENCE), digger),
-        "ze-great-tools.schema.json" to fileSchema(
+        SHARED_SCHEMA_FILE_NAME to fileSchema(
             title = ".ze-great-tools",
             description = "Settings shared by Tagger and Digger (.ze-great-tools, .zegreattools, or .zgt).",
             toolSchemas = listOf(TAGGER_SCHEMA, DIGGER_SCHEMA),

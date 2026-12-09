@@ -15,6 +15,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -27,6 +28,7 @@ class GenerateSettingsFileTest {
         prettyPrint = true
         encodeDefaults = true
     }
+    private val lenientJson = Json { ignoreUnknownKeys = true }
     private val defaultSettings get() = prettyJson.encodeToJsonElement(diggerDefaultConfig).jsonObject
 
     @BeforeTest
@@ -44,14 +46,19 @@ class GenerateSettingsFileTest {
 
     private fun readSettings(path: String) = readFromFile(path)?.let { Json.parseToJsonElement(it).jsonObject }
 
+    private fun JsonObject.schemaFileName() = get("\$schema")?.jsonPrimitive?.content?.substringAfterLast('/')
+
+    private fun JsonObject.withoutSchema() = JsonObject(filterKeys { it != "\$schema" })
+
     @Test
     fun printsDefaultSettingsToStandardOutByDefault() = setup(object {
     }) exercise {
         generate()
     } verify { result ->
         result.statusCode.assertIsEqualTo(0)
-        Json.decodeFromString<DiggerConfig>(result.output)
-            .assertIsEqualTo(diggerDefaultConfig)
+        val settings = Json.parseToJsonElement(result.output).jsonObject
+        settings.schemaFileName().assertIsEqualTo("digger.schema.json")
+        settings.withoutSchema().assertIsEqualTo(defaultSettings)
         readFromFile(diggerFile).assertIsEqualTo(null)
     }
 
@@ -62,7 +69,7 @@ class GenerateSettingsFileTest {
     } verify { result ->
         result.output.trim().assertIsEqualTo("Saved to .digger")
         readFromFile(diggerFile)
-            ?.let { Json.decodeFromString<DiggerConfig>(it) }
+            ?.let { lenientJson.decodeFromString<DiggerConfig>(it) }
             .assertIsEqualTo(diggerDefaultConfig)
     }
 
@@ -72,7 +79,7 @@ class GenerateSettingsFileTest {
         generate("--file=")
     } verify { result ->
         result.output.trim().assertIsEqualTo("Saved to .digger")
-        readSettings(diggerFile).assertIsEqualTo(defaultSettings)
+        readSettings(diggerFile)?.withoutSchema().assertIsEqualTo(defaultSettings)
     }
 
     @Test
@@ -82,7 +89,19 @@ class GenerateSettingsFileTest {
         generate("--file=$fileName")
     } verify { result ->
         result.output.trim().assertIsEqualTo("Saved to $fileName")
-        readSettings("$projectDir/$fileName").assertIsEqualTo(defaultSettings)
+        val settings = readSettings("$projectDir/$fileName")
+        settings?.schemaFileName().assertIsEqualTo("ze-great-tools.schema.json")
+        settings?.withoutSchema().assertIsEqualTo(defaultSettings)
+    }
+
+    @Test
+    fun refusesToWriteDiggerSettingsIntoTaggerFile() = setup(object {
+    }) exercise {
+        generate("--file=.tagger")
+    } verify { result ->
+        result.statusCode.assertIsEqualTo(1)
+        result.stderr.contains(".tagger holds Tagger settings").assertIsEqualTo(true, result.stderr)
+        readFromFile("$projectDir/.tagger").assertIsEqualTo(null)
     }
 
     @Test
@@ -106,8 +125,22 @@ class GenerateSettingsFileTest {
     } exercise {
         generate("--merge=true")
     } verify { result ->
-        Json.decodeFromString<DiggerConfig>(result.output)
+        lenientJson.decodeFromString<DiggerConfig>(result.output)
             .assertIsEqualTo(diggerDefaultConfig.copy(minorRegex = existing.minorRegex, label = existing.label))
+    }
+
+    @Test
+    fun mergeOptionWithoutValueMerges() = setup(object {
+    }) {
+        """{"label": "my-team"}""".writeToFile(diggerFile)
+    } exercise {
+        generate("--file", "--merge")
+    } verify { result ->
+        result.output.trim().assertIsEqualTo("Saved to .digger")
+        readFromFile(diggerFile)
+            ?.let { lenientJson.decodeFromString<DiggerConfig>(it) }
+            ?.label
+            .assertIsEqualTo("my-team")
     }
 
     @Test
@@ -140,7 +173,7 @@ class GenerateSettingsFileTest {
         generate()
     } verify { result ->
         result.statusCode.assertIsEqualTo(0)
-        Json.decodeFromString<DiggerConfig>(result.output)
+        lenientJson.decodeFromString<DiggerConfig>(result.output)
             .assertIsEqualTo(diggerDefaultConfig)
     }
 
