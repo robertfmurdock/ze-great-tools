@@ -13,7 +13,6 @@ class ExplainWorkCardCliTest : ExplainWorkCardTestSpec {
         options = listOfNotNull(
             settings.activeDirectory?.let { listOf("--active-directory", it) },
             settings.archivedDirectory?.let { listOf("--archived-directory", it) },
-            settings.guidance?.let { listOf("--guidance", it) },
         ).flatten()
     }
 

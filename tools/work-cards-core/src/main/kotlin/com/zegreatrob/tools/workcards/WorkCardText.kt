@@ -1,11 +1,7 @@
 package com.zegreatrob.tools.workcards
 
-/** Plain-text walkthrough input: header, numbered card lines, local references, then any [guidance]. */
-fun WorkCard.toText(guidance: String? = null): String = listOfNotNull(
-    numberedCard(),
-    referenceSection(),
-    guidance?.takeIf { it.isNotBlank() },
-).joinToString("\n\n")
+/** Plain-text walkthrough input: header, numbered card lines, then local references. */
+fun WorkCard.toText(): String = listOfNotNull(numberedCard(), referenceSection()).joinToString("\n\n")
 
 private fun WorkCard.numberedCard() = (listOf("$id (${status.label}) — $path") + numberedLines())
     .joinToString("\n")

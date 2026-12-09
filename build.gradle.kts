@@ -24,10 +24,6 @@ tasks.named("dashboardTestSummary") {
     )
 }
 
-workCards {
-    guidance.set("Repo guidance: agents.d/context/index.md and agents.d/context/WORK_CHECKLIST.md. Validation entries reflect what the card records.")
-}
-
 val generatedConventionSchemas = files(
     gradle.includedBuild("tools").projectDir.resolve("convention-schema/build/schemas"),
 ).builtBy(gradle.includedBuild("tools").task(":convention-schema:generateConventionSchemas"))

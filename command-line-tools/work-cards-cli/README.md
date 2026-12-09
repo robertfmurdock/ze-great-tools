@@ -22,11 +22,3 @@ missing, malformed, or ambiguous ID prints a message to standard error and exits
 | `--workspace <dir>`          | current directory         | Root for card directories and reported paths   |
 | `--active-directory <dir>`   | `agents.d/work`           | Workspace-relative directory of active cards   |
 | `--archived-directory <dir>` | `agents.d/work_completed` | Workspace-relative directory of archived cards |
-| `--guidance <text>`          | none                      | Text printed after the report                  |
-
-For example, this repository's Gradle configuration corresponds to:
-
-```shell
-work-cards explain TOOL-65 \
-  --guidance "Repo guidance: agents.d/context/index.md and agents.d/context/WORK_CHECKLIST.md. Validation entries reflect what the card records."
-```

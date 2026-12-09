@@ -25,16 +25,12 @@ abstract class ExplainWorkCardTask : DefaultTask() {
     @get:Input
     abstract val archivedDirectory: Property<String>
 
-    @get:Input
-    @get:Optional
-    abstract val guidance: Property<String>
-
     @TaskAction
     fun explain() {
         val input = cardId.orNull?.takeIf { it.isNotBlank() }
             ?: throw GradleException("Supply a work card ID, for example -Pcard=TOOL-65.")
         when (val lookup = layout().findWorkCard(input)) {
-            is WorkCardLookup.Found -> logger.quiet(lookup.card.toText(guidance.orNull))
+            is WorkCardLookup.Found -> logger.quiet(lookup.card.toText())
             is WorkCardLookup.Failure -> throw GradleException(lookup.message)
         }
     }

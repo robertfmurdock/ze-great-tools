@@ -20,10 +20,10 @@ plugins {
 ./gradlew explainWorkCard -Pcard=TOOL-65 -q --console=plain
 ```
 
-The report starts with the canonical ID, the card status, and its path relative to the
-workspace. Then it lists the card's numbered lines. When the card has local Markdown links, it
-adds each link's card line and workspace-relative target, including any `#anchor`. External
-URLs, absolute paths, and links outside the workspace are left out.
+The report starts with the card ID, its status, and its path relative to the project
+directory. Then it lists the card's numbered lines. When the card has local Markdown links, it
+adds each link's card line and target path, including any `#anchor`. External URLs, absolute
+paths, and links outside the project directory are left out.
 
 A missing, malformed, or ambiguous ID fails the task with a message naming the problem.
 
@@ -36,19 +36,15 @@ extension:
 
 ```kotlin
 workCards {
-    workspace.set(layout.projectDirectory)
     activeDirectory.set("docs/cards")
     archivedDirectory.set("docs/cards/done")
-    guidance.set("Read docs/cards/README.md before changing a card.")
 }
 ```
 
-| Setting             | Default                   | Meaning                                        |
-|---------------------|---------------------------|------------------------------------------------|
-| `workspace`         | applying project dir      | Root for card directories and reported paths   |
-| `activeDirectory`   | `agents.d/work`           | Workspace-relative directory of active cards   |
-| `archivedDirectory` | `agents.d/work_completed` | Workspace-relative directory of archived cards |
-| `guidance`          | none                      | Text printed after the report                  |
+| Setting             | Default                   | Meaning                                      |
+|---------------------|---------------------------|----------------------------------------------|
+| `activeDirectory`   | `agents.d/work`           | Project-relative directory of active cards   |
+| `archivedDirectory` | `agents.d/work_completed` | Project-relative directory of archived cards |
 
 IDs are matched without regard to case, and the report spells the ID as the file name does.
 An ID found more than once is reported as ambiguous.

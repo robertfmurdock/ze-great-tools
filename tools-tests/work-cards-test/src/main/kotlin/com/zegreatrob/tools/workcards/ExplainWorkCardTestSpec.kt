@@ -21,7 +21,6 @@ interface ExplainWorkCardTestSpec {
     data class WorkCardSettings(
         val activeDirectory: String? = null,
         val archivedDirectory: String? = null,
-        val guidance: String? = null,
     )
 
     sealed interface ExplainOutcome {
@@ -39,9 +38,8 @@ interface ExplainWorkCardTestSpec {
         workspace.deleteRecursively()
     }
 
-    fun writeFile(path: String, content: String) = workspace.resolve(path).apply {
-        parentFile.mkdirs()
-        writeText(content)
+    fun writeFile(path: String, content: String) {
+        workspace.resolve(path).apply { parentFile.mkdirs() }.writeText(content)
     }
 
     @Test
@@ -152,12 +150,8 @@ interface ExplainWorkCardTestSpec {
     }
 
     @Test
-    fun configuredLayoutAndGuidanceAreUsed() = setup(object {
-        val settings = WorkCardSettings(
-            activeDirectory = "docs/cards",
-            archivedDirectory = "docs/done",
-            guidance = "Read docs/README.md first.",
-        )
+    fun configuredLayoutIsUsed() = setup(object {
+        val settings = WorkCardSettings(activeDirectory = "docs/cards", archivedDirectory = "docs/done")
     }) {
         configure(settings)
         writeFile("agents.d/work/PROJ-2-ignored.md", "# Wrong location")
@@ -174,8 +168,6 @@ interface ExplainWorkCardTestSpec {
 
                 Local references (card line → target)
                 2 → docs/README.md
-
-                Read docs/README.md first.
                 """.trimIndent(),
             ),
         )

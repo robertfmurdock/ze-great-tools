@@ -34,6 +34,5 @@ fun workCardsBuildScript(settings: WorkCardSettings) = listOfNotNull(
     "workCards {",
     settings.activeDirectory?.let { "    activeDirectory.set(\"$it\")" },
     settings.archivedDirectory?.let { "    archivedDirectory.set(\"$it\")" },
-    settings.guidance?.let { "    guidance.set(\"$it\")" },
     "}",
 ).joinToString("\n")

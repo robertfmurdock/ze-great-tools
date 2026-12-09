@@ -24,10 +24,9 @@ class Explain : CliktCommand(name = "explain") {
         .default(WorkCardLayout.DEFAULT_ACTIVE_DIRECTORY)
     private val archivedDirectory by option(help = "Workspace-relative directory of archived cards")
         .default(WorkCardLayout.DEFAULT_ARCHIVED_DIRECTORY)
-    private val guidance by option(help = "Text appended after the report")
 
     override fun run() = when (val lookup = layout().findWorkCard(cardId)) {
-        is WorkCardLookup.Found -> echo(lookup.card.toText(guidance))
+        is WorkCardLookup.Found -> echo(lookup.card.toText())
         is WorkCardLookup.Failure -> throw CliktError(lookup.message, statusCode = 1)
     }
 

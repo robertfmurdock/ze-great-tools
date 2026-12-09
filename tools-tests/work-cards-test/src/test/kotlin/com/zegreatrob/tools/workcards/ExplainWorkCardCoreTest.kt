@@ -13,7 +13,7 @@ class ExplainWorkCardCoreTest : ExplainWorkCardTestSpec {
     }
 
     override fun explain(cardId: String): ExplainOutcome = when (val lookup = layout().findWorkCard(cardId)) {
-        is WorkCardLookup.Found -> ExplainOutcome.Report(lookup.card.toText(settings.guidance))
+        is WorkCardLookup.Found -> ExplainOutcome.Report(lookup.card.toText())
         is WorkCardLookup.Failure -> ExplainOutcome.Failure(lookup.message)
     }
 
