@@ -27,11 +27,36 @@ A user configures patterns (CLI option, Gradle DSL `Regex`, `.tagger`, `.digger`
 - Existing `MessageDigger` and contribution specs keep passing, proving overlap precedence survives the move away from one combined regex.
 - Docs: Digger guide's "options are not carried over" sentence and any description of what part of a message is classified.
 
-## Plan
+## Outcome
 
-1. **Owner: Claude.** Digger classifies semver from the subject and honors per-pattern options (gaps 1 and 3 share the `MessageDigger` rewrite).
-2. Tagger unified `versionRegex` uses find-all semantics (gap 2).
-3. Closeout review for this card and TOOL-78, then archive both.
+Tagger and Digger classify a commit's semver identically from the same patterns: case-insensitive, from the commit subject, with a configured `versionRegex` alone deciding by find-all and highest-priority group. Gradle `Regex` options are honored, and patterns are ordinary regexes everywhere. Shipped as unreleased `[major]` commits `d998fe39`, `face2191`, `fc5a7bb0`, and `2b76ebd9`, plus the `[patch]` review fix `d148f824`. Follow-up: [TOOL-81](../work/TOOL-81-check-runtime-without-losing-confidence.md) (check runtime).
+
+## Component map
+
+```
+CLI options / Gradle Regex / .tagger / .digger / shared file
+  ├─ Tagger: loadConventionConfig → CalculateVersion.buildVersionRegex | TaggerExtension → VersionRegex
+  │    └─ calculateNextVersion → VersionRegex.ignoringCase → changeType(subject)
+  │         └─ unified? highestSemverGroup : individual containsMatchIn
+  └─ Digger: loadDiggerConfig → DiggerConfig.messageDigger | DiggerExtension → MessageDigger
+       └─ digIntoMessage: semverOf(subject) via highestSemverGroup or individual; tokens(full message) cursor scan
+```
+
+- [`SemverGroups.kt`](../../tools/digger-core/src/commonMain/kotlin/com/zegreatrob/tools/digger/core/SemverGroups.kt) (new): `highestSemverGroup` finds every match and returns the highest-priority named group; `containsAllSemverGroups` validates unified patterns. Called by both cores so the unified rule lives once.
+- [`MessageDigger`](../../tools/digger-core/src/commonMain/kotlin/com/zegreatrob/tools/digger/core/MessageDigger.kt) (rewritten): compiles each pattern with its own options plus `IGNORE_CASE`/`MULTILINE` (`forMessages`); `semverOf` reads the subject (unified regex alone when set); `tokens`/`firstToken` scan the full message from a cursor, earliest match first and semver > story ID > ease > co-author at a tie, so semver markers block story IDs as the old combined regex did.
+- [`ChangeType.kt`](../../tools/tagger-core/src/commonMain/kotlin/com/zegreatrob/tools/tagger/core/ChangeType.kt) (changed): `changeType` is internal; when `unified` is set it alone decides through `highestSemverGroup`.
+- [`DiggerConfig`](../../tools/digger-json/src/commonMain/kotlin/com/zegreatrob/tools/digger/json/DiggerConfig.kt) and Tagger's [`ConventionFiles.kt`](../../tools/tagger-json/src/commonMain/kotlin/com/zegreatrob/tools/tagger/json/ConventionFiles.kt) (changed): `versionRegex` is a commit convention each tool reads from the other's file; [`schemas/`](../../schemas/) regenerated with subject wording.
+- Entry points: Digger CLI `--version-regex` on both contribution commands into [`DiggerCoreFactory`](../../command-line-tools/digger-cli/src/commonMain/kotlin/com/zegreatrob/tools/digger/cli/DiggerCoreFactory.kt); Gradle `versionRegex` in [`DiggerExtension`](../../tools/digger-plugin/src/main/kotlin/com/zegreatrob/tools/digger/DiggerExtension.kt). Both pass patterns to `MessageDigger` unchanged.
+
+## Test walkthrough
+
+- Outermost, every form factor (Digger CLI JVM/JS, Digger plugin; Tagger CLI JVM/JS, Tagger plugin) through the shared specs:
+  - [`CurrentContributionTestSpec`](../../tools-tests/digger-test/src/commonMain/kotlin/com/zegreatrob/tools/digger/CurrentContributionTestSpec.kt): `semverComesFromCommitSubjectWhileStoryIdMayComeFromBody` (body `[major]` ignored, body story ID kept: `Patch`/`TICKET-80`); `versionRegexAloneDecidesSemver`, `sharedFileVersionRegexDecidesSemver`, `taggerFileVersionRegexDecidesSemver` (`[major] improve MID-tier login` → `Minor`); `patternStartingWithSlashIsAnOrdinaryRegex` (`/api/` does not match `api`, `[patch]` control → `Patch`).
+  - [`CalculateVersionTestSpec`](../../tools-tests/tagger-test/src/commonMain/kotlin/com/zegreatrob/tools/tagger/CalculateVersionTestSpec.kt): `unifiedGroupRegexMayMatchPartOfSubject` (unpadded marker mid-subject → `1.3.0`); `unifiedGroupRegexAloneDecidesWhenItFindsNothing` (`[minor]` subject, alternation pattern → `1.2.3-SNAPSHOT`); `patternStartingWithSlashIsAnOrdinaryRegex`. [`CalculateVersionConventionFileTestSpec.diggerFileVersionRegexConfiguresTagger`](../../tools-tests/tagger-test/src/commonMain/kotlin/com/zegreatrob/tools/tagger/CalculateVersionConventionFileTestSpec.kt) proves Tagger reads `.digger`'s unified pattern.
+- Core, where precedence and options live:
+  - [`MessageDiggerTest`](../../tools-tests/digger-core-test/src/commonTest/kotlin/com/zegreatrob/tools/digger/MessageDiggerTest.kt): `greedyStoryIdRegexStillFindsStoryAfterSemverMarker` (the review's regression), `easeMarkerInsideStoryIdIsNotEase`, `versionRegexAloneDecidesSemver`, `versionRegexWithoutAllGroupsWillFail`; the pre-existing cases (`includingStoryIdAndPatchWorksAsExpected`, `includingMajorAndStoryIdWorksAsExpected`, `canGetAllGroupsFromRegex`) pin the overlap rules the rewrite kept.
+  - [`MessageDiggerRegexOptionsTest`](../../tools-tests/digger-core-test/src/jvmTest/kotlin/com/zegreatrob/tools/digger/MessageDiggerRegexOptionsTest.kt) (JVM only): `LITERAL` and `COMMENTS` change the outcome, so dropped options fail.
+- Evidence gaps: option evidence is core-level and JVM-only (see log). Co-authors from the body are covered by pre-existing specs, not re-asserted here.
 
 ## Execution log
 
@@ -39,6 +64,6 @@ A user configures patterns (CLI option, Gradle DSL `Regex`, `.tagger`, `.digger`
 - Landed `d998fe39` (with TOOL-78, one `[major]` commit): `MessageDigger` matches each pattern separately, semver from the subject (`CurrentContributionTestSpec.semverComesFromCommitSubjectWhileStoryIdMayComeFromBody`), per-pattern options honored (`MessageDiggerRegexOptionsTest`); Tagger unified regex uses find-all (`CalculateVersionTestSpec.unifiedGroupRegexMayMatchPartOfSubject`). Verified: the default rule is expressible as an unpadded unified regex only with find-all; the `.*`-padded form behaves the same before and after.
 - Evidence limit: option evidence is core-level and JVM-only. Common Kotlin `RegexOption` has only `IGNORE_CASE` and `MULTILINE` (both always applied), and CLI/file patterns are strings, so only a Gradle `Regex` can carry other options; the plugin passes it to `MessageDigger` unchanged.
 - Final refactor review found a regression in the first rewrite: each pattern's precomputed `findAll` skipped matches starting inside a rejected span, so a greedy story-ID regex lost `ABC-123` after `[patch]`. Fixed with a cursor scan (`MessageDiggerTest.greedyStoryIdRegexStillFindsStoryAfterSemverMarker`); `easeMarkerInsideStoryIdIsNotEase` pins the overlap rule. Also made `VersionRegex.changeType` internal so no caller skips case-insensitivity, and corrected "commit message" to "commit subject" in docs.
-- Known gaps, not in scope: only Digger strips JS-style `/pattern/` delimiters.
 - Decision (maintainer, to avoid accidents): a configured `versionRegex` alone decides. Previously a unified pattern that cannot match empty (e.g. an alternation) fell back to the individual `[major]`-style patterns when it found nothing (`CalculateVersionTestSpec.unifiedGroupRegexAloneDecidesWhenItFindsNothing`). History: the fallback existed since `f6f66aae` (2023-09), but `.*`-padded all-optional patterns always matched empty, so in practice the unified regex usually overrode.
 - Gap 4 (maintainer, 2026-12-08: add it now so later support is not a breaking change): Digger accepts `versionRegex` from every entry point, validated for all four groups, and Tagger reads it from `.digger`. The find-all rule moved to digger-core (`highestSemverGroup`, `containsAllSemverGroups`) and Tagger reuses it. Schema descriptions now say commit subjects. Evidence: `CurrentContributionTestSpec.versionRegexAloneDecidesSemver`, `sharedFileVersionRegexDecidesSemver`, `taggerFileVersionRegexDecidesSemver`; `CalculateVersionConventionFileTestSpec.diggerFileVersionRegexConfiguresTagger`; `MessageDiggerTest.versionRegexAloneDecidesSemver`, `versionRegexWithoutAllGroupsWillFail`.
+- Delimiters (maintainer: removing Digger's stripping is the safe direction): `MessageDigger` stripped a leading `/` through the last `/` (a 2024 Kotlin/JS `toString()` workaround, `62944c59`), dropping trailing flags and mangling patterns such as `/api/ change`. Patterns are now ordinary regexes in both tools (`patternStartingWithSlashIsAnOrdinaryRegex` in both shared specs).

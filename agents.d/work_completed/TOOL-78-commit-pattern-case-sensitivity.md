@@ -16,9 +16,23 @@ A user writes a version or message pattern once (CLI option, Gradle DSL `Regex`,
 - `NpmCliPluginTest.packageJsonRequiresNodeThatSupportsInlineRegexModifiers` proves the generated `package.json` declares the Node floor. npm only warns on `engines` unless `engine-strict` is set; older Node fails at pattern compile only when a pattern uses `(?-i:...)`.
 - Release: `[major]`. Tagger plugin users whose DSL `Regex` or file patterns relied on case-sensitive matching may see different computed versions; npm users on Node <23 are outside the declared support range.
 
-## Plan
+## Outcome
 
-1. Closeout review (component map, test walkthrough, final refactor review), then archive.
+Every entry point matches version and message patterns case-insensitively, keeping each `Regex`'s other options; `(?-i:...)` opts out, and the npm packages declare Node `>=23.0.0`. Landed in `d998fe39` (`[major]`, with TOOL-80's first slice). Related outcomes continued in [TOOL-80](TOOL-80-commit-classification-parity.md).
+
+## Component map
+
+- [`VersionRegex.ignoringCase`](../../tools/tagger-core/src/commonMain/kotlin/com/zegreatrob/tools/tagger/core/VersionRegex.kt) (new): rebuilds each pattern with `IGNORE_CASE` added to its options; `calculateNextVersion` in [`ChangeType.kt`](../../tools/tagger-core/src/commonMain/kotlin/com/zegreatrob/tools/tagger/core/ChangeType.kt) applies it once before classifying commits, so CLI strings, `.tagger`/shared-file strings, and Gradle `Regex` values all reach the same rule.
+- Tagger CLI [`CalculateVersion.buildVersionRegex`](../../command-line-tools/tagger-cli/src/commonMain/kotlin/com/zegreatrob/tools/tagger/cli/CalculateVersion.kt) (changed): no longer adds `IGNORE_CASE` itself; core owns the rule.
+- Digger [`MessageDigger.forMessages`](../../tools/digger-core/src/commonMain/kotlin/com/zegreatrob/tools/digger/core/MessageDigger.kt) (reused, reshaped by TOOL-80): adds `IGNORE_CASE` per pattern.
+- [`NpmCliPlugin`](../../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/NpmCliPlugin.kt) (changed): `nodeEngine` defaults to `>=23.0.0`, the first Node with inline regex modifiers.
+
+## Test walkthrough
+
+- A user writes `feat:` once and every form factor bumps minor for `FEAT: improve login`: [`CalculateVersionTestSpec`](../../tools-tests/tagger-test/src/commonMain/kotlin/com/zegreatrob/tools/tagger/CalculateVersionTestSpec.kt) `replacedRegexIgnoresCase` and `unifiedGroupRegexIgnoresCase` (failed on the Tagger plugin before the change), [`CalculateVersionConventionFileTestSpec.sharedFilePatternsIgnoreCase`](../../tools-tests/tagger-test/src/commonMain/kotlin/com/zegreatrob/tools/tagger/CalculateVersionConventionFileTestSpec.kt) (file path, also failed on the plugin), and [`CurrentContributionTestSpec`](../../tools-tests/digger-test/src/commonMain/kotlin/com/zegreatrob/tools/digger/CurrentContributionTestSpec.kt) `sharedFilePatternsIgnoreCase` and `replacedRegexIgnoresCase` (Digger parity).
+- Opt-out: `inlineFlagMakesReplacedRegexCaseSensitive` in both specs, including JS on Node; `(?-i:feat):` leaves `FEAT:` unmatched (Tagger `1.2.4`; Digger `Patch` from a control commit).
+- Packaging: [`NpmCliPluginTest.packageJsonRequiresNodeThatSupportsInlineRegexModifiers`](../../tools-plugins/src/test/kotlin/com/zegreatrob/tools/plugins/NpmCliPluginTest.kt) reads the generated `package.json`.
+- Gap: npm only warns on `engines` unless `engine-strict` is set; older Node fails only when a pattern uses `(?-i:...)`.
 
 ## Execution log
 
