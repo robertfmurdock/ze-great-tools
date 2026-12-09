@@ -710,6 +710,16 @@ interface CurrentContributionTestSpec : SetupWithOverrides {
     }
 
     @Test
+    fun patternStartingWithSlashIsAnOrdinaryRegex() = longAsyncSetup(object {}) {
+        setupWithOverrides(minorRegex = "/api/")
+        initializeGitRepo(commits = listOf("improve api docs", "[patch] fix login"))
+    } exercise {
+        runCurrentContributionData()
+    } verify { result ->
+        result.semver().assertIsEqualTo("Patch")
+    }
+
+    @Test
     fun versionRegexAloneDecidesSemver() = longAsyncSetup(object {}) {
         setupWithOverrides(versionRegex = UNIFIED_REGEX)
         initializeGitRepo(commits = listOf("[major] improve MID-tier login"))

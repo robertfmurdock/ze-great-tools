@@ -93,16 +93,6 @@ private fun Regex.firstNonEmptyMatch(input: String, from: Int) = findAll(input, 
 
 private fun String.subject() = lineSequence().firstOrNull()?.trim().orEmpty()
 
-private fun Regex.forMessages() = Regex(cleaned(), options + RegexOption.IGNORE_CASE + RegexOption.MULTILINE)
-
-private fun Regex.cleaned(): String {
-    val first = pattern.firstOrNull()
-    val last = pattern.lastIndexOf("/")
-    return if (first == '/') {
-        pattern.substring(1, last)
-    } else {
-        pattern
-    }
-}
+private fun Regex.forMessages() = Regex(pattern, options + RegexOption.IGNORE_CASE + RegexOption.MULTILINE)
 
 fun List<SemverType>.highestPrioritySemver() = maxOrNull()

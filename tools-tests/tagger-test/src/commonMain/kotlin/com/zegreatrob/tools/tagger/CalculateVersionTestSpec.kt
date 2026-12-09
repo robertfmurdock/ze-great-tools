@@ -438,6 +438,18 @@ interface CalculateVersionTestSpec {
     }
 
     @Test
+    fun patternStartingWithSlashIsAnOrdinaryRegex() = setup(object {
+        val commits = listOf("init", "improve api docs")
+    }) {
+        configureWithOverrides(implicitPatch = true, minorRegex = "/api/")
+        initializeGitRepo(commits = commits, initialTag = "1.2.3")
+    } exercise {
+        execute()
+    } verify { result ->
+        result.assertIsOfType<TestResult.Success>().message.assertIsEqualTo("1.2.4")
+    }
+
+    @Test
     fun replacedRegexIgnoresCase() = setup(object {
         val commits = listOf("init", "FEAT: improve login")
     }) {
