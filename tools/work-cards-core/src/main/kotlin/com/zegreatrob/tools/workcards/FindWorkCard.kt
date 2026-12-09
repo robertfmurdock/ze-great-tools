@@ -2,23 +2,16 @@ package com.zegreatrob.tools.workcards
 
 import java.io.File
 
+private val workCardId = Regex("[A-Za-z]+-[0-9]+")
+
 fun WorkCardLayout.findWorkCard(input: String): WorkCardLookup {
-    val id = canonicalId(input) ?: return WorkCardLookup.Malformed(input.trim(), idPrefix)
+    val id = input.trim().takeIf(workCardId::matches) ?: return WorkCardLookup.Malformed(input.trim())
     val matches = locations().flatMap { (status, directory) -> matchingFiles(directory, id).map { status to it } }
     return when (matches.size) {
         0 -> WorkCardLookup.Missing(id, listOf(activeDirectory, archivedDirectory))
-        1 -> matches.single().let { (status, file) -> WorkCardLookup.Found(readCard(id, status, file)) }
+        1 -> matches.single().let { (status, file) -> WorkCardLookup.Found(readCard(status, file, id.length)) }
         else -> WorkCardLookup.Ambiguous(id, matches.map { (_, file) -> relativePath(file) })
     }
-}
-
-private fun WorkCardLayout.canonicalId(input: String): String? {
-    val prefixes = (setOf(idPrefix) + idAliases).joinToString("|") { Regex.escape(it) }
-    return Regex("(?:$prefixes)-([1-9][0-9]*)", RegexOption.IGNORE_CASE)
-        .matchEntire(input.trim())
-        ?.groupValues
-        ?.get(1)
-        ?.let { "$idPrefix-$it" }
 }
 
 private fun WorkCardLayout.locations() = listOf(
@@ -28,12 +21,12 @@ private fun WorkCardLayout.locations() = listOf(
 
 private fun matchingFiles(directory: File, id: String) = directory.listFiles()
     .orEmpty()
-    .filter { it.isFile && it.name.startsWith("$id-") && it.name.endsWith(".md") }
+    .filter { it.isFile && it.name.startsWith("$id-", ignoreCase = true) && it.name.endsWith(".md") }
     .sorted()
 
-private fun WorkCardLayout.readCard(id: String, status: WorkCardStatus, file: File): WorkCard {
+private fun WorkCardLayout.readCard(status: WorkCardStatus, file: File, idLength: Int): WorkCard {
     val lines = file.readLines()
-    return WorkCard(id, status, relativePath(file), lines, localReferences(file, lines))
+    return WorkCard(file.name.take(idLength), status, relativePath(file), lines, localReferences(file, lines))
 }
 
 private fun WorkCardLayout.relativePath(file: File) = file.relativeTo(workspace).invariantSeparatorsPath

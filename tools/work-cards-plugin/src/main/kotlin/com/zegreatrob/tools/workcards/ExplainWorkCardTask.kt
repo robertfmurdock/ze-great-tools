@@ -4,7 +4,6 @@ import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.provider.Property
-import org.gradle.api.provider.SetProperty
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.Optional
@@ -27,19 +26,13 @@ abstract class ExplainWorkCardTask : DefaultTask() {
     abstract val archivedDirectory: Property<String>
 
     @get:Input
-    abstract val idPrefix: Property<String>
-
-    @get:Input
-    abstract val idAliases: SetProperty<String>
-
-    @get:Input
     @get:Optional
     abstract val guidance: Property<String>
 
     @TaskAction
     fun explain() {
         val input = cardId.orNull?.takeIf { it.isNotBlank() }
-            ?: throw GradleException("Supply a work card ID, for example -Pcard=${idPrefix.get()}-65.")
+            ?: throw GradleException("Supply a work card ID, for example -Pcard=TOOL-65.")
         when (val lookup = layout().findWorkCard(input)) {
             is WorkCardLookup.Found -> logger.quiet(lookup.card.toText(guidance.orNull))
             is WorkCardLookup.Failure -> throw GradleException(lookup.message)
@@ -50,7 +43,5 @@ abstract class ExplainWorkCardTask : DefaultTask() {
         workspace = workspace.get().asFile,
         activeDirectory = activeDirectory.get(),
         archivedDirectory = archivedDirectory.get(),
-        idPrefix = idPrefix.get(),
-        idAliases = idAliases.get(),
     )
 }

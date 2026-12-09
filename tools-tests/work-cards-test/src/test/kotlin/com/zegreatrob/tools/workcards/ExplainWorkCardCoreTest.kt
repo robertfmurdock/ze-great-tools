@@ -21,7 +21,5 @@ class ExplainWorkCardCoreTest : ExplainWorkCardTestSpec {
         workspace = workspace,
         activeDirectory = settings.activeDirectory ?: WorkCardLayout.DEFAULT_ACTIVE_DIRECTORY,
         archivedDirectory = settings.archivedDirectory ?: WorkCardLayout.DEFAULT_ARCHIVED_DIRECTORY,
-        idPrefix = settings.idPrefix ?: WorkCardLayout.DEFAULT_ID_PREFIX,
-        idAliases = settings.idAliases.toSet(),
     )
 }

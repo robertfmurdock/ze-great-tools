@@ -7,8 +7,8 @@ sealed interface WorkCardLookup {
         val message: String
     }
 
-    data class Malformed(val input: String, val idPrefix: String) : Failure {
-        override val message get() = "'$input' is not a work card ID. Expected $idPrefix-<number>."
+    data class Malformed(val input: String) : Failure {
+        override val message get() = "'$input' is not a work card ID. Expected a prefix and number, for example TOOL-65."
     }
 
     data class Missing(val id: String, val locations: List<String>) : Failure {

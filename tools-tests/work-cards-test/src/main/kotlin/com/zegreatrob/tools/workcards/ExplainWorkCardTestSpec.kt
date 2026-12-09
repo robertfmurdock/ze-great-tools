@@ -21,8 +21,6 @@ interface ExplainWorkCardTestSpec {
     data class WorkCardSettings(
         val activeDirectory: String? = null,
         val archivedDirectory: String? = null,
-        val idPrefix: String? = null,
-        val idAliases: List<String> = emptyList(),
         val guidance: String? = null,
     )
 
@@ -101,55 +99,29 @@ interface ExplainWorkCardTestSpec {
     }
 
     @Test
-    fun lookupIgnoresCaseAndReportsCanonicalId() = setup(object {
+    fun lookupIgnoresCaseAndReportsIdAsFileNamesIt() = setup(object {
         val settings = WorkCardSettings()
     }) {
         configure(settings)
-        writeFile("agents.d/work/TOOL-65-card.md", "# TOOL-65")
+        writeFile("agents.d/work/Proj-65-card.md", "# Proj-65")
     } exercise {
-        explain(" tool-65 ")
+        explain(" PROJ-65 ")
     } verify { outcome ->
         outcome.assertIsEqualTo(
-            ExplainOutcome.Report("TOOL-65 (active) — agents.d/work/TOOL-65-card.md\n1 | # TOOL-65"),
+            ExplainOutcome.Report("Proj-65 (active) — agents.d/work/Proj-65-card.md\n1 | # Proj-65"),
         )
     }
 
     @Test
-    fun configuredAliasResolvesToCanonicalId() = setup(object {
-        val settings = WorkCardSettings(idAliases = listOf("TOOLS"))
-    }) {
-        configure(settings)
-        writeFile("agents.d/work_completed/TOOL-65-card.md", "# TOOL-65")
-    } exercise {
-        explain("TOOLS-65")
-    } verify { outcome ->
-        outcome.assertIsEqualTo(
-            ExplainOutcome.Report("TOOL-65 (archived) — agents.d/work_completed/TOOL-65-card.md\n1 | # TOOL-65"),
-        )
-    }
-
-    @Test
-    fun unconfiguredAliasIsMalformed() = setup(object {
+    fun inputWithoutPrefixAndNumberIsMalformed() = setup(object {
         val settings = WorkCardSettings()
     }) {
         configure(settings)
         writeFile("agents.d/work/TOOL-65-card.md", "# TOOL-65")
     } exercise {
-        explain("TOOLS-65")
+        explain("65")
     } verify { outcome ->
-        outcome.assertFailureContains("'TOOLS-65' is not a work card ID. Expected TOOL-<number>.")
-    }
-
-    @Test
-    fun idWithLeadingZeroIsMalformed() = setup(object {
-        val settings = WorkCardSettings()
-    }) {
-        configure(settings)
-        writeFile("agents.d/work/TOOL-65-card.md", "# TOOL-65")
-    } exercise {
-        explain("TOOL-065")
-    } verify { outcome ->
-        outcome.assertFailureContains("'TOOL-065' is not a work card ID. Expected TOOL-<number>.")
+        outcome.assertFailureContains("'65' is not a work card ID. Expected a prefix and number, for example TOOL-65.")
     }
 
     @Test
@@ -180,11 +152,10 @@ interface ExplainWorkCardTestSpec {
     }
 
     @Test
-    fun configuredLayoutPrefixAndGuidanceAreUsed() = setup(object {
+    fun configuredLayoutAndGuidanceAreUsed() = setup(object {
         val settings = WorkCardSettings(
             activeDirectory = "docs/cards",
             archivedDirectory = "docs/done",
-            idPrefix = "PROJ",
             guidance = "Read docs/README.md first.",
         )
     }) {
@@ -192,7 +163,7 @@ interface ExplainWorkCardTestSpec {
         writeFile("agents.d/work/PROJ-2-ignored.md", "# Wrong location")
         writeFile("docs/done/PROJ-2-shipped.md", "# PROJ-2\n[readme](../README.md)")
     } exercise {
-        explain("proj-2")
+        explain("PROJ-2")
     } verify { outcome ->
         outcome.assertIsEqualTo(
             ExplainOutcome.Report(

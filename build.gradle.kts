@@ -25,7 +25,6 @@ tasks.named("dashboardTestSummary") {
 }
 
 workCards {
-    idAliases.add("TOOLS")
     guidance.set("Repo guidance: agents.d/context/index.md and agents.d/context/WORK_CHECKLIST.md. Validation entries reflect what the card records.")
 }
 

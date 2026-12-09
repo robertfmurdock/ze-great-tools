@@ -13,9 +13,8 @@ class ExplainWorkCardCliTest : ExplainWorkCardTestSpec {
         options = listOfNotNull(
             settings.activeDirectory?.let { listOf("--active-directory", it) },
             settings.archivedDirectory?.let { listOf("--archived-directory", it) },
-            settings.idPrefix?.let { listOf("--id-prefix", it) },
             settings.guidance?.let { listOf("--guidance", it) },
-        ).flatten() + settings.idAliases.flatMap { listOf("--id-alias", it) }
+        ).flatten()
     }
 
     override fun explain(cardId: String): ExplainOutcome {

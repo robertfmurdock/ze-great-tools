@@ -5,8 +5,6 @@ import com.github.ajalt.clikt.core.CliktError
 import com.github.ajalt.clikt.core.Context
 import com.github.ajalt.clikt.parameters.arguments.argument
 import com.github.ajalt.clikt.parameters.options.default
-import com.github.ajalt.clikt.parameters.options.help
-import com.github.ajalt.clikt.parameters.options.multiple
 import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.clikt.parameters.types.file
 import com.zegreatrob.tools.workcards.WorkCardLayout
@@ -26,8 +24,6 @@ class Explain : CliktCommand(name = "explain") {
         .default(WorkCardLayout.DEFAULT_ACTIVE_DIRECTORY)
     private val archivedDirectory by option(help = "Workspace-relative directory of archived cards")
         .default(WorkCardLayout.DEFAULT_ARCHIVED_DIRECTORY)
-    private val idPrefix by option(help = "Canonical card ID prefix").default(WorkCardLayout.DEFAULT_ID_PREFIX)
-    private val idAliases by option("--id-alias").help("Other accepted ID prefix; repeatable").multiple()
     private val guidance by option(help = "Text appended after the report")
 
     override fun run() = when (val lookup = layout().findWorkCard(cardId)) {
@@ -39,7 +35,5 @@ class Explain : CliktCommand(name = "explain") {
         workspace = workspace.absoluteFile.normalize(),
         activeDirectory = activeDirectory,
         archivedDirectory = archivedDirectory,
-        idPrefix = idPrefix,
-        idAliases = idAliases.toSet(),
     )
 }

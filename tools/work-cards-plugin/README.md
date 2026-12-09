@@ -29,29 +29,26 @@ A missing, malformed, or ambiguous ID fails the task with a message naming the p
 
 ## Card layout
 
-By default, cards are `TOOL-<number>-<slug>.md` files in `agents.d/work` (active) and
-`agents.d/work_completed` (archived), relative to the applying project directory. Configure
-another layout in the `workCards` extension:
+A card is a `<ID>-<slug>.md` file, where the ID is a prefix and a number such as `TOOL-65`. By
+default, cards are in `agents.d/work` (active) and `agents.d/work_completed` (archived),
+relative to the applying project directory. Configure another layout in the `workCards`
+extension:
 
 ```kotlin
 workCards {
     workspace.set(layout.projectDirectory)
     activeDirectory.set("docs/cards")
     archivedDirectory.set("docs/cards/done")
-    idPrefix.set("PROJ")
-    idAliases.add("PROJECT")
     guidance.set("Read docs/cards/README.md before changing a card.")
 }
 ```
 
-| Setting             | Default                   | Meaning                                                   |
-|---------------------|---------------------------|-----------------------------------------------------------|
-| `workspace`         | applying project dir      | Root for card directories and reported paths              |
-| `activeDirectory`   | `agents.d/work`           | Workspace-relative directory of active cards              |
-| `archivedDirectory` | `agents.d/work_completed` | Workspace-relative directory of archived cards            |
-| `idPrefix`          | `TOOL`                    | Canonical ID prefix; reports use `<prefix>-<number>`      |
-| `idAliases`         | none                      | Other prefixes accepted as input for the same card number |
-| `guidance`          | none                      | Text printed after the report                             |
+| Setting             | Default                   | Meaning                                        |
+|---------------------|---------------------------|------------------------------------------------|
+| `workspace`         | applying project dir      | Root for card directories and reported paths   |
+| `activeDirectory`   | `agents.d/work`           | Workspace-relative directory of active cards   |
+| `archivedDirectory` | `agents.d/work_completed` | Workspace-relative directory of archived cards |
+| `guidance`          | none                      | Text printed after the report                  |
 
-IDs are matched without regard to case. A number with a leading zero is rejected. A card
-ID found in both directories is reported as ambiguous.
+IDs are matched without regard to case, and the report spells the ID as the file name does.
+An ID found more than once is reported as ambiguous.
