@@ -19,6 +19,8 @@ Standards for git operations: commits, history analysis.
 ### Commit Creation
 - **Every commit must be safe to push to main** — this is the basic test of commit quality
 - If you cannot safely push a commit to main, break the work down differently
+- Commit exactly the tree that passed `./gradlew check`; never split or backdate work into commits whose state was never checked. When slices pile up uncommitted, commit them together once green, then continue on top
+- Don't edit tracked files while a check runs, or the commit won't match what was tested
 - NEVER skip hooks, update git config, or force push to main/master
 - NEVER push commits when operating in interactive mode — let user push manually
 - Always create NEW commits (never amend unless explicitly requested)
