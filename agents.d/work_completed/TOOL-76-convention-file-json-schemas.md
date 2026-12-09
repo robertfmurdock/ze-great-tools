@@ -72,3 +72,4 @@ conventionSchemas()  ──main──▶ :convention-schema:generateConventionSc
 - Note: IntelliJ auto-staged `.idea/artifacts/convention_config_{js,jvm}.xml` into `8ab32183`; consistent with the repo's tracked artifacts for every module.
 - Closed after full `./gradlew check`; release observation follows the maintainer's push.
 
+- Evidence (post-close): release 3.11.0 (CI run 48190728973 on `12bc8ee8`) attaches `tagger`, `digger`, and `ze-great-tools` `*.schema.json`; latest-release, pinned-release, and raw-tag URLs return 200, and the downloaded `digger.schema.json` matches `schemas/`. The Outcome's evidence gap is closed.
