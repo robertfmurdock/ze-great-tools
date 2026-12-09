@@ -58,6 +58,11 @@ Perform mandatory code quality audit after implementation completion. Must be ex
 - Naming clarity
 - Documentation (user-facing only): link verification per DOCUMENTATION.md
 
+### 4a. Test Quality (testmints)
+- Invoke the `testmints` skill (Claude Code: Skill tool; Codex: `$testmints`) on every added or changed test; report "unavailable" if not installed
+- Per test: phases clear, no subject calls in setup/verify, one condition isolated, assertion fails for a plausible production change
+- Evidence: list tests reviewed and findings
+
 ### 5. Function Evolution
 - Identify functions modified in multiple commits
 - Check for accumulated complexity
@@ -104,6 +109,9 @@ Perform mandatory code quality audit after implementation completion. Must be ex
 #### Documentation (if user-facing files modified)
 - Issues found: <count>
 
+#### Test Quality (testmints skill invoked: yes/unavailable)
+- Issues found: <count>
+
 #### Function Evolution
 - Issues found: <count>
 
@@ -131,3 +139,4 @@ Perform mandatory code quality audit after implementation completion. Must be ex
 - Missing evidence for checks performed
 - Not checking function evolution across commits
 - Forgetting neutral findings ("0 issues found")
+- Reviewing tests against TESTING.md only, without invoking the `testmints` skill

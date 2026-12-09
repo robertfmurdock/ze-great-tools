@@ -34,4 +34,4 @@ including unrelated formatting or generated files.
 - Keep pull requests focused, and be ready to discuss feedback or make revisions.
 
 Please follow the [Code of Conduct](CODE_OF_CONDUCT.md) in project spaces. Repository-specific instructions for
-automated coding agents are in [`CLAUDE.md`](CLAUDE.md).
+automated coding agents are in [`AGENTS.md`](AGENTS.md).

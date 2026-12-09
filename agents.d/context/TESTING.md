@@ -105,6 +105,7 @@ Use regex for help text that may wrap: `result.output.contains(Regex("\\(default
 
 ## Common Mistakes
 - **Implementing code before writing test** (violates TDD)
+- **Not invoking the `testmints` skill to review new or changed tests** (Claude Code: Skill tool; Codex: `$testmints`), including in delegated reviews
 - **Pattern-matching work as "just metadata/configuration" and skipping test attempt** (attempt first, document exception if genuinely untestable)
 - **Not loading TESTING.md before implementation** (mandatory before any behavior change)
 - Multiple tests before implementing (write ONE, implement, repeat)

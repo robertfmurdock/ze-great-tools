@@ -1,7 +1,26 @@
-<INSTRUCTIONS>
-Before starting any task in this repository, read and follow `CLAUDE.md`.
+---
+purpose: Bootstrap instructions for AI agents working in this repository
+audience: software engineering agents (Claude Code, Codex, custom agents)
+override: all default behaviors
+---
 
-When writing or reviewing Testmints tests, use `$testmints` if installed. The
-[upstream Testmints skill](https://github.com/robertfmurdock/testmints/tree/master/skills/testmints)
-can be installed with `$skill-installer`.
-</INSTRUCTIONS>
+# Agent Instructions
+
+## Execution Protocol
+- **Context**: BEFORE starting work, load `agents.d/context/index.md` and any task-gated documents that match current work
+- **Build tool**: Use `./gradlew` for build and test tasks — no ad hoc shell scripts
+- **Automation**: Express repository automation as Gradle tasks
+- **Scope**: Start module-scoped, expand only if needed
+- **Validation**: Run `./gradlew check -q --console=plain` before completing changes that can affect tool behavior or the build. Skip the Gradle check for read-only research and documentation-only changes unless requested.
+- **Test review**: When writing or reviewing tests, invoke the `testmints` skill (Claude Code: Skill tool `testmints`; Codex: `$testmints`). A delegated review (subagent) must be told to invoke it; reading `TESTING.md` alone does not satisfy this. If not installed, install the [upstream Testmints skill](https://github.com/robertfmurdock/testmints/tree/master/skills/testmints) (Codex: `$skill-installer`)
+- **Agent flags**: `-q --console=plain` minimize output tokens (errors only, no ANSI); omit if diagnostics needed
+
+## Documentation Protocol
+**Human-facing markdown** (READMEs, guides, planning docs):
+- **Link verification**: All links must be verified to work (see `agents.d/context/DOCUMENTATION.md`)
+- Grammar check: `mcp__idea__get_file_problems`
+- Format: `mcp__idea__reformat_file`
+
+**Agent-facing markdown** (`agents.d/` hierarchy, work cards):
+- Do NOT apply IDEA formatting — token-optimized structure takes precedence
+- Maintain existing format conventions

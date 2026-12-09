@@ -21,7 +21,7 @@ Make `dashboardTestSummary` generate its report without special setup in both lo
 - [x] Validate the focused plugin tests and relevant build behavior; consider downstream compatibility before changing schema.
 
 ## Constraints and Acceptance Evidence
-- Follow `CLAUDE.md`, `agents.d/context/WORK_CHECKLIST.md`, `agents.d/context/TESTING.md`, and the Testmints skill for implementation and behavior tests.
+- Follow `AGENTS.md`, `agents.d/context/WORK_CHECKLIST.md`, `agents.d/context/TESTING.md`, and the Testmints skill for implementation and behavior tests.
 - Local invocation with no GitHub variables and no `-Pdashboard*` metadata properties produces a usable summary containing aggregated counts.
 - Under GitHub Actions variables, the generated report contains the actual run ID, run attempt, and commit SHA expected for the workflow context.
 - Missing GitHub metadata outside Actions does not fail report generation.
@@ -33,7 +33,7 @@ Make `dashboardTestSummary` generate its report without special setup in both lo
 - Prefer representing local context honestly over fabricating a GitHub run identity.
 
 ## Progress
-- Read `CLAUDE.md` and the task-gated work-card, code-style, testing, and GitHub Actions guidance.
+- Read `AGENTS.md` and the task-gated work-card, code-style, testing, and GitHub Actions guidance.
 - Current implementation requires positive run ID, positive attempt, and nonblank SHA; it resolves Gradle properties before GitHub environment variables. The workflow invokes the task without passing those properties.
 - Consumer search in this repository found no report parser or schema definition; the dashboard consumer appears external and needs inspection before a schema change.
 - The dashboard consumer requires `schemaVersion: 1`, positive `runId`/`runAttempt`, and nonblank `headSha` to bind an uploaded artifact to the exact workflow run. Its artifact reader only handles GitHub Actions artifacts. Locally, the report can omit those GitHub-only fields and still provide inspectable counts; do not upload that local form.
