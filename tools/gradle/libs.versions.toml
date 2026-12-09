@@ -1,5 +1,5 @@
 [libraries]
-com-networknt-json-schema-validator = "com.networknt:json-schema-validator:1.5.6"
+com-networknt-json-schema-validator = "com.networknt:json-schema-validator:3.0.9"
 org-jetbrains-kotlinx-kotlinx-coroutines-bom = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-bom", version.ref = "org-jetbrains-kotlinx" }
 org-jetbrains-kotlinx-kotlinx-datetime = "org.jetbrains.kotlinx:kotlinx-datetime:0.8.0"
 org-jetbrains-kotlinx-kotlinx-serialization-bom = "org.jetbrains.kotlinx:kotlinx-serialization-bom:1.13.0"
