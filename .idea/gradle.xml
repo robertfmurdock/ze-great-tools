@@ -12,6 +12,7 @@
                   <project path="$PROJECT_DIR$/command-line-tools" />
                   <project path="$PROJECT_DIR$/command-line-tools/digger-cli" />
                   <project path="$PROJECT_DIR$/command-line-tools/tagger-cli" />
+                  <project path="$PROJECT_DIR$/command-line-tools/work-cards-cli" />
                 </projects>
               </build>
               <build path="$PROJECT_DIR$/tools" name="tools">
@@ -38,6 +39,8 @@
                   <project path="$PROJECT_DIR$/tools/tagger-json" />
                   <project path="$PROJECT_DIR$/tools/tagger-plugin" />
                   <project path="$PROJECT_DIR$/tools/tools-bom" />
+                  <project path="$PROJECT_DIR$/tools/work-cards-core" />
+                  <project path="$PROJECT_DIR$/tools/work-cards-plugin" />
                 </projects>
               </build>
               <build path="$PROJECT_DIR$/tools-plugins" name="tools-plugins">
@@ -56,6 +59,8 @@
                   <project path="$PROJECT_DIR$/tools-tests/tagger-core-test" />
                   <project path="$PROJECT_DIR$/tools-tests/tagger-plugin-test" />
                   <project path="$PROJECT_DIR$/tools-tests/tagger-test" />
+                  <project path="$PROJECT_DIR$/tools-tests/work-cards-plugin-test" />
+                  <project path="$PROJECT_DIR$/tools-tests/work-cards-test" />
                 </projects>
               </build>
               <build path="$PROJECT_DIR$/tools-verification" name="tools-verification">
@@ -75,6 +80,7 @@
             <option value="$PROJECT_DIR$/command-line-tools" />
             <option value="$PROJECT_DIR$/command-line-tools/digger-cli" />
             <option value="$PROJECT_DIR$/command-line-tools/tagger-cli" />
+            <option value="$PROJECT_DIR$/command-line-tools/work-cards-cli" />
             <option value="$PROJECT_DIR$/tools" />
             <option value="$PROJECT_DIR$/tools-plugins" />
             <option value="$PROJECT_DIR$/tools-plugins/dashboard-test-summary" />
@@ -86,6 +92,8 @@
             <option value="$PROJECT_DIR$/tools-tests/tagger-core-test" />
             <option value="$PROJECT_DIR$/tools-tests/tagger-plugin-test" />
             <option value="$PROJECT_DIR$/tools-tests/tagger-test" />
+            <option value="$PROJECT_DIR$/tools-tests/work-cards-plugin-test" />
+            <option value="$PROJECT_DIR$/tools-tests/work-cards-test" />
             <option value="$PROJECT_DIR$/tools-verification" />
             <option value="$PROJECT_DIR$/tools-verification/lint" />
             <option value="$PROJECT_DIR$/tools/certifier-plugin" />
@@ -109,6 +117,8 @@
             <option value="$PROJECT_DIR$/tools/tagger-json" />
             <option value="$PROJECT_DIR$/tools/tagger-plugin" />
             <option value="$PROJECT_DIR$/tools/tools-bom" />
+            <option value="$PROJECT_DIR$/tools/work-cards-core" />
+            <option value="$PROJECT_DIR$/tools/work-cards-plugin" />
           </set>
         </option>
       </GradleProjectSettings>
