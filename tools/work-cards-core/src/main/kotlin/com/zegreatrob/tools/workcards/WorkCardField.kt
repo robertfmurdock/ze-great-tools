@@ -1,7 +1,23 @@
 package com.zegreatrob.tools.workcards
 
 /** A value [listWorkCards] reads from each card [source], or [missing] when the card has none. */
-data class WorkCardField(val name: String, val source: WorkCardFieldSource, val missing: String)
+data class WorkCardField(val name: String, val source: WorkCardFieldSource, val missing: String) {
+    companion object {
+        /** Builds a field from adapter settings, which must name either [frontmatterKey], or both [section] and [pattern]. */
+        fun from(name: String, missing: String, section: String?, pattern: String?, frontmatterKey: String?): WorkCardField {
+            val source = when {
+                frontmatterKey != null && section == null && pattern == null -> WorkCardFieldSource.FrontmatterKey(frontmatterKey)
+
+                frontmatterKey == null && section != null && pattern != null -> WorkCardFieldSource.SectionPattern(section, Regex(pattern))
+
+                else -> throw IllegalArgumentException(
+                    "Work card field '$name' needs either frontmatterKey, or both section and pattern.",
+                )
+            }
+            return WorkCardField(name, source, missing)
+        }
+    }
+}
 
 sealed interface WorkCardFieldSource {
     /**

@@ -26,16 +26,17 @@ class ListWorkCardsCliTest : ListWorkCardsTestSpec {
     }
 
     @Test
-    fun workspaceOptionWorksFromAnotherDirectory() = setup(object {
+    fun workspaceOptionLocatesCardsAndSettingsFileFromAnotherDirectory() = setup(object {
         val elsewhere = createTempDirectory("work-cards-cwd").toFile()
         val cards = createTempDirectory("work-cards-workspace").toFile().apply {
-            resolve("agents.d/work").mkdirs()
-            resolve("agents.d/work/TOOL-1-card.md").writeText("# TOOL-1")
+            writeSettingsFile("activeDirectory" to "docs/cards".jsonString())
+            resolve("docs/cards").mkdirs()
+            resolve("docs/cards/TOOL-1-card.md").writeText("# TOOL-1")
         }
     }) exercise {
         runPackagedCli(elsewhere, "list", "--workspace", cards.absolutePath)
     } verifyAnd { run ->
-        run.assertIsEqualTo(CliRun(0, "**Active work cards (1)**\n\n- TOOL-1 · [`agents.d/work/TOOL-1-card.md`](agents.d/work/TOOL-1-card.md)\n", ""))
+        run.assertIsEqualTo(CliRun(0, "**Active work cards (1)**\n\n- TOOL-1 · [`docs/cards/TOOL-1-card.md`](docs/cards/TOOL-1-card.md)\n", ""))
     } teardown {
         elsewhere.deleteRecursively()
         cards.deleteRecursively()

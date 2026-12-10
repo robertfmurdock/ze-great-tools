@@ -29,6 +29,35 @@ status.
 Active cards are the default. Select `--status archived` or `--status all` to include archived
 cards. The selected directories must exist.
 
-| Option            | Default  | Meaning                                    |
-|-------------------|----------|--------------------------------------------|
-| `--status <name>` | `active` | Cards to list: `active`, `archived`, `all` |
+| Option            | Default  | Meaning                                         |
+|-------------------|----------|-------------------------------------------------|
+| `--status <name>` | `active` | Cards to list: `active`, `archived`, `all`      |
+| `--field <json>`  | none     | Field to report after each title; repeatable    |
+
+Each `--field` is a JSON object with a `name`, the `missing` text, and either a
+`frontmatterKey`, or a `section` and `pattern`. The
+[plugin's card fields](../../tools/work-cards-plugin/README.md#card-fields) describe how values
+are read.
+
+```shell
+work-cards list --field '{"name": "estimate", "frontmatterKey": "estimate", "missing": "No estimate"}'
+```
+
+## Settings file
+
+Every option except `--workspace` can also come from a `.work-cards` JSON file in the
+workspace. Keys are the option names in camel case, and `fields` holds the `--field` objects.
+An option given on the command line replaces the file's value.
+
+```json
+{
+  "activeDirectory": "docs/cards",
+  "fields": [
+    { "name": "estimate", "frontmatterKey": "estimate", "missing": "No estimate" },
+    { "name": "latest", "section": "Time", "pattern": "Estimate: (\\d+ hours)", "missing": "No estimate" }
+  ]
+}
+```
+
+A file that is not valid JSON, or a field that names both or neither source, prints a message
+to standard error and exits with status 1.

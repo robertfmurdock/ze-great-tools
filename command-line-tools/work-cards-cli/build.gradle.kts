@@ -1,6 +1,7 @@
 plugins {
     id("com.zegreatrob.tools.plugins.lint")
     id("com.zegreatrob.tools.plugins.jvm")
+    id("org.jetbrains.kotlin.plugin.serialization") version embeddedKotlinVersion
     application
 }
 
@@ -12,6 +13,8 @@ application {
 dependencies {
     implementation("com.zegreatrob.tools:work-cards-core")
     implementation(libs.com.github.ajalt.clikt.clikt)
+    implementation(platform(libs.org.jetbrains.kotlinx.kotlinx.serialization.bom))
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json")
 
     testImplementation("com.zegreatrob.tools:work-cards-test")
     testImplementation(libs.testmints.minassert)

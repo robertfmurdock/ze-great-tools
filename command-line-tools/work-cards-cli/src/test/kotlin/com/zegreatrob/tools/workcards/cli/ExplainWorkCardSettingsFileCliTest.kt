@@ -1,0 +1,26 @@
+package com.zegreatrob.tools.workcards.cli
+
+import com.zegreatrob.tools.workcards.ExplainWorkCardTestSpec
+import com.zegreatrob.tools.workcards.ExplainWorkCardTestSpec.ExplainOutcome
+import com.zegreatrob.tools.workcards.ExplainWorkCardTestSpec.WorkCardSettings
+import java.io.File
+
+class ExplainWorkCardSettingsFileCliTest : ExplainWorkCardTestSpec {
+    override lateinit var workspace: File
+
+    override fun configure(settings: WorkCardSettings) {
+        workspace.writeSettingsFile(
+            "activeDirectory" to settings.activeDirectory?.jsonString(),
+            "archivedDirectory" to settings.archivedDirectory?.jsonString(),
+        )
+    }
+
+    override fun explain(cardId: String): ExplainOutcome {
+        val run = runPackagedCli(workspace, "explain", cardId)
+        return if (run.exitCode == 0) {
+            ExplainOutcome.Report(run.stdout.removeSuffix("\n"))
+        } else {
+            ExplainOutcome.Failure(run.stderr)
+        }
+    }
+}

@@ -3,6 +3,7 @@ package com.zegreatrob.tools.workcards.cli
 import com.github.ajalt.clikt.core.CliktCommand
 import com.github.ajalt.clikt.core.CliktError
 import com.github.ajalt.clikt.core.Context
+import com.github.ajalt.clikt.core.context
 import com.github.ajalt.clikt.parameters.arguments.argument
 import com.github.ajalt.clikt.parameters.options.default
 import com.github.ajalt.clikt.parameters.options.option
@@ -17,7 +18,11 @@ class Explain : CliktCommand(name = "explain") {
     override fun help(context: Context) = "Print a work card with numbered lines and its local references."
 
     private val cardId by argument("ID", help = "Work card ID, for example TOOL-65")
-    private val workspace by option(help = "Workspace root (default: current directory)")
+    init {
+        context { valueSources(SettingsFileSource { workspace }) }
+    }
+
+    private val workspace by option(help = "Workspace root and location of $SETTINGS_FILE (default: current directory)")
         .file(mustExist = true, canBeFile = false)
         .default(File("."))
     private val activeDirectory by option(help = "Workspace-relative directory of active cards")

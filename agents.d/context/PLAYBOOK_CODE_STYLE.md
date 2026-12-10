@@ -38,7 +38,7 @@ See `agents.d/context/TESTING.md` for complete TDD cycle, TestMints patterns, an
 - Keep edits minimal; preserve behavior unless task changes it
 
 ### Minimal Surface
-- Start new tools and APIs bare-bones: add a setting, option, or parameter only when a current caller sets it and a test exercises it
+- Start new tools and APIs bare-bones: add a setting, option, or parameter only when a current caller sets it and a test exercises it. For tools that ship several adapters, a caller through any adapter counts for all of them; see [Tool Design](TOOL_DESIGN.md#feature-parity-across-adapters)
 - Never leave a parameter, setting, or option that no caller uses
 - When porting behavior, question output or options you cannot explain instead of preserving them by default
 

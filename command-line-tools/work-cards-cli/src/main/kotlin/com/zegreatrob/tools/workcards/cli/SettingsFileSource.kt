@@ -1,0 +1,46 @@
+package com.zegreatrob.tools.workcards.cli
+
+import com.github.ajalt.clikt.core.CliktError
+import com.github.ajalt.clikt.core.Context
+import com.github.ajalt.clikt.parameters.options.Option
+import com.github.ajalt.clikt.sources.ValueSource
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
+import java.io.File
+
+/** Supplies each option missing from the command line from the same-named camel-case key in the workspace's `.work-cards` file. */
+class SettingsFileSource(private val workspace: () -> File) : ValueSource {
+    private val settings: JsonObject? by lazy { readSettings(workspace().resolve(SETTINGS_FILE)) }
+
+    override fun getValues(context: Context, option: Option): List<ValueSource.Invocation> {
+        if (WORKSPACE_OPTION in option.names) return emptyList()
+        return when (val value = settings?.get(option.settingsKey())) {
+            null -> emptyList()
+            is JsonArray -> value.map { ValueSource.Invocation.value(it.text()) }
+            else -> ValueSource.Invocation.just(value.text())
+        }
+    }
+
+    private fun Option.settingsKey() = valueSourceKey
+        ?: ValueSource.name(this).replace(Regex("-[a-z]")) { it.value.last().uppercase() }
+
+    private fun JsonElement.text() = (this as? JsonPrimitive)?.content ?: toString()
+}
+
+private fun readSettings(file: File): JsonObject? = file.takeIf(File::isFile)?.let {
+    try {
+        Json.parseToJsonElement(it.readText()).jsonObject
+    } catch (failure: SerializationException) {
+        throw CliktError("Failed to parse $SETTINGS_FILE: ${failure.message}", statusCode = 1)
+    } catch (failure: IllegalArgumentException) {
+        throw CliktError("Failed to parse $SETTINGS_FILE: ${failure.message}", statusCode = 1)
+    }
+}
+
+const val SETTINGS_FILE = ".work-cards"
+private const val WORKSPACE_OPTION = "--workspace"
