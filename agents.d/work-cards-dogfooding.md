@@ -1,0 +1,18 @@
+# Work cards dogfooding log
+
+Record the date, agent task, command (`explainWorkCard`, `listWorkCards`, or `work-cards`) and build if known, observed result, and the fallback or extra work. Record avoidance too: the tool applied but the agent used something else, and why. Add the outcome that would have saved work and link any resulting card. Group entries by the outcome the agent needed, following the [Digger log](digger-dogfooding.md) format.
+
+## Reading a card
+
+- **2026-12-10** — While comparing Coupling's card process and drafting TOOL-92 and TOOL-93, the agent read TOOL-83, TOOL-86, and TOOL-91 with `cat` and `sed` instead of `explainWorkCard`. Avoidance: it already had the paths from `listWorkCards` and wanted specific sections, not the full numbered text and reference list. Unclear whether this is a tool gap or habit.
+- **Desired outcome** — Undecided. Watch for whether section-level reads recur before proposing a change.
+
+## Allocating the next card ID
+
+- **2026-12-10** — Opening TOOL-92 required `listWorkCards --card-status=all` piped through `grep -o` and `sort` to find TOOL-91 as the highest ID. `WORK_CHECKLIST.md` had said the command "provides the highest current card number"; that wording is now corrected.
+- **Desired outcome** — Report the next free ID, or the highest, across active and archived cards.
+
+## Cards in another repository
+
+- **2026-12-10** — Reading Coupling's cards for the comparison used `cat`. Coupling has no work card plugin (only its own `listOpenWorkCards`), and this build's `explainWorkCard` has no workspace option. The `work-cards` CLI accepts `--workspace` but was not installed. Publication is [TOOL-86](work/TOOL-86-publish-work-card-cli-and-plugin.md); Coupling's metadata needs are [TOOL-93](work/TOOL-93-work-card-metadata-for-downstream-repos.md).
+- **Desired outcome** — Apply the published plugin in Coupling, or install the CLI.

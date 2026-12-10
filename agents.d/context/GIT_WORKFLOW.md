@@ -63,7 +63,8 @@ Guidelines:
 4. If hook fails: fix and create NEW commit
 
 ### History Analysis
-- List commits: `git log --oneline <range>`
+- Summaries, contributors, story IDs, version markers: Digger first ([Digger usage](DIGGER_USAGE.md))
+- Exact commits: `git log --oneline <range>`
 - Modified files: `git diff <range> --name-only`
 - Use exact SHAs
 

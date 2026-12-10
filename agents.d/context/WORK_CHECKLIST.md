@@ -1,6 +1,6 @@
 ---
 load_when: creating, executing, or reviewing work cards
-cost: ~1700 tokens
+cost: ~1800 tokens
 brief: versioned cards, delivery slices, acceptance evidence, and closeout review
 ---
 
@@ -14,7 +14,7 @@ Use a card for requested planning, multi-slice work, or handoffs. A small standa
 
 - Assign each work card a permanent ID in the form `TOOL-1`, `TOOL-2`, and so on. Use it in both the filename (`TOOL-1-short-slug.md`) and the title (`# TOOL-1 — Short title`).
 - For a new card, check numbered filenames in both `agents.d/work/` and `agents.d/work_completed/`. Use one more than the highest number, starting at 1. If concurrent branches assign the same number, keep the ID already on the target branch and renumber the incoming card, including its title and references, before merging.
-- `./gradlew listWorkCards --card-status=all -q --console=plain` provides the highest current card number across active and archived cards.
+- `./gradlew listWorkCards --card-status=all -q --console=plain` lists every active and archived card ID; it does not report the highest directly.
 - Keep the same ID and filename when archiving or reopening a card. Update inbound links when the card changes directories.
 
 ## Card content
@@ -36,6 +36,7 @@ Cards record decisions, not conventions; see [Maintaining guidance](index.md#mai
 - Share landed changes when cards overlap. Require another card first only when a specific missing capability blocks safe delivery. Record why and what observable condition unblocks it. Remove satisfied prerequisites on resume.
 - Use the delivery evidence relevant to the change. Passing CI can establish what it actually checks, and published artifacts can establish specific release outcomes. Add bounded checks with explicit pass conditions for consequential gaps. Label inference and historical gaps accurately.
 - A local check standing in for release evidence must be representative: CI's inputs (such as `-Pversion`), CI's task graph, and the artifact used as its consumer would (run it, apply the plugin, install the package).
+- **Agent tool dogfooding** — During card work, log notable use, avoidance, or friction with this repository's agent-facing tools: [Digger](../digger-dogfooding.md) and [work cards](../work-cards-dogfooding.md). Avoidance means the tool applied but you used something else; say why.
 - Prefer existing verification capabilities. Evidence needs alone do not authorize publishing, provisioning external resources, or adding maintained tooling. New or retained tooling follows [tooling lifetime](TOOLING_LIFETIME.md). Agree with the maintainer on the decision, observation window, and expected signal before adding telemetry that requires waiting for real traffic.
 
 ## Before committing behavior changes
@@ -49,7 +50,7 @@ Cards record decisions, not conventions; see [Maintaining guidance](index.md#mai
 
 On resume, inspect Git state, delivery commits, tests, and prior evidence. Carry forward valid results. If paused or blocked, keep the card active with the next action, concrete blocker, and enough context to resume uncommitted work.
 
-Once acceptance evidence is complete, perform the [whole-change refactor review](REFACTOR_AGENT.md) in the main session and use its delegation criteria for focused independent checks. Fix warranted in-scope findings through normal slice validation, and refresh the closeout review after those fixes. Reconcile old checklist items against valid delivery evidence or an explicit owner decision. Give distinct follow-up outcomes their own cards.
+Once acceptance evidence is complete, perform the [whole-change refactor review](REFACTOR_AGENT.md) in the main session and use its delegation criteria for focused independent checks. Fix warranted in-scope findings through normal slice validation, and refresh the closeout review after those fixes. Reconcile old checklist items against valid delivery evidence or an explicit owner decision. Confirm tool dogfooding entries from the card's work are logged. Give distinct follow-up outcomes their own cards.
 
 ### Closeout review
 
@@ -77,7 +78,7 @@ Treat an archived card as a snapshot of the work at closeout. Repair links as ne
 
 ## Versions
 
-- **5** — Adds defect escape analysis, representative local evidence, the whole-change refactor review, non-feature closeout stages, and moves conventions off cards into owning guidance.
+- **5** — Adds defect escape analysis, representative local evidence, the whole-change refactor review, non-feature closeout stages, agent tool dogfooding, and moves conventions off cards into owning guidance.
 - **4** — Adds closeout component maps and test walkthroughs, snapshot and reopening rules, and more explicit delivery evidence and slice ownership.
 - **3** — Adds boundary flows, ordered delivery slices, proportionate evidence, and whole-card review.
 - **2** — Replaces routine checklists and command logs with concise decisions and acceptance evidence. Adds iterative test review and explicit closeout.

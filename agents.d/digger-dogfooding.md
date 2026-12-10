@@ -17,3 +17,8 @@ Record the date, agent task, Digger command and version or build if known, obser
 
 - **2026-12-10** — Adopted a `[TOOL-<n>]` subject standard with `storyIdRegex` `\[(?<storyId>TOOL-[0-9]+)\]` in `.digger`, then ran the locally installed JVM build with `current-contribution-data . --format=json`. Two-card subjects contributed only their first ID. A probe commit `[none] probe [TOOL-1] [TOOL-2]` reported `TOOL-1` and dropped `TOOL-2`. Git log is the fallback for the other cards.
 - **Desired outcome** — Report every story ID that matches in a commit message, or document that only the first match per commit counts.
+
+## Reading Gradle task output
+
+- **2026-12-10** — While correcting dogfooding guidance, ran `./gradlew currentContributionData -q --console=plain`. It printed nothing and wrote `build/digger/current.json`, which the agent found by listing recent build files. The CLI prints JSON on stdout; the Gradle task's output location is not discoverable from `help --task`.
+- **Desired outcome** — Print the output path, or the JSON, from the Gradle task, or document its location in the task description.

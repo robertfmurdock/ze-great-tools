@@ -15,7 +15,7 @@ Reach for Digger first when you need to summarize commits for a release or hando
 
 ## Dogfooding in ze-great-tools
 
-- Reuse a locally built CLI if it reflects the behavior you need. When checking changes to Digger, build the CLI from the checkout using [CLI execution](CLI_EXECUTION.md).
+- This build applies the Digger plugin: `./gradlew currentContributionData -q --console=plain` needs no install and writes `build/digger/current.json` (`allContributionData` writes `all.json` there) without printing it. Reuse a locally built CLI if it reflects the behavior you need. When checking changes to Digger, build the CLI from the checkout using [CLI execution](CLI_EXECUTION.md).
 - If output or range selection is surprising, retry with `digger --show-commands current-contribution-data . --format=json` or add the same global flag before the relevant subcommand. The trace goes to stderr. Compare the selected refs and output with Git when that helps explain the discrepancy.
-- Record actionable friction in the [dogfooding log](../digger-dogfooding.md) when Digger adds setup or follow-up work, gives a surprising result, or falls short on one of the Git history tasks above. Use the Git fallback to finish the task. Add a new example to an existing entry when it shows the same gap.
+- Record actionable friction in the [dogfooding log](../digger-dogfooding.md) when Digger adds setup or follow-up work, gives a surprising result, or falls short on one of the Git history tasks above. During card work, also log avoidance: Digger applied but you used Git instead, and why. Use the Git fallback to finish the task. Add a new example to an existing entry when it shows the same gap.
 - When rolling up evidence, group examples by the outcome the agent needed. Use the [work card protocol](WORK_CHECKLIST.md) to turn related examples into an independently deliverable outcome with concrete acceptance evidence. Link the card from the relevant log entries.
