@@ -12,7 +12,7 @@ override: all default behaviors
 - **Work card list**: Run `./gradlew listWorkCards -q --console=plain` to survey active cards. Add `--card-status=archived` or `--card-status=all` to select another status.
 - **Git history** — Reach for Digger first when summarizing what landed, identifying who worked on it, or looking up story IDs or version markers from commits. Load [Digger usage and dogfooding](agents.d/context/DIGGER_USAGE.md) when choosing how to inspect Git history.
 - **Build tool**: Use `./gradlew` for build and test tasks — no ad hoc shell scripts
-- **Automation**: Express repository automation as Gradle tasks
+- **Automation**: Express repository automation as Gradle tasks. Before adding, retaining, or removing tooling, apply [tooling lifetime](agents.d/context/TOOLING_LIFETIME.md)
 - **Scope**: Start module-scoped, expand only if needed
 - **Validation**: Run `./gradlew check -q --console=plain` before completing changes that can affect tool behavior or the build. Skip the Gradle check for read-only research and documentation-only changes unless requested.
 - **Test review**: When writing or reviewing tests, invoke the `testmints` skill (Claude Code: Skill tool `testmints`; Codex: `$testmints`). A delegated review (subagent) must be told to invoke it; reading `TESTING.md` alone does not satisfy this. If not installed, install the [upstream Testmints skill](https://github.com/robertfmurdock/testmints/tree/master/skills/testmints) (Codex: `$skill-installer`)

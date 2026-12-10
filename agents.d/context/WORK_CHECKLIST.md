@@ -1,14 +1,14 @@
 ---
 load_when: creating, executing, or reviewing work cards
-cost: ~1500 tokens
+cost: ~1700 tokens
 brief: versioned cards, delivery slices, acceptance evidence, and closeout review
 ---
 
 # Work Card Protocol
 
-**Current version: 4**
+**Current version: 5**
 
-Use a card for requested planning, multi-slice work, or handoffs. A small standalone change can declare its design in the conversation. New or substantively revised cards put `**Work card protocol: 4**` below the title. Apply the current closeout rules to active and reopened cards. Preserve the recorded version on archived snapshots.
+Use a card for requested planning, multi-slice work, or handoffs. A small standalone change can declare its design in the conversation. New or substantively revised cards put `**Work card protocol: 5**` below the title. Apply the current closeout rules to active and reopened cards. Preserve the recorded version on archived snapshots.
 
 ## Card numbering
 
@@ -22,17 +22,21 @@ Use a card for requested planning, multi-slice work, or handoffs. A small standa
 - **Goal** — State the intended outcome, scope, and compatibility requirements.
 - **Flow** — Trace a caller's intent from the ordinary entry point to the observable result. Name the command, task, or API when applicable, show what each boundary passes, and identify where the card ends and what can be exercised today. Update the flow when the design changes.
 - **Constraints and acceptance evidence** — State what observable outcome each check establishes and any essential behavior it leaves unverified. Prefer existing tests, task graphs, generated metadata, CI, and release records. For any required check that needs maintainer action, external access, or an observation window, surface it during planning or as soon as it becomes apparent. Name the decision it supports, why existing evidence is insufficient, and who can run it. Keep optional investigations separate from acceptance.
+- **Defect escape** — For a defect, state how it escaped and name the one check, preferably an existing one extended, that now catches it at the owning boundary, or say why normal delivery already would. Guard only the failure that happened.
 - **Plan** — List remaining slices in order, with the next action and any concrete blocker first. Name each slice's independently useful outcome using the same terms as the flow. Keep required cross-module changes together so each slice is safe to merge and release if work stops there.
 - **Execution log** — Record landed slices, consequential findings, and decisions that change scope, design, or validation in the order they happen. When direction changes, update the flow and plan as affected and record what prompted the change and what it means for delivery. Link evidence where useful.
 
 Keep Flow, Plan, and Execution Log in that order when present. Write for the next contributor deciding what to build, why, and how to verify it. Keep each requirement in one place. Omit routine commands, test-pass counts, editing commentary, and details already in linked evidence. Record exact revisions when they help reproduce evidence or explain a decision.
+
+Cards record decisions, not conventions; see [Maintaining guidance](index.md#maintaining-guidance).
 
 ## Delivery and evidence
 
 - Give each card one independently deliverable outcome and a clear owner for its current slice. Link related work without duplicating status. An umbrella card needs its own integration or acceptance outcome.
 - Share landed changes when cards overlap. Require another card first only when a specific missing capability blocks safe delivery. Record why and what observable condition unblocks it. Remove satisfied prerequisites on resume.
 - Use the delivery evidence relevant to the change. Passing CI can establish what it actually checks, and published artifacts can establish specific release outcomes. Add bounded checks with explicit pass conditions for consequential gaps. Label inference and historical gaps accurately.
-- Prefer existing verification capabilities. Evidence needs alone do not authorize publishing, provisioning external resources, or adding maintained tooling. Keep one-off experiments temporary and retain their findings. A proposed maintained tool needs a recurring use and an owner. Agree with the maintainer on the decision, observation window, and expected signal before adding telemetry that requires waiting for real traffic.
+- A local check standing in for release evidence must be representative: CI's inputs (such as `-Pversion`), CI's task graph, and the artifact used as its consumer would (run it, apply the plugin, install the package).
+- Prefer existing verification capabilities. Evidence needs alone do not authorize publishing, provisioning external resources, or adding maintained tooling. New or retained tooling follows [tooling lifetime](TOOLING_LIFETIME.md). Agree with the maintainer on the decision, observation window, and expected signal before adding telemetry that requires waiting for real traffic.
 
 ## Before committing behavior changes
 
@@ -45,18 +49,27 @@ Keep Flow, Plan, and Execution Log in that order when present. Write for the nex
 
 On resume, inspect Git state, delivery commits, tests, and prior evidence. Carry forward valid results. If paused or blocked, keep the card active with the next action, concrete blocker, and enough context to resume uncommitted work.
 
-Once acceptance evidence is complete, review the whole change, including earlier slices and their integration points. Perform the [final refactor review](REFACTOR_AGENT.md) in the main session and use its delegation criteria for focused independent checks. Fix warranted in-scope findings through normal slice validation, and refresh the closeout review after those fixes. Reconcile old checklist items against valid delivery evidence or an explicit owner decision. Give distinct follow-up outcomes their own cards.
+Once acceptance evidence is complete, perform the [whole-change refactor review](REFACTOR_AGENT.md) in the main session and use its delegation criteria for focused independent checks. Fix warranted in-scope findings through normal slice validation, and refresh the closeout review after those fixes. Reconcile old checklist items against valid delivery evidence or an explicit owner decision. Give distinct follow-up outcomes their own cards.
 
 ### Closeout review
 
-Use the same boundary names and outside-in order in the final Flow and test walkthrough. Keep the review proportionate to the work.
+Use the same boundary names and outside-in order in the final Flow and test walkthrough. Keep the review proportionate to the work. For work that is not a feature path, use these stages in place of boundaries:
+
+| Work | Stages |
+| --- | --- |
+| Build, packaging, release | Trigger (`check`, `release`) → build task → verification → publication → consumer |
+| CI and automation | Event → workflow job → Gradle entry point → side effect or gate result |
+| Refactor | Caller → changed boundary → collaborators |
+| Investigation | Question → evidence source → measurement → finding → decision or follow-up |
+
+For refactors and investigations, walk through the evidence behind each claim instead of tests.
 
 - **Component map** — Expand the flow with the meaningful components the card introduced, extracted, or changed in place. Identify reused components where they explain a handoff. Use delivery commits and diffs to establish provenance. Link to code and describe each component's responsibility, caller or trigger, and what it passes along. Check that supporting paths are reachable. Use a small diagram when it makes the main path easier to follow.
 - **Test walkthrough** — Start with what a caller can accomplish and the outermost available test of ordinary use. Trace that operation inward through the boundaries it uses. Link exact named tests at the points they illustrate and read their assertions to verify the claims. Include consequential empty, limited, or failure cases. Keep fixture details where they explain the contract.
 
 Use both to check that additions serve a supported use, decisions live at the owning boundary, and tests substantiate the card's claims. If a handoff or assertion is hard to explain, trace it in code before deciding whether the description, test, or implementation needs a focused fix. Record deliberate departures from repository conventions and remaining evidence gaps.
 
-Replace the remaining plan with a brief outcome and any linked follow-ups. Preserve the Execution Log, move the card to `agents.d/work_completed/`, and update inbound links.
+Move any convention the work established into its owning guidance. Replace the remaining plan with a brief outcome and any linked follow-ups. Preserve the Execution Log, move the card to `agents.d/work_completed/`, and update inbound links.
 
 ### Archived cards and reopening
 
@@ -64,6 +77,7 @@ Treat an archived card as a snapshot of the work at closeout. Repair links as ne
 
 ## Versions
 
+- **5** — Adds defect escape analysis, representative local evidence, the whole-change refactor review, non-feature closeout stages, and moves conventions off cards into owning guidance.
 - **4** — Adds closeout component maps and test walkthroughs, snapshot and reopening rules, and more explicit delivery evidence and slice ownership.
 - **3** — Adds boundary flows, ordered delivery slices, proportionate evidence, and whole-card review.
 - **2** — Replaces routine checklists and command logs with concise decisions and acceptance evidence. Adds iterative test review and explicit closeout.

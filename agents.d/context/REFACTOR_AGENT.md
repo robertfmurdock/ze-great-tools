@@ -1,16 +1,18 @@
 ---
 load_when: final work-card review
-brief: review delivery evidence, design, and tests
+brief: whole-change review of delivery evidence, design, and tests
 ---
 
-# Final Refactor Review
+# Whole-Change Refactor Review
 
-The implementing agent reviews the full delivery in the main session.
+Slice reviews see only their slice. Before archiving, the implementing agent reviews the diff from the card's first commit to `HEAD`, including uncommitted work, in the main session.
 
-- Identify the commit range and changed files, including uncommitted work. Read each affected file and trace the integration points across slices.
-- Check for oversized functions (aim for at most 10 lines), comments that code could express, duplication, unused code, avoidable mutation, and unclear names. Revisit functions changed across multiple slices for accumulated complexity. Apply [documentation checks](DOCUMENTATION.md) where relevant.
-- Invoke Testmints for added or changed tests. Check that each scenario has clear phases, exercises the owning boundary, and would fail for a plausible regression.
-- Fix actionable findings and run the required Gradle validation. Record the scope, findings, justified exceptions, and validation results in the closeout.
+- Read each affected file and trace integration points across slices.
+- Rerun applicable reviews on the whole diff: Testmints for tests, `gradle-best-practices` for build logic, [code style](PLAYBOOK_CODE_STYLE.md) and the harness's simplification and correctness reviews for production code, [documentation checks](DOCUMENTATION.md) for user-facing docs.
+- Look for what only the whole change shows: abstractions a later slice made unnecessary, names that drifted between slices, overlapping tests or tests at the wrong boundary, leftover scaffolding or wiring, and tooling whose last use was removed.
+- Fix in-scope findings through normal slice validation; give distinct outcomes their own cards. Record which reviews ran, what they changed (finding nothing is valid), justified exceptions, and gaps.
+
+Keep it proportionate; don't manufacture refactors.
 
 ## Delegation
 

@@ -3,7 +3,7 @@
 Load cost: tokens shown are approximate full file size.
 
 ## Task-Type Gates
-- [WORK_CHECKLIST.md](WORK_CHECKLIST.md) (~1500t) — card format, delivery slices, acceptance evidence, and closeout review. Load when creating, executing, or reviewing work cards.
+- [WORK_CHECKLIST.md](WORK_CHECKLIST.md) (~1700t) — card format, delivery slices, acceptance evidence, and closeout review. Load when creating, executing, or reviewing work cards.
 - [TESTING.md](TESTING.md) (~1000t) — TDD cycle, TestMints, assertions. Load when writing/modifying tests or adding behavior.
 - [DOCUMENTATION.md](DOCUMENTATION.md) (~400t) — user-facing docs standards, link verification, grammar/formatting. Load when modifying README, guides, or user-facing markdown.
 - [PLAYBOOK_CODE_STYLE.md](PLAYBOOK_CODE_STYLE.md) (~700t) — function size, data flow, minimal surface, deprecation, formatting. Load when modifying source code (not tests).
@@ -11,10 +11,14 @@ Load cost: tokens shown are approximate full file size.
 - [GRADLE_PLUGIN_ARCHITECTURE.md](GRADLE_PLUGIN_ARCHITECTURE.md) (~800t) — plugin types, commit-triggered stable release wiring, coordinate rules, and publication traps. Load when designing, adding, moving, or publishing a Gradle plugin.
 - [GITHUB_ACTIONS_PLAYBOOK.md](GITHUB_ACTIONS_PLAYBOOK.md) (~500t) — CI/CD orchestration. Load when adding/changing workflows.
 - [GIT_WORKFLOW.md](GIT_WORKFLOW.md) (~350t) — commit standards. Load when creating commits, or analyzing git history.
-- [REFACTOR_AGENT.md](REFACTOR_AGENT.md) (~300t) — final quality checks and when to delegate.
+- [REFACTOR_AGENT.md](REFACTOR_AGENT.md) (~400t) — whole-change review before archiving a card, and when to delegate.
+- [TOOLING_LIFETIME.md](TOOLING_LIFETIME.md) (~250t) — when tooling earns a permanent home; remove it with its last use. Load when adding, retaining, or removing tooling or dependencies.
 
 ## Situational
 - [PERSONA.md](PERSONA.md) (~500t) — values, constraints, decision heuristics. Load when facing ambiguity or needing project philosophy guidance.
 - [PERSONA_EXTENDED.md](PERSONA_EXTENDED.md) (~500t) — extended context on collaboration, decision heuristics. Load when facing ambiguity, architectural risk, or conflicting constraints.
 - [CLI_EXECUTION.md](CLI_EXECUTION.md) (~800t) — tagger-cli and digger-cli execution patterns, build tasks, working methods. Load when executing, testing, or debugging CLI tools.
 - [DIGGER_USAGE.md](DIGGER_USAGE.md) — reusable agent guidance for Git contribution queries and this repo's dogfooding workflow. Load when choosing how to inspect Git history.
+
+## Maintaining guidance
+Each rule has one home in these documents; link rather than copy. A work card is never that home: when card work establishes a convention, add it to the owning document (or a new one indexed here) in the same change. Archived cards record past decisions, not current instructions.
