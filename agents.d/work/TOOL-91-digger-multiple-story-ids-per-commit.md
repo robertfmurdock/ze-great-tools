@@ -30,6 +30,13 @@ Resolve these with the maintainer and record each outcome in the Execution Log b
    Counterpoint, also from the maintainer: with a specific pattern such as this repo's `\[(?<storyId>TOOL-[0-9]+)\]`, writing a card's capture syntax in a body is user error. A plain mention, `TOOL-12`, does not match, so whole-message scanning can stay. That argument does not cover the permissive default, where ordinary body text such as `[docs](url)` or `[x]` matches. The remaining question is whether the default changes (stricter pattern or subject scope), or whether the docs steer users who want multiple IDs toward a specific pattern.
 
    The user-error argument has its own gap: a Markdown link to a card, `[TOOL-12](../work/TOOL-12-foo.md)`, contains the capture syntax. Cards in this repo link to each other that way, so commit bodies written in the same style are ordinary text, not misuse. A pattern-level guard handles it without changing Digger: `\[(?<storyId>TOOL-[0-9]+)\](?!\()`, which skips a bracket followed by a link target. Decide whether that guard belongs in this repo's `.digger`, in the documented examples, or in a stricter default. A subject-only scope would sidestep it entirely.
+
+   **Decided:** only the built-in default pattern reads the subject. A custom `storyIdRegex` keeps scanning the whole message. Consequences to carry into implementation:
+   - This is `[major]`: default-settings users with story IDs in bodies stop getting them.
+   - Scenarios whose expectations change: `semverComesFromCommitSubjectWhileStoryIdMayComeFromBody` (default pattern, body `[TICKET-80]`) and `MessageDiggerTest.fullMessageVersionAnchorsUseTheSameFlagsForMetadata` (default pattern, body `[major]` read as a story). `sharedConventionalConfigRecognizesBreakingFooterAndKeepsMetadata` also uses the default pattern, through [`conventionalCommitConfig`](../../tools/git-test/src/commonMain/kotlin/com/zegreatrob/tools/test/git/ConventionalCommitFixture.kt), and expects `TICKET-85` from the body. Decide whether that shared config gains its own `storyIdRegex` to keep body references, or the expectation changes.
+   - Define what counts as "the built-in pattern". The Gradle extension defaults `storyIdRegex` to `MessageDigger.Defaults.storyIdRegex`, so an unset value and an explicit copy of the default look the same at the core. Pick one rule: no override supplied anywhere, or pattern equality with the default. Apply it the same way in the CLI, Gradle, and convention files.
+   - This repo's `.digger` sets a custom pattern, so it keeps scanning bodies and still matches Markdown card links. Add the `(?!\()` guard to `.digger` separately; it does not depend on this card.
+   - Update the [Digger guide](../../tools/digger-guide/src/commonMain/resources/help/digger-guide.md) line "story IDs, ease, and co-authors come from the whole message".
 2. **The output shape for several IDs.** The contribution `storyId` is already a comma-joined string when several commits carry different IDs. Consumers following the [JSON schema docs](../../docs/cli-json-schemas.md) read it as a single value (`jq -r '.data.storyId'`). Options:
    - keep the joined string only;
    - add a `storyIds` array beside it;
@@ -55,7 +62,7 @@ Resolve these with the maintainer and record each outcome in the Execution Log b
 
 ## Plan
 
-1. Next: walk the maintainer through the open decisions and record the outcomes. Nothing blocks this.
+1. Next: walk the maintainer through open decisions 2–6 and the follow-on questions under decision 1 (the Conventional config and what counts as the built-in pattern), then record the outcomes. Decision 1 is settled. Nothing blocks this.
 2. Return every story ID from `MessageDigger` and carry the list through `CommitInspectionResult` and the contribution merge, with core and contribution tests, in the decided order and shape.
 3. Expose the decided output through the model, JSON, CLI, and Gradle plugin, with adapter coverage and updated docs. If decision 2 keeps the joined string only, fold this slice into slice 2.
 4. Dogfood on this repository, update the dogfooding log and Git workflow note, and close out.
@@ -65,3 +72,4 @@ Resolve these with the maintainer and record each outcome in the Execution Log b
 - Opened after adopting the `[TOOL-<n>]` story ID standard. A probe showed Digger drops every story ID after the first in a commit. The maintainer confirmed multiple story IDs on one commit are valid and asked for Digger to support them, with the open decisions worked out first.
 - The maintainer clarified that opening a card does not put its ID on a commit; only meaningfully working it does. The examples here use placeholders instead of this repo's opening commits.
 - The maintainer proposed limiting default story ID extraction to the subject. Review found two adapter scenarios and the Digger guide that make body extraction a recent, deliberate contract, and a core test that pins first-only behavior. Recorded both under decision 1 and in acceptance.
+- Decision 1 settled: the maintainer chose to limit only the built-in default pattern to the subject, leaving custom patterns on the whole message. Recorded the consequences under decision 1. The maintainer asked to capture this without starting implementation.
