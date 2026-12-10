@@ -67,6 +67,7 @@
                 <projects>
                   <project path="$PROJECT_DIR$/tools-verification" />
                   <project path="$PROJECT_DIR$/tools-verification/lint" />
+                  <project path="$PROJECT_DIR$/tools-verification/markdown-links" />
                 </projects>
               </build>
             </builds>
@@ -96,6 +97,7 @@
             <option value="$PROJECT_DIR$/tools-tests/work-cards-test" />
             <option value="$PROJECT_DIR$/tools-verification" />
             <option value="$PROJECT_DIR$/tools-verification/lint" />
+            <option value="$PROJECT_DIR$/tools-verification/markdown-links" />
             <option value="$PROJECT_DIR$/tools/certifier-plugin" />
             <option value="$PROJECT_DIR$/tools/cli-tools" />
             <option value="$PROJECT_DIR$/tools/convention-config" />
