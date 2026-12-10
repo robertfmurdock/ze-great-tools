@@ -15,5 +15,5 @@ Record the date, agent task, Digger command and version or build if known, obser
 
 ## Story IDs in a contribution
 
-- **2026-12-10** — Adopted a `[TOOL-<n>]` subject standard with `storyIdRegex` `\[(?<storyId>TOOL-[0-9]+)\]` in `.digger`, then ran the locally installed JVM build with `current-contribution-data . --format=json`. Commits whose subjects listed two cards, such as `[TOOL-83] [TOOL-86]`, contributed only the first ID. A probe commit `[none] probe [TOOL-1] [TOOL-2]` reported `TOOL-1` and dropped `TOOL-2`. Git log is the fallback for the other cards.
+- **2026-12-10** — Adopted a `[TOOL-<n>]` subject standard with `storyIdRegex` `\[(?<storyId>TOOL-[0-9]+)\]` in `.digger`, then ran the locally installed JVM build with `current-contribution-data . --format=json`. Two-card subjects contributed only their first ID. A probe commit `[none] probe [TOOL-1] [TOOL-2]` reported `TOOL-1` and dropped `TOOL-2`. Git log is the fallback for the other cards.
 - **Desired outcome** — Report every story ID that matches in a commit message, or document that only the first match per commit counts.

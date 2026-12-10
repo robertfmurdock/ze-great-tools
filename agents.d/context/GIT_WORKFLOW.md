@@ -38,13 +38,15 @@ Standards for git operations: commits, history analysis.
 <Co-author trailers when applicable>
 ```
 
-Story ID: end the subject with the work card ID in brackets, for example `[patch] Emit Markdown work card listings [TOOL-90]`. When a commit delivers more than one card, list the primary card first, `[TOOL-89] [TOOL-90]`; Digger currently reads only the first ID in each commit (see the [dogfooding log](../digger-dogfooding.md#story-ids-in-a-contribution)). Omit it only when no card covers the work. Digger reads it with the `storyIdRegex` in [`.digger`](../../.digger), which accepts only `TOOL-<n>` so other bracketed tokens, such as `[create-pull-request]`, are not story IDs.
+Story ID: end the subject with the ID of the work card the commit meaningfully works, for example `[patch] Emit Markdown work card listings [TOOL-90]`. Opening, splitting out, or linking a card does not count, so a commit that only creates a card carries no ID for it. When a commit meaningfully works more than one card, list the primary card first, `[TOOL-<a>] [TOOL-<b>]`; Digger currently reads only the first ID in each commit (see the [dogfooding log](../digger-dogfooding.md#story-ids-in-a-contribution)). Omit the ID when no card covers the work. Digger reads it with the `storyIdRegex` in [`.digger`](../../.digger), which accepts only `TOOL-<n>` so other bracketed tokens, such as `[create-pull-request]`, are not story IDs.
 
 Semver marker (REQUIRED first character):
 - `[major]`: breaking change
 - `[minor]`: new backward-compatible functionality
 - `[patch]`: bug fix, refactor, build output changes
 - `[none]`: docs, work cards, build config (no output impact)
+
+Unpublished modules: a change confined to modules that have never been published is `[none]`, even when it adds a feature, and never more than `[patch]`. Nothing ships, so a higher marker would only wait and inflate the next real release. The commit that first publishes a module carries its bump.
 
 Guidelines:
 - Check work card for semver intent and its ID BEFORE drafting message
