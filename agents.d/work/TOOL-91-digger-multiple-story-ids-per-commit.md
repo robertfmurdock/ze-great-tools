@@ -33,21 +33,31 @@ Resolve these with the maintainer and record each outcome in the Execution Log b
 
    **Decided:** only the built-in default pattern reads the subject. A custom `storyIdRegex` keeps scanning the whole message. Consequences to carry into implementation:
    - This is `[major]`: default-settings users with story IDs in bodies stop getting them.
-   - Scenarios whose expectations change: `semverComesFromCommitSubjectWhileStoryIdMayComeFromBody` (default pattern, body `[TICKET-80]`) and `MessageDiggerTest.fullMessageVersionAnchorsUseTheSameFlagsForMetadata` (default pattern, body `[major]` read as a story). `sharedConventionalConfigRecognizesBreakingFooterAndKeepsMetadata` also uses the default pattern, through [`conventionalCommitConfig`](../../tools/git-test/src/commonMain/kotlin/com/zegreatrob/tools/test/git/ConventionalCommitFixture.kt), and expects `TICKET-85` from the body. Decide whether that shared config gains its own `storyIdRegex` to keep body references, or the expectation changes.
-   - Define what counts as "the built-in pattern". The Gradle extension defaults `storyIdRegex` to `MessageDigger.Defaults.storyIdRegex`, so an unset value and an explicit copy of the default look the same at the core. Pick one rule: no override supplied anywhere, or pattern equality with the default. Apply it the same way in the CLI, Gradle, and convention files.
+   - Scenarios whose expectations change: `semverComesFromCommitSubjectWhileStoryIdMayComeFromBody` (default pattern, body `[TICKET-80]`) and `MessageDiggerTest.fullMessageVersionAnchorsUseTheSameFlagsForMetadata` (default pattern, body `[major]` read as a story). `sharedConventionalConfigRecognizesBreakingFooterAndKeepsMetadata` also uses the default pattern, through [`conventionalCommitConfig`](../../tools/git-test/src/commonMain/kotlin/com/zegreatrob/tools/test/git/ConventionalCommitFixture.kt), and expects `TICKET-85` from the body. **Decided:** that test fixture gains its own whole-message `storyIdRegex` (for example `\[(?<storyId>TICKET-[0-9]+)\]`), so the scenario keeps body references and also covers custom-pattern whole-message scanning.
+   - **Decided:** the subject restriction lives in the default pattern, not in code. `MessageDigger` gets no special case, so the CLI, Gradle, and convention files all behave the same way automatically. A caller who explicitly sets the old pattern `\[(?<storyId>.*?)\]` keeps whole-message scanning. Candidate default, probed on the JVM and Node: `(?<!\n[\s\S]{0,100000})\[(?<storyId>.*?)\]`, which returns `TOOL-1, TOOL-2` from `[none] probe [TOOL-1] [TOOL-2]\n\nbody [docs](url) [x]`. Trap: the unbounded form `(?<![\s\S]*\n[\s\S]*)` compiles on the JVM but still matches body brackets, while JS handles it correctly. Default-pattern tests must run on both targets (digger-core `commonTest`). Document the lookbehind idiom so custom patterns can opt into subject-only.
    - This repo's `.digger` sets a custom pattern, so it keeps scanning bodies and still matches Markdown card links. Add the `(?!\()` guard to `.digger` separately; it does not depend on this card.
    - Update the [Digger guide](../../tools/digger-guide/src/commonMain/resources/help/digger-guide.md) line "story IDs, ease, and co-authors come from the whole message".
 2. **The output shape for several IDs.** The contribution `storyId` is already a comma-joined string when several commits carry different IDs. Consumers following the [JSON schema docs](../../docs/cli-json-schemas.md) read it as a single value (`jq -r '.data.storyId'`). Options:
    - keep the joined string only;
    - add a `storyIds` array beside it;
    - replace it with an array, which breaks consumers.
+
+   **Decided:** keep the joined `storyId` string and add a `storyIds` array beside it in the model and JSON.
 3. **Order.** `mergedStoryIds` sorts lexically, so `TOOL-10` comes before `TOOL-9`, and the primary-card-first convention in [Git workflow](../context/GIT_WORKFLOW.md) is lost. Options:
    - lexical order;
    - natural (numeric-aware) order;
    - order of first appearance across the contribution.
+
+   **Decided:** first appearance, deduped on first sighting. Within a commit, use message order. Across commits, use chronological order (oldest first), so the card a contribution started on leads. Commits reach `contribution` newest first, so the merge iterates them in reverse.
 4. **One bracket holding several IDs.** For `[TOOL-1, TOOL-2]` or `[TOOL-1][TOOL-2]`, decide whether Digger should split a single capture on a separator or leave that to the configured pattern.
+
+   **Decided:** leave it to the pattern. One match gives one ID. `[TOOL-1][TOOL-2]` works once every match is kept.
 5. **Library API compatibility.** `MessageDigResult.storyId` and the model and JSON `storyId` fields are public in library modules. Decide whether to add a list beside each and deprecate the single value per the [code style playbook](../context/PLAYBOOK_CODE_STYLE.md), or to change the type. This decision sets the semver marker.
+
+   **Decided:** add `storyIds: List<String>` beside each single-value field and deprecate the single value. The release is `[major]` anyway because of decision 1.
 6. **Ease.** `ease` also keeps only the first match per commit. Keeping it out of scope is the default unless the maintainer wants the same treatment.
+
+   **Decided:** out of scope. Ease stays first-match.
 
 ## Constraints and acceptance evidence
 
@@ -62,10 +72,9 @@ Resolve these with the maintainer and record each outcome in the Execution Log b
 
 ## Plan
 
-1. Next: walk the maintainer through open decisions 2–6 and the follow-on questions under decision 1 (the Conventional config and what counts as the built-in pattern), then record the outcomes. Decision 1 is settled. Nothing blocks this.
-2. Return every story ID from `MessageDigger` and carry the list through `CommitInspectionResult` and the contribution merge, with core and contribution tests, in the decided order and shape.
-3. Expose the decided output through the model, JSON, CLI, and Gradle plugin, with adapter coverage and updated docs. If decision 2 keeps the joined string only, fold this slice into slice 2.
-4. Dogfood on this repository, update the dogfooding log and Git workflow note, and close out.
+1. Next: return every story ID from `MessageDigger` (`MessageDigResult.storyIds`, with `storyId` deprecated) and change the default pattern to subject-only. Carry the list through `CommitInspectionResult` and the contribution merge in first-appearance order. Write core and contribution tests on both targets, including the `[docs](url)` body case, and update the conventional fixture. Nothing blocks this.
+2. Expose `storyIds` through the model, JSON, CLI, and Gradle plugin, with adapter coverage, and update the Digger guide, JSON schema docs, and plugin README. Keep slices 1 and 2 together in one `[major]` release if the default pattern change would otherwise ship without its docs.
+3. Dogfood on this repository, update the dogfooding log and Git workflow note, and close out.
 
 ## Execution Log
 
@@ -73,3 +82,4 @@ Resolve these with the maintainer and record each outcome in the Execution Log b
 - The maintainer clarified that opening a card does not put its ID on a commit; only meaningfully working it does. The examples here use placeholders instead of this repo's opening commits.
 - The maintainer proposed limiting default story ID extraction to the subject. Review found two adapter scenarios and the Digger guide that make body extraction a recent, deliberate contract, and a core test that pins first-only behavior. Recorded both under decision 1 and in acceptance.
 - Decision 1 settled: the maintainer chose to limit only the built-in default pattern to the subject, leaving custom patterns on the whole message. Recorded the consequences under decision 1. The maintainer asked to capture this without starting implementation.
+- Decisions 2–6 and the decision 1 follow-ups settled with the maintainer: add a `storyIds` array beside the joined string; first-appearance order (chronological across commits); leave in-bracket splitting to the pattern; add lists beside the single values and deprecate those; ease out of scope. On the built-in rule, the maintainer chose to put the subject restriction in the default pattern rather than in code, which removes the need to define a built-in pattern. A JVM/Node probe found a bounded lookbehind that works on both targets, and an unbounded form that the JVM silently gets wrong. The conventional test fixture gets its own whole-message pattern.
