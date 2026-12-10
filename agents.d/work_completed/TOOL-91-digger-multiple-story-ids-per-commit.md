@@ -1,6 +1,6 @@
 # TOOL-91 — Read every story ID in a Digger commit message
 
-**Work card protocol: 4**
+**Work card protocol: 5**
 
 ## Goal
 
@@ -8,12 +8,10 @@ A commit can legitimately work more than one story, for example a change that de
 
 ## Flow
 
-1. A caller runs `digger current-contribution-data` or `all-contribution-data`, or the Gradle `currentContributionData` or `allContributionData` task. Settings come from options, the extension, or convention files such as this repo's [`.digger`](../../.digger).
-2. [`MessageDigger.digIntoMessage`](../../tools/digger-core/src/commonMain/kotlin/com/zegreatrob/tools/digger/core/MessageDigger.kt) scans the whole message and already collects every `StoryId` token. It then keeps one with `.firstOrNull()` into `MessageDigResult.storyId`. This is the only point where IDs are dropped.
-3. `Contribution.kt` ([core](../../tools/digger-core/src/commonMain/kotlin/com/zegreatrob/tools/digger/core/Contribution.kt)) copies that single ID into `CommitInspectionResult`. `mergedStoryIds` then dedupes the IDs from each commit, sorts them lexically, and joins them with `", "` into the contribution's `storyId` string.
-4. [`ContributionDataJson`](../../tools/digger-json/src/commonMain/kotlin/com/zegreatrob/tools/digger/json/ContributionDataJson.kt) and the [model](../../tools/digger-model/src/commonMain/kotlin/com/zegreatrob/tools/digger/model/Contribution.kt) carry `storyId: String?` to CLI and Gradle output.
-
-Today, a probe commit `[none] probe [TOOL-1] [TOOL-2]` reports `TOOL-1` and drops `TOOL-2` (see the [dogfooding log](../digger-dogfooding.md#story-ids-in-a-contribution)).
+1. A caller runs `digger current-contribution-data` or `all-contribution-data`, or the Gradle `currentContributionData` or `allContributionData` task. Settings come from options, the extension, or convention files such as this repo's [`.digger`](../../.digger). An unset `storyIdRegex` resolves to `MessageDigger.Defaults.storyIdRegex`.
+2. [`MessageDigger.digIntoMessage`](../../tools/digger-core/src/commonMain/kotlin/com/zegreatrob/tools/digger/core/MessageDigger.kt) collects every `StoryId` token, deduped in message order, into `MessageDigResult.storyIds`. The default pattern's `(?<!\n[^\n]{0,100000})` lookbehind confines it to the subject, while a replaced pattern scans the whole message.
+3. [`contribution`](../../tools/digger-core/src/commonMain/kotlin/com/zegreatrob/tools/digger/core/Contribution.kt) passes each commit's list through `CommitInspectionResult`. `mergedStoryIds` walks the newest-first commits in reverse and dedupes, which gives first-appearance order from the oldest commit.
+4. The [model](../../tools/digger-model/src/commonMain/kotlin/com/zegreatrob/tools/digger/model/Contribution.kt) carries `storyIds`, with a deprecated joined `storyId` getter. [`ContributionDataJson`](../../tools/digger-json/src/commonMain/kotlin/com/zegreatrob/tools/digger/json/ContributionDataJson.kt) writes both `storyIds` and the joined `storyId`, and reads older output by splitting `storyId`. The CLI and the Gradle tasks emit that JSON.
 
 ## Open decisions
 
@@ -70,9 +68,32 @@ Resolve these with the maintainer and record each outcome in the Execution Log b
 - Dogfood on this repository: a contribution whose commit carries two story IDs reports both. Use a real multi-card commit if one exists by then, otherwise a throwaway probe commit. Then update the [dogfooding log](../digger-dogfooding.md#story-ids-in-a-contribution) entry and the "only the first ID" note in [Git workflow](../context/GIT_WORKFLOW.md).
 - `./gradlew check -q --console=plain` validates the change.
 
-## Plan
+## Outcome
 
-1. Next: dogfood on this repository, update the dogfooding log and Git workflow note, and close out.
+Digger reports every story ID in each commit, for both contribution commands and both Gradle tasks. They appear as a `storyIds` array, in first-appearance order from the oldest commit, beside the joined `storyId`. The default pattern reads only the subject; replaced patterns read the whole message. Delivered as `[major]` in `2aec921e` and `3b113ced`. Follow-up: this repo's `.digger` matched Markdown card links in bodies. `4a91d0ef` resolved that with a `(?!\()` guard (see the [dogfooding log](../digger-dogfooding.md#story-ids-in-a-contribution)).
+
+## Component map
+
+- [`MessageDigger.Defaults.storyIdRegex`](../../tools/digger-core/src/commonMain/kotlin/com/zegreatrob/tools/digger/core/MessageDigger.kt) (changed): the subject-only default. It also feeds `diggerDefaultConfig`, the Gradle extension default, and the published [`schemas/digger.schema.json`](../../schemas/digger.schema.json) default through `updateConventionSchemas`.
+- [`MessageDigResult`](../../tools/digger-core/src/commonMain/kotlin/com/zegreatrob/tools/digger/core/MessageDigResult.kt) (changed): `storyIds`, plus a deprecated `storyId` that returns the first one.
+- `CommitInspectionResult` and `mergedStoryIds` in [`Contribution.kt`](../../tools/digger-core/src/commonMain/kotlin/com/zegreatrob/tools/digger/core/Contribution.kt) (changed): carry the per-commit lists and merge them in first-appearance order.
+- [model `Contribution`](../../tools/digger-model/src/commonMain/kotlin/com/zegreatrob/tools/digger/model/Contribution.kt) (changed): `storyIds`, plus a deprecated joined `storyId`.
+- [`ContributionJson`](../../tools/digger-json/src/commonMain/kotlin/com/zegreatrob/tools/digger/json/ContributionDataJson.kt) (changed): writes `storyIds` and the joined `storyId`; the parser falls back to splitting `storyId`.
+- [`conventionalCommitConfig`](../../tools/git-test/src/commonMain/kotlin/com/zegreatrob/tools/test/git/ConventionalCommitFixture.kt) (test fixture): its own whole-message `storyIdRegex`.
+- The CLI and plugin adapters are reused unchanged; they pass the configured `Regex` through and serialize the model.
+
+## Test walkthrough
+
+- Ordinary use, through the CLI and the plugin: [`CurrentContributionTestSpec`](../../tools-tests/digger-test/src/commonMain/kotlin/com/zegreatrob/tools/digger/CurrentContributionTestSpec.kt) `storyIdsFromEveryCommitAreListedInOrderOfFirstAppearance`. Commits `[TICKET-2] [TICKET-1] start` and `[TICKET-1] [TICKET-3] follow up` produce a raw JSON `storyIds` of `TICKET-2, TICKET-1, TICKET-3`. Fault-checked by dropping the JSON field.
+- Decision 1 at the adapters: `defaultSettingsReadSemverAndStoryIdsOnlyFromCommitSubject` gives `Patch`/`[TICKET-79]` and ignores the body's `[major]` and `[TICKET-80]`. `sharedConventionalConfigRecognizesBreakingFooterAndKeepsMetadata` reads body `TICKET-85` through the fixture's custom pattern.
+- JSON boundary: [`ContributionParserTest`](../../tools-tests/digger-json-test/src/commonTest/kotlin/com/zegreatrob/tools/digger/json/ContributionParserTest.kt). `storyIdsAreWrittenAsAnArrayBesideTheJoinedStoryId` checks the array and `"TOOL-10, TOOL-9"`. `outputWithoutStoryIdsReadsThemFromTheJoinedStoryId` covers older output. The round trip and missing-attribute cases now include `storyIds`.
+- Contribution merge: [`ContributionTest`](../../tools-tests/digger-core-test/src/commonTest/kotlin/com/zegreatrob/tools/digger/ContributionTest.kt) `storyIdsAreListedInOrderOfFirstAppearanceFromOldestCommit` gives `TOOL-10, TOOL-9, TOOL-2`, which differs from both lexical order and newest-first order. `deprecatedStoryIdJoinsTheStoryIds` covers the old model API.
+- Message boundary: [`MessageDiggerTest`](../../tools-tests/digger-core-test/src/commonTest/kotlin/com/zegreatrob/tools/digger/MessageDiggerTest.kt), run on the JVM and JS. `multipleStoryIdsAreAllReturnedInMessageOrderWithoutRepeats` replaces `multipleStoryPrefersFirst`. `defaultStoryIdPatternReadsOnlyTheSubject` drops `[docs](url)`, `[x]`, and a body `[TOOL-3]`. `customStoryIdPatternReadsTheWholeMessage` and `deprecatedStoryIdIsTheFirstStoryId` cover the rest. The semver-precedence and single-ID cases are unchanged apart from the list type.
+- Evidence gap: nothing exercises the 100000-character bound on body lines; a longer body line could leak a body ID into the subject-only default.
+
+## Closeout review
+
+Whole-change review of `28fbbc1a~1..HEAD`. The code style, Testmints, and documentation checks ran. IntelliJ reported no problems in the guide, plugin README, or JSON schema docs. Nothing was changed. One cleanup was considered and declined: the `", "` join is duplicated between the model getter and the JSON writer, because routing the writer through the deprecated getter would tie it to an API slated for removal. No delegated review was used, because no question needed independent judgment. Departure from the card's Flow: `MessageDigResult` and the model `Contribution` changed their constructors instead of adding a parameter, which is a source break accepted under `[major]`.
 
 ## Execution Log
 
