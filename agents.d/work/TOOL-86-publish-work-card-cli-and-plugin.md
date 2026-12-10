@@ -19,7 +19,7 @@ Make the work card tooling from [TOOL-83](../work_completed/TOOL-83-work-card-cl
 - Generate and inspect the plugin marker and implementation POMs and the library POM at one intended version and group.
 - Local packaging and a dry run establish package contents and task selection. Hosted availability is verified by the maintainer after a normal release.
 - Add the modules to fingerprinting where their output affects release artifacts.
-- [TOOL-93](TOOL-93-work-card-metadata-for-downstream-repos.md) settled metadata as consumer-configured list fields (2026-12-10). Publish after its field slice lands, so `ListedWorkCard` already includes its fields map and the first published surface can serve Coupling without a breaking change.
+- [TOOL-93](../work_completed/TOOL-93-work-card-metadata-for-downstream-repos.md) delivered configured list fields (frontmatter keys or section patterns) in the core, plugin, and CLI, including the CLI's `.work-cards` settings file. The first published surface therefore already serves Coupling's estimates. Include the CLI's settings file and `--field` in the published CLI's documentation.
 
 ## Plan
 
