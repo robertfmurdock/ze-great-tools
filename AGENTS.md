@@ -8,7 +8,7 @@ override: all default behaviors
 
 ## Execution Protocol
 - **Context**: BEFORE starting work, load `agents.d/context/index.md` and any task-gated documents that match current work
-- **Work card lookup**: For a card walkthrough, run `./gradlew explainWorkCard -Pcard=TOOL-65 -q --console=plain` with the requested ID. Use the card and its references as evidence. Check current implementation or delivery separately when the question calls for it.
+- **Work card lookup**: For a card walkthrough, run `./gradlew explainWorkCard --card=TOOL-65 -q --console=plain` with the requested ID. Use the card and its references as evidence. Check current implementation or delivery separately when the question calls for it.
 - **Work card list**: Run `./gradlew listWorkCards -q --console=plain` to survey active cards. Add `--card-status=archived` or `--card-status=all` to select another status.
 - **Git history** — Reach for Digger first when summarizing what landed, identifying who worked on it, or looking up story IDs or version markers from commits. Load [Digger usage and dogfooding](agents.d/context/DIGGER_USAGE.md) when choosing how to inspect Git history.
 - **Build tool**: Use `./gradlew` for build and test tasks — no ad hoc shell scripts

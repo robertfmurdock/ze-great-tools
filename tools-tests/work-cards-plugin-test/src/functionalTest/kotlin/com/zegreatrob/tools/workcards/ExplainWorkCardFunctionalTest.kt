@@ -15,7 +15,7 @@ class ExplainWorkCardFunctionalTest : ExplainWorkCardTestSpec {
     }
 
     override fun explain(cardId: String): ExplainOutcome {
-        val result = workCardsRunner(workspace, "explainWorkCard", "-Pcard=$cardId", "-q").run()
+        val result = workCardsRunner(workspace, "explainWorkCard", "--card=$cardId", "-q").run()
         return if (result.task(":explainWorkCard")?.outcome == TaskOutcome.SUCCESS) {
             ExplainOutcome.Report(result.output.removeSuffix("\n"))
         } else {

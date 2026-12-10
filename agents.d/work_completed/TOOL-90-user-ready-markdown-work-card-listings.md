@@ -33,7 +33,7 @@ Literal output, active selection:
 ```markdown
 **Active work cards (2)**
 
-- TOOL-88 — Take the explained card as a task option · [`agents.d/work/TOOL-88-explain-work-card-task-option.md`](agents.d/work/TOOL-88-explain-work-card-task-option.md)
+- TOOL-88 — Take the explained card as a task option · [`agents.d/work_completed/TOOL-88-explain-work-card-task-option.md`](agents.d/work_completed/TOOL-88-explain-work-card-task-option.md)
 - TOOL-99 — Escape \*stars\*, back\\slashes, \[brackets\], \`ticks\`, \<tags\> \& a|pipe in a long title that keeps going past a typical terminal width · [`agents.d/work/TOOL-99-escape-fixture.md`](agents.d/work/TOOL-99-escape-fixture.md)
 ```
 
@@ -43,7 +43,7 @@ Literal output, all selection:
 **All work cards (4)**
 
 - TOOL-87 — List work cards (archived) · [`agents.d/work_completed/TOOL-87-list-work-cards.md`](agents.d/work_completed/TOOL-87-list-work-cards.md)
-- TOOL-88 — Take the explained card as a task option (active) · [`agents.d/work/TOOL-88-explain-work-card-task-option.md`](agents.d/work/TOOL-88-explain-work-card-task-option.md)
+- TOOL-88 — Take the explained card as a task option (archived) · [`agents.d/work_completed/TOOL-88-explain-work-card-task-option.md`](agents.d/work_completed/TOOL-88-explain-work-card-task-option.md)
 - TOOL-89 — Explore user-ready Markdown for work-card listings (archived) · [`agents.d/work_completed/TOOL-89-user-ready-markdown-work-card-listings.md`](agents.d/work_completed/TOOL-89-user-ready-markdown-work-card-listings.md)
 - TOOL-99 — Escape \*stars\*, back\\slashes, \[brackets\], \`ticks\`, \<tags\> \& a|pipe in a long title that keeps going past a typical terminal width (active) · [`agents.d/work/TOOL-99-escape-fixture.md`](agents.d/work/TOOL-99-escape-fixture.md)
 ```
@@ -61,7 +61,7 @@ The same all-selection lines, unfenced, render as:
 **All work cards (4)**
 
 - TOOL-87 — List work cards (archived) · [`agents.d/work_completed/TOOL-87-list-work-cards.md`](agents.d/work_completed/TOOL-87-list-work-cards.md)
-- TOOL-88 — Take the explained card as a task option (active) · [`agents.d/work/TOOL-88-explain-work-card-task-option.md`](agents.d/work/TOOL-88-explain-work-card-task-option.md)
+- TOOL-88 — Take the explained card as a task option (archived) · [`agents.d/work_completed/TOOL-88-explain-work-card-task-option.md`](agents.d/work_completed/TOOL-88-explain-work-card-task-option.md)
 - TOOL-89 — Explore user-ready Markdown for work-card listings (archived) · [`agents.d/work_completed/TOOL-89-user-ready-markdown-work-card-listings.md`](agents.d/work_completed/TOOL-89-user-ready-markdown-work-card-listings.md)
 - TOOL-99 — Escape \*stars\*, back\\slashes, \[brackets\], \`ticks\`, \<tags\> \& a|pipe in a long title that keeps going past a typical terminal width (active) · [`agents.d/work/TOOL-99-escape-fixture.md`](agents.d/work/TOOL-99-escape-fixture.md)
 

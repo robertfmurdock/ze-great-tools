@@ -9,11 +9,13 @@ import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.Optional
 import org.gradle.api.tasks.TaskAction
 import org.gradle.api.tasks.UntrackedTask
+import org.gradle.api.tasks.options.Option
 
 @UntrackedTask(because = "The task prints to the console")
 abstract class ExplainWorkCardTask : DefaultTask() {
     @get:Input
     @get:Optional
+    @get:Option(option = "card", description = "Work card ID to explain")
     abstract val cardId: Property<String>
 
     @get:Internal
@@ -28,7 +30,7 @@ abstract class ExplainWorkCardTask : DefaultTask() {
     @TaskAction
     fun explain() {
         val input = cardId.orNull?.takeIf { it.isNotBlank() }
-            ?: throw GradleException("Supply a work card ID, for example -Pcard=TOOL-65.")
+            ?: throw GradleException("Supply a work card ID, for example --card=TOOL-65.")
         when (val lookup = layout().findWorkCard(input)) {
             is WorkCardLookup.Found -> logger.quiet(lookup.card.toText())
             is WorkCardLookup.Failure -> throw GradleException(lookup.message)

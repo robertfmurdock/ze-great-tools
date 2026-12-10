@@ -15,13 +15,13 @@ class WorkCardsPluginFunctionalTest {
     }
 
     @Test
-    fun missingCardPropertyExplainsHowToSupplyOne() = setup(object {
+    fun missingCardOptionExplainsHowToSupplyOne() = setup(object {
         val workspace = workspaceWithCard()
     }) exercise {
         workCardsRunner(workspace, "explainWorkCard", "-q").buildAndFail()
     } verifyAnd { result ->
         result.output
-            .contains("Supply a work card ID, for example -Pcard=TOOL-65.")
+            .contains("Supply a work card ID, for example --card=TOOL-65.")
             .assertIsEqualTo(true, result.output)
     } teardown {
         workspace.deleteRecursively()
@@ -30,7 +30,7 @@ class WorkCardsPluginFunctionalTest {
     @Test
     fun secondRunReusesConfigurationCacheAndPrintsSameReport() = setup(object {
         val workspace = workspaceWithCard()
-        fun explain() = workCardsRunner(workspace, "explainWorkCard", "-Pcard=TOOL-1", "--configuration-cache").build()
+        fun explain() = workCardsRunner(workspace, "explainWorkCard", "--card=TOOL-1", "--configuration-cache").build()
     }) {
         explain()
     } exercise {
@@ -52,11 +52,34 @@ class WorkCardsPluginFunctionalTest {
             resolve("build.gradle.kts").appendText("\napply(plugin = \"java\")\n")
         }
     }) exercise {
-        workCardsRunner(workspace, "explainWorkCard", "-Pcard=TOOL-1").build()
+        workCardsRunner(workspace, "explainWorkCard", "--card=TOOL-1").build()
     } verifyAnd { result ->
         result.tasks
             .map { it.path }
             .assertIsEqualTo(listOf(":explainWorkCard"))
+    } teardown {
+        workspace.deleteRecursively()
+    }
+
+    @Test
+    fun projectPropertyDoesNotSupplyCardId() = setup(object {
+        val workspace = workspaceWithCard()
+    }) exercise {
+        workCardsRunner(workspace, "explainWorkCard", "-Pcard=TOOL-1", "-q").buildAndFail()
+    } verifyAnd { result ->
+        result.output.contains("Supply a work card ID, for example --card=TOOL-65.")
+            .assertIsEqualTo(true, result.output)
+    } teardown {
+        workspace.deleteRecursively()
+    }
+
+    @Test
+    fun explainTaskHelpDocumentsCardOption() = setup(object {
+        val workspace = workspaceWithCard()
+    }) exercise {
+        workCardsRunner(workspace, "help", "--task", "explainWorkCard").build()
+    } verifyAnd { result ->
+        result.output.contains("--card").assertIsEqualTo(true, result.output)
     } teardown {
         workspace.deleteRecursively()
     }

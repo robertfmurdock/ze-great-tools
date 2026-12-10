@@ -11,8 +11,7 @@ class WorkCardsPlugin : Plugin<Project> {
         }
         project.tasks.register("explainWorkCard", ExplainWorkCardTask::class.java) { task ->
             task.group = "help"
-            task.description = "Prints a work card and its local references. Use -Pcard=TOOL-65."
-            task.cardId.set(project.providers.gradleProperty("card"))
+            task.description = "Prints a work card and its local references. Use --card=TOOL-65."
             task.workspace.set(project.layout.projectDirectory)
             task.activeDirectory.set(extension.activeDirectory)
             task.archivedDirectory.set(extension.archivedDirectory)

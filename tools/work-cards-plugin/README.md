@@ -17,7 +17,7 @@ plugins {
 ```
 
 ```shell
-./gradlew explainWorkCard -Pcard=TOOL-65 -q --console=plain
+./gradlew explainWorkCard --card=TOOL-65 -q --console=plain
 ./gradlew listWorkCards -q --console=plain
 ./gradlew listWorkCards --card-status=archived -q --console=plain
 ```
