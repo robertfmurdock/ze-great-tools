@@ -19,6 +19,7 @@ Record the date, agent task, Digger command and version or build if known, obser
 - **Desired outcome** — Report every story ID that matches in a commit message, or document that only the first match per commit counts.
 - **2026-12-10, resolved by TOOL-91** — Built the JVM CLI from the checkout and ran `current-contribution-data . --format=json` in a throwaway clone with a probe commit `[none] probe [TOOL-9] [TOOL-10]`. Its body linked `[TOOL-12](../work/TOOL-12-foo.md)` and mentioned `[docs](url)`. `storyIds` ended with `TOOL-9`, `TOOL-10`, `TOOL-12`, and `storyId` joined the same IDs. Both subject IDs were kept in message order. `TOOL-12` came from the body link because this repo's `.digger` sets a custom pattern, which scans the whole message. `[docs](url)` did not match that pattern.
 - **Desired outcome** — Keep Markdown card links in bodies out of story IDs, for example with a `(?!\()` guard in `.digger`.
+- **2026-12-10, resolved** — Added the `(?!\()` guard to `.digger`. A repeat probe skipped the linked `[TOOL-12](…)` and kept a plain body `[TOOL-13]`.
 
 ## Reading Gradle task output
 

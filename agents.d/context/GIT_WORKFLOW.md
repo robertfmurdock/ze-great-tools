@@ -38,7 +38,7 @@ Standards for git operations: commits, history analysis.
 <Co-author trailers when applicable>
 ```
 
-Story ID: end the subject with the ID of the work card the commit meaningfully works, for example `[patch] Emit Markdown work card listings [TOOL-90]`. Opening, splitting out, or linking a card does not count, so a commit that only creates a card carries no ID for it. When a commit meaningfully works more than one card, list the primary card first, `[TOOL-<a>] [TOOL-<b>]`; Digger reports every ID, in order of first appearance. Omit the ID when no card covers the work. Digger reads it with the `storyIdRegex` in [`.digger`](../../.digger), which accepts only `TOOL-<n>` so other bracketed tokens, such as `[create-pull-request]`, are not story IDs.
+Story ID: end the subject with the ID of the work card the commit meaningfully works, for example `[patch] Emit Markdown work card listings [TOOL-90]`. Opening, splitting out, or linking a card does not count, so a commit that only creates a card carries no ID for it. When a commit meaningfully works more than one card, list the primary card first, `[TOOL-<a>] [TOOL-<b>]`; Digger reports every ID, in order of first appearance. Omit the ID when no card covers the work. Digger reads it with the `storyIdRegex` in [`.digger`](../../.digger), which accepts only `TOOL-<n>` so other bracketed tokens, such as `[create-pull-request]`, are not story IDs. It reads the whole message but skips Markdown links such as `[TOOL-12](../work/TOOL-12-foo.md)`, so a body can link cards without tagging the commit.
 
 Semver marker (REQUIRED first character):
 - `[major]`: breaking change
