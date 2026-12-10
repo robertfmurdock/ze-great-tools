@@ -113,6 +113,18 @@ interface ListWorkCardsTestSpec {
     }
 
     @Test
+    fun titleSkipsFrontmatterComments() = setup(object {
+        val settings = Settings()
+    }) {
+        configure(settings)
+        writeFile("agents.d/work/TOOL-3-frontmatter.md", "---\n# reviewed by platform\nowner: team\n---\n# Real title")
+    } exercise {
+        list()
+    } verify { outcome ->
+        outcome.assertReport("**Active work cards (1)**\n\n- Real title · [`agents.d/work/TOOL-3-frontmatter.md`](agents.d/work/TOOL-3-frontmatter.md)")
+    }
+
+    @Test
     fun titlePunctuationIsEscapedAndLinkTargetsWithSpacesOrParenthesesAreWrapped() = setup(object {
         val settings = Settings("docs/cards(active)", "docs/cards done")
     }) {

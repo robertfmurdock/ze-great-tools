@@ -13,7 +13,13 @@ interface ListWorkCardFieldsTestSpec {
     fun configure(fields: List<Field>)
     fun list(): String
 
-    data class Field(val name: String, val section: String, val pattern: String, val missing: String)
+    data class Field(
+        val name: String,
+        val missing: String,
+        val section: String? = null,
+        val pattern: String? = null,
+        val frontmatterKey: String? = null,
+    )
 
     @BeforeTest fun createWorkspace() {
         workspace = createTempDirectory("work-card-fields").toFile()
@@ -29,7 +35,7 @@ interface ListWorkCardFieldsTestSpec {
 
     @Test
     fun fieldReportsCaptureFromLastMatchingLineInItsSection() = setup(object {
-        val estimate = Field("estimate", "Time", "Estimate: (\\d+ \\w+)", "No estimate")
+        val estimate = Field("estimate", "No estimate", section = "Time", pattern = "Estimate: (\\d+ \\w+)")
     }) {
         configure(listOf(estimate))
         writeCard(
@@ -59,7 +65,7 @@ interface ListWorkCardFieldsTestSpec {
 
     @Test
     fun cardWithoutMatchInSectionShowsMissingText() = setup(object {
-        val estimate = Field("estimate", "Time", "Estimate: (\\d+ \\w+)", "No estimate recorded")
+        val estimate = Field("estimate", "No estimate recorded", section = "Time", pattern = "Estimate: (\\d+ \\w+)")
     }) {
         configure(listOf(estimate))
         writeCard("agents.d/work/CPL-1-no-section.md", "# One\nEstimate: 2 hours")
@@ -78,7 +84,7 @@ interface ListWorkCardFieldsTestSpec {
 
     @Test
     fun patternWithoutCaptureGroupReportsWholeMatch() = setup(object {
-        val estimate = Field("estimate", "Time", "\\d+ hours", "No estimate")
+        val estimate = Field("estimate", "No estimate", section = "Time", pattern = "\\d+ hours")
     }) {
         configure(listOf(estimate))
         writeCard("agents.d/work/CPL-4-card.md", "# Four\n## Time\nAbout 2 hours of work")
@@ -95,8 +101,8 @@ interface ListWorkCardFieldsTestSpec {
 
     @Test
     fun fieldsAppearInConfiguredOrderWithMarkdownEscaped() = setup(object {
-        val owner = Field("owner", "People", "Owner: (.+)", "none")
-        val estimate = Field("estimate", "Time", "(?i)estimate: (.+)", "none")
+        val owner = Field("owner", "none", section = "People", pattern = "Owner: (.+)")
+        val estimate = Field("estimate", "none", section = "Time", pattern = "(?i)estimate: (.+)")
     }) {
         configure(listOf(owner, estimate))
         writeCard("agents.d/work/CPL-3-card.md", "# Three\n## Time\nESTIMATE: *2* hours\n## People\nOwner: [team]")
@@ -107,6 +113,57 @@ interface ListWorkCardFieldsTestSpec {
             """**Active work cards (1)**
                 |
                 |- Three · \[team\] · \*2\* hours · [`agents.d/work/CPL-3-card.md`](agents.d/work/CPL-3-card.md)
+            """.trimMargin(),
+        )
+    }
+
+    @Test
+    fun frontmatterKeyReportsTopLevelValueFromLeadingBlock() = setup(object {
+        val estimate = Field("estimate", "No estimate", frontmatterKey = "estimate")
+        val issue = Field("issue", "No issue", frontmatterKey = "issue")
+    }) {
+        configure(listOf(estimate, issue))
+        writeCard(
+            "agents.d/work/CPL-6-card.md",
+            """
+            |---
+            |plan:
+            |  estimate: 9 weeks
+            |estimate: 2 hours
+            |issue: "#12"
+            |---
+            |# Six
+            |estimate: 4 weeks
+            """.trimMargin(),
+        )
+    } exercise {
+        list()
+    } verify { report ->
+        report.assertIsEqualTo(
+            """**Active work cards (1)**
+                |
+                |- Six · 2 hours · #12 · [`agents.d/work/CPL-6-card.md`](agents.d/work/CPL-6-card.md)
+            """.trimMargin(),
+        )
+    }
+
+    @Test
+    fun frontmatterKeyOutsideLeadingBlockShowsMissingText() = setup(object {
+        val estimate = Field("estimate", "No estimate", frontmatterKey = "estimate")
+    }) {
+        configure(listOf(estimate))
+        writeCard("agents.d/work/CPL-1-body.md", "# One\nestimate: 2 hours")
+        writeCard("agents.d/work/CPL-2-rule.md", "# Two\n---\nestimate: 1 day\n---")
+        writeCard("agents.d/work/CPL-3-other-keys.md", "---\nowner: team\nestimate:\n---\n# Three")
+    } exercise {
+        list()
+    } verify { report ->
+        report.assertIsEqualTo(
+            """**Active work cards (3)**
+                |
+                |- One · No estimate · [`agents.d/work/CPL-1-body.md`](agents.d/work/CPL-1-body.md)
+                |- Two · No estimate · [`agents.d/work/CPL-2-rule.md`](agents.d/work/CPL-2-rule.md)
+                |- Three · No estimate · [`agents.d/work/CPL-3-other-keys.md`](agents.d/work/CPL-3-other-keys.md)
             """.trimMargin(),
         )
     }

@@ -17,9 +17,12 @@ class ListWorkCardFieldsFunctionalTest : ListWorkCardFieldsTestSpec {
         listOf("plugins { id(\"com.zegreatrob.tools.work-cards\") }", "workCards {") +
             fields.map { field ->
                 "    field(\"${field.name}\") { " +
-                    "section.set(${field.section.kotlinString()}); " +
-                    "pattern.set(${field.pattern.kotlinString()}); " +
-                    "missing.set(${field.missing.kotlinString()}) }"
+                    listOfNotNull(
+                        field.section?.let { "section.set(${it.kotlinString()})" },
+                        field.pattern?.let { "pattern.set(${it.kotlinString()})" },
+                        field.frontmatterKey?.let { "frontmatterKey.set(${it.kotlinString()})" },
+                        "missing.set(${field.missing.kotlinString()})",
+                    ).joinToString("; ") + " }"
             } +
             listOf("}")
         ).joinToString("\n")

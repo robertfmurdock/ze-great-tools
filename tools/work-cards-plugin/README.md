@@ -58,8 +58,43 @@ An ID found more than once is reported as ambiguous.
 
 ## Card fields
 
-`listWorkCards` can report values that a repository records in its cards, such as a latest
-estimate. Declare each field in the `workCards` extension:
+`listWorkCards` can report values that a repository records in its cards, such as an estimate
+or an issue. Declare each field in the `workCards` extension. A field reads either a
+frontmatter key or a pattern in a section.
+
+### Frontmatter keys
+
+For cards that start with a YAML frontmatter block:
+
+```markdown
+---
+estimate: 2 hours
+issue: "#123"
+---
+# CPL-5 — Reduce test runtime
+```
+
+```kotlin
+workCards {
+    field("estimate") {
+        frontmatterKey.set("estimate")
+        missing.set("No estimate recorded")
+    }
+    field("issue") {
+        frontmatterKey.set("issue")
+        missing.set("No issue")
+    }
+}
+```
+
+The field reports the value of the top-level `key: value` line in the leading `---` block,
+without surrounding quotes. Nested keys, multi-line values, and lists are not read. A card
+without the block, or with the key absent or empty, reports `missing`. Titles are read after
+the block, so YAML comments are not mistaken for headings.
+
+### Section patterns
+
+For values written in the card body, such as the last estimate in a `## Time` section:
 
 ```kotlin
 workCards {
@@ -71,18 +106,21 @@ workCards {
 }
 ```
 
-| Setting   | Meaning                                                                          |
-|-----------|----------------------------------------------------------------------------------|
-| `section` | Text of the `## ` heading whose lines are searched, up to the next `## ` heading |
-| `pattern` | Regular expression matched against each line; use `(?i)` to ignore case          |
-| `missing` | Text reported when no line in the section matches                                |
+The field reports the pattern's first capture group, or the whole match when it has no group,
+from the last matching line between the `## ` heading and the next `## ` heading.
 
-Each listed card shows the pattern's first capture group, or the whole match when it has no
-group, from the last matching line in the section. Fields appear after the title in
-declaration order:
+| Setting          | Meaning                                                              |
+|------------------|----------------------------------------------------------------------|
+| `frontmatterKey` | Top-level frontmatter key to read; set instead of section patterns   |
+| `section`        | Text of the `## ` heading whose lines are searched                   |
+| `pattern`        | Regular expression matched against each line; `(?i)` ignores case    |
+| `missing`        | Text reported when the card has no value                             |
+
+Set either `frontmatterKey`, or both `section` and `pattern`; any other combination fails the
+task. Fields appear after the title in declaration order:
 
 ```markdown
-- CPL-5 — Reduce test runtime · 3 days · [`agents.d/work/CPL-5-card.md`](agents.d/work/CPL-5-card.md)
+- CPL-5 — Reduce test runtime · 2 hours · #123 · [`agents.d/work/CPL-5-card.md`](agents.d/work/CPL-5-card.md)
 ```
 
 The plugin documents only what it reads: card file names, the `# ` title, local Markdown links,

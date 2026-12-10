@@ -8,8 +8,11 @@ class ListWorkCardFieldsCoreTest : ListWorkCardFieldsTestSpec {
     private lateinit var fields: List<WorkCardField>
 
     override fun configure(fields: List<Field>) {
-        this.fields = fields.map { WorkCardField(it.name, it.section, Regex(it.pattern), it.missing) }
+        this.fields = fields.map { WorkCardField(it.name, it.source(), it.missing) }
     }
+
+    private fun Field.source() = frontmatterKey?.let(WorkCardFieldSource::FrontmatterKey)
+        ?: WorkCardFieldSource.SectionPattern(section!!, Regex(pattern!!))
 
     override fun list(): String = WorkCardLayout(
         workspace,

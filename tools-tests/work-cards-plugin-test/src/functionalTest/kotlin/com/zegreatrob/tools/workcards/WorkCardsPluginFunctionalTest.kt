@@ -119,4 +119,22 @@ class WorkCardsPluginFunctionalTest {
     } teardown {
         workspace.deleteRecursively()
     }
+
+    @Test
+    fun fieldWithBothFrontmatterKeyAndSectionFailsNamingTheField() = setup(object {
+        val workspace = workspaceWithCard().apply {
+            resolve("build.gradle.kts").appendText(
+                "\nworkCards { field(\"estimate\") { frontmatterKey.set(\"estimate\"); " +
+                    "section.set(\"Time\"); pattern.set(\"x\"); missing.set(\"none\") } }\n",
+            )
+        }
+    }) exercise {
+        workCardsRunner(workspace, "listWorkCards", "-q").buildAndFail()
+    } verifyAnd { result ->
+        result.output
+            .contains("Work card field 'estimate' needs either frontmatterKey, or both section and pattern.")
+            .assertIsEqualTo(true, result.output)
+    } teardown {
+        workspace.deleteRecursively()
+    }
 }
