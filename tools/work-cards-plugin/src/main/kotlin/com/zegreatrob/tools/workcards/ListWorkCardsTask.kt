@@ -2,9 +2,11 @@ package com.zegreatrob.tools.workcards
 
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.Internal
+import org.gradle.api.tasks.Nested
 import org.gradle.api.tasks.TaskAction
 import org.gradle.api.tasks.UntrackedTask
 import org.gradle.api.tasks.options.Option
@@ -24,10 +26,13 @@ abstract class ListWorkCardsTask : DefaultTask() {
     @get:Input
     abstract val archivedDirectory: Property<String>
 
+    @get:Nested
+    abstract val fields: ListProperty<WorkCardFieldSpec>
+
     @TaskAction
     fun list() {
         val selection = status.get()
-        val cards = layout().listWorkCards(selection)
+        val cards = layout().listWorkCards(selection, fields.get().map(WorkCardFieldSpec::toField))
         logger.quiet(cards.toText(selection))
     }
 

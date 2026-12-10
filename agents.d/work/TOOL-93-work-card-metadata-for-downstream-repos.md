@@ -17,16 +17,11 @@ This repository does not record estimates or issue links (decided 2026-12-10). T
 2. `listWorkCards` reports each card's ID, title, and path. The open question is how a repository adds a column such as "latest estimate" or "issue".
 3. `explainWorkCard` already shows card text and references. An issue link would appear among the references if it is written as a Markdown link.
 
-## Open decisions
+## Decisions (maintainer, 2026-12-10)
 
-1. **Extension point.** Options:
-   - generic section and field extraction, configured by the consumer (for example, "last line in `## Time` matching a pattern");
-   - built-in support for an estimate and an issue field, with a documented format;
-   - no metadata support, with consumers keeping their own task.
-
-   Prefer the smallest option that lets Coupling delete its script, and avoid speculative configuration.
-2. **Card protocol ownership.** Should the published tool document a card format, or only read one? If the format is documented, this repository's `WORK_CHECKLIST.md` and Coupling's would share a source.
-3. **Issue links.** Is an issue link just a reference that `explain` already shows, or a field that `list` reports and closeout tooling could act on? Acting on an issue would need GitHub access, which is outside a read-only tool.
+1. **Extension point: configured fields.** A consumer declares named fields. Each field gives a `## ` section heading, a pattern, and the text to show when nothing matches. `list` reports the pattern's first capture group from the last matching line in that section. Coupling moves its estimate regex into plugin configuration. Built-in estimate and issue fields were rejected because they would put Coupling's protocol into this tool. Publishing with no metadata support was rejected because Coupling could not delete its script. The library's `ListedWorkCard` gets its fields map before TOOL-86 publishes, so adding fields later is not a breaking change.
+2. **Protocol ownership: document only what the tool reads.** The tool documents the ID filename, the `# ` title, Markdown link references, directories, and configured fields. Each repository keeps its own `WORK_CHECKLIST.md` card protocol.
+3. **Issue links: out of scope.** Coupling's issues link to their cards, and no active Coupling card links to its issue, so there is nothing to read. If a card ever writes an issue link, `explain` already shows it in the card text, and a configured field could extract it. Closing issues stays in Coupling's closeout.
 
 ## Constraints and acceptance evidence
 
@@ -35,5 +30,11 @@ This repository does not record estimates or issue links (decided 2026-12-10). T
 
 ## Plan
 
-1. Review the options with the maintainer, and record the decision here and on TOOL-86.
-2. If metadata support is chosen, deliver it with contract tests in `work-cards-core` and the adapters.
+1. Closeout: run the whole-change refactor review, then add the component map and test walkthrough, and archive. The Coupling migration (apply the published plugin with the README's estimate field, then delete `scripts/work-cards`) is Coupling's work after TOOL-86 publishes.
+
+## Execution log
+
+- **2026-12-10** — The maintainer chose the decisions above. Evidence: Coupling's `scripts/work-cards/build.gradle.kts` (at `b0c78879e`) and closeout (`WORK_CLOSEOUT.md`, "update the issue's card link").
+
+- **2026-12-10** — Landed configured fields in `work-cards-core` (`WorkCardField`, `ListedWorkCard.fields`) and the plugin (`workCards { field("name") { section; pattern; missing } }`). The CLI has no field options. Contract: `ListWorkCardFieldsTestSpec`, implemented by the core and plugin adapters. A `NamedDomainObjectContainer` was tried first and rejected because it iterates by name, not by declaration order, so the extension keeps an ordered `ListProperty`.
+- **2026-12-10** — Acceptance: the plugin, applied from the `tools` included build to a scratch copy of Coupling's `agents.d/work` (Coupling `b0c78879e`) with Coupling's exact estimate regex, reported the same title, estimate, and path for all 18 cards as Coupling's `listOpenWorkCards`. The only differences are the `·` separator and Markdown escaping. Duplicate field names collapse in the fields map; no guard was added because nothing configures duplicates today.

@@ -23,6 +23,7 @@ class WorkCardsPlugin : Plugin<Project> {
             task.workspace.set(project.layout.projectDirectory)
             task.activeDirectory.set(extension.activeDirectory)
             task.archivedDirectory.set(extension.archivedDirectory)
+            task.fields.set(extension.fields)
         }
     }
 }

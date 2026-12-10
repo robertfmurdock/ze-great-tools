@@ -55,3 +55,35 @@ workCards {
 
 IDs are matched without regard to case, and the report spells the ID as the file name does.
 An ID found more than once is reported as ambiguous.
+
+## Card fields
+
+`listWorkCards` can report values that a repository records in its cards, such as a latest
+estimate. Declare each field in the `workCards` extension:
+
+```kotlin
+workCards {
+    field("estimate") {
+        section.set("Time")
+        pattern.set("""(?i)^\s*(?:-\s+)?\*\*(?:(?:Initial|Revised) )?(?:remaining-work )?estimate\b[^:]*:\s*(?:\*\*\s*)?(\d+\s+(?:hours?|days?|weeks?))\b""")
+        missing.set("No estimate recorded")
+    }
+}
+```
+
+| Setting   | Meaning                                                                          |
+|-----------|----------------------------------------------------------------------------------|
+| `section` | Text of the `## ` heading whose lines are searched, up to the next `## ` heading |
+| `pattern` | Regular expression matched against each line; use `(?i)` to ignore case          |
+| `missing` | Text reported when no line in the section matches                                |
+
+Each listed card shows the pattern's first capture group, or the whole match when it has no
+group, from the last matching line in the section. Fields appear after the title in
+declaration order:
+
+```markdown
+- CPL-5 — Reduce test runtime · 3 days · [`agents.d/work/CPL-5-card.md`](agents.d/work/CPL-5-card.md)
+```
+
+The plugin documents only what it reads: card file names, the `# ` title, local Markdown links,
+and configured fields. Each repository owns its own card protocol.

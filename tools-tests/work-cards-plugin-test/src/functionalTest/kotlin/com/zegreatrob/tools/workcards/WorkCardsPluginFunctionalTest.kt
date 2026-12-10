@@ -100,9 +100,12 @@ class WorkCardsPluginFunctionalTest {
     }
 
     @Test
-    fun listingTaskReusesConfigurationCacheAndRunsAloneWithJavaApplied() = setup(object {
+    fun listingTaskWithFieldReusesConfigurationCacheAndRunsAloneWithJavaApplied() = setup(object {
         val workspace = workspaceWithCard().apply {
-            resolve("build.gradle.kts").appendText("\napply(plugin = \"java\")\n")
+            resolve("build.gradle.kts").appendText(
+                "\napply(plugin = \"java\")\n" +
+                    "workCards { field(\"estimate\") { section.set(\"Time\"); pattern.set(\"x\"); missing.set(\"No estimate\") } }\n",
+            )
         }
         fun list() = workCardsRunner(workspace, "listWorkCards", "--configuration-cache").build()
     }) {
@@ -112,7 +115,7 @@ class WorkCardsPluginFunctionalTest {
     } verifyAnd { result ->
         result.output.contains("Configuration cache entry reused.").assertIsEqualTo(true, result.output)
         result.tasks.map { it.path }.assertIsEqualTo(listOf(":listWorkCards"))
-        result.output.contains("Active work cards (1)").assertIsEqualTo(true, result.output)
+        result.output.contains("- TOOL-1 · No estimate · ").assertIsEqualTo(true, result.output)
     } teardown {
         workspace.deleteRecursively()
     }
