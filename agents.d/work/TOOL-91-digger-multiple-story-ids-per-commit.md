@@ -24,6 +24,8 @@ Resolve these with the maintainer and record each outcome in the Execution Log b
    - limit the default pattern to the subject;
    - add a scope setting, like `versionRegexScope`;
    - change only custom-pattern behavior.
+
+   Maintainer's proposed direction: read story IDs only from the subject by default, because a body that mentions other cards is reasonable and should not tag the commit with them. Single-line messages make up the core story ID tests in `MessageDiggerTest`. Two adapter scenarios in `CurrentContributionTestSpec` deliberately make body story IDs a contract, though. `semverComesFromCommitSubjectWhileStoryIdMayComeFromBody` (added in `d998fe39`) expects `TICKET-80` from a default-settings body. `sharedConventionalConfigRecognizesBreakingFooterAndKeepsMetadata` (added in `fe4d54fb`) expects `TICKET-85` from a Conventional Commits body, where references normally live. The [Digger guide](../../tools/digger-guide/src/commonMain/resources/help/digger-guide.md) documents whole-message extraction. A subject-only default is therefore `[major]`. One candidate keeps those flows working: a story ID scope setting modelled on `versionRegexScope`, which the shared Conventional Commits configuration sets to the full message.
 2. **The output shape for several IDs.** The contribution `storyId` is already a comma-joined string when several commits carry different IDs. Consumers following the [JSON schema docs](../../docs/cli-json-schemas.md) read it as a single value (`jq -r '.data.storyId'`). Options:
    - keep the joined string only;
    - add a `storyIds` array beside it;
@@ -38,6 +40,7 @@ Resolve these with the maintainer and record each outcome in the Execution Log b
 
 ## Constraints and acceptance evidence
 
+- `MessageDiggerTest.multipleStoryPrefersFirst` currently asserts that only the first of several story IDs is kept. Replace it with the new contract rather than leaving both.
 - Core `MessageDigger` tests show every matching ID returned from a message with two or more IDs, deduped within the commit, in the decided order. Existing single-ID, no-ID, and semver-before-story-ID precedence cases still pass.
 - Contribution-level tests show the merged result for a window where one commit carries two IDs and another commit repeats one of them. The test checks the decided output shape and order.
 - CLI and Gradle plugin output agree for the same repository. Existing shared CLI and plugin test specs carry this if they cover story IDs; otherwise add one scenario to each.
@@ -57,3 +60,4 @@ Resolve these with the maintainer and record each outcome in the Execution Log b
 
 - Opened after adopting the `[TOOL-<n>]` story ID standard. A probe showed Digger drops every story ID after the first in a commit. The maintainer confirmed multiple story IDs on one commit are valid and asked for Digger to support them, with the open decisions worked out first.
 - The maintainer clarified that opening a card does not put its ID on a commit; only meaningfully working it does. The examples here use placeholders instead of this repo's opening commits.
+- The maintainer proposed limiting default story ID extraction to the subject. Review found two adapter scenarios and the Digger guide that make body extraction a recent, deliberate contract, and a core test that pins first-only behavior. Recorded both under decision 1 and in acceptance.
