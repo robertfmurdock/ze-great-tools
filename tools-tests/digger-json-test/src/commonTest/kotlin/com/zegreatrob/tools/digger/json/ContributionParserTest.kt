@@ -7,7 +7,9 @@ import com.zegreatrob.testmints.setup
 import com.zegreatrob.tools.digger.model.Contribution
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlin.random.Random
 import kotlin.test.Test
@@ -52,6 +54,7 @@ class ContributionParserTest {
             "firstCommitDateTime",
             "ease",
             "storyId",
+            "storyIds",
             "semver",
             "label",
         )
@@ -70,11 +73,41 @@ class ContributionParserTest {
                 dateTime = null,
                 firstCommitDateTime = null,
                 ease = null,
-                storyId = null,
+                storyIds = emptyList(),
                 semver = null,
                 label = null,
             ),
         )
+    }
+
+    @Test
+    fun storyIdsAreWrittenAsAnArrayBesideTheJoinedStoryId() = setup(object {
+        val contribution = stubContribution().copy(storyIds = listOf("TOOL-10", "TOOL-9"))
+    }) exercise {
+        Json.parseToJsonElement(contribution.toJsonString()).jsonObject
+    } verify { result ->
+        result["storyId"]
+            ?.jsonPrimitive
+            ?.content
+            .assertIsEqualTo("TOOL-10, TOOL-9")
+        result["storyIds"]
+            ?.jsonArray
+            ?.map { it.jsonPrimitive.content }
+            .assertIsEqualTo(listOf("TOOL-10", "TOOL-9"))
+    }
+
+    @Test
+    fun outputWithoutStoryIdsReadsThemFromTheJoinedStoryId() = setup(object {
+        val contribution = stubContribution().copy(storyIds = listOf("TOOL-10", "TOOL-9"))
+        val olderOutput = buildJsonObject {
+            Json.parseToJsonElement(contribution.toJsonString()).jsonObject
+                .filterKeys { it != "storyIds" }
+                .forEach { put(it.key, it.value) }
+        }
+    }) exercise {
+        ContributionParser.parseContribution(olderOutput.toString())
+    } verify { result ->
+        result?.storyIds.assertIsEqualTo(listOf("TOOL-10", "TOOL-9"))
     }
 
     @Test
@@ -95,7 +128,7 @@ class ContributionParserTest {
         firstCommitDateTime =
         randomInstant(),
         ease = Random.nextInt(),
-        storyId = "${Uuid.random()}",
+        storyIds = listOf("${Uuid.random()}", "${Uuid.random()}"),
         semver = "${Uuid.random()}",
         label = "${Uuid.random()}",
         tagDateTime = randomInstant(),

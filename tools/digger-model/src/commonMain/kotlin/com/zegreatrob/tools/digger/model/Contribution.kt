@@ -13,9 +13,15 @@ data class Contribution(
     val dateTime: Instant?,
     val firstCommitDateTime: Instant?,
     val ease: Int?,
-    val storyId: String?,
+    val storyIds: List<String>,
     val semver: String?,
     val label: String?,
     val tagName: String?,
     val tagDateTime: Instant?,
-)
+) {
+    @Deprecated(
+        "A contribution can carry several story IDs. Use storyIds instead. May be removed in next major version",
+        ReplaceWith("storyIds.ifEmpty { null }?.joinToString(\", \")"),
+    )
+    val storyId: String? get() = storyIds.ifEmpty { null }?.joinToString(", ")
+}

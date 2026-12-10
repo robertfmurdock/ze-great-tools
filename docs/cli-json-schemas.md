@@ -112,7 +112,8 @@ Returns contribution data for the current development period (commits since the 
 {
   status: "success",
   data: {
-    storyId: string | null,              // Story identifier from commit messages
+    storyId: string | null,              // Story IDs joined with ", "
+    storyIds: string[],                  // Every story ID, in order of first appearance
     contributors: Array<{
       email: string,
       name: string
@@ -141,6 +142,7 @@ Returns contribution data for the current development period (commits since the 
   "status": "success",
   "data": {
     "storyId": "PROJ-123",
+    "storyIds": ["PROJ-123"],
     "contributors": [
       {
         "email": "john@example.com",
@@ -168,7 +170,10 @@ Returns contribution data for the current development period (commits since the 
 
 **Field Details:**
 
-- `storyId`: Parsed from commit messages using square brackets (e.g., `[PROJ-123]`)
+- `storyIds`: Every story ID in the contribution, deduplicated, in order of first appearance starting from the oldest
+  commit. By default, IDs come from square brackets in each commit subject (e.g., `[PROJ-123]`). Absent when there are
+  none.
+- `storyId`: The same IDs joined with `, `, kept for existing consumers. Absent when there are none.
 - `semver`: Determined by commit message tags (`[major]`, `[minor]`, `[patch]`, `[none]`)
 - `ease`: Joy/ease score parsed from commit messages (e.g., `-4-` means ease=4)
 - `cycleTime`: ISO 8601 duration between first and last commit
@@ -186,6 +191,7 @@ Returns all contribution data from the repository history, subdivided by tags.
   data: Array<{
     // Same structure as current-contribution-data
     storyId: string | null,
+    storyIds: string[],
     contributors: Array<{...}>,
     commits: Array<{...}>,
     semver: "Major" | "Minor" | "Patch" | "None",
@@ -244,8 +250,8 @@ tagger calculate-version --format=json | jq -r '.data.snapshot'
 # Get snapshot reasons
 tagger calculate-version --format=json | jq -r '.data.snapshotReasons[]'
 
-# Extract story ID
-digger current-contribution-data $(pwd) --format=json | jq -r '.data.storyId'
+# Extract every story ID
+digger current-contribution-data $(pwd) --format=json | jq -r '.data.storyIds[]?'
 
 # Get all contributor emails
 digger current-contribution-data $(pwd) --format=json | jq -r '.data.contributors[].email'
@@ -254,7 +260,7 @@ digger current-contribution-data $(pwd) --format=json | jq -r '.data.contributor
 digger current-contribution-data $(pwd) --format=json | jq -r '.data.semver'
 
 # Extract all story IDs from history
-digger all-contribution-data $(pwd) --format=json | jq -r '.data[].storyId'
+digger all-contribution-data $(pwd) --format=json | jq -r '.data[].storyIds[]?' | sort -u
 ```
 
 ### Using Node.js

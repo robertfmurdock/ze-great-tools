@@ -18,7 +18,7 @@ fun MessageDigger.contribution(commitRefs: List<CommitRef>): Contribution {
         dateTime = lastCommit?.dateTime,
         firstCommitDateTime = firstCommit?.dateTime,
         ease = messageDigResults.mapNotNull { it.ease }.maxOrNull(),
-        storyId = mergedStoryIds(messageDigResults),
+        storyIds = mergedStoryIds(messageDigResults),
         semver = messageDigResults.mapNotNull { it.semver }.highestPrioritySemver()?.toString(),
         label = null,
         tagName = null,
@@ -38,8 +38,6 @@ private fun mergedStoryIds(newestFirstResults: List<CommitInspectionResult>) = n
     .asReversed()
     .flatMap(CommitInspectionResult::storyIds)
     .distinct()
-    .ifEmpty { null }
-    ?.joinToString(", ")
 
 private fun CommitRef.commitInspectionResult(digResult: MessageDigResult) = CommitInspectionResult(
     storyIds = digResult.storyIds,

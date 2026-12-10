@@ -70,7 +70,7 @@ Extraction conventions:
 - For example, for a commit `fix: repair login TICKET-42 -3-`, use
   `--patch-regex 'fix:' --story-id-regex '(?<storyId>TICKET-[0-9]+)'` with the CLI, or configure
   `patchRegex.set(Regex("fix:"))` and `storyIdRegex.set(Regex("(?<storyId>TICKET-[0-9]+)"))` in Gradle. The resulting
-  contribution includes `semver: "Patch"`, `storyId: "TICKET-42"`, and `ease: 3` when the window contains only that
+  contribution includes `semver: "Patch"`, `storyIds: ["TICKET-42"]`, and `ease: 3` when the window contains only that
   commit. Other commits in the window can change these values.
 - CLI labels default to the last slash-separated component of the supplied repository path; Gradle labels default to the
   project name. Set `--label` or `label.set(...)` to make them agree.

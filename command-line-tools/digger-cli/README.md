@@ -324,7 +324,7 @@ esac
 
 ```bash
 # Get all contributions and extract story IDs
-STORY_IDS=$(digger all-contribution-data $(pwd) --format=json | jq -r '.data[].storyId' | sort -u)
+STORY_IDS=$(digger all-contribution-data $(pwd) --format=json | jq -r '.data[].storyIds[]?' | sort -u)
 
 echo "All story IDs:"
 echo "$STORY_IDS"

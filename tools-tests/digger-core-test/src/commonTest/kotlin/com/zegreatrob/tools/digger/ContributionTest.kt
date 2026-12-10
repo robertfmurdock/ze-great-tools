@@ -12,7 +12,7 @@ import kotlin.time.Instant
 @OptIn(ExperimentalTime::class)
 class ContributionTest {
     @Test
-    fun storyIdsAreJoinedInOrderOfFirstAppearanceFromOldestCommit() = setup(object {
+    fun storyIdsAreListedInOrderOfFirstAppearanceFromOldestCommit() = setup(object {
         val newestFirstCommits = listOf(
             commit(id = "second", message = "[TOOL-9] [TOOL-2] follow up"),
             commit(id = "first", message = "[TOOL-10] [TOOL-9] start"),
@@ -20,7 +20,17 @@ class ContributionTest {
     }) exercise {
         MessageDigger().contribution(newestFirstCommits)
     } verify { result ->
-        result.storyId.assertIsEqualTo("TOOL-10, TOOL-9, TOOL-2")
+        result.storyIds.assertIsEqualTo(listOf("TOOL-10", "TOOL-9", "TOOL-2"))
+    }
+
+    @Test
+    @Suppress("DEPRECATION")
+    fun deprecatedStoryIdJoinsTheStoryIds() = setup(object {
+        val commits = listOf(commit(id = "only", message = "[TOOL-10] [TOOL-9] start"))
+    }) exercise {
+        MessageDigger().contribution(commits)
+    } verify { result ->
+        result.storyId.assertIsEqualTo("TOOL-10, TOOL-9")
     }
 
     private fun commit(id: String, message: String) = CommitRef(

@@ -67,8 +67,8 @@ interface AllContributionTestSpec : SetupWithOverrides {
         runAllContributionData()
     } verify { result ->
         parseContributions(result.data)
-            .map { it.semver to it.storyId }
-            .assertIsEqualTo(listOf("Minor" to "TICKET-75"))
+            .map { it.semver to it.storyIds }
+            .assertIsEqualTo(listOf("Minor" to listOf("TICKET-75")))
     }
 
     @Test
@@ -609,13 +609,13 @@ interface AllContributionTestSpec : SetupWithOverrides {
                     lastCommit = secondCommit,
                     expectedAuthors = defaultAuthors,
                     expectedEase = 3,
-                    expectedStoryId = "DOGCOW-18",
+                    expectedStoryIds = listOf("DOGCOW-18"),
                 ),
                 toContribution(
                     lastCommit = firstCommit,
                     tag = tag,
                     expectedAuthors = defaultAuthors,
-                    expectedStoryId = "DOGCOW-17",
+                    expectedStoryIds = listOf("DOGCOW-17"),
                 ),
             ),
         )
@@ -642,7 +642,7 @@ interface AllContributionTestSpec : SetupWithOverrides {
                     expectedAuthors = defaultAuthors,
                     expectedCommitCount = 2,
                     expectedEase = 3,
-                    expectedStoryId = "DOGCOW-17",
+                    expectedStoryIds = listOf("DOGCOW-17"),
                 ),
             ),
         )
@@ -669,7 +669,7 @@ interface AllContributionTestSpec : SetupWithOverrides {
                     expectedAuthors = defaultAuthors,
                     expectedCommitCount = 2,
                     expectedEase = 3,
-                    expectedStoryId = "DOGCOW-17, DOGCOW-18",
+                    expectedStoryIds = listOf("DOGCOW-17", "DOGCOW-18"),
                     expectedLabel = "AwesomeProject",
                 ),
             ),
@@ -760,7 +760,7 @@ interface AllContributionTestSpec : SetupWithOverrides {
     } verify { result ->
         verifyOutput(result)
         val contributions = parseAll(result.data)
-        contributions.map { it.storyId }.assertIsEqualTo(listOf("CowDog-99"))
+        contributions.map { it.storyIds }.assertIsEqualTo(listOf(listOf("CowDog-99")))
     }
 
     @Test
@@ -808,7 +808,7 @@ interface AllContributionTestSpec : SetupWithOverrides {
         firstCommit: CommitRef = lastCommit,
         expectedAuthors: List<String>,
         expectedEase: Int? = null,
-        expectedStoryId: String? = null,
+        expectedStoryIds: List<String> = emptyList(),
         expectedCommitCount: Int = 1,
         expectedSemver: String? = null,
         expectedLabel: String = projectDir.split("/").last(),
@@ -820,7 +820,7 @@ interface AllContributionTestSpec : SetupWithOverrides {
         authors = expectedAuthors,
         label = expectedLabel,
         ease = expectedEase,
-        storyId = expectedStoryId,
+        storyIds = expectedStoryIds,
         tagName = tag?.name,
         tagDateTime = tag?.dateTime,
         commitCount = expectedCommitCount,

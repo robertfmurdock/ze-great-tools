@@ -26,7 +26,9 @@ import com.zegreatrob.tools.test.git.switchToNewBranch
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -165,7 +167,7 @@ interface CurrentContributionTestSpec : SetupWithOverrides {
     } verify { result ->
         verifyOutput(result)
         parseSemver(result.data).assertIsEqualTo("Patch")
-        parseStoryId(result.data).assertIsEqualTo(null)
+        parseStoryIds(result.data).assertIsEqualTo(emptyList())
     }
 
     @Test
@@ -195,7 +197,7 @@ interface CurrentContributionTestSpec : SetupWithOverrides {
     } verify { result ->
         verifyOutput(result)
         parseSemver(result.data).assertIsEqualTo("Major")
-        parseStoryId(result.data).assertIsEqualTo(null)
+        parseStoryIds(result.data).assertIsEqualTo(emptyList())
     }
 
     @Test
@@ -458,7 +460,7 @@ interface CurrentContributionTestSpec : SetupWithOverrides {
     } verify { result ->
         verifyOutput(result)
         val contribution = parseContribution(result.data)
-        contribution?.storyId.assertIsEqualTo("CowDog-99")
+        contribution?.storyIds.assertIsEqualTo(listOf("CowDog-99"))
     }
 
     @Test
@@ -617,7 +619,7 @@ interface CurrentContributionTestSpec : SetupWithOverrides {
         firstCommit: CommitRef = lastCommit,
         expectedAuthors: List<String>,
         expectedEase: Int? = null,
-        expectedStoryId: String? = null,
+        expectedStoryIds: List<String> = emptyList(),
         expectedCommitCount: Int = 1,
         expectedSemver: String? = null,
         expectedLabel: String = projectDir.split("/").last(),
@@ -629,7 +631,7 @@ interface CurrentContributionTestSpec : SetupWithOverrides {
         authors = expectedAuthors,
         label = expectedLabel,
         ease = expectedEase,
-        storyId = expectedStoryId,
+        storyIds = expectedStoryIds,
         tagName = tag?.name,
         tagDateTime = tag?.dateTime,
         commitCount = expectedCommitCount,
@@ -654,8 +656,8 @@ interface CurrentContributionTestSpec : SetupWithOverrides {
         runCurrentContributionData()
     } verify { result ->
         parseContribution(result.data)
-            ?.let { it.semver to it.storyId }
-            .assertIsEqualTo("Minor" to "TICKET-75")
+            ?.let { it.semver to it.storyIds }
+            .assertIsEqualTo("Minor" to listOf("TICKET-75"))
     }
 
     @Test
@@ -681,8 +683,8 @@ interface CurrentContributionTestSpec : SetupWithOverrides {
     } verify { (withoutFile, withFile) ->
         val defaultContribution = parseContribution(withoutFile.data)
         defaultContribution
-            ?.let { listOf(it.semver, it.storyId, it.ease?.toString()) }
-            .assertIsEqualTo(listOf("Minor", "TICKET-75", "3"))
+            ?.let { Triple(it.semver, it.storyIds, it.ease) }
+            .assertIsEqualTo(Triple("Minor", listOf("TICKET-75"), 3))
         parseContribution(withFile.data)
             .assertIsEqualTo(defaultContribution)
     }
@@ -713,8 +715,21 @@ interface CurrentContributionTestSpec : SetupWithOverrides {
     } verify { result ->
         val contribution = parseContribution(result.data)
         contribution?.semver.assertIsEqualTo("Major")
-        contribution?.storyId.assertIsEqualTo("TICKET-85")
+        contribution?.storyIds.assertIsEqualTo(listOf("TICKET-85"))
         contribution?.authors?.contains("example@example.com").assertIsEqualTo(true)
+    }
+
+    @Test
+    fun storyIdsFromEveryCommitAreListedInOrderOfFirstAppearance() = longAsyncSetup(object {}) {
+        setupWithDefaults()
+        initializeGitRepo(commits = listOf("[TICKET-2] [TICKET-1] start", "[TICKET-1] [TICKET-3] follow up"))
+    } exercise {
+        runCurrentContributionData()
+    } verify { result ->
+        Json.parseToJsonElement(result.data).jsonObject["storyIds"]
+            ?.jsonArray
+            ?.map { it.jsonPrimitive.content }
+            .assertIsEqualTo(listOf("TICKET-2", "TICKET-1", "TICKET-3"))
     }
 
     @Test
@@ -725,8 +740,8 @@ interface CurrentContributionTestSpec : SetupWithOverrides {
         runCurrentContributionData()
     } verify { result ->
         parseContribution(result.data)
-            ?.let { it.semver to it.storyId }
-            .assertIsEqualTo("Patch" to "TICKET-79")
+            ?.let { it.semver to it.storyIds }
+            .assertIsEqualTo("Patch" to listOf("TICKET-79"))
     }
 
     @Test
@@ -833,8 +848,8 @@ interface CurrentContributionTestSpec : SetupWithOverrides {
         runCurrentContributionData()
     } verify { result ->
         parseContribution(result.data)
-            ?.storyId
-            .assertIsEqualTo("TICKET-75")
+            ?.storyIds
+            .assertIsEqualTo(listOf("TICKET-75"))
     }
 
     @Test
@@ -905,8 +920,8 @@ interface CurrentContributionTestSpec : SetupWithOverrides {
         runCurrentContributionData()
     } verify { result ->
         parseContribution(result.data)
-            ?.storyId
-            .assertIsEqualTo(null)
+            ?.storyIds
+            .assertIsEqualTo(emptyList())
     }
 
     @Test

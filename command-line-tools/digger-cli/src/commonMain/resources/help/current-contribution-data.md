@@ -2,7 +2,8 @@
 
 Fields in the resulting contribution object:
 
-- `storyId`: Story/ticket identifier extracted from commit messages.
+- `storyIds`: Every story/ticket identifier extracted from commit messages, in order of first appearance.
+- `storyId`: The same identifiers joined with `, `.
 - `semver`: Highest semantic version impact in the contribution window (`major`, `minor`, `patch`, or `none`).
 - `ease`: Optional ease score extracted from commit messages.
 - `dateTime`, `firstCommitDateTime`, `tagDateTime`: ISO 8601 timestamps.

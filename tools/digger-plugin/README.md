@@ -79,11 +79,13 @@ This will include all authors listed on the commit, including committer, author,
 
 ### Story ID
 
-This is parsed out of the commit message by looking for square bracketed text that does not match semver.
+By default, this is parsed out of the commit subject (its first line) by looking for square bracketed text that does
+not match semver. A replaced `storyIdRegex` reads the whole message. Every match counts: a contribution lists its story
+IDs in `storyIds`, in order of first appearance starting from its oldest commit, and `storyId` joins them with `, `.
 
 eg:
-commit message: `[Cowdog-42] [patch] I did that thing`
-produces: { storyId: "Cowdog-42" }
+commit message: `[Cowdog-42] [patch] [Cowdog-7] I did that thing`
+produces: { storyIds: ["Cowdog-42", "Cowdog-7"], storyId: "Cowdog-42, Cowdog-7" }
 
 ### Semver
 
