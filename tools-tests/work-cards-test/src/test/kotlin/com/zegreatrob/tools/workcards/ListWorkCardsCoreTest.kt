@@ -28,10 +28,11 @@ class ListWorkCardsCoreTest {
         layout.listWorkCards(WorkCardListStatus.ACTIVE).toText(WorkCardListStatus.ACTIVE)
     } verifyAnd { report ->
         report.assertIsEqualTo(
-            """Active work cards (3)
-                |Nine (active) — agents.d/work/TOOL-9-first.md
-                |Ten (active) — agents.d/work/TOOL-10-middle.md
-                |Hundred (active) — agents.d/work/TOOL-100-last.md
+            """**Active work cards (3)**
+                |
+                |- Nine · [`agents.d/work/TOOL-9-first.md`](agents.d/work/TOOL-9-first.md)
+                |- Ten · [`agents.d/work/TOOL-10-middle.md`](agents.d/work/TOOL-10-middle.md)
+                |- Hundred · [`agents.d/work/TOOL-100-last.md`](agents.d/work/TOOL-100-last.md)
             """.trimMargin(),
         )
     } teardown {

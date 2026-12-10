@@ -46,8 +46,22 @@ private fun File.toListedWorkCard(status: WorkCardStatus, path: String): ListedW
     )
 }
 
-fun List<ListedWorkCard>.toText(selection: WorkCardListStatus): String = (
-    listOf("${selection.label.replaceFirstChar(Char::uppercase)} work cards ($size)") + map { card ->
-        "${card.title} (${card.status.label}) — ${card.path}"
-    }
-    ).joinToString("\n")
+fun List<ListedWorkCard>.toText(selection: WorkCardListStatus): String {
+    val summary = "**${selection.label.replaceFirstChar(Char::uppercase)} work cards ($size)**"
+    if (isEmpty()) return "$summary\n\nNo work cards found."
+    return (
+        listOf(summary, "") + map { card ->
+            val status = if (selection == WorkCardListStatus.ALL) " (${card.status.label})" else ""
+            val linkText = "`${card.path}`"
+            "- ${card.title.escapeMarkdownTitle()}$status · [$linkText](${card.path.markdownTarget()})"
+        }
+        ).joinToString("\n")
+}
+
+private fun String.escapeMarkdownTitle(): String {
+    val escaped = replace(Regex("[\\\\`*_\\[\\]<>&~]")) { "\\${it.value}" }
+    if (firstOrNull() in listOf('#', '-', '+')) return "\\${escaped.first()}${escaped.drop(1)}"
+    return escaped.replace(Regex("^([0-9]+)([.)])")) { "${it.groupValues[1]}\\${it.groupValues[2]}" }
+}
+
+private fun String.markdownTarget() = if (any { it.isWhitespace() || it == '(' || it == ')' }) "<$this>" else this

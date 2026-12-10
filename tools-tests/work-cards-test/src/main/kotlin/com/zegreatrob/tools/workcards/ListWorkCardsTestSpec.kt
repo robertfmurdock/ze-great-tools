@@ -49,11 +49,12 @@ interface ListWorkCardsTestSpec {
         list()
     } verify { outcome ->
         outcome.assertReport(
-            """Active work cards (4)
-                |Nine (active) — agents.d/work/TOOL-9-first.md
-                |Project (active) — agents.d/work/PROJ-10-card.md
-                |Ten (active) — agents.d/work/TOOL-10-middle.md
-                |Hundred (active) — agents.d/work/TOOL-100-last.md
+            """**Active work cards (4)**
+                |
+                |- Nine · [`agents.d/work/TOOL-9-first.md`](agents.d/work/TOOL-9-first.md)
+                |- Project · [`agents.d/work/PROJ-10-card.md`](agents.d/work/PROJ-10-card.md)
+                |- Ten · [`agents.d/work/TOOL-10-middle.md`](agents.d/work/TOOL-10-middle.md)
+                |- Hundred · [`agents.d/work/TOOL-100-last.md`](agents.d/work/TOOL-100-last.md)
             """.trimMargin(),
         )
     }
@@ -70,9 +71,10 @@ interface ListWorkCardsTestSpec {
         list("archived")
     } verify { outcome ->
         outcome.assertReport(
-            """Archived work cards (2)
-                |Shipped (archived) — agents.d/work_completed/PROJ-2-shipped.md
-                |Old (archived) — agents.d/work_completed/TOOL-5-old.md
+            """**Archived work cards (2)**
+                |
+                |- Shipped · [`agents.d/work_completed/PROJ-2-shipped.md`](agents.d/work_completed/PROJ-2-shipped.md)
+                |- Old · [`agents.d/work_completed/TOOL-5-old.md`](agents.d/work_completed/TOOL-5-old.md)
             """.trimMargin(),
         )
     }
@@ -89,10 +91,11 @@ interface ListWorkCardsTestSpec {
         list("all")
     } verify { outcome ->
         outcome.assertReport(
-            """All work cards (3)
-                |Shipped (archived) — agents.d/work_completed/PROJ-2-shipped.md
-                |New (active) — agents.d/work/TOOL-5-new.md
-                |Old (archived) — agents.d/work_completed/TOOL-5-old.md
+            """**All work cards (3)**
+                |
+                |- Shipped (archived) · [`agents.d/work_completed/PROJ-2-shipped.md`](agents.d/work_completed/PROJ-2-shipped.md)
+                |- New (active) · [`agents.d/work/TOOL-5-new.md`](agents.d/work/TOOL-5-new.md)
+                |- Old (archived) · [`agents.d/work_completed/TOOL-5-old.md`](agents.d/work_completed/TOOL-5-old.md)
             """.trimMargin(),
         )
     }
@@ -106,7 +109,54 @@ interface ListWorkCardsTestSpec {
     } exercise {
         list()
     } verify { card ->
-        card.assertReport("Active work cards (1)\nTOOL-2-no-heading.md (active) — agents.d/work/TOOL-2-no-heading.md")
+        card.assertReport("**Active work cards (1)**\n\n- TOOL-2-no-heading.md · [`agents.d/work/TOOL-2-no-heading.md`](agents.d/work/TOOL-2-no-heading.md)")
+    }
+
+    @Test
+    fun titlePunctuationIsEscapedAndLinkTargetsWithSpacesOrParenthesesAreWrapped() = setup(object {
+        val settings = Settings("docs/cards(active)", "docs/cards done")
+    }) {
+        configure(settings)
+        writeFile(
+            "docs/cards(active)/TOOL-99-fixture.md",
+            "# Escape *stars*, back\\slashes, [brackets], `ticks`, <tags> & a|pipe ~",
+        )
+        writeFile("docs/cards done/TOOL-100-plain.md", "# Plain")
+    } exercise {
+        list("all")
+    } verify { outcome ->
+        outcome.assertReport(
+            """**All work cards (2)**
+                |
+                |- Escape \*stars\*, back\\slashes, \[brackets\], \`ticks\`, \<tags\> \& a|pipe \~ (active) · [`docs/cards(active)/TOOL-99-fixture.md`](<docs/cards(active)/TOOL-99-fixture.md>)
+                |- Plain (archived) · [`docs/cards done/TOOL-100-plain.md`](<docs/cards done/TOOL-100-plain.md>)
+            """.trimMargin(),
+        )
+    }
+
+    @Test
+    fun leadingBlockMarkersInTitlesAreEscaped() = setup(object {
+        val settings = Settings()
+    }) {
+        configure(settings)
+        writeFile("agents.d/work/TOOL-1-heading.md", "# # Heading")
+        writeFile("agents.d/work/TOOL-2-dash.md", "# - Dash")
+        writeFile("agents.d/work/TOOL-3-plus.md", "# + Plus")
+        writeFile("agents.d/work/TOOL-4-dot.md", "# 1. Numbered")
+        writeFile("agents.d/work/TOOL-5-paren.md", "# 2) Numbered")
+    } exercise {
+        list()
+    } verify { outcome ->
+        outcome.assertReport(
+            """**Active work cards (5)**
+                |
+                |- \# Heading · [`agents.d/work/TOOL-1-heading.md`](agents.d/work/TOOL-1-heading.md)
+                |- \- Dash · [`agents.d/work/TOOL-2-dash.md`](agents.d/work/TOOL-2-dash.md)
+                |- \+ Plus · [`agents.d/work/TOOL-3-plus.md`](agents.d/work/TOOL-3-plus.md)
+                |- 1\. Numbered · [`agents.d/work/TOOL-4-dot.md`](agents.d/work/TOOL-4-dot.md)
+                |- 2\) Numbered · [`agents.d/work/TOOL-5-paren.md`](agents.d/work/TOOL-5-paren.md)
+            """.trimMargin(),
+        )
     }
 
     @Test
@@ -118,7 +168,7 @@ interface ListWorkCardsTestSpec {
     } exercise {
         list()
     } verify { outcome ->
-        outcome.assertReport("Active work cards (0)")
+        outcome.assertReport("**Active work cards (0)**\n\nNo work cards found.")
     }
 
     @Test
@@ -130,7 +180,7 @@ interface ListWorkCardsTestSpec {
     } exercise {
         list()
     } verify { outcome ->
-        outcome.assertReport("Active work cards (1)\nConfigured (active) — docs/cards/TOOL-2-configured.md")
+        outcome.assertReport("**Active work cards (1)**\n\n- Configured · [`docs/cards/TOOL-2-configured.md`](docs/cards/TOOL-2-configured.md)")
     }
 
     @Test

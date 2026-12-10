@@ -24,7 +24,8 @@ missing, malformed, or ambiguous ID prints a message to standard error and exits
 | `--active-directory <dir>`   | `agents.d/work`           | Workspace-relative directory of active cards   |
 | `--archived-directory <dir>` | `agents.d/work_completed` | Workspace-relative directory of archived cards |
 
-`work-cards list` prints one line per card with its title, status, and workspace-relative path.
+`work-cards list` prints a Markdown list with workspace-relative path links. The `all` selection includes each card's
+status.
 Active cards are the default. Select `--status archived` or `--status all` to include archived
 cards. The selected directories must exist.
 

@@ -14,7 +14,7 @@ import com.zegreatrob.tools.workcards.toText
 import java.io.File
 
 class ListWorkCards : CliktCommand(name = "list") {
-    override fun help(context: Context) = "List work cards with their status and workspace-relative path."
+    override fun help(context: Context) = "List work cards as Markdown with workspace-relative path links."
 
     private val status by option(help = "Cards to list: active, archived, or all")
         .choice("active", "archived", "all")

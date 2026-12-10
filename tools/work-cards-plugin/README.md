@@ -29,7 +29,8 @@ paths, and links outside the project directory are left out.
 
 A missing, malformed, or ambiguous ID fails the task with a message naming the problem.
 
-`listWorkCards` prints one line per card with its title, status, and workspace-relative path.
+`listWorkCards` prints a Markdown list with workspace-relative path links. The `all` selection includes each card's
+status.
 It lists active cards by default; `--card-status=archived` lists archived cards and
 `--card-status=all` lists both directories. The selected status directory must exist.
 

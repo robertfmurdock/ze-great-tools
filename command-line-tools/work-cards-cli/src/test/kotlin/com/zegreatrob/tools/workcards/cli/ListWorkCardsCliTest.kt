@@ -35,7 +35,7 @@ class ListWorkCardsCliTest : ListWorkCardsTestSpec {
     }) exercise {
         runPackagedCli(elsewhere, "list", "--workspace", cards.absolutePath)
     } verifyAnd { run ->
-        run.assertIsEqualTo(CliRun(0, "Active work cards (1)\nTOOL-1 (active) — agents.d/work/TOOL-1-card.md\n", ""))
+        run.assertIsEqualTo(CliRun(0, "**Active work cards (1)**\n\n- TOOL-1 · [`agents.d/work/TOOL-1-card.md`](agents.d/work/TOOL-1-card.md)\n", ""))
     } teardown {
         elsewhere.deleteRecursively()
         cards.deleteRecursively()
