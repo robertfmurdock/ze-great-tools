@@ -11,12 +11,12 @@ versionCatalogUpdate {
 }
 
 tasks {
-    assemble { dependsOn(":lint:assemble") }
-    check { dependsOn(":lint:check") }
-    clean { dependsOn(":lint:clean") }
+    assemble { dependsOn(":lint:assemble", ":markdown-links:assemble") }
+    check { dependsOn(":lint:check", ":markdown-links:check") }
+    clean { dependsOn(":lint:clean", ":markdown-links:clean") }
     register("formatKotlin") {
         group = "formatting"
         description = "Formats Kotlin verification build logic"
-        dependsOn(":lint:formatKotlin")
+        dependsOn(":lint:formatKotlin", ":markdown-links:formatKotlin")
     }
 }

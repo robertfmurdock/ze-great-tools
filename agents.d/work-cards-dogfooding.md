@@ -15,4 +15,5 @@ Record the date, agent task, command (`explainWorkCard`, `listWorkCards`, or `wo
 ## Cards in another repository
 
 - **2026-12-10** — Reading Coupling's cards for the comparison used `cat`. Coupling has no work card plugin (only its own `listOpenWorkCards`), and this build's `explainWorkCard` has no workspace option. The `work-cards` CLI accepts `--workspace` but was not installed. Publication is [TOOL-86](work/TOOL-86-publish-work-card-cli-and-plugin.md); Coupling's metadata needs are [TOOL-93](work/TOOL-93-work-card-metadata-for-downstream-repos.md).
+- **2026-12-10** — Executing TOOL-92, `explainWorkCard --card=TOOL-92` served as the card read and its local reference list matched the links that needed context. Coupling's CPL-98 and CPL-102 precedents were again read with `cat` from a local checkout, for the same reason as above.
 - **Desired outcome** — Apply the published plugin in Coupling, or install the CLI.

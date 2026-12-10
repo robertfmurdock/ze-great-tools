@@ -37,19 +37,16 @@ Verify the bridge is attached by calling `mcp__idea__get_project_modules` with t
 reports a different open project, wait briefly and retry after IDEA finishes loading.
 
 ### Link Verification Protocol
-Before completing documentation work:
-1. Extract all links from modified files
-2. Verify each link:
-   - HTTP/HTTPS: `curl -sL -w "%{http_code}" -o /dev/null <url>` should return 2xx/3xx
-   - Relative paths: verify file exists at specified path
-   - Anchors: verify target section exists in linked file
+`./gradlew checkMarkdownLinks` checks relative paths, images, and heading anchors in all tracked Markdown, and `check` runs it (see [Gradle playbook](GRADLE_PLAYBOOK.md#markdown-link-verification)). Before completing documentation work:
+1. Run `checkMarkdownLinks`; stage new Markdown files first, since only tracked files are checked
+2. Verify modified HTTP/HTTPS links manually: `curl -sL -w "%{http_code}" -o /dev/null <url>` should return 2xx/3xx
 3. Fix or remove broken links
 4. Document verification in Implementation Notes
 
 ### Agent-Facing Documentation
 Documents in `agents.d/` hierarchy and work cards are agent-facing:
 - Do NOT apply IDEA formatting (token-optimized structure takes precedence)
-- Do NOT require link verification (links may reference future work)
+- Local links are checked like any other tracked Markdown; name future work in plain text until its target exists
 - Maintain existing format conventions
 
 ## Constraints
@@ -64,7 +61,6 @@ Documents in `agents.d/` hierarchy and work cards are agent-facing:
 
 ## Common Mistakes
 - Skipping link verification "because it looks right"
-- Not testing anchor links within same file
 - Assuming external URLs still work without verification
 - Applying user-facing standards to agent-facing docs
 - Not documenting link verification results in Implementation Notes

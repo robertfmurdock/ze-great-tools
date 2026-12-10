@@ -173,8 +173,6 @@ automatic/manual versioning, focused composability vs integrated orchestration.
 
 ## Further Reading
 
-<a id="support-core"></a>
-
 ### Core Release/Version References
 
 - Semantic Versioning 2.0.0: https://semver.org/
@@ -183,16 +181,12 @@ automatic/manual versioning, focused composability vs integrated orchestration.
 - Google SRE Book, *Release Engineering*: https://sre.google/sre-book/release-engineering/
 - The Twelve-Factor App, *Build, release, run*: https://12factor.net/build-release-run
 
-<a id="support-ci"></a>
-
 ### CI and Branching
 
 - Martin Fowler, *Continuous Integration*: https://martinfowler.com/articles/continuousIntegration.html
 - Trunk-Based Development, *Branch for release*: https://trunkbaseddevelopment.com/branch-for-release/
 - DORA, *Trunk-based development capability*: https://dora.dev/capabilities/trunk-based-development/
 - GitHub `actions/checkout` docs: https://github.com/actions/checkout
-
-<a id="support-alt"></a>
 
 ### Alternatives and Governance
 
@@ -214,13 +208,13 @@ automatic/manual versioning, focused composability vs integrated orchestration.
 - *Book Thoughts 2 (Escape Velocity)*: https://www.zegreatrob.com/2023/05/22/EscapeVelocityThoughts.html
 - *The Quality of Test*: https://www.zegreatrob.com/2020/04/24/TheQualityOfTest.html
 
-[^p1]: See [Core Release/Version References](#support-core).
-[^p2]: See [Core Release/Version References](#support-core) and [Alternatives and Governance](#support-alt).
-[^p3]: See [CI and Branching](#support-ci).
-[^p4]: See [Core Release/Version References](#support-core).
-[^p5]: See [Alternatives and Governance](#support-alt).
-[^o1]: Related references: [Core Release/Version References](#support-core).
-[^o2]: Related references: [Alternatives and Governance](#support-alt).
-[^o3]: Related references: [Core Release/Version References](#support-core).
-[^o4]: Related references: [CI and Branching](#support-ci).
-[^o5]: Related references: [CI and Branching](#support-ci).
+[^p1]: See [Core Release/Version References](#core-releaseversion-references).
+[^p2]: See [Core Release/Version References](#core-releaseversion-references) and [Alternatives and Governance](#alternatives-and-governance).
+[^p3]: See [CI and Branching](#ci-and-branching).
+[^p4]: See [Core Release/Version References](#core-releaseversion-references).
+[^p5]: See [Alternatives and Governance](#alternatives-and-governance).
+[^o1]: Related references: [Core Release/Version References](#core-releaseversion-references).
+[^o2]: Related references: [Alternatives and Governance](#alternatives-and-governance).
+[^o3]: Related references: [Core Release/Version References](#core-releaseversion-references).
+[^o4]: Related references: [CI and Branching](#ci-and-branching).
+[^o5]: Related references: [CI and Branching](#ci-and-branching).

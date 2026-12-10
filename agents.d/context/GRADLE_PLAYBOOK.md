@@ -85,6 +85,9 @@ tasks.withType<ProcessResources>().configureEach {
 - Install: `./gradlew :command-line-tools:<cli>:jsLink`
 - Test: `npm exec <command>`
 
+## Markdown Link Verification
+Run `./gradlew checkMarkdownLinks` for focused feedback; root `check` also runs it. It parses tracked Markdown (`git ls-files`) with commonmark-java and fails on missing local link/image targets and missing heading anchors, matched as GitHub heading slugs. External URLs, HTML `id` anchors, and anchors on non-Markdown targets (such as `#L27`) are not checked. Stage new Markdown files before validating them. `tools-verification:markdown-links` owns the task as the `com.zegreatrob.tools.plugins.markdown-links` convention plugin; its commonmark version lives in that build's catalog, so `versionCatalogUpdate` keeps it current.
+
 ## Constraints
 - All automation via `./gradlew` tasks
 - Keep build logic and consumer updates together

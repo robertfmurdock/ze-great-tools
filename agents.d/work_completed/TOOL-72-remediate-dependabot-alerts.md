@@ -57,7 +57,7 @@ Commit `e2096ff6` resolves all 24 baseline alerts. The three Kotlin/JS builds re
 ### Test walkthrough
 
 - The top-level `check dashboardTestSummary` exercised the Kotlin/JS test → JUnit XML → dashboard path. The 244 JS tests ran across the three included builds and their overall counts matched the 741-test baseline. The [dashboard composite tests](../../tools-plugins/dashboard-test-summary/src/test/kotlin/com/zegreatrob/tools/dashboard/DashboardTestSummaryTest.kt) assert that a shared build is counted once after configuration-cache reuse and that a failing test contributes its XML while the Gradle invocation fails.
-- [`refreshYarnLockResolvesPastStaleStoredAndWorkingLocks`](../../tools-plugins/src/test/kotlin/com/zegreatrob/tools/plugins/YarnLockPluginTest.kt:27) seeds both lock copies and checks that Gradle stores the newer in-range version. The remediation's two real refreshes separately verified the exact versions and repeatability of the three patched locks.
+- [`refreshYarnLockResolvesPastStaleStoredAndWorkingLocks`](../../tools-plugins/src/test/kotlin/com/zegreatrob/tools/plugins/YarnLockPluginTest.kt#L27) seeds both lock copies and checks that Gradle stores the newer in-range version. The remediation's two real refreshes separately verified the exact versions and repeatability of the three patched locks.
 - The post-push Dependabot API check verified the `fixed` state for each alert ID in the baseline table. No dismissals were needed.
 
 The final refactor review covered `d336a060..e2096ff6` and reran the full Gradle check and dashboard. It found no actionable issues. The convention retains a short comment to document the reporter incompatibility and the condition for removing the overrides.

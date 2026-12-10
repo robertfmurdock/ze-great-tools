@@ -26,7 +26,7 @@ The report should help a person scan the cards and choose one to open, while kee
 
 ## Plan
 
-1. Completed: inspect the TOOL-87 output contract and both adapters; compare realistic Markdown layouts, paths, and default-versus-option behavior. The decision is below. The output contract and exact examples live in [TOOL-90](../work/TOOL-90-user-ready-markdown-work-card-listings.md).
+1. Completed: inspect the TOOL-87 output contract and both adapters; compare realistic Markdown layouts, paths, and default-versus-option behavior. The decision is below. The output contract and exact examples live in [TOOL-90](TOOL-90-user-ready-markdown-work-card-listings.md).
 
 
 ## Decision
@@ -47,4 +47,4 @@ Show each path once, as a link whose visible text is the path itself in inline c
 
 ## Outcome
 
-Discovery complete. Markdown is the default for both existing list commands: a single number-ordered list with escaped titles and each workspace-relative path shown once as its own link. Implementation and the exact output contract are in [TOOL-90](../work/TOOL-90-user-ready-markdown-work-card-listings.md). No product code changed in this discovery card.
+Discovery complete. Markdown is the default for both existing list commands: a single number-ordered list with escaped titles and each workspace-relative path shown once as its own link. Implementation and the exact output contract are in [TOOL-90](TOOL-90-user-ready-markdown-work-card-listings.md). No product code changed in this discovery card.

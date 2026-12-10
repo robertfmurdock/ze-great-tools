@@ -56,16 +56,7 @@ Literal output, empty active selection:
 No work cards found.
 ```
 
-The same all-selection lines, unfenced, render as:
-
-**All work cards (4)**
-
-- TOOL-87 — List work cards (archived) · [`agents.d/work_completed/TOOL-87-list-work-cards.md`](agents.d/work_completed/TOOL-87-list-work-cards.md)
-- TOOL-88 — Take the explained card as a task option (archived) · [`agents.d/work_completed/TOOL-88-explain-work-card-task-option.md`](agents.d/work_completed/TOOL-88-explain-work-card-task-option.md)
-- TOOL-89 — Explore user-ready Markdown for work-card listings (archived) · [`agents.d/work_completed/TOOL-89-user-ready-markdown-work-card-listings.md`](agents.d/work_completed/TOOL-89-user-ready-markdown-work-card-listings.md)
-- TOOL-99 — Escape \*stars\*, back\\slashes, \[brackets\], \`ticks\`, \<tags\> \& a|pipe in a long title that keeps going past a typical terminal width (active) · [`agents.d/work/TOOL-99-escape-fixture.md`](agents.d/work/TOOL-99-escape-fixture.md)
-
-The TOOL-99 link is a fixture and does not resolve.
+The card originally repeated the all-selection lines unfenced to show how they render. That copy was removed when TOOL-92 began checking links: its workspace-relative targets resolve only from the repository root, and the TOOL-99 link is a fixture that does not resolve. The literal output above is unchanged.
 
 ## Constraints and acceptance evidence
 
