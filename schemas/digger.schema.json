@@ -52,7 +52,7 @@
             "string",
             "null"
           ],
-          "default": "\\[(?<storyId>.*?)\\]",
+          "default": "(?<!\\n[^\\n]{0,100000})\\[(?<storyId>.*?)\\]",
           "pattern": "^(?=[\\s\\S]*\\?<storyId>)"
         },
         "easeRegex": {

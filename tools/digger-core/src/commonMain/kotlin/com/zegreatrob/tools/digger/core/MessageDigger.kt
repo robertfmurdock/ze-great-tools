@@ -30,7 +30,7 @@ class MessageDigger(
         val minorRegex = Regex("\\[minor\\]", RegexOption.IGNORE_CASE)
         val patchRegex = Regex("\\[patch\\]", RegexOption.IGNORE_CASE)
         val noneRegex = Regex("\\[none\\]", RegexOption.IGNORE_CASE)
-        val storyIdRegex = Regex("\\[(?<storyId>.*?)\\]")
+        val storyIdRegex = Regex("(?<!\\n[^\\n]{0,100000})\\[(?<storyId>.*?)\\]")
         val easeRegex = Regex("-(?<ease>[1-5])-")
     }
 
@@ -59,7 +59,7 @@ class MessageDigger(
         return MessageDigResult(
             coauthors = tokens.values(TokenKind.CoAuthor, "coAuthors").toList(),
             semver = classifier.classify(input),
-            storyId = tokens.values(TokenKind.StoryId, "storyId").firstOrNull(),
+            storyIds = tokens.values(TokenKind.StoryId, "storyId").distinct().toList(),
             ease = tokens.values(TokenKind.Ease, "ease").firstOrNull()?.toIntOrNull(),
         )
     }

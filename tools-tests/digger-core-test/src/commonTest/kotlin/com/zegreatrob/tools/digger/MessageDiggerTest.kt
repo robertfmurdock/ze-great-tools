@@ -17,7 +17,7 @@ class MessageDiggerTest {
     } verify { result ->
         result.assertIsEqualTo(
             MessageDigResult(
-                storyId = "Cowdog-42",
+                storyIds = listOf("Cowdog-42"),
                 ease = 3,
                 coauthors = listOf("some@guy.io", "another@guy.io"),
                 semver = null,
@@ -34,7 +34,7 @@ class MessageDiggerTest {
     } verify { result ->
         result.assertIsEqualTo(
             MessageDigResult(
-                storyId = null,
+                storyIds = emptyList(),
                 ease = null,
                 coauthors = listOf("some@guy.io", "another@guy.io"),
                 semver = null,
@@ -50,7 +50,7 @@ class MessageDiggerTest {
     } verify { result ->
         result.assertIsEqualTo(
             MessageDigResult(
-                storyId = null,
+                storyIds = emptyList(),
                 ease = 3,
                 coauthors = emptyList(),
                 semver = null,
@@ -66,7 +66,7 @@ class MessageDiggerTest {
     } verify { result ->
         result.assertIsEqualTo(
             MessageDigResult(
-                storyId = null,
+                storyIds = emptyList(),
                 ease = 3,
                 coauthors = emptyList(),
                 semver = null,
@@ -82,7 +82,7 @@ class MessageDiggerTest {
     } verify { result ->
         result.assertIsEqualTo(
             MessageDigResult(
-                storyId = "Cowdog-42",
+                storyIds = listOf("Cowdog-42"),
                 ease = null,
                 coauthors = emptyList(),
                 semver = null,
@@ -98,7 +98,7 @@ class MessageDiggerTest {
     } verify { result ->
         result.assertIsEqualTo(
             MessageDigResult(
-                storyId = null,
+                storyIds = emptyList(),
                 ease = null,
                 coauthors = emptyList(),
                 semver = SemverType.Major,
@@ -114,7 +114,7 @@ class MessageDiggerTest {
     } verify { result ->
         result.assertIsEqualTo(
             MessageDigResult(
-                storyId = null,
+                storyIds = emptyList(),
                 ease = null,
                 coauthors = emptyList(),
                 semver = SemverType.Minor,
@@ -130,7 +130,7 @@ class MessageDiggerTest {
     } verify { result ->
         result.assertIsEqualTo(
             MessageDigResult(
-                storyId = null,
+                storyIds = emptyList(),
                 ease = null,
                 coauthors = emptyList(),
                 semver = SemverType.Major,
@@ -146,7 +146,7 @@ class MessageDiggerTest {
     } verify { result ->
         result.assertIsEqualTo(
             MessageDigResult(
-                storyId = null,
+                storyIds = emptyList(),
                 ease = null,
                 coauthors = emptyList(),
                 semver = SemverType.Minor,
@@ -162,7 +162,7 @@ class MessageDiggerTest {
     } verify { result ->
         result.assertIsEqualTo(
             MessageDigResult(
-                storyId = null,
+                storyIds = emptyList(),
                 ease = null,
                 coauthors = emptyList(),
                 semver = SemverType.Patch,
@@ -178,7 +178,7 @@ class MessageDiggerTest {
     } verify { result ->
         result.assertIsEqualTo(
             MessageDigResult(
-                storyId = null,
+                storyIds = emptyList(),
                 ease = null,
                 coauthors = emptyList(),
                 semver = SemverType.Patch,
@@ -194,7 +194,7 @@ class MessageDiggerTest {
     } verify { result ->
         result.assertIsEqualTo(
             MessageDigResult(
-                storyId = null,
+                storyIds = emptyList(),
                 ease = null,
                 coauthors = emptyList(),
                 semver = SemverType.None,
@@ -214,7 +214,7 @@ class MessageDiggerTest {
     } verify { result ->
         result.assertIsEqualTo(
             MessageDigResult(
-                storyId = null,
+                storyIds = emptyList(),
                 ease = null,
                 coauthors = emptyList(),
                 semver = SemverType.Major,
@@ -234,7 +234,7 @@ class MessageDiggerTest {
     } verify { result ->
         result.assertIsEqualTo(
             MessageDigResult(
-                storyId = null,
+                storyIds = emptyList(),
                 ease = null,
                 coauthors = emptyList(),
                 semver = SemverType.Minor,
@@ -254,7 +254,7 @@ class MessageDiggerTest {
     } verify { result ->
         result.assertIsEqualTo(
             MessageDigResult(
-                storyId = null,
+                storyIds = emptyList(),
                 ease = null,
                 coauthors = emptyList(),
                 semver = SemverType.Patch,
@@ -274,7 +274,7 @@ class MessageDiggerTest {
     } verify { result ->
         result.assertIsEqualTo(
             MessageDigResult(
-                storyId = null,
+                storyIds = emptyList(),
                 ease = null,
                 coauthors = emptyList(),
                 semver = SemverType.None,
@@ -283,19 +283,41 @@ class MessageDiggerTest {
     }
 
     @Test
-    fun multipleStoryPrefersFirst() = setup(object {
-        val input = "[Cowdog-42] [otherStuff] [Eeeeee] I did that thing"
+    fun multipleStoryIdsAreAllReturnedInMessageOrderWithoutRepeats() = setup(object {
+        val input = "[Cowdog-42] [otherStuff] [Cowdog-42] [Eeeeee] I did that thing"
     }) exercise {
-        MessageDigger(Regex("\\(.*big.*\\)")).digIntoMessage(input)
+        MessageDigger().digIntoMessage(input)
     } verify { result ->
-        result.assertIsEqualTo(
-            MessageDigResult(
-                storyId = "Cowdog-42",
-                ease = null,
-                coauthors = emptyList(),
-                semver = null,
-            ),
-        )
+        result.storyIds.assertIsEqualTo(listOf("Cowdog-42", "otherStuff", "Eeeeee"))
+    }
+
+    @Test
+    @Suppress("DEPRECATION")
+    fun deprecatedStoryIdIsTheFirstStoryId() = setup(object {
+        val input = "[Cowdog-42] [otherStuff] I did that thing"
+    }) exercise {
+        MessageDigger().digIntoMessage(input)
+    } verify { result ->
+        result.storyId.assertIsEqualTo("Cowdog-42")
+    }
+
+    @Test
+    fun defaultStoryIdPatternReadsOnlyTheSubject() = setup(object {
+        val input = "[TOOL-1] [TOOL-2] change\n\nSee [docs](url), mark [x] done, and follow [TOOL-3]."
+    }) exercise {
+        MessageDigger().digIntoMessage(input)
+    } verify { result ->
+        result.storyIds.assertIsEqualTo(listOf("TOOL-1", "TOOL-2"))
+    }
+
+    @Test
+    fun customStoryIdPatternReadsTheWholeMessage() = setup(object {
+        val digger = MessageDigger(storyIdRegex = Regex("\\[(?<storyId>.*?)\\]"))
+        val input = "[TOOL-1] change\n\nSee [docs](url) and follow [TOOL-3]."
+    }) exercise {
+        digger.digIntoMessage(input)
+    } verify { result ->
+        result.storyIds.assertIsEqualTo(listOf("TOOL-1", "docs", "TOOL-3"))
     }
 
     @Test
@@ -306,7 +328,7 @@ class MessageDiggerTest {
     } verify { result ->
         result.assertIsEqualTo(
             MessageDigResult(
-                storyId = "Cowdog-42",
+                storyIds = listOf("Cowdog-42"),
                 ease = null,
                 coauthors = emptyList(),
                 semver = SemverType.Patch,
@@ -322,7 +344,7 @@ class MessageDiggerTest {
     } verify { result ->
         result.assertIsEqualTo(
             MessageDigResult(
-                storyId = "Cowdog-42",
+                storyIds = listOf("Cowdog-42"),
                 ease = null,
                 coauthors = emptyList(),
                 semver = SemverType.Major,
@@ -344,11 +366,12 @@ class MessageDiggerTest {
         val digger = MessageDigger(
             versionRegex = Regex("(?<major>^\\[major\\])|(?<minor>MID)|(?<patch>FIX)|(?<none>NOPE)"),
             versionRegexScope = "fullMessage",
+            storyIdRegex = Regex("\\[(?<storyId>.*?)\\]"),
         )
     }) exercise {
         digger.digIntoMessage("Update docs\n\n[major] is the story identifier")
     } verify { result ->
-        (result.semver to result.storyId).assertIsEqualTo(null to "major")
+        (result.semver to result.storyIds).assertIsEqualTo(null to listOf("major"))
     }
 
     @Test
@@ -372,7 +395,7 @@ class MessageDiggerTest {
         digger.digIntoMessage("[ABC-123] -3- change\nCo-authored-by: Example <example@example.com>")
     } verify { result ->
         result.assertIsEqualTo(
-            MessageDigResult("ABC-123", 3, listOf("example@example.com"), null),
+            MessageDigResult(listOf("ABC-123"), 3, listOf("example@example.com"), null),
         )
     }
 
@@ -384,7 +407,7 @@ class MessageDiggerTest {
     }) exercise {
         digger.digIntoMessage("[ABC-123] MID change")
     } verify { result ->
-        (result.storyId to result.semver).assertIsEqualTo("ABC-123" to SemverType.Minor)
+        (result.storyIds to result.semver).assertIsEqualTo(listOf("ABC-123") to SemverType.Minor)
     }
 
     @Test
@@ -395,7 +418,7 @@ class MessageDiggerTest {
     }) exercise {
         digger.digIntoMessage("[MID] [ABC-123] change")
     } verify { result ->
-        (result.storyId to result.semver).assertIsEqualTo("ABC-123" to SemverType.Minor)
+        (result.storyIds to result.semver).assertIsEqualTo(listOf("ABC-123") to SemverType.Minor)
     }
 
     @Test
@@ -406,7 +429,7 @@ class MessageDiggerTest {
     }) exercise {
         digger.digIntoMessage("[MID] [ABC-123] change")
     } verify { result ->
-        (result.storyId to result.semver).assertIsEqualTo("ABC-123" to SemverType.Minor)
+        (result.storyIds to result.semver).assertIsEqualTo(listOf("ABC-123") to SemverType.Minor)
     }
 
     @Test
@@ -426,8 +449,8 @@ class MessageDiggerTest {
     }) exercise {
         messageDigger.digIntoMessage("[patch] [ABC-123] fix")
     } verify { result ->
-        (result.semver to result.storyId)
-            .assertIsEqualTo(SemverType.Patch to "ABC-123")
+        (result.semver to result.storyIds)
+            .assertIsEqualTo(SemverType.Patch to listOf("ABC-123"))
     }
 
     @Test
@@ -436,8 +459,8 @@ class MessageDiggerTest {
     }) exercise {
         MessageDigger().digIntoMessage(input)
     } verify { result ->
-        (result.storyId to result.ease)
-            .assertIsEqualTo("ABC-3-" to null)
+        (result.storyIds to result.ease)
+            .assertIsEqualTo(listOf("ABC-3-") to null)
     }
 
     @Test

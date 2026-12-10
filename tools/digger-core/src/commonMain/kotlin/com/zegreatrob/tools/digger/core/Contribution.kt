@@ -34,18 +34,15 @@ private fun allAuthors(messageDigResults: List<CommitInspectionResult>) = messag
     .sorted()
     .toList()
 
-private fun mergedStoryIds(messageDigResults: List<CommitInspectionResult>) = messageDigResults
-    .mapNotNull(CommitInspectionResult::storyId)
-    .let {
-        if (it.isNotEmpty()) {
-            it.toSet().sorted().joinToString(", ")
-        } else {
-            null
-        }
-    }
+private fun mergedStoryIds(newestFirstResults: List<CommitInspectionResult>) = newestFirstResults
+    .asReversed()
+    .flatMap(CommitInspectionResult::storyIds)
+    .distinct()
+    .ifEmpty { null }
+    ?.joinToString(", ")
 
 private fun CommitRef.commitInspectionResult(digResult: MessageDigResult) = CommitInspectionResult(
-    storyId = digResult.storyId,
+    storyIds = digResult.storyIds,
     ease = digResult.ease,
     authors = listOf(committerEmail, authorEmail) + digResult.coauthors,
     semver = digResult.semver,

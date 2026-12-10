@@ -48,8 +48,11 @@ When customizing extraction patterns, regex overrides MUST include required name
 Extraction conventions:
 
 - By default, commit messages match `\[major\]`, `\[minor\]`, `\[patch\]`, and `\[none\]` for semver;
-  `\[(?<storyId>.*?)\]` for story IDs; and `-(?<ease>[1-5])-` for ease. Semver comes from the commit subject;
-  story IDs, ease, and co-authors come from the whole message. Message matching is case-insensitive and multiline,
+  `(?<!\n[^\n]{0,100000})\[(?<storyId>.*?)\]` for story IDs; and `-(?<ease>[1-5])-` for ease. Semver and default
+  story IDs come from the commit subject; ease, co-authors, and story IDs from a replaced `storyIdRegex` come from the
+  whole message. To limit a replaced pattern to the subject, start it with `(?<!\n[^\n]{0,100000})`; keep that bounded
+  `[^\n]` form, because an unbounded lookbehind is unreliable on the JVM. Digger reports every story ID a commit
+  matches, and a contribution lists them in order of first appearance, starting from its oldest commit. Message matching is case-insensitive and multiline,
   including overrides, and Gradle `Regex` values keep their other options. Wrap the part that must match exact case in
   `(?-i:...)`, for example `(?-i:FEAT):`. Semver markers take precedence over story IDs at the same position.
 - A `versionRegex` replaces the four semver patterns, as in Tagger: it may match anywhere in the commit subject, and

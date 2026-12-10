@@ -718,15 +718,15 @@ interface CurrentContributionTestSpec : SetupWithOverrides {
     }
 
     @Test
-    fun semverComesFromCommitSubjectWhileStoryIdMayComeFromBody() = longAsyncSetup(object {}) {
+    fun defaultSettingsReadSemverAndStoryIdsOnlyFromCommitSubject() = longAsyncSetup(object {}) {
         setupWithDefaults()
-        initializeGitRepo(commits = listOf("[patch] improve login\n\nA later [major] change will follow [TICKET-80]"))
+        initializeGitRepo(commits = listOf("[patch] improve login [TICKET-79]\n\nA later [major] change will follow [TICKET-80]"))
     } exercise {
         runCurrentContributionData()
     } verify { result ->
         parseContribution(result.data)
             ?.let { it.semver to it.storyId }
-            .assertIsEqualTo("Patch" to "TICKET-80")
+            .assertIsEqualTo("Patch" to "TICKET-79")
     }
 
     @Test

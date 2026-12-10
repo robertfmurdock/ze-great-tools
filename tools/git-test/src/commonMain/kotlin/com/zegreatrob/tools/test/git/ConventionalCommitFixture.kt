@@ -12,5 +12,6 @@ const val CONVENTIONAL_VERSION_PATTERN =
 val conventionalCommitConfig = """{
   "implicitPatch": false,
   "versionRegex": "${CONVENTIONAL_VERSION_PATTERN.replace("\\", "\\\\")}",
-  "versionRegexScope": "fullMessage"
+  "versionRegexScope": "fullMessage",
+  "storyIdRegex": "\\[(?<storyId>TICKET-[0-9]+)\\]"
 }"""

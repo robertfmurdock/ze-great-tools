@@ -32,6 +32,6 @@ class MessageDiggerRegexOptionsTest {
     }) exercise {
         messageDigger.digIntoMessage("TICKET-80 improve login")
     } verify { result ->
-        result.storyId.assertIsEqualTo("TICKET-80")
+        result.storyIds.assertIsEqualTo(listOf("TICKET-80"))
     }
 }

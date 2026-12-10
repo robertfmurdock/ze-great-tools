@@ -22,3 +22,8 @@ Record the date, agent task, Digger command and version or build if known, obser
 
 - **2026-12-10** — While correcting dogfooding guidance, ran `./gradlew currentContributionData -q --console=plain`. It printed nothing and wrote `build/digger/current.json`, which the agent found by listing recent build files. The CLI prints JSON on stdout; the Gradle task's output location is not discoverable from `help --task`.
 - **Desired outcome** — Print the output path, or the JSON, from the Gradle task, or document its location in the task description.
+
+## Which release first shipped a commit
+
+- **2026-12-10** — During TOOL-91, used `git tag --contains <sha>` to find the first release carrying `d998fe39` and `fe4d54fb`. This was avoidance: Digger summarizes the contribution window for a tag, but cannot answer "which tag first contains this commit."
+- **Desired outcome** — None yet; `git tag --contains` answers this directly. Revisit only if release lookups become frequent in agent work.
