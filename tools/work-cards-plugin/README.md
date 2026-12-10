@@ -18,6 +18,8 @@ plugins {
 
 ```shell
 ./gradlew explainWorkCard -Pcard=TOOL-65 -q --console=plain
+./gradlew listWorkCards -q --console=plain
+./gradlew listWorkCards --card-status=archived -q --console=plain
 ```
 
 The report starts with the card ID, its status, and its path relative to the project
@@ -26,6 +28,10 @@ adds each link's card line and target path, including any `#anchor`. External UR
 paths, and links outside the project directory are left out.
 
 A missing, malformed, or ambiguous ID fails the task with a message naming the problem.
+
+`listWorkCards` prints one line per card with its title, status, and workspace-relative path.
+It lists active cards by default; `--card-status=archived` lists archived cards and
+`--card-status=all` lists both directories. The selected status directory must exist.
 
 ## Card layout
 

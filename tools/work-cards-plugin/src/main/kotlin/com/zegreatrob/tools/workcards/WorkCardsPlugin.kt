@@ -17,5 +17,13 @@ class WorkCardsPlugin : Plugin<Project> {
             task.activeDirectory.set(extension.activeDirectory)
             task.archivedDirectory.set(extension.archivedDirectory)
         }
+        project.tasks.register("listWorkCards", ListWorkCardsTask::class.java) { task ->
+            task.group = "help"
+            task.description = "Lists work cards with their status and workspace-relative path."
+            task.status.convention(WorkCardListStatus.ACTIVE)
+            task.workspace.set(project.layout.projectDirectory)
+            task.activeDirectory.set(extension.activeDirectory)
+            task.archivedDirectory.set(extension.archivedDirectory)
+        }
     }
 }

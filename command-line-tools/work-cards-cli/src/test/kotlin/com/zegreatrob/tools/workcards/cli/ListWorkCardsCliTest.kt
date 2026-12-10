@@ -1,0 +1,43 @@
+package com.zegreatrob.tools.workcards.cli
+
+import com.zegreatrob.minassert.assertIsEqualTo
+import com.zegreatrob.testmints.setup
+import com.zegreatrob.tools.workcards.ListWorkCardsTestSpec
+import com.zegreatrob.tools.workcards.ListWorkCardsTestSpec.Outcome
+import com.zegreatrob.tools.workcards.ListWorkCardsTestSpec.Settings
+import java.io.File
+import kotlin.io.path.createTempDirectory
+import kotlin.test.Test
+
+class ListWorkCardsCliTest : ListWorkCardsTestSpec {
+    override lateinit var workspace: File
+    private lateinit var settings: Settings
+    override fun configure(settings: Settings) {
+        this.settings = settings
+    }
+
+    override fun list(status: String?): Outcome {
+        val arguments = listOf("list", "--workspace", workspace.absolutePath) +
+            listOfNotNull(settings.activeDirectory?.let { listOf("--active-directory", it) }).flatten() +
+            listOfNotNull(settings.archivedDirectory?.let { listOf("--archived-directory", it) }).flatten() +
+            listOfNotNull(status?.let { "--status" }, status)
+        val result = runPackagedCli(workspace, *arguments.toTypedArray())
+        return if (result.exitCode == 0) Outcome.Report(result.stdout.trimEnd()) else Outcome.Failure(result.stderr)
+    }
+
+    @Test
+    fun workspaceOptionWorksFromAnotherDirectory() = setup(object {
+        val elsewhere = createTempDirectory("work-cards-cwd").toFile()
+        val cards = createTempDirectory("work-cards-workspace").toFile().apply {
+            resolve("agents.d/work").mkdirs()
+            resolve("agents.d/work/TOOL-1-card.md").writeText("# TOOL-1")
+        }
+    }) exercise {
+        runPackagedCli(elsewhere, "list", "--workspace", cards.absolutePath)
+    } verifyAnd { run ->
+        run.assertIsEqualTo(CliRun(0, "Active work cards (1)\nTOOL-1 (active) — agents.d/work/TOOL-1-card.md\n", ""))
+    } teardown {
+        elsewhere.deleteRecursively()
+        cards.deleteRecursively()
+    }
+}

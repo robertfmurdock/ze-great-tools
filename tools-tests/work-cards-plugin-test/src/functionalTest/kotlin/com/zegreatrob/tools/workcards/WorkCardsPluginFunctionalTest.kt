@@ -60,4 +60,37 @@ class WorkCardsPluginFunctionalTest {
     } teardown {
         workspace.deleteRecursively()
     }
+
+    @Test
+    fun listingTaskHelpDocumentsStatusValues() = setup(object {
+        val workspace = workspaceWithCard()
+    }) exercise {
+        workCardsRunner(workspace, "help", "--task", "listWorkCards").build()
+    } verifyAnd { result ->
+        result.output.contains("--card-status").assertIsEqualTo(true, result.output)
+        result.output.contains("active, archived, or all").assertIsEqualTo(true, result.output)
+        listOf("ACTIVE", "ARCHIVED", "ALL").forEach { value ->
+            result.output.contains(value).assertIsEqualTo(true, result.output)
+        }
+    } teardown {
+        workspace.deleteRecursively()
+    }
+
+    @Test
+    fun listingTaskReusesConfigurationCacheAndRunsAloneWithJavaApplied() = setup(object {
+        val workspace = workspaceWithCard().apply {
+            resolve("build.gradle.kts").appendText("\napply(plugin = \"java\")\n")
+        }
+        fun list() = workCardsRunner(workspace, "listWorkCards", "--configuration-cache").build()
+    }) {
+        list()
+    } exercise {
+        list()
+    } verifyAnd { result ->
+        result.output.contains("Configuration cache entry reused.").assertIsEqualTo(true, result.output)
+        result.tasks.map { it.path }.assertIsEqualTo(listOf(":listWorkCards"))
+        result.output.contains("Active work cards (1)").assertIsEqualTo(true, result.output)
+    } teardown {
+        workspace.deleteRecursively()
+    }
 }

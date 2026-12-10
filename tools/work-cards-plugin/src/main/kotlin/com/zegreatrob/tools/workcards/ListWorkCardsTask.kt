@@ -1,0 +1,39 @@
+package com.zegreatrob.tools.workcards
+
+import org.gradle.api.DefaultTask
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.provider.Property
+import org.gradle.api.tasks.Input
+import org.gradle.api.tasks.Internal
+import org.gradle.api.tasks.TaskAction
+import org.gradle.api.tasks.UntrackedTask
+import org.gradle.api.tasks.options.Option
+
+@UntrackedTask(because = "The task prints to the console")
+abstract class ListWorkCardsTask : DefaultTask() {
+    @get:Input
+    @get:Option(option = "card-status", description = "Which work cards to list: active, archived, or all")
+    abstract val status: Property<WorkCardListStatus>
+
+    @get:Internal
+    abstract val workspace: DirectoryProperty
+
+    @get:Input
+    abstract val activeDirectory: Property<String>
+
+    @get:Input
+    abstract val archivedDirectory: Property<String>
+
+    @TaskAction
+    fun list() {
+        val selection = status.get()
+        val cards = layout().listWorkCards(selection)
+        logger.quiet(cards.toText(selection))
+    }
+
+    private fun layout() = WorkCardLayout(
+        workspace.get().asFile,
+        activeDirectory.get(),
+        archivedDirectory.get(),
+    )
+}

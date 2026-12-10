@@ -10,6 +10,7 @@ The CLI is not published yet. Build and install it from this repository:
 ```shell
 ./gradlew :command-line-tools:work-cards-cli:installDist -q --console=plain
 command-line-tools/work-cards-cli/build/install/work-cards/bin/work-cards explain TOOL-65
+command-line-tools/work-cards-cli/build/install/work-cards/bin/work-cards list
 ```
 
 By default, the current directory is the workspace. The report goes to standard output. A
@@ -22,3 +23,11 @@ missing, malformed, or ambiguous ID prints a message to standard error and exits
 | `--workspace <dir>`          | current directory         | Root for card directories and reported paths   |
 | `--active-directory <dir>`   | `agents.d/work`           | Workspace-relative directory of active cards   |
 | `--archived-directory <dir>` | `agents.d/work_completed` | Workspace-relative directory of archived cards |
+
+`work-cards list` prints one line per card with its title, status, and workspace-relative path.
+Active cards are the default. Select `--status archived` or `--status all` to include archived
+cards. The selected directories must exist.
+
+| Option            | Default  | Meaning                                    |
+|-------------------|----------|--------------------------------------------|
+| `--status <name>` | `active` | Cards to list: `active`, `archived`, `all` |

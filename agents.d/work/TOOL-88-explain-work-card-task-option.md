@@ -4,7 +4,7 @@
 
 ## Goal
 
-Make `explainWorkCard` take its card ID as a task option, `./gradlew explainWorkCard --card=TOOL-65`, instead of the `-Pcard` project property. This follows the [Gradle playbook](../context/GRADLE_PLAYBOOK.md) rule that per-run task arguments are `@Option` task options. The option belongs to this one task, `help --task explainWorkCard` documents it, and it uses the same flag spelling as `listWorkCards --status` from [TOOL-87](TOOL-87-list-work-cards.md).
+Make `explainWorkCard` take its card ID as a task option, `./gradlew explainWorkCard --card=TOOL-65`, instead of the `-Pcard` project property. This follows the [Gradle playbook](../context/GRADLE_PLAYBOOK.md) rule that per-run task arguments are `@Option` task options. The option belongs to this one task, `help --task explainWorkCard` documents it, and it uses the same flag spelling as the status option from [TOOL-87](../work_completed/TOOL-87-list-work-cards.md).
 
 Remove `-Pcard` without a deprecation period. The plugin hasn't been published ([TOOL-86](TOOL-86-publish-work-card-cli-and-plugin.md)), so its only callers are this repository's guidance and tests, and they change in the same commit. Keeping both would leave a setting that no caller uses. Leave archived cards that mention `-Pcard` as they are, since they're snapshots. Land this before TOOL-86 fixes the public surface. It doesn't depend on TOOL-87.
 
