@@ -12,3 +12,8 @@ Record the date, agent task, Digger command and version or build if known, obser
 
 - **2026-12-09** — While evaluating the same run for PR handoffs, the trace showed Digger querying `^4.0.1 HEAD`. The CLI selects its own contribution window. A PR with a different base or head would need an explicit Git range to select the intended commits. This is a workflow gap identified during evaluation. The trial did not measure a mismatched PR.
 - **Desired outcome** — Apply the same contribution extraction to a caller-selected range and report the resolved boundaries.
+
+## Story IDs in a contribution
+
+- **2026-12-10** — Adopted a `[TOOL-<n>]` subject standard with `storyIdRegex` `\[(?<storyId>TOOL-[0-9]+)\]` in `.digger`, then ran the locally installed JVM build with `current-contribution-data . --format=json`. Commits whose subjects listed two cards, such as `[TOOL-83] [TOOL-86]`, contributed only the first ID. A probe commit `[none] probe [TOOL-1] [TOOL-2]` reported `TOOL-1` and dropped `TOOL-2`. Git log is the fallback for the other cards.
+- **Desired outcome** — Report every story ID that matches in a commit message, or document that only the first match per commit counts.

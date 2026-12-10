@@ -31,12 +31,14 @@ Standards for git operations: commits, history analysis.
 ### Commit Message Format
 **MANDATORY TEMPLATE** — Fill in, do not skip semver marker:
 ```
-[<semver>] <one-line summary>
+[<semver>] <one-line summary> [TOOL-<n>]
 
 <optional 1-2 sentence details>
 
 <Co-author trailers when applicable>
 ```
+
+Story ID: end the subject with the work card ID in brackets, for example `[patch] Emit Markdown work card listings [TOOL-90]`. When a commit delivers more than one card, list the primary card first, `[TOOL-89] [TOOL-90]`; Digger currently reads only the first ID in each commit (see the [dogfooding log](../digger-dogfooding.md#story-ids-in-a-contribution)). Omit it only when no card covers the work. Digger reads it with the `storyIdRegex` in [`.digger`](../../.digger), which accepts only `TOOL-<n>` so other bracketed tokens, such as `[create-pull-request]`, are not story IDs.
 
 Semver marker (REQUIRED first character):
 - `[major]`: breaking change
@@ -45,7 +47,7 @@ Semver marker (REQUIRED first character):
 - `[none]`: docs, work cards, build config (no output impact)
 
 Guidelines:
-- Check work card for semver intent BEFORE drafting message
+- Check work card for semver intent and its ID BEFORE drafting message
 - Concise summary (why, not what)
 - Accurate verbs: `add` = new feature, `update` = enhancement, `fix` = bug fix
 - Check `git log` for repository style
@@ -82,6 +84,7 @@ Guidelines:
 
 ## Common Mistakes
 - **Forgetting semver marker at start of commit message**
+- Forgetting the `[TOOL-<n>]` story ID when a card covers the work
 - **Pushing without explicit permission for that push**
 - `git add -A` committing sensitive files
 - Amending after failed hook (destroys previous commit)

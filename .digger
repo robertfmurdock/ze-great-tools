@@ -1,0 +1,4 @@
+{
+    "$schema": "https://github.com/robertfmurdock/ze-great-tools/releases/latest/download/digger.schema.json",
+    "storyIdRegex": "\\[(?<storyId>TOOL-[0-9]+)\\]"
+}
