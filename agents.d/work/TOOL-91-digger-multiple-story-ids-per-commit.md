@@ -1,0 +1,59 @@
+# TOOL-91 — Read every story ID in a Digger commit message
+
+**Work card protocol: 4**
+
+## Goal
+
+A commit can legitimately work more than one story, for example a change that delivers one card and advances another, `[patch] … [TOOL-<a>] [TOOL-<b>]`. Make Digger report every story ID that matches in each commit message, not only the first, for both contribution commands and the Gradle plugin. Settle the open decisions below before changing behavior. Compatibility expectations for the library API and JSON output are part of those decisions.
+
+## Flow
+
+1. A caller runs `digger current-contribution-data` or `all-contribution-data`, or the Gradle `currentContributionData` or `allContributionData` task. Settings come from options, the extension, or convention files such as this repo's [`.digger`](../../.digger).
+2. [`MessageDigger.digIntoMessage`](../../tools/digger-core/src/commonMain/kotlin/com/zegreatrob/tools/digger/core/MessageDigger.kt) scans the whole message and already collects every `StoryId` token. It then keeps one with `.firstOrNull()` into `MessageDigResult.storyId`. This is the only point where IDs are dropped.
+3. `Contribution.kt` ([core](../../tools/digger-core/src/commonMain/kotlin/com/zegreatrob/tools/digger/core/Contribution.kt)) copies that single ID into `CommitInspectionResult`. `mergedStoryIds` then dedupes the IDs from each commit, sorts them lexically, and joins them with `", "` into the contribution's `storyId` string.
+4. [`ContributionDataJson`](../../tools/digger-json/src/commonMain/kotlin/com/zegreatrob/tools/digger/json/ContributionDataJson.kt) and the [model](../../tools/digger-model/src/commonMain/kotlin/com/zegreatrob/tools/digger/model/Contribution.kt) carry `storyId: String?` to CLI and Gradle output.
+
+Today, a probe commit `[none] probe [TOOL-1] [TOOL-2]` reports `TOOL-1` and drops `TOOL-2` (see the [dogfooding log](../digger-dogfooding.md#story-ids-in-a-contribution)).
+
+## Open decisions
+
+Resolve these with the maintainer and record each outcome in the Execution Log before writing tests.
+
+1. **The default pattern scans the whole message.** The default `\[(?<storyId>.*?)\]` matches any bracketed text in the subject or body. With only the first match kept, a stray bracket rarely mattered. With every match kept, Markdown link text (`[docs](url)`), checklist markers (`[x]`), and bot tokens (`[create-pull-request]`) in bodies would all become story IDs. Options:
+   - keep whole-message scanning for every pattern;
+   - limit the default pattern to the subject;
+   - add a scope setting, like `versionRegexScope`;
+   - change only custom-pattern behavior.
+2. **The output shape for several IDs.** The contribution `storyId` is already a comma-joined string when several commits carry different IDs. Consumers following the [JSON schema docs](../../docs/cli-json-schemas.md) read it as a single value (`jq -r '.data.storyId'`). Options:
+   - keep the joined string only;
+   - add a `storyIds` array beside it;
+   - replace it with an array, which breaks consumers.
+3. **Order.** `mergedStoryIds` sorts lexically, so `TOOL-10` comes before `TOOL-9`, and the primary-card-first convention in [Git workflow](../context/GIT_WORKFLOW.md) is lost. Options:
+   - lexical order;
+   - natural (numeric-aware) order;
+   - order of first appearance across the contribution.
+4. **One bracket holding several IDs.** For `[TOOL-1, TOOL-2]` or `[TOOL-1][TOOL-2]`, decide whether Digger should split a single capture on a separator or leave that to the configured pattern.
+5. **Library API compatibility.** `MessageDigResult.storyId` and the model and JSON `storyId` fields are public in library modules. Decide whether to add a list beside each and deprecate the single value per the [code style playbook](../context/PLAYBOOK_CODE_STYLE.md), or to change the type. This decision sets the semver marker.
+6. **Ease.** `ease` also keeps only the first match per commit. Keeping it out of scope is the default unless the maintainer wants the same treatment.
+
+## Constraints and acceptance evidence
+
+- Core `MessageDigger` tests show every matching ID returned from a message with two or more IDs, deduped within the commit, in the decided order. Existing single-ID, no-ID, and semver-before-story-ID precedence cases still pass.
+- Contribution-level tests show the merged result for a window where one commit carries two IDs and another commit repeats one of them. The test checks the decided output shape and order.
+- CLI and Gradle plugin output agree for the same repository. Existing shared CLI and plugin test specs carry this if they cover story IDs; otherwise add one scenario to each.
+- The outcome of decision 1 has a test. For example, under the default pattern, a commit body containing `[docs](url)` must produce the decided story IDs.
+- Update the [Digger guide](../../tools/digger-guide/src/commonMain/resources/help/digger-guide.md), [JSON schema docs](../../docs/cli-json-schemas.md), [plugin README](../../tools/digger-plugin/README.md), and the published convention schemas if a setting is added.
+- Dogfood on this repository: a contribution whose commit carries two story IDs reports both. Use a real multi-card commit if one exists by then, otherwise a throwaway probe commit. Then update the [dogfooding log](../digger-dogfooding.md#story-ids-in-a-contribution) entry and the "only the first ID" note in [Git workflow](../context/GIT_WORKFLOW.md).
+- `./gradlew check -q --console=plain` validates the change.
+
+## Plan
+
+1. Next: walk the maintainer through the open decisions and record the outcomes. Nothing blocks this.
+2. Return every story ID from `MessageDigger` and carry the list through `CommitInspectionResult` and the contribution merge, with core and contribution tests, in the decided order and shape.
+3. Expose the decided output through the model, JSON, CLI, and Gradle plugin, with adapter coverage and updated docs. If decision 2 keeps the joined string only, fold this slice into slice 2.
+4. Dogfood on this repository, update the dogfooding log and Git workflow note, and close out.
+
+## Execution Log
+
+- Opened after adopting the `[TOOL-<n>]` story ID standard. A probe showed Digger drops every story ID after the first in a commit. The maintainer confirmed multiple story IDs on one commit are valid and asked for Digger to support them, with the open decisions worked out first.
+- The maintainer clarified that opening a card does not put its ID on a commit; only meaningfully working it does. The examples here use placeholders instead of this repo's opening commits.
