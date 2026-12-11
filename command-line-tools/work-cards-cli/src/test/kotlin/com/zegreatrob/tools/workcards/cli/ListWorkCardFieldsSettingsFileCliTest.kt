@@ -12,4 +12,10 @@ class ListWorkCardFieldsSettingsFileCliTest : ListWorkCardFieldsTestSpec {
     }
 
     override fun list(): String = runPackagedCli(workspace, "list").stdout.trimEnd()
+
+    override fun listFiltered(field: String, value: String): String = runPackagedCli(workspace, "list", "--filter-field", field, "--filter-value", value).stdout.trimEnd()
+
+    override fun filterFailure(field: String, value: String): String = runPackagedCli(workspace, "list", "--filter-field", field, "--filter-value", value).let {
+        if (it.exitCode == 0) "" else it.stderr
+    }
 }

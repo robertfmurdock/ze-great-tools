@@ -16,7 +16,7 @@ Record the maintainer and agent's retrospective investigation into related appro
 ## Constraints and acceptance evidence
 
 - The work card process describes the repository's own lifecycle and guidance; tool design and the plugin README explain that other repositories own their practices. These documentation changes do not change tooling behavior.
-- [TOOL-94](TOOL-94-work-card-design-review.md) reviews coherence across [TOOL-95](TOOL-95-work-card-next-id.md), [TOOL-96](../work/TOOL-96-work-card-incoming-references.md), [TOOL-97](../work/TOOL-97-work-card-field-filter.md), [TOOL-98](../work/TOOL-98-work-card-section.md), and [TOOL-99](../work/TOOL-99-work-card-example.md). Each feature card can proceed independently; the review is not a blanket prerequisite.
+- [TOOL-94](TOOL-94-work-card-design-review.md) reviews coherence across [TOOL-95](TOOL-95-work-card-next-id.md), [TOOL-96](../work/TOOL-96-work-card-incoming-references.md), [TOOL-97](TOOL-97-work-card-field-filter.md), [TOOL-98](../work/TOOL-98-work-card-section.md), and [TOOL-99](../work/TOOL-99-work-card-example.md). Each feature card can proceed independently; the review is not a blanket prerequisite.
 - `listWorkCards` found the follow-up cards. `explainWorkCard` was used on the original TOOL-94 before it was split; the [dogfooding log](../work-cards-dogfooding.md) records use and friction. Link checking verifies local paths and anchors, not claims about the unavailable systems.
 
 ## Outcome and closeout review

@@ -34,10 +34,12 @@ cards. The selected directories must exist.
 the same matching, validation, and concurrency rules as the plugin's `nextWorkCardId` task.
 The prefix can also be supplied as `prefix` in the settings file.
 
-| Option            | Default  | Meaning                                      |
-|-------------------|----------|----------------------------------------------|
-| `--status <name>` | `active` | Cards to list: `active`, `archived`, `all`   |
-| `--field <json>`  | none     | Field to report after each title; repeatable |
+| Option                   | Default  | Meaning                                      |
+|--------------------------|----------|----------------------------------------------|
+| `--status <name>`        | `active` | Cards to list: `active`, `archived`, `all`   |
+| `--field <json>`         | none     | Field to report after each title; repeatable |
+| `--filter-field <name>`  | none     | Configured field to filter                   |
+| `--filter-value <value>` | none     | Exact extracted value to match               |
 
 Each `--field` is a JSON object with a `name`, the `missing` text, and either a
 `frontmatterKey`, or a `section` and `pattern`. The
@@ -46,7 +48,11 @@ are read.
 
 ```shell
 work-cards list --field '{"name": "estimate", "frontmatterKey": "estimate", "missing": "No estimate"}'
+work-cards list --field '{"name": "estimate", "frontmatterKey": "estimate", "missing": "No estimate"}' --filter-field estimate --filter-value '2 hours'
 ```
+
+Provide both filter options. Matching, missing values, errors, and empty results follow the
+[plugin's field filtering rules](../../tools/work-cards-plugin/README.md#card-fields).
 
 ## Settings file
 
@@ -58,8 +64,17 @@ An option given on the command line replaces the file's value.
 {
   "activeDirectory": "docs/cards",
   "fields": [
-    { "name": "estimate", "frontmatterKey": "estimate", "missing": "No estimate" },
-    { "name": "latest", "section": "Time", "pattern": "Estimate: (\\d+ hours)", "missing": "No estimate" }
+    {
+      "name": "estimate",
+      "frontmatterKey": "estimate",
+      "missing": "No estimate"
+    },
+    {
+      "name": "latest",
+      "section": "Time",
+      "pattern": "Estimate: (\\d+ hours)",
+      "missing": "No estimate"
+    }
   ]
 }
 ```

@@ -12,6 +12,7 @@ import com.zegreatrob.tools.workcards.WorkCardLayout
 import com.zegreatrob.tools.workcards.WorkCardListStatus
 import com.zegreatrob.tools.workcards.listWorkCards
 import com.zegreatrob.tools.workcards.toText
+import com.zegreatrob.tools.workcards.workCardFilter
 import java.io.File
 
 class ListWorkCards : CliktCommand(name = "list") {
@@ -32,11 +33,13 @@ class ListWorkCards : CliktCommand(name = "list") {
     private val archivedDirectory by option("--archived-directory", help = "Workspace-relative directory of archived cards")
         .default(WorkCardLayout.DEFAULT_ARCHIVED_DIRECTORY)
     private val fields by fieldOption()
+    private val filterField by option("--filter-field", help = "Configured field name to filter")
+    private val filterValue by option("--filter-value", help = "Exact field value to match")
 
     override fun run() {
         val selection = WorkCardListStatus.valueOf(status.uppercase())
         try {
-            echo(layout().listWorkCards(selection, fields).toText(selection))
+            echo(layout().listWorkCards(selection, fields, workCardFilter(filterField, filterValue)).toText(selection))
         } catch (failure: IllegalArgumentException) {
             throw CliktError(failure.message.orEmpty(), statusCode = 1)
         }

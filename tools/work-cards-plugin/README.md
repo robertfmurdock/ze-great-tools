@@ -26,6 +26,7 @@ plugins {
 ./gradlew explainWorkCard --card=TOOL-65 -q --console=plain
 ./gradlew listWorkCards -q --console=plain
 ./gradlew listWorkCards --card-status=archived -q --console=plain
+./gradlew listWorkCards --filter-field=estimate --filter-value='2 hours' -q --console=plain
 ./gradlew nextWorkCardId --prefix=TOOL -q --console=plain
 ```
 
@@ -135,6 +136,14 @@ task. Fields appear after the title in declaration order:
 ```markdown
 - CPL-5 — Reduce test runtime · 2 hours · #123 · [`agents.d/work/CPL-5-card.md`](agents.d/work/CPL-5-card.md)
 ```
+
+To filter a listing, provide both `--filter-field` and `--filter-value`. The field name must
+identify exactly one configured field. Names and extracted values match exactly, including case;
+cards with no extracted value never match, even when the requested value equals the `missing`
+display text. Unknown or duplicate field names and incomplete filters fail the task. A filter
+with no matches prints the usual empty report. Filtering applies within the selected status and
+retains all configured fields in the output. Core callers pass `WorkCardFilter` to
+`listWorkCards`.
 
 The plugin documents only what it reads: card file names, the `# ` title, local Markdown links,
 and configured fields. Each repository owns its own card protocol.

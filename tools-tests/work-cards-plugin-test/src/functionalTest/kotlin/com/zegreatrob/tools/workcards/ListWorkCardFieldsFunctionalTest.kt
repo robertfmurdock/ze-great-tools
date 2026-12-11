@@ -13,6 +13,10 @@ class ListWorkCardFieldsFunctionalTest : ListWorkCardFieldsTestSpec {
 
     override fun list(): String = workCardsRunner(workspace, "listWorkCards", "-q").build().output.trimEnd()
 
+    override fun listFiltered(field: String, value: String): String = workCardsRunner(workspace, "listWorkCards", "-q", "--filter-field=$field", "--filter-value=$value").build().output.trimEnd()
+
+    override fun filterFailure(field: String, value: String): String = workCardsRunner(workspace, "listWorkCards", "-q", "--filter-field=$field", "--filter-value=$value").buildAndFail().output
+
     private fun fieldsBuildScript(fields: List<Field>) = (
         listOf("plugins { id(\"com.zegreatrob.tools.work-cards\") }", "workCards {") +
             fields.map { field ->

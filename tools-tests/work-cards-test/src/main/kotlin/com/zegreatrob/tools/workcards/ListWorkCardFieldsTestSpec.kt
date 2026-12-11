@@ -12,6 +12,8 @@ interface ListWorkCardFieldsTestSpec {
     var workspace: File
     fun configure(fields: List<Field>)
     fun list(): String
+    fun listFiltered(field: String, value: String): String
+    fun filterFailure(field: String, value: String): String
 
     data class Field(
         val name: String,
@@ -31,6 +33,56 @@ interface ListWorkCardFieldsTestSpec {
 
     fun writeCard(path: String, content: String) {
         workspace.resolve(path).apply { parentFile.mkdirs() }.writeText(content)
+    }
+
+    @Test
+    fun filterUsesExactExtractedValueAndExcludesMissing() = setup(object {
+        val owner = Field("owner", "none", frontmatterKey = "owner")
+    }) {
+        configure(listOf(owner))
+        writeCard("agents.d/work/CPL-1-present.md", "---\nowner: none\n---\n# Present")
+        writeCard("agents.d/work/CPL-2-missing.md", "# Missing")
+        writeCard("agents.d/work/CPL-3-case.md", "---\nowner: None\n---\n# Different case")
+    } exercise {
+        listFiltered("owner", "none")
+    } verify { report ->
+        report.assertIsEqualTo("**Active work cards (1)**\n\n- Present · none · [`agents.d/work/CPL-1-present.md`](agents.d/work/CPL-1-present.md)")
+    }
+
+    @Test
+    fun filterWithoutMatchesReturnsEmptyReport() = setup(object {
+        val owner = Field("owner", "none", frontmatterKey = "owner")
+    }) {
+        configure(listOf(owner))
+        writeCard("agents.d/work/CPL-1-card.md", "---\nowner: team\n---\n# One")
+    } exercise {
+        listFiltered("owner", "other")
+    } verify { report ->
+        report.assertIsEqualTo("**Active work cards (0)**\n\nNo work cards found.")
+    }
+
+    @Test
+    fun unknownFilterFieldFails() = setup(object {
+        val owner = Field("owner", "none", frontmatterKey = "owner")
+    }) {
+        configure(listOf(owner))
+        writeCard("agents.d/work/CPL-1-card.md", "# One")
+    } exercise {
+        filterFailure("missing", "team")
+    } verify { message ->
+        message.contains("Unknown work card field 'missing'.").assertIsEqualTo(true, message)
+    }
+
+    @Test
+    fun duplicateConfiguredNamesFail() = setup(object {
+        val owner = Field("owner", "none", frontmatterKey = "owner")
+    }) {
+        configure(listOf(owner, owner))
+        writeCard("agents.d/work/CPL-1-card.md", "# One")
+    } exercise {
+        filterFailure("owner", "team")
+    } verify { message ->
+        message.contains("Duplicate work card field names.").assertIsEqualTo(true, message)
     }
 
     @Test

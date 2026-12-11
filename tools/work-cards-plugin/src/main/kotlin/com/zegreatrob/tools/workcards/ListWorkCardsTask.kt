@@ -7,6 +7,7 @@ import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.Nested
+import org.gradle.api.tasks.Optional
 import org.gradle.api.tasks.TaskAction
 import org.gradle.api.tasks.UntrackedTask
 import org.gradle.api.tasks.options.Option
@@ -29,10 +30,19 @@ abstract class ListWorkCardsTask : DefaultTask() {
     @get:Nested
     abstract val fields: ListProperty<WorkCardFieldSpec>
 
+    @get:Input @get:Optional
+    @get:Option(option = "filter-field", description = "Configured field name to filter")
+    abstract val filterField: Property<String>
+
+    @get:Input @get:Optional
+    @get:Option(option = "filter-value", description = "Exact field value to match")
+    abstract val filterValue: Property<String>
+
     @TaskAction
     fun list() {
         val selection = status.get()
-        val cards = layout().listWorkCards(selection, fields.get().map(WorkCardFieldSpec::toField))
+        val filter = workCardFilter(filterField.orNull, filterValue.orNull)
+        val cards = layout().listWorkCards(selection, fields.get().map(WorkCardFieldSpec::toField), filter)
         logger.quiet(cards.toText(selection))
     }
 

@@ -17,6 +17,58 @@ class ListWorkCardFieldsCliTest : ListWorkCardFieldsTestSpec {
 
     override fun list(): String = runPackagedCli(workspace, "list", *fieldOptions.toTypedArray()).stdout.trimEnd()
 
+    override fun listFiltered(field: String, value: String): String = runPackagedCli(workspace, "list", *fieldOptions.toTypedArray(), "--filter-field", field, "--filter-value", value).stdout.trimEnd()
+
+    override fun filterFailure(field: String, value: String): String = runPackagedCli(workspace, "list", *fieldOptions.toTypedArray(), "--filter-field", field, "--filter-value", value).let {
+        if (it.exitCode == 0) "" else it.stderr
+    }
+
+    @Test
+    fun filterMatchesActualFieldValueRatherThanMissingPlaceholder() = setup(object {
+        val field = Field("owner", "none", frontmatterKey = "owner")
+    }) {
+        writeCard("agents.d/work/CPL-1-present.md", "---\nowner: none\n---\n# Present")
+        writeCard("agents.d/work/CPL-2-missing.md", "# Missing")
+    } exercise {
+        runPackagedCli(workspace, "list", "--field", field.toJson(), "--filter-field", "owner", "--filter-value", "none")
+    } verify { run ->
+        run.assertIsEqualTo(CliRun(0, "**Active work cards (1)**\n\n- Present · none · [`agents.d/work/CPL-1-present.md`](agents.d/work/CPL-1-present.md)\n", ""))
+    }
+
+    @Test
+    fun filterSettingsCanBeOverriddenByFlags() = setup(object {
+        val field = Field("owner", "none", frontmatterKey = "owner")
+    }) {
+        workspace.writeSettingsFile("fields" to "[${field.toJson()}]", "filterField" to "\"owner\"", "filterValue" to "\"other\"")
+        writeCard("agents.d/work/CPL-1-card.md", "---\nowner: team\n---\n# One")
+    } exercise {
+        runPackagedCli(workspace, "list", "--filter-value", "team")
+    } verify { run ->
+        run.assertIsEqualTo(CliRun(0, "**Active work cards (1)**\n\n- One · team · [`agents.d/work/CPL-1-card.md`](agents.d/work/CPL-1-card.md)\n", ""))
+    }
+
+    @Test
+    fun filterAppliesToSelectedArchivedCards() = setup(object {
+        val field = Field("owner", "none", frontmatterKey = "owner")
+    }) {
+        writeCard("agents.d/work/CPL-1-card.md", "---\nowner: team\n---\n# Active")
+        writeCard("agents.d/work_completed/CPL-2-card.md", "---\nowner: team\n---\n# Archived")
+    } exercise {
+        runPackagedCli(workspace, "list", "--status", "archived", "--field", field.toJson(), "--filter-field", "owner", "--filter-value", "team")
+    } verify { run ->
+        run.assertIsEqualTo(CliRun(0, "**Archived work cards (1)**\n\n- Archived · team · [`agents.d/work_completed/CPL-2-card.md`](agents.d/work_completed/CPL-2-card.md)\n", ""))
+    }
+
+    @Test
+    fun incompleteFilterFails() = setup(object {}) {
+        workspace.resolve("agents.d/work").mkdirs()
+    } exercise {
+        runPackagedCli(workspace, "list", "--filter-field", "owner")
+    } verify { run ->
+        run.exitCode.assertIsEqualTo(1)
+        run.stderr.contains("Both filter field and filter value are required.").assertIsEqualTo(true, run.stderr)
+    }
+
     @Test
     fun fieldOptionsReplaceSettingsFileFields() = setup(object {
         val fileField = Field("owner", "No owner", frontmatterKey = "owner")

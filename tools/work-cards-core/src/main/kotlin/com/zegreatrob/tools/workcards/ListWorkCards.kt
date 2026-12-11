@@ -18,12 +18,26 @@ data class ListedWorkCard(
     val fields: Map<String, String> = emptyMap(),
 )
 
+data class WorkCardFilter(val field: String, val value: String)
+
+fun workCardFilter(field: String?, value: String?): WorkCardFilter? {
+    require((field == null) == (value == null)) { "Both filter field and filter value are required." }
+    return if (field != null && value != null) WorkCardFilter(field, value) else null
+}
+
 fun WorkCardLayout.listWorkCards(
     selection: WorkCardListStatus,
     fields: List<WorkCardField> = emptyList(),
-): List<ListedWorkCard> = selectedLocations(selection)
-    .flatMap { (status, directoryName) -> cardsAt(status, directoryName, fields) }
-    .sortedWith(compareBy(ListedWorkCard::number, ListedWorkCard::id, { it.status.ordinal }))
+    filter: WorkCardFilter? = null,
+): List<ListedWorkCard> {
+    require(fields.map { it.name }.distinct().size == fields.size) { "Duplicate work card field names." }
+    val filterField = filter?.let { requested ->
+        requireNotNull(fields.find { it.name == requested.field }) { "Unknown work card field '${requested.field}'." }
+    }
+    return selectedLocations(selection)
+        .flatMap { (status, directoryName) -> cardsAt(status, directoryName, fields, filterField, filter?.value) }
+        .sortedWith(compareBy(ListedWorkCard::number, ListedWorkCard::id, { it.status.ordinal }))
+}
 
 private fun WorkCardLayout.selectedLocations(selection: WorkCardListStatus) = listOfNotNull(
     (selection != WorkCardListStatus.ARCHIVED).takeIf { it }?.let { WorkCardStatus.ACTIVE to activeDirectory },
@@ -34,33 +48,46 @@ private fun WorkCardLayout.cardsAt(
     status: WorkCardStatus,
     directoryName: String,
     fields: List<WorkCardField>,
+    filterField: WorkCardField?,
+    filterValue: String?,
 ): List<ListedWorkCard> {
     val directory = workspace.resolve(directoryName)
     require(directory.isDirectory) { "Work card directory does not exist: $directoryName" }
     return directory.listFiles().orEmpty()
         .filter { it.isFile && workCardFileId.matches(it.name) }
-        .map { it.toListedWorkCard(status, it.relativeTo(workspace).invariantSeparatorsPath, fields) }
+        .mapNotNull { file ->
+            val lines = file.readLines()
+            if (filterField != null && filterField.valueIn(lines) != filterValue) {
+                null
+            } else {
+                file.toListedWorkCard(status, file.relativeTo(workspace).invariantSeparatorsPath, fields, lines)
+            }
+        }
 }
 
 private val workCardFileId = Regex("([A-Za-z]+-([0-9]+))-.*\\.md")
 
-private fun File.toListedWorkCard(status: WorkCardStatus, path: String, fields: List<WorkCardField>): ListedWorkCard {
+private fun File.toListedWorkCard(
+    status: WorkCardStatus,
+    path: String,
+    fields: List<WorkCardField>,
+    lines: List<String>,
+): ListedWorkCard {
     val match = workCardFileId.matchEntire(name) ?: error("Filtered work card filename no longer matches: $name")
-    val lines = readLines()
     return ListedWorkCard(
         id = match.groupValues[1],
         number = match.groupValues[2].toInt(),
         title = lines.drop(lines.frontmatterLength()).firstOrNull { it.startsWith("# ") }?.removePrefix("# ") ?: name,
         status = status,
         path = path,
-        fields = fields.associate { it.name to it.valueIn(lines) },
+        fields = fields.associate { it.name to (it.valueIn(lines) ?: it.missing) },
     )
 }
 
 private fun WorkCardField.valueIn(lines: List<String>) = when (source) {
     is WorkCardFieldSource.SectionPattern -> source.valueIn(lines)
     is WorkCardFieldSource.FrontmatterKey -> source.valueIn(lines)
-} ?: missing
+}
 
 private fun WorkCardFieldSource.SectionPattern.valueIn(lines: List<String>) = lines
     .dropWhile { it.trim() != "## $section" }

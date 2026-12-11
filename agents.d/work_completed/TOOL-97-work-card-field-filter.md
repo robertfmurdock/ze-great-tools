@@ -21,8 +21,15 @@ Design review: Filter by the configured field name and its extracted value, inde
 
 ## Plan
 
-1. Current owner: the agent picking up this card. Choose matching and missing-field behavior, then implement and verify independently useful filtering through core and both adapters.
+1. Delivered: exact field-value filtering through core, CLI, and Gradle, with missing values excluded and invalid configurations rejected.
 
 ## Execution log
 
 - 2026-12-11: Split from TOOL-94 to make field filtering independently deliverable.
+- 2026-12-11: Chose case-sensitive exact matching on extracted values; missing display text is not a value. Duplicate field names fail even without a filter. Shared scenarios cover matching, empty results, unknown fields, and duplicates across core and adapters. CLI scenarios cover settings overrides, archived selection, and incomplete filters.
+
+## Closeout review
+
+- **Component map:** The [CLI](../../command-line-tools/work-cards-cli/src/main/kotlin/com/zegreatrob/tools/workcards/cli/ListWorkCards.kt) and [Gradle task](../../tools/work-cards-plugin/src/main/kotlin/com/zegreatrob/tools/workcards/ListWorkCardsTask.kt) pass the requested field and value to [core listing](../../tools/work-cards-core/src/main/kotlin/com/zegreatrob/tools/workcards/ListWorkCards.kt), which validates names, selects locations, extracts values, filters, and renders the existing report.
+- **Test walkthrough:** [Shared field scenarios](../../tools-tests/work-cards-test/src/main/kotlin/com/zegreatrob/tools/workcards/ListWorkCardFieldsTestSpec.kt) run against core, plugin, and CLI, proving exact matches, missing-value exclusion, empty results, and invalid names. [CLI scenarios](../../command-line-tools/work-cards-cli/src/test/kotlin/com/zegreatrob/tools/workcards/cli/ListWorkCardFieldsCliTest.kt) exercise settings override, archived selection, and incomplete options.
+- **Review:** Testmints review checked that matching scenarios distinguish real values from missing placeholders and case differences, and failures require the expected message. Production review removed a second file read so filtering and reporting use the same snapshot. README links are checked by Gradle; IDEA reports only pre-existing example-link warnings in the plugin README.

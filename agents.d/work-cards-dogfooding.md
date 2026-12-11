@@ -4,6 +4,8 @@ Record the date, agent task, command (`explainWorkCard`, `listWorkCards`, or `wo
 
 ## Reading a card
 
+- **2026-12-11** — Executing TOOL-97, `explainWorkCard --card=TOOL-97` provided the goal, acceptance criteria, and references in one report; no fallback was needed for the initial read.
+
 - **2026-12-11** — Executing TOOL-95, `explainWorkCard --card=TOOL-95` supplied the goal, edge cases, and references in one report. No fallback was needed for the initial card read.
 
 - **2026-12-11** — Reviewing TOOL-94, `explainWorkCard --card=TOOL-94` provided the card and references. Read the five referenced cards directly in one batch to compare their sections; the full-card command would have repeated the surrounding report. TOOL-98 tracks section reads.
