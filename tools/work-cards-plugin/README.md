@@ -24,6 +24,7 @@ plugins {
 
 ```shell
 ./gradlew explainWorkCard --card=TOOL-65 -q --console=plain
+./gradlew findWorkCardReferences --card=TOOL-65 -q --console=plain
 ./gradlew listWorkCards -q --console=plain
 ./gradlew listWorkCards --card-status=archived -q --console=plain
 ./gradlew listWorkCards --filter-field=estimate --filter-value='2 hours' -q --console=plain
@@ -36,6 +37,26 @@ adds each link's card line and target path, including any `#anchor`. External UR
 paths, and links outside the project directory are left out.
 
 A missing, malformed, or ambiguous ID fails the task with a message naming the problem.
+
+`findWorkCardReferences` reports incoming links as source path, line number, and normalized
+target path with its anchor. It resolves the ID using the configured card directories first;
+missing and ambiguous IDs fail just as they do for `explainWorkCard`. An empty report names
+the card but cannot establish that every reference has been found.
+
+The search reads `.md` files throughout the workspace, including the configured active and
+archived card directories. It skips hidden directories, directories named `build`, and
+symbolic links, except that files directly in the configured card directories are included.
+Inaccessible directories may be skipped. It recognizes inline Markdown destinations without
+spaces or titles, including workspace-root paths (`/docs/card.md`), relative paths, and
+anchors. It does not parse reference-style links, HTML links, anchor-only links, or destinations
+containing spaces, and it does not decode URL-encoded paths. It scans text rather than parsing Markdown, so
+link-shaped text in code or comments can be reported. External URLs are excluded.
+
+The report searches for the selected card's filename in both configured card directories.
+This finds stale links after an archive or reopen move that keeps the filename. Search before
+moving if the filename will change, and update each reported target; renamed files and links
+outside the stated search scope need a separate search. Core callers resolve a card with
+`findWorkCard`, then pass the found card to `WorkCardLayout.incomingReferences`.
 
 `listWorkCards` prints a Markdown list with workspace-relative path links. The `all` selection includes each card's
 status.
@@ -85,6 +106,7 @@ For cards that start with a YAML frontmatter block:
 estimate: 2 hours
 issue: "#123"
 ---
+
 # CPL-5 — Reduce test runtime
 ```
 

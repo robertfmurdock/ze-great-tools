@@ -16,6 +16,13 @@ class WorkCardsPlugin : Plugin<Project> {
             task.activeDirectory.set(extension.activeDirectory)
             task.archivedDirectory.set(extension.archivedDirectory)
         }
+        project.tasks.register("findWorkCardReferences", FindWorkCardReferencesTask::class.java) { task ->
+            task.group = "help"
+            task.description = "Finds incoming Markdown links to a work card. Use --card=TOOL-65."
+            task.workspace.set(project.layout.projectDirectory)
+            task.activeDirectory.set(extension.activeDirectory)
+            task.archivedDirectory.set(extension.archivedDirectory)
+        }
         project.tasks.register("listWorkCards", ListWorkCardsTask::class.java) { task ->
             task.group = "help"
             task.description = "Lists work cards as Markdown with workspace-relative path links."

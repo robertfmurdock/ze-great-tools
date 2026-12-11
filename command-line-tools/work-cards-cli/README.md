@@ -10,12 +10,15 @@ The CLI is not published yet. Build and install it from this repository:
 ```shell
 ./gradlew :command-line-tools:work-cards-cli:installDist -q --console=plain
 command-line-tools/work-cards-cli/build/install/work-cards/bin/work-cards explain TOOL-65
+command-line-tools/work-cards-cli/build/install/work-cards/bin/work-cards references TOOL-65
 command-line-tools/work-cards-cli/build/install/work-cards/bin/work-cards list
 command-line-tools/work-cards-cli/build/install/work-cards/bin/work-cards next --prefix TOOL
 ```
 
 By default, the current directory is the workspace. The report goes to standard output. A
 missing, malformed, or ambiguous ID prints a message to standard error and exits with status 1.
+`work-cards references TOOL-65` reports incoming links with the same search scope and move
+workflow as the plugin's `findWorkCardReferences` task.
 
 ## Options
 

@@ -7,6 +7,21 @@ import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 
 class WorkCardsPluginFunctionalTest {
+    @Test
+    fun referencesTaskReusesConfigurationCache() = setup(object {
+        val workspace = workspaceWithCard()
+        fun references() = workCardsRunner(workspace, "findWorkCardReferences", "--card=TOOL-1", "--configuration-cache").build()
+    }) {
+        references()
+    } exercise {
+        references()
+    } verifyAnd { result ->
+        result.output.contains("Configuration cache entry reused.").assertIsEqualTo(true, result.output)
+        result.output.contains("Incoming references to TOOL-1").assertIsEqualTo(true, result.output)
+    } teardown {
+        workspace.deleteRecursively()
+    }
+
     private fun workspaceWithCard() = createTempDirectory("work-cards-plugin").toFile().apply {
         resolve("settings.gradle.kts").writeText("")
         resolve("build.gradle.kts").writeText(workCardsBuildScript(WorkCardSettings()))
