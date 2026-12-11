@@ -15,7 +15,9 @@ Let a caller find references to a work card, with source locations that support 
 
 - Decide and document the search scope beyond cards, handling of relative links and anchors, missing or ambiguous cards, and how a caller finds links to update around an archive or reopen move. Exercise representative cases and empty results; make scope limits visible.
 - Demonstrate equivalent caller behavior and consequential failures through shared tests and both adapters. Document the interfaces and run the repository check. Apply [tool design](../context/TOOL_DESIGN.md); preserve existing explain behavior.
-- This card can proceed independently of the [cross-feature design review](TOOL-94-work-card-design-review.md) and other feature cards. Use decisions or code already landed when playing it.
+- This card can proceed independently of the [cross-feature design review](../work_completed/TOOL-94-work-card-design-review.md) and other feature cards. Use decisions or code already landed when playing it.
+
+Design review: Resolve the selected ID with existing lookup first, then compare normalized workspace-relative paths while retaining source path, line and anchor. Existing outgoing extraction only recognizes a subset of inline relative links, excludes root-relative and anchor-only links, and scans one card; reuse it only within its stated limits. Define broader syntax, scope and exclusions explicitly; an empty result cannot prove all repository references were found. For moves, search before moving and use the reported old target to update links; decide how to support a search after the old path no longer resolves.
 
 ## Plan
 

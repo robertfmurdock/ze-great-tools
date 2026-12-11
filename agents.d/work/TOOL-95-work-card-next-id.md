@@ -15,7 +15,9 @@ Let a caller find a suggested next work card ID for a prefix across configured a
 
 - Cover empty locations, other prefixes, duplicate numbers, and configured directories. Decide and document prefix matching and invalid input; make concurrency limitations clear. The [dogfooding log](../work-cards-dogfooding.md#allocating-the-next-card-id) records the need.
 - Demonstrate equivalent caller behavior and consequential failures through shared tests and both adapters. Document the interfaces and run the repository check. Apply [tool design](../context/TOOL_DESIGN.md); preserve existing commands.
-- This card can proceed independently of the [cross-feature design review](TOOL-94-work-card-design-review.md) and other feature cards. Use decisions or code already landed when playing it.
+- This card can proceed independently of the [cross-feature design review](../work_completed/TOOL-94-work-card-design-review.md) and other feature cards. Use decisions or code already landed when playing it.
+
+Design review: Reuse the filename ID grammar and case-insensitive prefix behavior of `findWorkCard`; select by prefix before computing the maximum (listing sorts numbers across prefixes). Decide whether absent configured directories fail as `listWorkCards` does or count as empty; do not silently claim an incomplete scan is safe. Handle numeric overflow and leading zeroes explicitly. The output is a suggestion, not a reservation; duplicates do not raise the maximum.
 
 ## Plan
 

@@ -16,7 +16,9 @@ Let a caller request an example of the current repository's work card structure,
 - Before implementation, compare simple repository-owned sources and configuration, including how another repository supplies its own example and how the example stays aligned with its guidance. Record the chosen design and maintenance tradeoff; avoid duplicating process rules or introducing a mandatory schema.
 - Demonstrate this repository's example and a different repository's configuration, plus the unconfigured case. Distinguish the tool's known structure from the repository's process and avoid presenting inference as a universal requirement.
 - Demonstrate equivalent caller behavior and consequential failures through shared tests and both adapters. Document the interfaces and run the repository check. Apply [tool design](../context/TOOL_DESIGN.md).
-- This card can proceed independently of the [cross-feature design review](TOOL-94-work-card-design-review.md) and other feature cards. Use decisions or code already landed when playing it.
+- This card can proceed independently of the [cross-feature design review](../work_completed/TOOL-94-work-card-design-review.md) and other feature cards. Use decisions or code already landed when playing it.
+
+Design review: Prefer an explicitly configured workspace-relative repository-owned file over inferring a template from an arbitrary existing card or embedding this repository’s protocol in the tool. The file can link to its governing process and be maintained alongside it; define missing configuration versus a configured missing file separately. Compare this with a conventional default path before choosing. Expose equivalent configuration via Gradle extension and CLI flag/settings file, with the CLI flag overriding settings; do not require field filters or section reads to show the example.
 
 ## Plan
 

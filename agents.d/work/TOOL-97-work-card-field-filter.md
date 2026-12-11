@@ -15,7 +15,9 @@ Let a caller filter a work card listing by a repository-configured field and val
 
 - Define and document matching, unknown field names, missing values, and empty results. Exercise a repository-defined field from an existing supported source rather than a built-in status. Preserve configured field reporting and active/archived selection.
 - Demonstrate equivalent caller behavior and consequential failures through shared tests and both adapters. Document the interfaces and run the repository check. Apply [tool design](../context/TOOL_DESIGN.md).
-- This card can proceed independently of the [cross-feature design review](TOOL-94-work-card-design-review.md) and other feature cards. Use decisions or code already landed when playing it.
+- This card can proceed independently of the [cross-feature design review](../work_completed/TOOL-94-work-card-design-review.md) and other feature cards. Use decisions or code already landed when playing it.
+
+Design review: Filter by the configured field name and its extracted value, independently of active/archived selection. Today extraction substitutes `missing` before returning the value, so filtering the display text would confuse an absent value with a real identical value. Choose and document missing-value semantics and whether matching is exact or normalized; reject unknown or duplicate configured names rather than silently selecting an arbitrary definition. Keep unfiltered output unchanged.
 
 ## Plan
 

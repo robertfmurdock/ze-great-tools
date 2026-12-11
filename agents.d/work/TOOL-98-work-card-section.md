@@ -15,7 +15,9 @@ Let a caller read a named section of a work card with enough location context fo
 
 - Define heading matching, nested content, missing and repeated headings, and the relationship to numbered lines and links. Exercise representative and failure cases. The [dogfooding log](../work-cards-dogfooding.md#reading-a-card) records the motivation.
 - Demonstrate equivalent caller behavior and consequential failures through shared tests and both adapters. Document the interfaces and run the repository check. Apply [tool design](../context/TOOL_DESIGN.md).
-- This card can proceed independently of the [cross-feature design review](TOOL-94-work-card-design-review.md) and other feature cards. Use decisions or code already landed when playing it.
+- This card can proceed independently of the [cross-feature design review](../work_completed/TOOL-94-work-card-design-review.md) and other feature cards. Use decisions or code already landed when playing it.
+
+Design review: Build on existing card lookup and preserve original 1-based line numbers and workspace-relative path. Specify heading levels, nesting, case, repeated names and whether outgoing references are limited to selected lines; report missing or ambiguous selections clearly. Field extraction currently uses a literal `## ` heading and stops at the next one; a general section reader need not silently inherit those narrower rules.
 
 ## Plan
 
