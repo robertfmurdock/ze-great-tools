@@ -4,11 +4,13 @@ Record the date, agent task, command (`explainWorkCard`, `listWorkCards`, or `wo
 
 ## Reading a card
 
+- **2026-12-11** — Comparing work card tooling and creating follow-up cards, `listWorkCards` surveyed active and archived IDs and `explainWorkCard --card=TOOL-94` confirmed the initial card and its references. Existing README and core reads established current capabilities before proposing additions; the first proposals had included capabilities already available. The resulting review and separate feature cards start at [TOOL-94](work/TOOL-94-work-card-design-review.md).
 - **2026-12-10** — While comparing Coupling's card process and drafting TOOL-92 and TOOL-93, the agent read TOOL-83, TOOL-86, and TOOL-91 with `cat` and `sed` instead of `explainWorkCard`. Avoidance: it already had the paths from `listWorkCards` and wanted specific sections, not the full numbered text and reference list. Unclear whether this is a tool gap or habit.
 - **Desired outcome** — Undecided. Watch for whether section-level reads recur before proposing a change.
 
 ## Allocating the next card ID
 
+- **2026-12-11** — `listWorkCards --card-status=all` showed the highest ID while creating the follow-up cards, but the full listing was large. [TOOL-95](work/TOOL-95-work-card-next-id.md) tracks a direct next-ID suggestion.
 - **2026-12-10** — Opening TOOL-92 required `listWorkCards --card-status=all` piped through `grep -o` and `sort` to find TOOL-91 as the highest ID. `WORK_CHECKLIST.md` had said the command "provides the highest current card number"; that wording is now corrected.
 - **Desired outcome** — Report the next free ID, or the highest, across active and archived cards.
 

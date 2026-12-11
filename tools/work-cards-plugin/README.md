@@ -4,6 +4,12 @@ Print a work card with numbered lines and the local files it links to. Use the r
 starting point for a card walkthrough or handoff. The task only reads the card files, so it
 schedules no build or test tasks.
 
+The work card tooling helps people and agents consistently engage with work tracked in Git.
+It supports configurable card layouts and metadata while leaving each repository to choose how
+work is planned, carried out, and completed. This repository's own
+[work card process](../../agents.d/context/WORK_CHECKLIST.md) is one way to use the tooling,
+not a required process for other repositories.
+
 The plugin is not published yet. In this repository, the root build applies it from the
 `tools` included build. The [Work Cards CLI](../../command-line-tools/work-cards-cli/README.md)
 prints the same report without Gradle.
@@ -109,12 +115,12 @@ workCards {
 The field reports the pattern's first capture group, or the whole match when it has no group,
 from the last matching line between the `## ` heading and the next `## ` heading.
 
-| Setting          | Meaning                                                              |
-|------------------|----------------------------------------------------------------------|
-| `frontmatterKey` | Top-level frontmatter key to read; set instead of section patterns   |
-| `section`        | Text of the `## ` heading whose lines are searched                   |
-| `pattern`        | Regular expression matched against each line; `(?i)` ignores case    |
-| `missing`        | Text reported when the card has no value                             |
+| Setting          | Meaning                                                            |
+|------------------|--------------------------------------------------------------------|
+| `frontmatterKey` | Top-level frontmatter key to read; set instead of section patterns |
+| `section`        | Text of the `## ` heading whose lines are searched                 |
+| `pattern`        | Regular expression matched against each line; `(?i)` ignores case  |
+| `missing`        | Text reported when the card has no value                           |
 
 Set either `frontmatterKey`, or both `section` and `pattern`; any other combination fails the
 task. Fields appear after the title in declaration order:

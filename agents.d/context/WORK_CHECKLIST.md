@@ -6,6 +6,12 @@ brief: versioned cards, delivery slices, acceptance evidence, and closeout revie
 
 # Work Card Protocol
 
+This is the ze-great-tools work card process: it defines when this repository captures work,
+what to record before, during, and after delivery, how work moves through states, and how
+cards relate to the repository's guidance. Other repositories can use their own processes.
+The [work card tooling](../../tools/work-cards-plugin/README.md) helps people and agents engage
+with tracked work in Git; it does not define this process.
+
 **Current version: 5**
 
 Use a card for requested planning, multi-slice work, or handoffs. A small standalone change can declare its design in the conversation. New or substantively revised cards put `**Work card protocol: 5**` below the title. Apply the current closeout rules to active and reopened cards. Preserve the recorded version on archived snapshots.
@@ -33,7 +39,7 @@ Cards record decisions, not conventions; see [Maintaining guidance](index.md#mai
 ## Delivery and evidence
 
 - Give each card one independently deliverable outcome and a clear owner for its current slice. Link related work without duplicating status. An umbrella card needs its own integration or acceptance outcome.
-- Share landed changes when cards overlap. Require another card first only when a specific missing capability blocks safe delivery. Record why and what observable condition unblocks it. Remove satisfied prerequisites on resume.
+- Prefer cards that can be played independently and in any order, even when their outcomes are related. Share landed changes when cards overlap. Require another card first only when a specific missing capability blocks safe delivery; record why and what observable condition unblocks it. Remove satisfied prerequisites on resume.
 - Use the delivery evidence relevant to the change. Passing CI can establish what it actually checks, and published artifacts can establish specific release outcomes. Add bounded checks with explicit pass conditions for consequential gaps. Label inference and historical gaps accurately.
 - A local check standing in for release evidence must be representative: CI's inputs (such as `-Pversion`), CI's task graph, and the artifact used as its consumer would (run it, apply the plugin, install the package).
 - **Agent tool dogfooding** — During card work, log notable use, avoidance, or friction with this repository's agent-facing tools: [Digger](../digger-dogfooding.md) and [work cards](../work-cards-dogfooding.md). Avoidance means the tool applied but you used something else; say why.

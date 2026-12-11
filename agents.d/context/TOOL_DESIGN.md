@@ -18,3 +18,7 @@ brief: feature parity across adapters, CLI flags and settings files, outside use
 
 ## Outside users' conventions
 - When a tool reads user-authored content, support the formats outside users commonly use, such as YAML frontmatter for Markdown metadata, not only this repository's own practice.
+
+## Work card tooling
+- The work card system is the plugin and CLI tooling for consistent engagement with tracked work in Git. Support good practices without prescribing a repository's work process; favor configurability and require structure when it enables a useful tool capability.
+- This repository's [work card process](WORK_CHECKLIST.md) is one consumer's protocol, not a universal tool requirement. Preserve room for other repositories' workflows and guidance.
