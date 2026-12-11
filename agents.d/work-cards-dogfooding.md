@@ -16,6 +16,8 @@ Record the date, agent task, command (`explainWorkCard`, `listWorkCards`, or `wo
 
 ## Allocating the next card ID
 
+- **2026-12-11** — Creating TOOL-103, `nextWorkCardId --prefix=TOOL` returned the next ID across active and archived cards without a full listing.
+
 - **2026-12-11** — `nextWorkCardId --prefix=TOOL` returned TOOL-101 in this repository after implementing [TOOL-95](work_completed/TOOL-95-work-card-next-id.md). Earlier, `listWorkCards --card-status=all` showed the highest ID while creating the follow-up cards, but the full listing was large.
 - **2026-12-10** — Opening TOOL-92 required `listWorkCards --card-status=all` piped through `grep -o` and `sort` to find TOOL-91 as the highest ID. `WORK_CHECKLIST.md` had said the command "provides the highest current card number"; that wording is now corrected.
 - **Desired outcome** — Report the next free ID, or the highest, across active and archived cards.
