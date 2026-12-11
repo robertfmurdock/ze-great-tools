@@ -25,5 +25,12 @@ class WorkCardsPlugin : Plugin<Project> {
             task.archivedDirectory.set(extension.archivedDirectory)
             task.fields.set(extension.fields)
         }
+        project.tasks.register("nextWorkCardId", NextWorkCardTask::class.java) { task ->
+            task.group = "help"
+            task.description = "Suggests the next work card ID without reserving it."
+            task.workspace.set(project.layout.projectDirectory)
+            task.activeDirectory.set(extension.activeDirectory)
+            task.archivedDirectory.set(extension.archivedDirectory)
+        }
     }
 }

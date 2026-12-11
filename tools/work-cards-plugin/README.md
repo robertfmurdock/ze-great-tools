@@ -26,6 +26,7 @@ plugins {
 ./gradlew explainWorkCard --card=TOOL-65 -q --console=plain
 ./gradlew listWorkCards -q --console=plain
 ./gradlew listWorkCards --card-status=archived -q --console=plain
+./gradlew nextWorkCardId --prefix=TOOL -q --console=plain
 ```
 
 The report starts with the card ID, its status, and its path relative to the project
@@ -39,6 +40,12 @@ A missing, malformed, or ambiguous ID fails the task with a message naming the p
 status.
 It lists active cards by default; `--card-status=archived` lists archived cards and
 `--card-status=all` lists both directories. The selected status directory must exist.
+
+`nextWorkCardId` suggests the next ID for an ASCII-letter prefix by scanning filenames in both
+configured directories, which must exist and be readable. Prefix matching ignores case; the
+output preserves the supplied spelling. Leading zeroes are numeric and duplicate numbers count
+once. Empty directories produce number 1; the task fails if the next number exceeds 2147483647.
+The result is a suggestion, not a reservation: concurrent callers can receive the same ID.
 
 ## Card layout
 

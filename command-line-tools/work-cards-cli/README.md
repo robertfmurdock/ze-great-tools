@@ -11,6 +11,7 @@ The CLI is not published yet. Build and install it from this repository:
 ./gradlew :command-line-tools:work-cards-cli:installDist -q --console=plain
 command-line-tools/work-cards-cli/build/install/work-cards/bin/work-cards explain TOOL-65
 command-line-tools/work-cards-cli/build/install/work-cards/bin/work-cards list
+command-line-tools/work-cards-cli/build/install/work-cards/bin/work-cards next --prefix TOOL
 ```
 
 By default, the current directory is the workspace. The report goes to standard output. A
@@ -29,10 +30,14 @@ status.
 Active cards are the default. Select `--status archived` or `--status all` to include archived
 cards. The selected directories must exist.
 
-| Option            | Default  | Meaning                                         |
-|-------------------|----------|-------------------------------------------------|
-| `--status <name>` | `active` | Cards to list: `active`, `archived`, `all`      |
-| `--field <json>`  | none     | Field to report after each title; repeatable    |
+`work-cards next --prefix TOOL` prints a suggested ID. It uses both configured directories and
+the same matching, validation, and concurrency rules as the plugin's `nextWorkCardId` task.
+The prefix can also be supplied as `prefix` in the settings file.
+
+| Option            | Default  | Meaning                                      |
+|-------------------|----------|----------------------------------------------|
+| `--status <name>` | `active` | Cards to list: `active`, `archived`, `all`   |
+| `--field <json>`  | none     | Field to report after each title; repeatable |
 
 Each `--field` is a JSON object with a `name`, the `missing` text, and either a
 `frontmatterKey`, or a `section` and `pattern`. The

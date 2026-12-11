@@ -21,8 +21,14 @@ Design review: Reuse the filename ID grammar and case-insensitive prefix behavio
 
 ## Plan
 
-1. Current owner: the agent picking up this card. Choose the caller interface and edge-case behavior, then implement and verify the independently useful suggestion through core and both adapters.
+Delivered the shared suggestion through the core, CLI, and Gradle plugin.
+
+## Closeout review
+
+- **Component map:** The [core scan](../../tools/work-cards-core/src/main/kotlin/com/zegreatrob/tools/workcards/NextWorkCard.kt) validates the prefix and scans both configured directories. The [CLI `next` command](../../command-line-tools/work-cards-cli/src/main/kotlin/com/zegreatrob/tools/workcards/cli/NextWorkCard.kt) accepts flags or settings, while [the Gradle task](../../tools/work-cards-plugin/src/main/kotlin/com/zegreatrob/tools/workcards/NextWorkCardTask.kt) uses the extension directories. Both print the core result.
+- **Test walkthrough:** The [shared spec](../../tools-tests/work-cards-test/src/main/kotlin/com/zegreatrob/tools/workcards/NextWorkCardTestSpec.kt) exercises all three interfaces with configured locations, mixed-case prefixes, zero padding, duplicates, unrelated large IDs, empty directories, missing directories, invalid prefixes, and overflow. The [CLI test](../../command-line-tools/work-cards-cli/src/test/kotlin/com/zegreatrob/tools/workcards/cli/NextWorkCardCliTest.kt) also exercises settings. The repository check passed; `nextWorkCardId --prefix=TOOL` returned `TOOL-101` against this workspace. Testmints and production design review found no remaining actionable issues. Directory read failures are handled but not simulated on this filesystem.
 
 ## Execution log
 
 - 2026-12-11: Split from TOOL-94 to make next-ID discovery independently deliverable.
+- 2026-12-11: Implemented a shared filename scan and both adapters. Prefixes are ASCII letters, matched case-insensitively and returned in caller spelling; leading zeroes are numeric. Both configured directories must be readable, and a next number above 2147483647 fails. The result does not reserve an ID. Shared scenarios exercise configured directories, empty locations, matching, duplicates, invalid input, and overflow.
