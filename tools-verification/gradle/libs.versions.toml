@@ -6,7 +6,7 @@ kotlinter = "5.7.1"
 commonmark = { module = "org.commonmark:commonmark", version.ref = "commonmark" }
 kotlinter-gradle = { module = "org.jmailen.gradle:kotlinter-gradle", version.ref = "kotlinter" }
 org-junit-junit-bom = "org.junit:junit-bom:6.1.3"
-testmints-bom = "com.zegreatrob.testmints:testmints-bom:12.7.25"
+testmints-bom = "com.zegreatrob.testmints:testmints-bom:12.7.26"
 testmints-minassert = { module = "com.zegreatrob.testmints:minassert" }
 testmints-standard = { module = "com.zegreatrob.testmints:standard" }
 
