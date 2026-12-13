@@ -12,6 +12,8 @@ Make the work card tooling from [TOOL-83](../work_completed/TOOL-83-work-card-cl
 2. The plugin reaches the Gradle Plugin Portal and Maven Central as a marker and an implementation artifact. The shared library reaches Maven Central. The CLI reaches the channels the maintainer selects, for example a GitHub release asset or npm.
 3. Another repository applies the plugin by ID and version, or installs the CLI, and runs `explainWorkCard` or `work-cards explain` against its own card layout.
 
+The [pre-publication review](../work_completed/TOOL-107-work-card-publication-review.md) covers the current JVM CLI and Gradle experience. Use its walkthrough to check the first installed release.
+
 ## Constraints and acceptance evidence
 
 - Confirm package names, plugin ID, Maven group, and channels with the maintainer before fixing public coordinates. See [plugin architecture](../context/GRADLE_PLUGIN_ARCHITECTURE.md).

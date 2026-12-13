@@ -24,7 +24,8 @@ abstract class WorkCardFieldSpec @Inject constructor(private val name: String) :
     abstract val frontmatterKey: Property<String>
 
     @get:Input
+    @get:Optional
     abstract val missing: Property<String>
 
-    internal fun toField() = WorkCardField.from(name, missing.get(), section.orNull, pattern.orNull, frontmatterKey.orNull)
+    internal fun toField() = WorkCardField.from(name, missing.orNull, section.orNull, pattern.orNull, frontmatterKey.orNull)
 }

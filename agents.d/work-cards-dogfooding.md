@@ -2,6 +2,10 @@
 
 Record the date, agent task, command (`explainWorkCard`, `listWorkCards`, or `work-cards`) and build if known, observed result, and the fallback or extra work. Record avoidance too: the tool applied but the agent used something else, and why. Add the outcome that would have saved work and link any resulting card. Group entries by the outcome the agent needed, following the [Digger log](digger-dogfooding.md) format.
 
+## Getting started
+
+- **2026-12-13** — During [TOOL-107](work_completed/TOOL-107-work-card-publication-review.md), the installed CLI and Gradle agreed on seven reports. A typo in `--field` suggested changing Kotlin code, `nextWorkCardId` without a prefix suggested editing the task, and an empty `references` report printed only a heading. Repeated the affected commands after improving recovery and empty output in this checkout.
+
 ## Reading a card
 
 - **2026-12-13** — For TOOL-99, `explainWorkCard` supplied the design review and `findWorkCardReferences` found the three links to update on archive. Both `showWorkCardExample` and the installed `work-cards example` reproduced the worked example from this checkout.

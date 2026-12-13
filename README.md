@@ -21,6 +21,14 @@
 
 Basic tools for continuous development and release.
 
+## Work Cards
+
+Pick up a piece of work where someone else left off. Run `./gradlew listWorkCards -q --console=plain`
+in this checkout, then use the [Gradle plugin](tools/work-cards-plugin/README.md) or
+[standalone CLI](command-line-tools/work-cards-cli/README.md) to read a card, follow its links,
+or see an example. Both tools read Markdown files and leave your cards unchanged.
+They are available from source while we prepare for publication.
+
 ## Gradle Plugins
 
 ### Tagger

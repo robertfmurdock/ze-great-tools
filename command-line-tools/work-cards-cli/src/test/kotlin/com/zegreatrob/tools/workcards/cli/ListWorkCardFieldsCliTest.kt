@@ -85,6 +85,19 @@ class ListWorkCardFieldsCliTest : ListWorkCardFieldsTestSpec {
     }
 
     @Test
+    fun invalidFieldJsonShowsAUsableExample() = setup(object {
+        val field = """{"name":"size","missing":"?","frontMatterKey":"size"}"""
+    }) exercise {
+        runPackagedCli(workspace, "list", "--field", field)
+    } verify { run ->
+        run.exitCode.assertIsEqualTo(1)
+        run.stdout.assertIsEqualTo("")
+        run.stderr.contains("Unknown field setting 'frontMatterKey'").assertIsEqualTo(true, run.stderr)
+        run.stderr.contains("""{"name":"size","missing":"?","frontmatterKey":"size"}""").assertIsEqualTo(true, run.stderr)
+        run.stderr.contains("ignoreUnknownKeys").assertIsEqualTo(false, run.stderr)
+    }
+
+    @Test
     fun fieldWithBothSourcesFailsNamingTheField() = setup(object {
         val field = Field("estimate", "none", section = "Time", pattern = "x", frontmatterKey = "estimate")
     }) {

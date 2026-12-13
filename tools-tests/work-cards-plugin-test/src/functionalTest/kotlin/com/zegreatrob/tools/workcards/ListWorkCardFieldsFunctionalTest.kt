@@ -25,7 +25,7 @@ class ListWorkCardFieldsFunctionalTest : ListWorkCardFieldsTestSpec {
                         field.section?.let { "section.set(${it.kotlinString()})" },
                         field.pattern?.let { "pattern.set(${it.kotlinString()})" },
                         field.frontmatterKey?.let { "frontmatterKey.set(${it.kotlinString()})" },
-                        "missing.set(${field.missing.kotlinString()})",
+                        field.missing?.let { "missing.set(${it.kotlinString()})" },
                     ).joinToString("; ") + " }"
             } +
             listOf("}")

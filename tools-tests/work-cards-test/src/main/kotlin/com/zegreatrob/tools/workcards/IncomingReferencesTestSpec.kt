@@ -54,14 +54,14 @@ interface IncomingReferencesTestSpec {
     }
 
     @Test
-    fun emptyReportStillNamesCard() = setup(object {}) {
+    fun emptyReportNamesCardAndDescribesSearchResult() = setup(object {}) {
         configure()
         writeFile("agents.d/work/TOOL-1-card.md", "# TOOL-1")
         writeFile("README.md", "[external](https://example.com/agents.d/work/TOOL-1-card.md)\n[anchor](#goal)")
         writeFile(".hidden/note.md", "[card](/agents.d/work/TOOL-1-card.md)")
         writeFile("build/note.md", "[card](/agents.d/work/TOOL-1-card.md)")
     } exercise { references("TOOL-1") } verify { result ->
-        result.assertIsEqualTo(Outcome.Report("Incoming references to TOOL-1"))
+        result.assertIsEqualTo(Outcome.Report("Incoming references to TOOL-1\nNo matching Markdown links found."))
     }
 
     @Test

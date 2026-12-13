@@ -17,7 +17,7 @@ interface ListWorkCardFieldsTestSpec {
 
     data class Field(
         val name: String,
-        val missing: String,
+        val missing: String?,
         val section: String? = null,
         val pattern: String? = null,
         val frontmatterKey: String? = null,
@@ -33,6 +33,19 @@ interface ListWorkCardFieldsTestSpec {
 
     fun writeCard(path: String, content: String) {
         workspace.resolve(path).apply { parentFile.mkdirs() }.writeText(content)
+    }
+
+    @Test
+    fun missingDisplayTextIdentifiesTheFieldAndHowToCompleteIt() = setup(object {
+        val owner = Field("owner", null, frontmatterKey = "owner")
+    }) {
+        configure(listOf(owner))
+        writeCard("agents.d/work/CPL-1-card.md", "# One")
+    } exercise {
+        filterFailure("owner", "team")
+    } verify { message ->
+        message.contains("Set 'missing' for field 'owner' to a fallback such as 'Unassigned'.")
+            .assertIsEqualTo(true, message)
     }
 
     @Test

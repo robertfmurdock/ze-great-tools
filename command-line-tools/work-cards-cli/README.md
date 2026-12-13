@@ -1,24 +1,39 @@
 # Work Cards CLI
 
-Print a work card with numbered lines and the local files it links to, without running Gradle.
-The CLI produces the same report as the
-[Work Cards Gradle plugin](../../tools/work-cards-plugin/README.md), which also describes the
-report and the default card layout.
+Read the Markdown cards your team keeps in Git. Start with the active list, choose a card
+by ID, then read the part you need. You can also find links to a card before moving it.
 
-The CLI is not published yet. Build and install it from this repository:
+## Try it in this checkout
+
+The CLI is available from source. Run these commands from the repository root to build it
+and put the launcher on your current shell’s path.
 
 ```shell
 ./gradlew :command-line-tools:work-cards-cli:installDist -q --console=plain
-command-line-tools/work-cards-cli/build/install/work-cards/bin/work-cards explain TOOL-65
-command-line-tools/work-cards-cli/build/install/work-cards/bin/work-cards references TOOL-65
-command-line-tools/work-cards-cli/build/install/work-cards/bin/work-cards list
-command-line-tools/work-cards-cli/build/install/work-cards/bin/work-cards next --prefix TOOL
+export PATH="$PWD/command-line-tools/work-cards-cli/build/install/work-cards/bin:$PATH"
+work-cards list
+work-cards explain TOOL-65 --section Goal
+work-cards references TOOL-65
+work-cards example
+work-cards next --prefix TOOL
 ```
 
-By default, the current directory is the workspace. The report goes to standard output. A
-missing, malformed, or ambiguous ID prints a message to standard error and exits with status 1.
+`work-cards references TOOL-65` searches for links **to** TOOL-65. To see links **from**
+the card, run `work-cards explain TOOL-65`. TOOL-65 is archived, so it is available by ID
+even though it does not appear in the active list.
+
+## Use your own cards
+
+Run `work-cards list --workspace /path/to/project` from any directory. The workspace defaults
+to the current directory. A file such as `agents.d/work/ART-7-poster.md` gives you the ID
+`ART-7`. The [card layout](../../tools/work-cards-plugin/README.md#card-layout) and
+[settings file](#settings-file) show how to use other directories. Each command accepts
+`--help` after its name.
+
+Reports go to standard output. A missing, malformed, or ambiguous ID produces a message
+on standard error and exit status 1.
 `work-cards references TOOL-65` reports incoming links with the same search scope and move
-workflow as the plugin's `findWorkCardReferences` task.
+workflow as the [Gradle plugin](../../tools/work-cards-plugin/README.md#incoming-links).
 
 Use `work-cards explain TOOL-65 --section "Execution Log"` to read a heading and its
 subsections with original line numbers and only their local links. The name must match one
@@ -34,7 +49,7 @@ Paths are relative to the root selected by `--workspace`. The command prints the
 without interpreting its structure. If the setting is absent, the path leaves the workspace,
 or the file cannot be read, the command reports the problem on standard error and exits with status 1.
 
-## Options
+## List and select cards
 
 | Option                       | Default                   | Meaning                                        |
 |------------------------------|---------------------------|------------------------------------------------|
@@ -42,14 +57,10 @@ or the file cannot be read, the command reports the problem on standard error an
 | `--active-directory <dir>`   | `agents.d/work`           | Workspace-relative directory of active cards   |
 | `--archived-directory <dir>` | `agents.d/work_completed` | Workspace-relative directory of archived cards |
 
-`work-cards list` prints a Markdown list with workspace-relative path links. The `all` selection includes each card's
-status.
-Active cards are the default. Select `--status archived` or `--status all` to include archived
-cards. The selected directories must exist.
-
-`work-cards next --prefix TOOL` prints a suggested ID. It uses both configured directories and
-the same matching, validation, and concurrency rules as the plugin's `nextWorkCardId` task.
-The prefix can also be supplied as `prefix` in the settings file.
+`work-cards list` prints a Markdown list with workspace-relative path links. By default, it
+lists active cards. Use `--status archived` for archived cards or `--status all` to see both
+sets with their status. The selected directories must exist. Use `--active-directory` and `--archived-directory`
+to override them for `list`, `explain`, `references`, or `next`.
 
 | Option                   | Default  | Meaning                                      |
 |--------------------------|----------|----------------------------------------------|
@@ -69,7 +80,13 @@ work-cards list --field '{"name": "estimate", "frontmatterKey": "estimate", "mis
 ```
 
 Provide both filter options. Matching, missing values, errors, and empty results follow the
-[plugin's field filtering rules](../../tools/work-cards-plugin/README.md#card-fields).
+[plugin's field filtering rules](../../tools/work-cards-plugin/README.md#filter-by-a-field).
+
+## Suggest an ID
+
+`work-cards next --prefix TOOL` checks both card directories and suggests the next number.
+Both directories must exist and be readable. Set `prefix` in the settings file to reuse it.
+The suggestion does not reserve an ID. Check again before merging concurrent work.
 
 ## Settings file
 

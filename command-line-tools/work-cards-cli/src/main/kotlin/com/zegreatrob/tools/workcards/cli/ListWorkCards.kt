@@ -7,13 +7,11 @@ import com.github.ajalt.clikt.core.context
 import com.github.ajalt.clikt.parameters.options.default
 import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.clikt.parameters.types.choice
-import com.github.ajalt.clikt.parameters.types.file
 import com.zegreatrob.tools.workcards.WorkCardLayout
 import com.zegreatrob.tools.workcards.WorkCardListStatus
 import com.zegreatrob.tools.workcards.listWorkCards
 import com.zegreatrob.tools.workcards.toText
 import com.zegreatrob.tools.workcards.workCardFilter
-import java.io.File
 
 class ListWorkCards : CliktCommand(name = "list") {
     override fun help(context: Context) = "List work cards as Markdown with workspace-relative path links."
@@ -22,16 +20,12 @@ class ListWorkCards : CliktCommand(name = "list") {
         context { valueSources(SettingsFileSource { workspace }) }
     }
 
-    private val workspace by option(help = "Workspace root and location of $SETTINGS_FILE (default: current directory)")
-        .file(mustExist = true, canBeFile = false)
-        .default(File("."))
-    private val status by option(help = "Cards to list: active, archived, or all")
+    private val workspace by workspaceOption()
+    private val status by option(help = "Cards to list (default: active)")
         .choice("active", "archived", "all")
         .default("active")
-    private val activeDirectory by option("--active-directory", help = "Workspace-relative directory of active cards")
-        .default(WorkCardLayout.DEFAULT_ACTIVE_DIRECTORY)
-    private val archivedDirectory by option("--archived-directory", help = "Workspace-relative directory of archived cards")
-        .default(WorkCardLayout.DEFAULT_ARCHIVED_DIRECTORY)
+    private val activeDirectory by activeDirectoryOption()
+    private val archivedDirectory by archivedDirectoryOption()
     private val fields by fieldOption()
     private val filterField by option("--filter-field", help = "Configured field name to filter")
     private val filterValue by option("--filter-value", help = "Exact field value to match")

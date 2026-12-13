@@ -1,36 +1,29 @@
 # Work Cards Gradle Plugin
 
-Print a work card with numbered lines and the local files it links to. Use the report as the
-starting point for a card walkthrough or handoff. The task only reads the card files, so it
-schedules no build or test tasks.
+Find a card in your team’s Markdown files, read a section, or check which notes link to it.
+These tasks leave your cards unchanged. Your team chooses the directories, headings, and
+fields that fit its process.
 
-The work card tooling helps people and agents consistently engage with work tracked in Git.
-It supports configurable card layouts and metadata while leaving each repository to choose how
-work is planned, carried out, and completed. This repository's own
-[work card process](../../agents.d/context/WORK_CHECKLIST.md) is one way to use the tooling,
-not a required process for other repositories.
+## Try it in this checkout
 
-The plugin is not published yet. In this repository, the root build applies it from the
-`tools` included build. The [Work Cards CLI](../../command-line-tools/work-cards-cli/README.md)
-prints the same report without Gradle.
+Run these commands from the repository root. The build already applies the plugin from
+the included `tools` build. You can also use the [standalone CLI](../../command-line-tools/work-cards-cli/README.md).
 
-## Use
+| What you want to do              | Gradle command                                                               |
+|----------------------------------|------------------------------------------------------------------------------|
+| See active work                  | `./gradlew listWorkCards -q --console=plain`                                 |
+| Find older work                  | `./gradlew listWorkCards --card-status=archived -q --console=plain`          |
+| Read a card and follow its links | `./gradlew explainWorkCard --card=TOOL-65 -q --console=plain`                |
+| Read just the goal               | `./gradlew explainWorkCard --card=TOOL-65 --section=Goal -q --console=plain` |
+| Find links to the card           | `./gradlew findWorkCardReferences --card=TOOL-65 -q --console=plain`         |
+| See a worked example             | `./gradlew showWorkCardExample -q --console=plain`                           |
+| Suggest the next ID              | `./gradlew nextWorkCardId --prefix=TOOL -q --console=plain`                  |
 
-```kotlin
-plugins {
-    id("com.zegreatrob.tools.work-cards")
-}
-```
+TOOL-65 is archived. You can still read it by ID. To see how this repository plans and
+finishes work, start with the [worked example](../../agents.d/context/WORK_CARD_EXAMPLE.md)
+and its [work card process](../../agents.d/context/WORK_CHECKLIST.md).
 
-```shell
-./gradlew explainWorkCard --card=TOOL-65 -q --console=plain
-./gradlew explainWorkCard --card=TOOL-65 --section=Goal -q --console=plain
-./gradlew findWorkCardReferences --card=TOOL-65 -q --console=plain
-./gradlew listWorkCards -q --console=plain
-./gradlew listWorkCards --card-status=archived -q --console=plain
-./gradlew listWorkCards --filter-field=estimate --filter-value='2 hours' -q --console=plain
-./gradlew nextWorkCardId --prefix=TOOL -q --console=plain
-```
+## Read a card
 
 The report starts with the card ID, its status, and its path relative to the project
 directory. Then it lists the card's numbered lines. When the card has local Markdown links, it
@@ -49,10 +42,12 @@ headings, the error lists the matching line numbers. Omit `--section` to read th
 
 A missing, malformed, or ambiguous ID fails the task with a message naming the problem.
 
+## Incoming links
+
 `findWorkCardReferences` reports incoming links as source path, line number, and normalized
-target path with its anchor. It resolves the ID using the configured card directories first;
-missing and ambiguous IDs fail just as they do for `explainWorkCard`. An empty report names
-the card but cannot establish that every reference has been found.
+target path with its anchor. It resolves the ID using the configured card directories.
+Missing and ambiguous IDs fail just as they do for `explainWorkCard`. If the report says
+“No matching Markdown links found,” check other link formats before moving the card.
 
 The search reads `.md` files throughout the workspace, including the configured active and
 archived card directories. It skips hidden directories, directories named `build`, and
@@ -64,21 +59,32 @@ containing spaces, and it does not decode URL-encoded paths. It scans text rathe
 link-shaped text in code or comments can be reported. External URLs are excluded.
 
 The report searches for the selected card's filename in both configured card directories.
-This finds stale links after an archive or reopen move that keeps the filename. Search before
-moving if the filename will change, and update each reported target; renamed files and links
-outside the stated search scope need a separate search. Core callers resolve a card with
+This finds stale links after an archive or reopen move that keeps the filename. If you plan to rename the file,
+search before moving it and update each reported target. Core callers resolve a card with
 `findWorkCard`, then pass the found card to `WorkCardLayout.incomingReferences`.
 
-`listWorkCards` prints a Markdown list with workspace-relative path links. The `all` selection includes each card's
-status.
-It lists active cards by default; `--card-status=archived` lists archived cards and
-`--card-status=all` lists both directories. The selected status directory must exist.
+## List cards and suggest an ID
+
+`listWorkCards` prints a Markdown list with workspace-relative path links. By default,
+it lists active cards. Use `--card-status=archived` for archived cards or `--card-status=all`
+to see both sets with their status. The selected directories must exist.
 
 `nextWorkCardId` suggests the next ID for an ASCII-letter prefix by scanning filenames in both
 configured directories, which must exist and be readable. Prefix matching ignores case; the
 output preserves the supplied spelling. Leading zeroes are numeric and duplicate numbers count
-once. Empty directories produce number 1; the task fails if the next number exceeds 2147483647.
-The result is a suggestion, not a reservation: concurrent callers can receive the same ID.
+once. Empty directories produce number 1. The task fails if the next number exceeds 2147483647.
+Concurrent callers can receive the same suggestion. Check the ID again before merging.
+
+## Apply the plugin
+
+The plugin is available from source. If your settings include this repository’s `tools`
+build for plugin resolution, apply the plugin in your project’s `build.gradle.kts`.
+
+```kotlin
+plugins {
+    id("com.zegreatrob.tools.work-cards")
+}
+```
 
 ## Repository example
 
@@ -98,7 +104,8 @@ without the final line ending and throws `IllegalArgumentException` for these fa
 
 ## Card layout
 
-A card is a `<ID>-<slug>.md` file, where the ID is a prefix and a number such as `TOOL-65`. By
+Name each card `<ID>-<slug>.md`, for example `ART-7-poster.md`. An ID uses ASCII letters, a
+hyphen, and digits. Keep cards directly inside their active or archived directory. By
 default, cards are in `agents.d/work` (active) and `agents.d/work_completed` (archived),
 relative to the applying project directory. Configure another layout in the `workCards`
 extension:
@@ -169,8 +176,10 @@ workCards {
 }
 ```
 
-The field reports the pattern's first capture group, or the whole match when it has no group,
-from the last matching line between the `## ` heading and the next `## ` heading.
+Field extraction looks for the exact second-level heading, such as `## Time`. It stops at
+the next `## ` heading. On the last matching line it reports the first capture group, or
+the whole match if there are no groups. Use `explainWorkCard --section` to read a section
+at any heading level.
 
 | Setting          | Meaning                                                            |
 |------------------|--------------------------------------------------------------------|
@@ -179,12 +188,17 @@ from the last matching line between the `## ` heading and the next `## ` heading
 | `pattern`        | Regular expression matched against each line; `(?i)` ignores case  |
 | `missing`        | Text reported when the card has no value                           |
 
-Set either `frontmatterKey`, or both `section` and `pattern`; any other combination fails the
-task. Fields appear after the title in declaration order:
+Set `missing` for every field and choose one source, either `frontmatterKey` or the pair
+`section` and `pattern`. The listing shows field values after the title in declaration order.
 
 ```markdown
 - CPL-5 — Reduce test runtime · 2 hours · #123 · [`agents.d/work/CPL-5-card.md`](agents.d/work/CPL-5-card.md)
 ```
+
+### Filter by a field
+
+After configuring the `estimate` field, try
+`./gradlew listWorkCards --filter-field=estimate --filter-value='2 hours' -q --console=plain`.
 
 To filter a listing, provide both `--filter-field` and `--filter-value`. The field name must
 identify exactly one configured field. Names and extracted values match exactly, including case;
@@ -194,5 +208,4 @@ with no matches prints the usual empty report. Filtering applies within the sele
 retains all configured fields in the output. Core callers pass `WorkCardFilter` to
 `listWorkCards`.
 
-The plugin documents only what it reads: card file names, the `# ` title, local Markdown links,
-and configured fields. Each repository owns its own card protocol.
+A listing uses the first `# ` title after frontmatter. If the card has no title, the listing uses its filename.

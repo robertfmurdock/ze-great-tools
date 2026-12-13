@@ -5,11 +5,11 @@ import java.io.File
 data class IncomingReference(val source: String, val line: Int, val target: String)
 
 data class IncomingReferenceReport(val cardId: String, val references: List<IncomingReference>) {
-    fun toText(): String = (
-        listOf("Incoming references to $cardId") + references.map {
-            "${it.source}:${it.line} → ${it.target}"
-        }
-        ).joinToString("\n")
+    fun toText(): String {
+        val matches = references.map { "${it.source}:${it.line} → ${it.target}" }
+            .ifEmpty { listOf("No matching Markdown links found.") }
+        return (listOf("Incoming references to $cardId") + matches).joinToString("\n")
+    }
 }
 
 fun WorkCardLayout.incomingReferences(card: WorkCard): IncomingReferenceReport {

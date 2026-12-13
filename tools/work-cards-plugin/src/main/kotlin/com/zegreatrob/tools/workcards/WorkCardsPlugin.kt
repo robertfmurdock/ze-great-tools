@@ -40,7 +40,7 @@ class WorkCardsPlugin : Plugin<Project> {
         }
         project.tasks.register("nextWorkCardId", NextWorkCardTask::class.java) { task ->
             task.group = "help"
-            task.description = "Suggests the next work card ID without reserving it."
+            task.description = "Suggests the next work card ID without reserving it. Use --prefix=TOOL."
             task.workspace.set(project.layout.projectDirectory)
             task.activeDirectory.set(extension.activeDirectory)
             task.archivedDirectory.set(extension.archivedDirectory)

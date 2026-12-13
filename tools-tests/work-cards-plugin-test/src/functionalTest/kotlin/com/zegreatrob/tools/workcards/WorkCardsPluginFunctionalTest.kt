@@ -8,6 +8,17 @@ import kotlin.test.Test
 
 class WorkCardsPluginFunctionalTest {
     @Test
+    fun missingPrefixExplainsHowToRequestAnId() = setup(object {
+        val workspace = workspaceWithCard()
+    }) exercise {
+        workCardsRunner(workspace, "nextWorkCardId", "-q").buildAndFail()
+    } verifyAnd { result ->
+        result.output.contains("Supply a work card prefix, for example --prefix=TOOL.").assertIsEqualTo(true, result.output)
+    } teardown {
+        workspace.deleteRecursively()
+    }
+
+    @Test
     fun referencesTaskReusesConfigurationCache() = setup(object {
         val workspace = workspaceWithCard()
         fun references() = workCardsRunner(workspace, "findWorkCardReferences", "--card=TOOL-1", "--configuration-cache").build()

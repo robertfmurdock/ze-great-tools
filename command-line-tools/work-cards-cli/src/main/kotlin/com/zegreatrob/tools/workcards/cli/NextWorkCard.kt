@@ -4,26 +4,22 @@ import com.github.ajalt.clikt.core.CliktCommand
 import com.github.ajalt.clikt.core.CliktError
 import com.github.ajalt.clikt.core.Context
 import com.github.ajalt.clikt.core.context
-import com.github.ajalt.clikt.parameters.options.default
 import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.clikt.parameters.options.required
-import com.github.ajalt.clikt.parameters.types.file
 import com.zegreatrob.tools.workcards.WorkCardLayout
 import com.zegreatrob.tools.workcards.suggestNextWorkCardId
-import java.io.File
 
 class NextWorkCard : CliktCommand(name = "next") {
     override fun help(context: Context) = "Suggest the next work card ID without reserving it."
+
     init {
         context { valueSources(SettingsFileSource { workspace }) }
     }
-    private val workspace by option(help = "Workspace root and location of $SETTINGS_FILE")
-        .file(mustExist = true, canBeFile = false).default(File("."))
-    private val prefix by option(help = "ASCII-letter card prefix").required()
-    private val activeDirectory by option(help = "Workspace-relative directory of active cards")
-        .default(WorkCardLayout.DEFAULT_ACTIVE_DIRECTORY)
-    private val archivedDirectory by option(help = "Workspace-relative directory of archived cards")
-        .default(WorkCardLayout.DEFAULT_ARCHIVED_DIRECTORY)
+
+    private val workspace by workspaceOption()
+    private val prefix by option(help = "Card prefix of ASCII letters, for example TOOL").required()
+    private val activeDirectory by activeDirectoryOption()
+    private val archivedDirectory by archivedDirectoryOption()
 
     override fun run() {
         try {

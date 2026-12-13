@@ -7,6 +7,21 @@ import kotlin.test.Test
 
 class WorkCardsCliTest {
     @Test
+    fun referencesHelpLocatesSettingsAndDefaultDirectories() = setup(object {
+        val workspace = createTempDirectory("work-cards").toFile()
+    }) exercise {
+        runPackagedCli(workspace, "references", "--help")
+    } verifyAnd { run ->
+        run.exitCode.assertIsEqualTo(0, run.stderr)
+        val help = run.stdout.replace(Regex("\\s+"), " ")
+        help.contains("Workspace root and location of .work-cards").assertIsEqualTo(true, help)
+        help.contains("(default: agents.d/work)").assertIsEqualTo(true, help)
+        help.contains("(default: agents.d/work_completed)").assertIsEqualTo(true, help)
+    } teardown {
+        workspace.deleteRecursively()
+    }
+
+    @Test
     fun workspaceOptionLooksOutsideWorkingDirectory() = setup(object {
         val elsewhere = createTempDirectory("work-cards-cwd").toFile()
         val workspace = createTempDirectory("work-cards-workspace").toFile().apply {

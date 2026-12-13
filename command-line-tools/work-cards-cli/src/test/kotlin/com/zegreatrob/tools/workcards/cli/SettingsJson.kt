@@ -10,7 +10,7 @@ fun File.writeSettingsFile(vararg entries: Pair<String, String?>) = resolve(".wo
 
 fun Field.toJson() = listOfNotNull(
     "name" to name,
-    "missing" to missing,
+    missing?.let { "missing" to it },
     section?.let { "section" to it },
     pattern?.let { "pattern" to it },
     frontmatterKey?.let { "frontmatterKey" to it },
