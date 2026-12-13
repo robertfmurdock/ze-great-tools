@@ -26,6 +26,14 @@ complete heading, ignoring case and surrounding whitespace. Blank, missing, and 
 names produce an error on standard error and exit status 1. The flag overrides the top-level
 `section` key in `.work-cards`. Omit both to read the whole card.
 
+## Repository example
+
+Run `work-cards example` to print the example selected by the workspace. Set `exampleFile`
+in `.work-cards` or override it with `work-cards example --example-file docs/example.md`.
+Paths are relative to the root selected by `--workspace`. The command prints the Markdown
+without interpreting its structure. If the setting is absent, the path leaves the workspace,
+or the file cannot be read, the command reports the problem on standard error and exits with status 1.
+
 ## Options
 
 | Option                       | Default                   | Meaning                                        |
@@ -72,6 +80,7 @@ An option given on the command line replaces the file's value.
 ```json
 {
   "activeDirectory": "docs/cards",
+  "exampleFile": "docs/example.md",
   "fields": [
     {
       "name": "estimate",

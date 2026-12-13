@@ -9,6 +9,10 @@ plugins {
     base
 }
 
+workCards {
+    exampleFile.set("agents.d/context/WORK_CARD_EXAMPLE.md")
+}
+
 dashboardTestSummary {
     includedCounts.from(
         layout.projectDirectory.file("tools/build/dashboard/build-test-counts.json"),

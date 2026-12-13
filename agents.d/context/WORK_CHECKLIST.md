@@ -14,6 +14,8 @@ with tracked work in Git; it does not define this process.
 
 **Current version: 5**
 
+Run `./gradlew showWorkCardExample -q --console=plain` to see a [worked example](WORK_CARD_EXAMPLE.md). Review it when updating this protocol.
+
 Use a card for requested planning, multi-slice work, or handoffs. A small standalone change can declare its design in the conversation. New or substantively revised cards put `**Work card protocol: 5**` below the title. Apply the current closeout rules to active and reopened cards. Preserve the recorded version on archived snapshots.
 
 ## Card numbering

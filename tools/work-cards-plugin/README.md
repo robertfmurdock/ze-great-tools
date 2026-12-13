@@ -80,6 +80,22 @@ output preserves the supplied spelling. Leading zeroes are numeric and duplicate
 once. Empty directories produce number 1; the task fails if the next number exceeds 2147483647.
 The result is a suggestion, not a reservation: concurrent callers can receive the same ID.
 
+## Repository example
+
+Run `./gradlew showWorkCardExample -q --console=plain` to print the project’s example card.
+Choose a file relative to the project directory and link to your process from the example.
+
+```kotlin
+workCards {
+    exampleFile.set("docs/example.md")
+}
+```
+
+The task prints the Markdown without scanning cards or interpreting headings. It fails if
+the setting is absent, the path is absolute or leaves the project, or the file cannot be read.
+The core function `workCardExample(workspace: File, exampleFile: String?)` returns the text
+without the final line ending and throws `IllegalArgumentException` for these failures.
+
 ## Card layout
 
 A card is a `<ID>-<slug>.md` file, where the ID is a prefix and a number such as `TOOL-65`. By

@@ -9,6 +9,12 @@ class WorkCardsPlugin : Plugin<Project> {
             activeDirectory.convention(WorkCardLayout.DEFAULT_ACTIVE_DIRECTORY)
             archivedDirectory.convention(WorkCardLayout.DEFAULT_ARCHIVED_DIRECTORY)
         }
+        project.tasks.register("showWorkCardExample", ShowWorkCardExampleTask::class.java) { task ->
+            task.group = "help"
+            task.description = "Prints the example work card for this workspace."
+            task.workspace.set(project.layout.projectDirectory)
+            task.exampleFile.set(extension.exampleFile)
+        }
         project.tasks.register("explainWorkCard", ExplainWorkCardTask::class.java) { task ->
             task.group = "help"
             task.description = "Prints a work card and its local references. Use --card=TOOL-65."

@@ -4,6 +4,8 @@ Record the date, agent task, command (`explainWorkCard`, `listWorkCards`, or `wo
 
 ## Reading a card
 
+- **2026-12-13** — For TOOL-99, `explainWorkCard` supplied the design review and `findWorkCardReferences` found the three links to update on archive. Both `showWorkCardExample` and the installed `work-cards example` reproduced the worked example from this checkout.
+
 - **2026-12-13** — Executing TOOL-98, `explainWorkCard --card=TOOL-98` gave the initial walkthrough. Adding `--section=Flow` returned only lines 9–13 with the path and no unrelated references.
 
 - **2026-12-11** — Executing TOOL-96, `explainWorkCard --card=TOOL-96` provided the card and its outgoing references for the initial walkthrough; no fallback was needed for that read.
