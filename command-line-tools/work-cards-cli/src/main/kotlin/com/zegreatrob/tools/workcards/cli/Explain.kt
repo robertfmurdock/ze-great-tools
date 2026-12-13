@@ -9,9 +9,7 @@ import com.github.ajalt.clikt.parameters.options.default
 import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.clikt.parameters.types.file
 import com.zegreatrob.tools.workcards.WorkCardLayout
-import com.zegreatrob.tools.workcards.WorkCardLookup
-import com.zegreatrob.tools.workcards.findWorkCard
-import com.zegreatrob.tools.workcards.toText
+import com.zegreatrob.tools.workcards.explainWorkCard
 import java.io.File
 
 class Explain : CliktCommand(name = "explain") {
@@ -30,9 +28,14 @@ class Explain : CliktCommand(name = "explain") {
     private val archivedDirectory by option(help = "Workspace-relative directory of archived cards")
         .default(WorkCardLayout.DEFAULT_ARCHIVED_DIRECTORY)
 
-    override fun run() = when (val lookup = layout().findWorkCard(cardId)) {
-        is WorkCardLookup.Found -> echo(lookup.card.toText())
-        is WorkCardLookup.Failure -> throw CliktError(lookup.message, statusCode = 1)
+    private val section by option(help = "Show only the named heading and its subsections")
+
+    override fun run() {
+        try {
+            echo(layout().explainWorkCard(cardId, section))
+        } catch (failure: IllegalArgumentException) {
+            throw CliktError(failure.message.orEmpty(), statusCode = 1)
+        }
     }
 
     private fun layout() = WorkCardLayout(

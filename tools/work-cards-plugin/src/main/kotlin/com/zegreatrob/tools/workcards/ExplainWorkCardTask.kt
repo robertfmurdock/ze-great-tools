@@ -18,6 +18,11 @@ abstract class ExplainWorkCardTask : DefaultTask() {
     @get:Option(option = "card", description = "Work card ID to explain")
     abstract val cardId: Property<String>
 
+    @get:Input
+    @get:Optional
+    @get:Option(option = "section", description = "Show only the named heading and its subsections")
+    abstract val section: Property<String>
+
     @get:Internal
     abstract val workspace: DirectoryProperty
 
@@ -31,9 +36,10 @@ abstract class ExplainWorkCardTask : DefaultTask() {
     fun explain() {
         val input = cardId.orNull?.takeIf { it.isNotBlank() }
             ?: throw GradleException("Supply a work card ID, for example --card=TOOL-65.")
-        when (val lookup = layout().findWorkCard(input)) {
-            is WorkCardLookup.Found -> logger.quiet(lookup.card.toText())
-            is WorkCardLookup.Failure -> throw GradleException(lookup.message)
+        try {
+            logger.quiet(layout().explainWorkCard(input, section.orNull))
+        } catch (failure: IllegalArgumentException) {
+            throw GradleException(failure.message.orEmpty(), failure)
         }
     }
 

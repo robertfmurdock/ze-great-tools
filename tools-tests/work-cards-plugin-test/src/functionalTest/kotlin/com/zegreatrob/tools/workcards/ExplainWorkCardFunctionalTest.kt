@@ -9,13 +9,16 @@ import java.io.File
 class ExplainWorkCardFunctionalTest : ExplainWorkCardTestSpec {
     override lateinit var workspace: File
 
+    private var sectionOptions = emptyList<String>()
+
     override fun configure(settings: WorkCardSettings) {
+        sectionOptions = listOfNotNull(settings.section?.let { "--section=$it" })
         writeFile("settings.gradle.kts", "")
         writeFile("build.gradle.kts", workCardsBuildScript(settings))
     }
 
     override fun explain(cardId: String): ExplainOutcome {
-        val result = workCardsRunner(workspace, "explainWorkCard", "--card=$cardId", "-q").run()
+        val result = workCardsRunner(workspace, "explainWorkCard", "--card=$cardId", *sectionOptions.toTypedArray(), "-q").run()
         return if (result.task(":explainWorkCard")?.outcome == TaskOutcome.SUCCESS) {
             ExplainOutcome.Report(result.output.removeSuffix("\n"))
         } else {

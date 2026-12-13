@@ -20,6 +20,12 @@ missing, malformed, or ambiguous ID prints a message to standard error and exits
 `work-cards references TOOL-65` reports incoming links with the same search scope and move
 workflow as the plugin's `findWorkCardReferences` task.
 
+Use `work-cards explain TOOL-65 --section "Execution Log"` to read a heading and its
+subsections with original line numbers and only their local links. The name must match one
+complete heading, ignoring case and surrounding whitespace. Blank, missing, and repeated
+names produce an error on standard error and exit status 1. The flag overrides the top-level
+`section` key in `.work-cards`. Omit both to read the whole card.
+
 ## Options
 
 | Option                       | Default                   | Meaning                                        |

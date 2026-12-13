@@ -11,6 +11,7 @@ class ExplainWorkCardCliTest : ExplainWorkCardTestSpec {
 
     override fun configure(settings: WorkCardSettings) {
         options = listOfNotNull(
+            settings.section?.let { listOf("--section", it) },
             settings.activeDirectory?.let { listOf("--active-directory", it) },
             settings.archivedDirectory?.let { listOf("--archived-directory", it) },
         ).flatten()

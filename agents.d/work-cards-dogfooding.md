@@ -4,6 +4,8 @@ Record the date, agent task, command (`explainWorkCard`, `listWorkCards`, or `wo
 
 ## Reading a card
 
+- **2026-12-13** — Executing TOOL-98, `explainWorkCard --card=TOOL-98` gave the initial walkthrough. Adding `--section=Flow` returned only lines 9–13 with the path and no unrelated references.
+
 - **2026-12-11** — Executing TOOL-96, `explainWorkCard --card=TOOL-96` provided the card and its outgoing references for the initial walkthrough; no fallback was needed for that read.
 
 - **2026-12-11** — Executing TOOL-97, `explainWorkCard --card=TOOL-97` provided the goal, acceptance criteria, and references in one report; no fallback was needed for the initial read.
@@ -17,6 +19,8 @@ Record the date, agent task, command (`explainWorkCard`, `listWorkCards`, or `wo
 - **Desired outcome** — Undecided. Watch for whether section-level reads recur before proposing a change.
 
 ## Finding incoming references
+
+- **2026-12-13** — Closing TOOL-98, `findWorkCardReferences --card=TOOL-98` identified all three links from TOOL-94 and TOOL-100 to update for the move.
 
 - **2026-12-11** — Closing TOOL-96, `findWorkCardReferences --card=TOOL-96` found three links in two archived cards to update before moving it. The result is bounded by the documented Markdown and directory exclusions.
 

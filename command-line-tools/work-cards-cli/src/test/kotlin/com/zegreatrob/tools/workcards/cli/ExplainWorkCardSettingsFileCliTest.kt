@@ -10,6 +10,7 @@ class ExplainWorkCardSettingsFileCliTest : ExplainWorkCardTestSpec {
 
     override fun configure(settings: WorkCardSettings) {
         workspace.writeSettingsFile(
+            "section" to settings.section?.jsonString(),
             "activeDirectory" to settings.activeDirectory?.jsonString(),
             "archivedDirectory" to settings.archivedDirectory?.jsonString(),
         )

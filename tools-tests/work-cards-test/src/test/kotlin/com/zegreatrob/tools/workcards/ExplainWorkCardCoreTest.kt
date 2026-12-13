@@ -12,9 +12,10 @@ class ExplainWorkCardCoreTest : ExplainWorkCardTestSpec {
         this.settings = settings
     }
 
-    override fun explain(cardId: String): ExplainOutcome = when (val lookup = layout().findWorkCard(cardId)) {
-        is WorkCardLookup.Found -> ExplainOutcome.Report(lookup.card.toText())
-        is WorkCardLookup.Failure -> ExplainOutcome.Failure(lookup.message)
+    override fun explain(cardId: String): ExplainOutcome = try {
+        ExplainOutcome.Report(layout().explainWorkCard(cardId, settings.section))
+    } catch (failure: IllegalArgumentException) {
+        ExplainOutcome.Failure(failure.message.orEmpty())
     }
 
     private fun layout() = WorkCardLayout(

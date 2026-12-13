@@ -21,6 +21,7 @@ interface ExplainWorkCardTestSpec {
     data class WorkCardSettings(
         val activeDirectory: String? = null,
         val archivedDirectory: String? = null,
+        val section: String? = null,
     )
 
     sealed interface ExplainOutcome {
@@ -40,6 +41,104 @@ interface ExplainWorkCardTestSpec {
 
     fun writeFile(path: String, content: String) {
         workspace.resolve(path).apply { parentFile.mkdirs() }.writeText(content)
+    }
+
+    @Test
+    fun selectedSectionKeepsNestedLinesAndOnlyTheirLocalReferences() = setup(object {
+        val settings = WorkCardSettings(section = "delivery plan")
+    }) {
+        configure(settings)
+        writeFile(
+            "agents.d/work/TOOL-7-card.md",
+            """
+            # TOOL-7
+            [before](before.md)
+            ### Delivery Plan ###
+            Start here.
+
+            #### Details
+            See [notes](notes.md).
+            ### Next
+            [after](after.md)
+            """.trimIndent(),
+        )
+    } exercise {
+        explain("TOOL-7")
+    } verify { outcome ->
+        outcome.assertIsEqualTo(
+            ExplainOutcome.Report(
+                """
+                TOOL-7 (active) — agents.d/work/TOOL-7-card.md
+                3 | ### Delivery Plan ###
+                4 | Start here.
+                5 |
+                6 | #### Details
+                7 | See [notes](notes.md).
+
+                Local references (card line → target)
+                7 → agents.d/work/notes.md
+                """.trimIndent(),
+            ),
+        )
+    }
+
+    @Test
+    fun missingSectionNamesTheCardAndRequestedHeading() = setup(object {
+        val settings = WorkCardSettings(section = "Plan")
+    }) {
+        configure(settings)
+        writeFile("agents.d/work/TOOL-7-card.md", "# TOOL-7\n## Planning")
+    } exercise {
+        explain("TOOL-7")
+    } verify { outcome ->
+        outcome.assertFailureContains("No section 'Plan' in agents.d/work/TOOL-7-card.md.")
+    }
+
+    @Test
+    fun ambiguousSectionReportsAllMatchingLinesAcrossLevels() = setup(object {
+        val settings = WorkCardSettings(section = "Plan")
+    }) {
+        configure(settings)
+        writeFile("agents.d/work/TOOL-7-card.md", "# TOOL-7\n## Plan\n### Details\n###### PLAN")
+    } exercise {
+        explain("TOOL-7")
+    } verify { outcome ->
+        outcome.assertFailureContains("Multiple sections named 'Plan' in agents.d/work/TOOL-7-card.md at lines 2, 4.")
+    }
+
+    @Test
+    fun fencedHeadingsStayInTheSectionUntilTheParentLevelResumes() = setup(object {
+        val settings = WorkCardSettings(section = "Example")
+    }) {
+        configure(settings)
+        writeFile("agents.d/work/TOOL-7-card.md", "# TOOL-7\n## Example\n~~~~md\n## Example\n~~~~\nDone\n# Appendix")
+    } exercise {
+        explain("TOOL-7")
+    } verify { outcome ->
+        outcome.assertIsEqualTo(
+            ExplainOutcome.Report(
+                """
+                TOOL-7 (active) — agents.d/work/TOOL-7-card.md
+                2 | ## Example
+                3 | ~~~~md
+                4 | ## Example
+                5 | ~~~~
+                6 | Done
+                """.trimIndent(),
+            ),
+        )
+    }
+
+    @Test
+    fun blankSectionCannotSelectAnEmptyHeading() = setup(object {
+        val settings = WorkCardSettings(section = " ")
+    }) {
+        configure(settings)
+        writeFile("agents.d/work/TOOL-7-card.md", "# TOOL-7\n##\nText")
+    } exercise {
+        explain("TOOL-7")
+    } verify { outcome ->
+        outcome.assertFailureContains("Supply a nonblank section name.")
     }
 
     @Test

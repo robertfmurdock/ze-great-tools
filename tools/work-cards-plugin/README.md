@@ -24,6 +24,7 @@ plugins {
 
 ```shell
 ./gradlew explainWorkCard --card=TOOL-65 -q --console=plain
+./gradlew explainWorkCard --card=TOOL-65 --section=Goal -q --console=plain
 ./gradlew findWorkCardReferences --card=TOOL-65 -q --console=plain
 ./gradlew listWorkCards -q --console=plain
 ./gradlew listWorkCards --card-status=archived -q --console=plain
@@ -35,6 +36,16 @@ The report starts with the card ID, its status, and its path relative to the pro
 directory. Then it lists the card's numbered lines. When the card has local Markdown links, it
 adds each link's card line and target path, including any `#anchor`. External URLs, absolute
 paths, and links outside the project directory are left out.
+
+Use `--section="Execution Log"` to read one section. The task matches the full heading text
+without regard to case or surrounding whitespace. Use the text without the opening or optional
+closing hashes. Headings can start with one to six hashes after up to three spaces.
+The task ignores headings inside backtick or tilde code fences.
+
+The report includes the heading and all subsections up to the next heading of the same or a
+higher level, or the end of the card. It keeps the original line numbers and lists only links
+from those lines. A blank, missing, or ambiguous section name fails the task. For repeated
+headings, the error lists the matching line numbers. Omit `--section` to read the whole card.
 
 A missing, malformed, or ambiguous ID fails the task with a message naming the problem.
 
