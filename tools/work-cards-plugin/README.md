@@ -4,6 +4,22 @@ Find a card in your team’s Markdown files, read a section, or check which note
 These tasks leave your cards unchanged. Your team chooses the directories, headings, and
 fields that fit its process.
 
+## Apply the plugin in your project
+
+In the root `build.gradle.kts`, replace `<version>` with a Work Cards plugin version
+from the Gradle Plugin Portal. Run Gradle with JDK 21.
+
+```kotlin
+plugins {
+    id("com.zegreatrob.tools.work-cards") version "<version>"
+}
+```
+
+Run `./gradlew listWorkCards -q --console=plain` from the project root. If your cards
+live outside `agents.d/work`, configure the [card layout](#card-layout) first.
+For direct JVM use, Maven Central provides `com.zegreatrob.tools:work-cards-core` at
+the same version.
+
 ## Try it in this checkout
 
 Run these commands from the repository root. The build already applies the plugin from

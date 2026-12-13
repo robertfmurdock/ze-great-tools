@@ -8,7 +8,7 @@ Let a person or an LLM agent survey work cards with one read-only command before
 
 Coupling's `listOpenWorkCards` task (commit `745e8e608`) inspired this card. Take its count line, its one line per card, and its numeric order. Reuse `WorkCardLayout` and its `<prefix>-<number>` ID rule instead of a hard-coded prefix and directory. Leave out coupling's estimate parsing, because this repository's cards have no estimates.
 
-Filters other than status, and structured output, have no caller yet and are out of scope. Publication stays with [TOOL-86](../work/TOOL-86-publish-work-card-cli-and-plugin.md). This card adds a command to the surface TOOL-86 will publish, so it should land first.
+Filters other than status, and structured output, have no caller yet and are out of scope. Publication stays with [TOOL-86](../work_completed/TOOL-86-publish-work-card-cli-and-plugin.md). This card adds a command to the surface TOOL-86 will publish, so it should land first.
 
 ## Flow
 

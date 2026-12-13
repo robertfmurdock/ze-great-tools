@@ -27,6 +27,8 @@ fingerprintConfig {
         "fingerprint-plugin",
         "tagger-plugin",
         "tagger-gradle",
+        "work-cards-core",
+        "work-cards-plugin",
     )
 }
 

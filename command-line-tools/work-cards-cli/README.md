@@ -3,6 +3,24 @@
 Read the Markdown cards your team keeps in Git. Start with the active list, choose a card
 by ID, then read the part you need. You can also find links to a card before moving it.
 
+## Install the JVM CLI
+
+Choose a [GitHub release](https://github.com/robertfmurdock/ze-great-tools/releases) that
+includes `work-cards-<version>.zip`. Download the ZIP and its `.sha256` file. Compare the
+SHA-256 digest of the ZIP with the value in that file before extracting it.
+
+With Java 21 on your path, add the extracted `bin` directory to your path. For example,
+from the directory where you extracted the ZIP, replace `<version>` with the release number.
+
+```shell
+export PATH="$PWD/work-cards-<version>/bin:$PATH"
+work-cards list --workspace /path/to/project
+```
+
+On Windows, use `bin\work-cards.bat`. Keep the adjacent `lib` directory in place.
+Use a [settings file](#settings-file) for your team's layout and
+[`--field`](#list-and-select-cards) to show estimates or other metadata.
+
 ## Try it in this checkout
 
 The CLI is available from source. Run these commands from the repository root to build it

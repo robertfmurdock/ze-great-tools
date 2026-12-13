@@ -4,6 +4,8 @@ Record the date, agent task, command (`explainWorkCard`, `listWorkCards`, or `wo
 
 ## Getting started
 
+- **2026-12-13** — For [TOOL-86](work_completed/TOOL-86-publish-work-card-cli-and-plugin.md), the extracted JVM CLI and a separate Gradle project using locally installed Maven artifacts agreed on ART-7. The CLI read custom directories from `.work-cards` and displayed an estimate via `--field`. `findWorkCardReferences` also found an inbound link in an untracked card that Git's tracked-file search missed.
+
 - **2026-12-13** — During [TOOL-107](work_completed/TOOL-107-work-card-publication-review.md), the installed CLI and Gradle agreed on seven reports. A typo in `--field` suggested changing Kotlin code, `nextWorkCardId` without a prefix suggested editing the task, and an empty `references` report printed only a heading. Repeated the affected commands after improving recovery and empty output in this checkout.
 
 ## Reading a card
@@ -42,7 +44,7 @@ Record the date, agent task, command (`explainWorkCard`, `listWorkCards`, or `wo
 
 ## Cards in another repository
 
-- **2026-12-10** — Reading Coupling's cards for the comparison used `cat`. Coupling has no work card plugin (only its own `listOpenWorkCards`), and this build's `explainWorkCard` has no workspace option. The `work-cards` CLI accepts `--workspace` but was not installed. Publication is [TOOL-86](work/TOOL-86-publish-work-card-cli-and-plugin.md); Coupling's metadata needs are [TOOL-93](work_completed/TOOL-93-work-card-metadata-for-downstream-repos.md).
+- **2026-12-10** — Reading Coupling's cards for the comparison used `cat`. Coupling has no work card plugin (only its own `listOpenWorkCards`), and this build's `explainWorkCard` has no workspace option. The `work-cards` CLI accepts `--workspace` but was not installed. Publication is [TOOL-86](work_completed/TOOL-86-publish-work-card-cli-and-plugin.md); Coupling's metadata needs are [TOOL-93](work_completed/TOOL-93-work-card-metadata-for-downstream-repos.md).
 - **2026-12-10** — Executing TOOL-92, `explainWorkCard --card=TOOL-92` served as the card read and its local reference list matched the links that needed context. Coupling's CPL-98 and CPL-102 precedents were again read with `cat` from a local checkout, for the same reason as above.
 - **2026-12-10** — Executing TOOL-93, `explainWorkCard --card=TOOL-93` served as the card read. Checking the plugin against Coupling's cards needed a scratch Gradle project that copied `agents.d/work` and included this repository's `tools` build, because the plugin is unpublished and Coupling's own build cannot apply it.
 - **2026-12-10** — Closing TOOL-93, a locally installed `work-cards list --workspace <scratch copy of Coupling's cards>` with a `.work-cards` file reproduced Coupling's estimate report without a scratch Gradle build. Pointing `--workspace` at the Coupling checkout itself was not tried, to keep the settings file out of Coupling's tree.

@@ -29,7 +29,7 @@ subprojects {
 }
 
 fingerprintConfig {
-    includedProjects = setOf("digger-cli", "tagger-cli")
+    includedProjects = setOf("digger-cli", "tagger-cli", "work-cards-cli")
 }
 
 tasks {

@@ -58,6 +58,12 @@ tagger {
         gradle.includedBuild("command-line-tools").task(":digger-cli:jvmDistZip"),
         gradle.includedBuild("command-line-tools").task(":digger-cli:jvmDistZipChecksum"),
     )
+    val workCardsBuild = commandLineToolsDir.resolve("work-cards-cli/build")
+    val workCardsZip = "work-cards-${project.version}.zip"
+    val workCardsAssets = files(
+        workCardsBuild.resolve("distributions/$workCardsZip"),
+        workCardsBuild.resolve("checksums/$workCardsZip.sha256"),
+    ).builtBy(gradle.includedBuild("command-line-tools").task(":work-cards-cli:distZipChecksum"))
     val fingerprintAssets = files(
         layout.buildDirectory.file("aggregate-fingerprint.txt"),
         layout.buildDirectory.file("aggregate-fingerprint-manifest.log"),
@@ -67,6 +73,7 @@ tagger {
         publishedConventionSchemaFiles,
         taggerCliAssets,
         diggerCliAssets,
+        workCardsAssets,
     )
 }
 

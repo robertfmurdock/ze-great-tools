@@ -1,8 +1,20 @@
+import org.gradle.crypto.checksum.Checksum
+
 plugins {
     id("com.zegreatrob.tools.plugins.lint")
     id("com.zegreatrob.tools.plugins.jvm")
     id("org.jetbrains.kotlin.plugin.serialization") version embeddedKotlinVersion
     application
+    alias(libs.plugins.org.gradle.crypto.checksum)
+}
+
+tasks.register<Checksum>("distZipChecksum") {
+    group = "distribution"
+    description = "Generates the SHA-256 checksum for the Work Cards release ZIP"
+    inputFiles.from(tasks.distZip)
+    outputDirectory.set(layout.buildDirectory.dir("checksums"))
+    checksumAlgorithm.set(Checksum.Algorithm.SHA256)
+    appendFileNameToChecksum.set(false)
 }
 
 application {

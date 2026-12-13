@@ -4,7 +4,7 @@
 
 ## Goal
 
-Before [TOOL-86](../work/TOOL-86-publish-work-card-cli-and-plugin.md) fixes the public surface, decide how the work card tool lets a repository read card metadata that this repository does not use. Coupling is the expected first outside consumer, and it uses two such fields:
+Before [TOOL-86](../work_completed/TOOL-86-publish-work-card-cli-and-plugin.md) fixes the public surface, decide how the work card tool lets a repository read card metadata that this repository does not use. Coupling is the expected first outside consumer, and it uses two such fields:
 
 - **Estimates.** Coupling's hand-written `scripts/work-cards/build.gradle.kts` task `listOpenWorkCards` reads each active card's `## Time` section and reports the last estimate line (`**Initial estimate (date):** 2 hours.`, `**Revised remaining-work estimate …**`). Its protocol is in Coupling's `agents.d/context/WORK_CHECKLIST.md#estimate-and-record-time`.
 - **GitHub issues.** Coupling's closeout updates the card link on the card's issue and closes the issue (`agents.d/context/WORK_CLOSEOUT.md`), so a card and its issue are linked.
@@ -31,7 +31,7 @@ This repository does not record estimates or issue links (decided 2026-12-10). T
 
 ## Outcome
 
-Repositories can list card metadata through configured fields in the core library, the Gradle plugin, and the CLI, using flags or the `.work-cards` file. Fields read either a frontmatter key or the last pattern match in a `## ` section. Coupling's estimate report is reproducible, so TOOL-86 can publish this surface. The Coupling migration (apply the published plugin with the [plugin README](../../tools/work-cards-plugin/README.md#section-patterns)'s estimate field, then delete `scripts/work-cards`) is Coupling's work after [TOOL-86](../work/TOOL-86-publish-work-card-cli-and-plugin.md) publishes. Conventions from this card live in [Tool Design](../context/TOOL_DESIGN.md).
+Repositories can list card metadata through configured fields in the core library, the Gradle plugin, and the CLI, using flags or the `.work-cards` file. Fields read either a frontmatter key or the last pattern match in a `## ` section. Coupling's estimate report is reproducible, so TOOL-86 can publish this surface. The Coupling migration (apply the published plugin with the [plugin README](../../tools/work-cards-plugin/README.md#section-patterns)'s estimate field, then delete `scripts/work-cards`) is Coupling's work after [TOOL-86](../work_completed/TOOL-86-publish-work-card-cli-and-plugin.md) publishes. Conventions from this card live in [Tool Design](../context/TOOL_DESIGN.md).
 
 ### Component map
 

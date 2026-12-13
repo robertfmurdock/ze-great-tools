@@ -4,7 +4,7 @@
 
 ## Goal
 
-Give people and agents a coherent, welcoming tool for reading work in Git. Check the current design against its intent, remove awkwardness before ordinary support begins, and give [publication](../work/TOOL-86-publish-work-card-cli-and-plugin.md) a concrete readiness decision. Do not publish.
+Give people and agents a coherent, welcoming tool for reading work in Git. Check the current design against its intent, remove awkwardness before ordinary support begins, and give [publication](../work_completed/TOOL-86-publish-work-card-cli-and-plugin.md) a concrete readiness decision. Do not publish.
 
 ## Flow
 
@@ -22,7 +22,7 @@ Give people and agents a coherent, welcoming tool for reading work in Git. Check
 
 **Ready to plan publication of the current JVM CLI and Gradle plugin.** No remaining blocker in the reviewed user journeys. Keep the five commands, read-only scope, repository-owned settings, and Markdown reports. The only successful report change is an explicit second line for an empty incoming-link search. Consumers should treat that line as a result message, not a link.
 
-[TOOL-86](../work/TOOL-86-publish-work-card-cli-and-plugin.md) still owns coordination of public names and channels, release wiring, installation and hosted evidence. Decide which pending capabilities belong in the first release there. Numeric comparisons and completion ordering are separate enhancements. This review did not test a published package, another runtime, or adoption by first-time users.
+[TOOL-86](../work_completed/TOOL-86-publish-work-card-cli-and-plugin.md) still owns coordination of public names and channels, release wiring, installation and hosted evidence. Decide which pending capabilities belong in the first release there. Numeric comparisons and completion ordering are separate enhancements. This review did not test a published package, another runtime, or adoption by first-time users.
 
 ## Execution log
 

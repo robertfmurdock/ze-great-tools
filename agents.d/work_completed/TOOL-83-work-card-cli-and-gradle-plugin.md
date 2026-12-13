@@ -6,7 +6,7 @@
 
 Make a work-card walkthrough start with one read-only command, whether the caller is using a standalone CLI or a Gradle build. Extract the repository's `explainWorkCard` task into shared work-card logic with CLI and project-plugin adapters. Keep `./gradlew explainWorkCard -Pcard=TOOL-65 -q --console=plain` working here.
 
-Support configurable card locations so other repositories can adopt the tool. Keep lookup and output formatting callable independently so future commands can reuse the same card data. The first release provides `explain` with text output. Additional commands and formats can follow when there is a caller for them. Publishing belongs to [TOOL-86](../work/TOOL-86-publish-work-card-cli-and-plugin.md).
+Support configurable card locations so other repositories can adopt the tool. Keep lookup and output formatting callable independently so future commands can reuse the same card data. The first release provides `explain` with text output. Additional commands and formats can follow when there is a caller for them. Publishing belongs to [TOOL-86](../work_completed/TOOL-86-publish-work-card-cli-and-plugin.md).
 
 ## Flow
 
@@ -21,11 +21,11 @@ Use [Digger's core](../../tools/digger-core/build.gradle.kts), [CLI](../../comma
 - Shared contract tests cover case-insensitive lookup, exact ID matching, active and archived results, reference paths and anchors, configurable locations, and missing or duplicate matches. References come from the card. Recorded validation remains attributable to the card.
 - Run the packaged CLI against a fixture checkout and apply the Gradle plugin in a TestKit fixture. Check that both produce the same report for the same card and diagnose a missing card through the caller's normal error channel. Run the Gradle fixture twice to verify configuration-cache reuse.
 - Dogfood with [TOOL-65](../work_completed/TOOL-65-dashboard-test-summary-context.md) and a linked archived card. Confirm the existing Gradle command produces the walkthrough input without scheduling project build or test tasks.
-- Publication is out of scope. [TOOL-86](../work/TOOL-86-publish-work-card-cli-and-plugin.md) owns coordinates, channels, and release evidence. New modules must not add publication tasks to the existing release.
+- Publication is out of scope. [TOOL-86](../work_completed/TOOL-86-publish-work-card-cli-and-plugin.md) owns coordinates, channels, and release evidence. New modules must not add publication tasks to the existing release.
 
 ## Outcome
 
-`./gradlew explainWorkCard -Pcard=TOOL-65 -q --console=plain` now runs through the `com.zegreatrob.tools.work-cards` project plugin. `work-cards explain TOOL-65` prints the same report without Gradle. Both adapters read the active and archived card directories from caller configuration. The CLI also accepts `--workspace`. Publication continues in [TOOL-86](../work/TOOL-86-publish-work-card-cli-and-plugin.md).
+`./gradlew explainWorkCard -Pcard=TOOL-65 -q --console=plain` now runs through the `com.zegreatrob.tools.work-cards` project plugin. `work-cards explain TOOL-65` prints the same report without Gradle. Both adapters read the active and archived card directories from caller configuration. The CLI also accepts `--workspace`. Publication continues in [TOOL-86](../work_completed/TOOL-86-publish-work-card-cli-and-plugin.md).
 
 ### Component map
 
