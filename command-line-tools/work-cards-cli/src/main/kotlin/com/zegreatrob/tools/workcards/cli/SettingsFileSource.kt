@@ -4,6 +4,7 @@ import com.github.ajalt.clikt.core.CliktError
 import com.github.ajalt.clikt.core.Context
 import com.github.ajalt.clikt.parameters.options.Option
 import com.github.ajalt.clikt.sources.ValueSource
+import com.zegreatrob.tools.workcards.WorkspaceFile
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -11,10 +12,9 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
-import java.io.File
 
 /** Supplies each option missing from the command line from the same-named camel-case key in the workspace's `.work-cards` file. */
-class SettingsFileSource(private val workspace: () -> File) : ValueSource {
+class SettingsFileSource(private val workspace: () -> WorkspaceFile) : ValueSource {
     private val settings: JsonObject? by lazy { readSettings(workspace().resolve(SETTINGS_FILE)) }
 
     override fun getValues(context: Context, option: Option): List<ValueSource.Invocation> {
@@ -32,7 +32,7 @@ class SettingsFileSource(private val workspace: () -> File) : ValueSource {
     private fun JsonElement.text() = (this as? JsonPrimitive)?.content ?: toString()
 }
 
-private fun readSettings(file: File): JsonObject? = file.takeIf(File::isFile)?.let {
+private fun readSettings(file: WorkspaceFile): JsonObject? = file.takeIf(WorkspaceFile::isFile)?.let {
     try {
         Json.parseToJsonElement(it.readText()).jsonObject
     } catch (failure: SerializationException) {

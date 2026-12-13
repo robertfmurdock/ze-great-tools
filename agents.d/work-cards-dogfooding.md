@@ -4,6 +4,8 @@ Record the date, agent task, command (`explainWorkCard`, `listWorkCards`, or `wo
 
 ## Getting started
 
+- **2026-12-13** — For [TOOL-105](work_completed/TOOL-105-work-cards-javascript-cli.md), `explainWorkCard` surfaced the TOOL-86 publication handoff. The offline npm installation with only Node on PATH matched the installed JVM reports for `explain TOOL-105` and `references TOOL-105`. The Gradle reference task also found no inbound links before archiving.
+
 - **2026-12-13** — For [TOOL-86](work_completed/TOOL-86-publish-work-card-cli-and-plugin.md), the extracted JVM CLI and a separate Gradle project using locally installed Maven artifacts agreed on ART-7. The CLI read custom directories from `.work-cards` and displayed an estimate via `--field`. `findWorkCardReferences` also found an inbound link in an untracked card that Git's tracked-file search missed.
 
 - **2026-12-13** — During [TOOL-107](work_completed/TOOL-107-work-card-publication-review.md), the installed CLI and Gradle agreed on seven reports. A typo in `--field` suggested changing Kotlin code, `nextWorkCardId` without a prefix suggested editing the task, and an empty `references` report printed only a heading. Repeated the affected commands after improving recovery and empty output in this checkout.

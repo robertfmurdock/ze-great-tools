@@ -15,3 +15,5 @@ publishing.publications {
         pom.description.set("Read, list and cross-reference Markdown work cards in a workspace.")
     }
 }
+
+kotlin.sourceSets.main { kotlin.srcDir("src/jvmMain/kotlin") }

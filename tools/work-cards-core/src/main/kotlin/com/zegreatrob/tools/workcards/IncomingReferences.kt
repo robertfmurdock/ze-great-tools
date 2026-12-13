@@ -1,7 +1,5 @@
 package com.zegreatrob.tools.workcards
 
-import java.io.File
-
 data class IncomingReference(val source: String, val line: Int, val target: String)
 
 data class IncomingReferenceReport(val cardId: String, val references: List<IncomingReference>) {
@@ -15,14 +13,13 @@ data class IncomingReferenceReport(val cardId: String, val references: List<Inco
 fun WorkCardLayout.incomingReferences(card: WorkCard): IncomingReferenceReport {
     val root = workspace.absoluteFile.normalize()
     val targets = listOf(activeDirectory, archivedDirectory)
-        .map { root.resolve(it).resolve(File(card.path).name).normalize() }
+        .map { root.resolve(it).resolve(WorkspaceFile(card.path).name).normalize() }
         .toSet()
-    val files = root.walkTopDown()
-        .onEnter { it == root || (!it.name.startsWith('.') && it.name != "build" && !java.nio.file.Files.isSymbolicLink(it.toPath())) }
+    val files = root.workspaceFiles()
         .filter(::isMarkdownFile)
     val cardFiles = listOf(activeDirectory, archivedDirectory).asSequence()
         .map { root.resolve(it).normalize() }
-        .filterNot { java.nio.file.Files.isSymbolicLink(it.toPath()) }
+        .filterNot { it.isSymbolicLink() }
         .flatMap { it.listFiles().orEmpty().asSequence() }
         .filter(::isMarkdownFile)
     val references = (files + cardFiles).distinct()
@@ -32,11 +29,11 @@ fun WorkCardLayout.incomingReferences(card: WorkCard): IncomingReferenceReport {
     return IncomingReferenceReport(card.id, references)
 }
 
-private fun isMarkdownFile(file: File) = file.isFile && !java.nio.file.Files.isSymbolicLink(file.toPath()) && file.extension.equals("md", ignoreCase = true)
+private fun isMarkdownFile(file: WorkspaceFile) = file.isFile && !file.isSymbolicLink() && file.extension.equals("md", ignoreCase = true)
 
 private val inlineLink = Regex("""\]\(<?([^\s>)]+)>?\)""")
 
-private fun referencesIn(file: File, root: File, targets: Set<File>): List<IncomingReference> = file.readLines().flatMapIndexed { index, line ->
+private fun referencesIn(file: WorkspaceFile, root: WorkspaceFile, targets: Set<WorkspaceFile>): List<IncomingReference> = file.readLines().flatMapIndexed { index, line ->
     inlineLink.findAll(line).mapNotNull { match ->
         val destination = match.groupValues[1]
         val path = destination.substringBefore('#')
@@ -50,4 +47,12 @@ private fun referencesIn(file: File, root: File, targets: Set<File>): List<Incom
             normalized.relativeTo(root).invariantSeparatorsPath + destination.substring(path.length),
         )
     }.toList()
+}
+
+private fun WorkspaceFile.workspaceFiles(): Sequence<WorkspaceFile> = listFiles().orEmpty().asSequence().flatMap { file ->
+    when {
+        !file.isDirectory -> sequenceOf(file)
+        file.name.startsWith('.') || file.name == "build" || file.isSymbolicLink() -> emptySequence()
+        else -> file.workspaceFiles()
+    }
 }

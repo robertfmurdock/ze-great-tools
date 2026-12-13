@@ -9,7 +9,7 @@ data class WorkCardField(val name: String, val source: WorkCardFieldSource, val 
             val source = when {
                 frontmatterKey != null && section == null && pattern == null -> WorkCardFieldSource.FrontmatterKey(frontmatterKey)
 
-                frontmatterKey == null && section != null && pattern != null -> WorkCardFieldSource.SectionPattern(section, Regex(pattern))
+                frontmatterKey == null && section != null && pattern != null -> WorkCardFieldSource.SectionPattern(section, fieldPattern(pattern))
 
                 else -> throw IllegalArgumentException(
                     "Work card field '$name' needs either frontmatterKey, or both section and pattern.",

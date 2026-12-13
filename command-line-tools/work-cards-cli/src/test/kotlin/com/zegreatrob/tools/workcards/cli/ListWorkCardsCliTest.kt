@@ -41,4 +41,16 @@ class ListWorkCardsCliTest : ListWorkCardsTestSpec {
         elsewhere.deleteRecursively()
         cards.deleteRecursively()
     }
+
+    @Test
+    fun oversizedCardNumberReportsTheFullInput() = setup(object {
+        val number = "99999999999999999999999"
+    }) {
+        workspace.resolve("agents.d/work").mkdirs()
+        workspace.resolve("agents.d/work/TOOL-$number-big.md").writeText("# Big")
+    } exercise {
+        runPackagedCli(workspace, "list")
+    } verify { run ->
+        run.assertIsEqualTo(CliRun(1, "", "For input string: \"$number\"\n"))
+    }
 }

@@ -5,4 +5,4 @@ import com.github.ajalt.clikt.core.subcommands
 
 fun main(args: Array<String>) = WorkCards()
     .subcommands(Example(), Explain(), ListWorkCards(), NextWorkCard(), References())
-    .main(args)
+    .main(commandArguments(args))

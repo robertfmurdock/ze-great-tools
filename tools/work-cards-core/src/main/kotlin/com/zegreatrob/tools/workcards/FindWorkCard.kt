@@ -1,7 +1,5 @@
 package com.zegreatrob.tools.workcards
 
-import java.io.File
-
 private val workCardId = Regex("[A-Za-z]+-[0-9]+")
 
 fun WorkCardLayout.findWorkCard(input: String): WorkCardLookup {
@@ -19,28 +17,28 @@ private fun WorkCardLayout.locations() = listOf(
     WorkCardStatus.ARCHIVED to workspace.resolve(archivedDirectory),
 )
 
-private fun matchingFiles(directory: File, id: String) = directory.listFiles()
+private fun matchingFiles(directory: WorkspaceFile, id: String) = directory.listFiles()
     .orEmpty()
     .filter { it.isFile && it.name.startsWith("$id-", ignoreCase = true) && it.name.endsWith(".md") }
     .sorted()
 
-private fun WorkCardLayout.readCard(status: WorkCardStatus, file: File, idLength: Int): WorkCard {
+private fun WorkCardLayout.readCard(status: WorkCardStatus, file: WorkspaceFile, idLength: Int): WorkCard {
     val lines = file.readLines()
     return WorkCard(file.name.take(idLength), status, relativePath(file), lines, localReferences(file, lines))
 }
 
-private fun WorkCardLayout.relativePath(file: File) = file.relativeTo(workspace).invariantSeparatorsPath
+private fun WorkCardLayout.relativePath(file: WorkspaceFile) = file.relativeTo(workspace).invariantSeparatorsPath
 
 private val markdownLink = Regex("""\]\(<?([^\s>)]+)>?\)""")
 
-private fun WorkCardLayout.localReferences(card: File, lines: List<String>) = lines.flatMapIndexed { index, line ->
+private fun WorkCardLayout.localReferences(card: WorkspaceFile, lines: List<String>) = lines.flatMapIndexed { index, line ->
     markdownLink.findAll(line)
         .mapNotNull { localTarget(card, it.groupValues[1]) }
         .map { WorkCardReference(index + 1, it) }
         .toList()
 }
 
-private fun WorkCardLayout.localTarget(card: File, destination: String): String? {
+private fun WorkCardLayout.localTarget(card: WorkspaceFile, destination: String): String? {
     val path = destination.substringBefore('#')
     if (path.isBlank() || ':' in path || path.startsWith('/')) return null
     val root = workspace.normalize()

@@ -40,3 +40,4 @@ include("tagger-cli")
 include("work-cards-cli")
 
 
+include("work-cards-node")

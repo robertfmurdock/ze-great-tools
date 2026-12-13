@@ -1,7 +1,5 @@
 package com.zegreatrob.tools.workcards
 
-import java.io.File
-
 enum class WorkCardListStatus(val label: String) {
     ACTIVE("active"),
     ARCHIVED("archived"),
@@ -67,16 +65,17 @@ private fun WorkCardLayout.cardsAt(
 
 private val workCardFileId = Regex("([A-Za-z]+-([0-9]+))-.*\\.md")
 
-private fun File.toListedWorkCard(
+private fun WorkspaceFile.toListedWorkCard(
     status: WorkCardStatus,
     path: String,
     fields: List<WorkCardField>,
     lines: List<String>,
 ): ListedWorkCard {
     val match = workCardFileId.matchEntire(name) ?: error("Filtered work card filename no longer matches: $name")
+    val digits = match.groupValues[2]
     return ListedWorkCard(
         id = match.groupValues[1],
-        number = match.groupValues[2].toInt(),
+        number = digits.toIntOrNull() ?: throw NumberFormatException("For input string: \"$digits\""),
         title = lines.drop(lines.frontmatterLength()).firstOrNull { it.startsWith("# ") }?.removePrefix("# ") ?: name,
         status = status,
         path = path,

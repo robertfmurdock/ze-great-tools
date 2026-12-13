@@ -1,10 +1,8 @@
 package com.zegreatrob.tools.workcards
 
-import java.io.File
-
 /** Where a workspace keeps its work cards. Directories are workspace-relative. */
 data class WorkCardLayout(
-    val workspace: File,
+    val workspace: WorkspaceFile,
     val activeDirectory: String,
     val archivedDirectory: String,
 ) {

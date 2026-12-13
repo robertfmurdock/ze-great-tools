@@ -122,4 +122,15 @@ class ListWorkCardFieldsCliTest : ListWorkCardFieldsTestSpec {
         run.exitCode.assertIsEqualTo(1, run.toString())
         run.stderr.contains("Failed to parse .work-cards").assertIsEqualTo(true, run.stderr)
     }
+
+    @Test
+    fun malformedPatternReportsAnOptionError() = setup(object {
+        val field = Field("owner", "none", section = "People", pattern = "[")
+    }) exercise {
+        runPackagedCli(workspace, "list", "--field", field.toJson())
+    } verify { run ->
+        run.exitCode.assertIsEqualTo(1)
+        run.stdout.assertIsEqualTo("")
+        run.stderr.contains("invalid value for --field:").assertIsEqualTo(true, run.stderr)
+    }
 }
