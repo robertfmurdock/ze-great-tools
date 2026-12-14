@@ -1,10 +1,17 @@
 ---
-load_when: designing or changing a tool's user-facing behavior, configuration, or adapters
-cost: ~300 tokens
-brief: feature parity across adapters, CLI flags and settings files, outside users' conventions
+load_when: planning a tool, choosing modules or targets, or changing tool behavior, adapters, or shared specs
+cost: ~600 tokens
+brief: Kotlin Multiplatform defaults, adapter parity, CLI configuration, outside users' conventions
 ---
 
 # Tool Design
+
+## Multiplatform tools
+- Before choosing modules or writing the first fixture, follow the [core](../../tools/work-cards-core/build.gradle.kts), [shared specs](../../tools-tests/work-cards-test/build.gradle.kts) and [CLI](../../command-line-tools/work-cards-cli/build.gradle.kts) pattern. Default these modules to Kotlin Multiplatform with JVM and JS (Node.js) from the first slice. Gradle plugins and TestKit stay on the JVM.
+- Choose build targets independently of distribution and publication. A JVM-first release or deferred npm package still allows both targets to compile and run tests. If a concrete constraint calls for a single target, flag it during planning and record why and when to revisit it.
+- Before adding compatibility aliases or overriding standard publication coordinates, identify the consumer or documented commitment that requires them. Check repository release wiring as well as external use.
+- Put shared logic in `commonMain`. Consume other modules through multiplatform dependencies. Isolate platform operations, including test fixture I/O, behind small `expect`/`actual` boundaries. Avoid importing another module's source directories.
+- Share scenarios across both adapters and platforms. Put reusable specs in `tools-tests/<tool>-test/src/commonMain` and their core and CLI implementations in `commonTest`. Verify that `jvmTest` and `jsNodeTest` each discover and run the shared scenarios, including direct core tests. A JVM harness launching Node checks the executable but cannot establish that the specs run on JS.
 
 ## Feature parity across adapters
 - A user-facing feature lands in every form a tool ships (core library, Gradle plugin, CLI) in the same card. A shared spec in `tools-tests/<tool>-test` defines the behavior, and each adapter implements it.

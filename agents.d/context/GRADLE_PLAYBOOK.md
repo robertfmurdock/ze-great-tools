@@ -18,6 +18,7 @@ Guide for Gradle build logic, dependencies, tasks, and repository automation.
 ## Critical Facts
 
 **Scope**
+- Choose [tool modules and targets](TOOL_DESIGN.md#multiplatform-tools) before selecting compilation and publication plugins.
 - Root: `build.gradle.kts`, `settings.gradle.kts`, `gradle.properties` (orchestration only)
 - Module: `:module/build.gradle.kts` (module-specific config)
 - Convention: `build-logic/` (shared behavior)

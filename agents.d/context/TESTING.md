@@ -72,6 +72,7 @@ Use regex for help text that may wrap: `result.output.contains(Regex("\\(default
 - Strengthen an existing assertion when it would otherwise pass without demonstrating the behavior its test already claims.
 
 ### Test Spec Hierarchy
+- Before choosing fixture types or a test runner, check [multiplatform tools](TOOL_DESIGN.md#multiplatform-tools).
 - **Spec-level tests**: Feature behavior across implementations (CLI, config, DSL)
 - **Implementation tests**: Format, output details, help text, mechanics unique to that layer
 - Go straight to spec level for simple features; start implementation-level for complex, then refactor to spec
