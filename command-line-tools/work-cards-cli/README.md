@@ -27,8 +27,8 @@ From the repository root, build the private npm package with Gradle. Install it 
 directory of your choice with npm and Node.js 23 or later.
 
 ```shell
-./gradlew :command-line-tools:work-cards-node:jsCliTar -q --console=plain
-npm install --prefix "$HOME/.local/work-cards" ./command-line-tools/work-cards-node/build/distributions/work-cards-js.tgz
+./gradlew :command-line-tools:work-cards-cli:jsCliTar -q --console=plain
+npm install --prefix "$HOME/.local/work-cards" ./command-line-tools/work-cards-cli/build/distributions/work-cards-js.tgz
 export PATH="$HOME/.local/work-cards/node_modules/.bin:$PATH"
 work-cards --help
 work-cards list
@@ -47,7 +47,7 @@ The CLI is available from source. Run these commands from the repository root to
 and put the launcher on your current shell’s path.
 
 ```shell
-./gradlew :command-line-tools:work-cards-cli:installDist -q --console=plain
+./gradlew :command-line-tools:work-cards-cli:installJvmDist -q --console=plain
 export PATH="$PWD/command-line-tools/work-cards-cli/build/install/work-cards/bin:$PATH"
 work-cards list
 work-cards explain TOOL-65 --section Goal

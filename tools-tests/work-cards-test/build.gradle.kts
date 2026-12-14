@@ -1,25 +1,26 @@
 plugins {
     id("com.zegreatrob.tools.plugins.lint")
     id("com.zegreatrob.tools.plugins.test-suite")
-    id("org.jetbrains.kotlin.jvm")
-    `java-library`
+    id("org.jetbrains.kotlin.multiplatform")
 }
 
 group = "com.zegreatrob.tools"
 
 kotlin {
     jvmToolchain(21)
+    jvm()
+    js { nodejs() }
 }
 
 dependencies {
-    implementation(platform(libs.testmints.bom))
-    implementation(libs.testmints.minassert)
-    implementation(libs.testmints.standard)
-    api(libs.org.jetbrains.kotlin.kotlin.test.junit5)
-    testImplementation("com.zegreatrob.tools:work-cards-core")
-    testImplementation("org.junit.jupiter:junit-jupiter-engine")
+    commonMainApi(libs.org.jetbrains.kotlin.kotlin.test)
+    commonMainImplementation(libs.testmints.minassert)
+    commonMainImplementation(libs.testmints.standard)
+    commonMainImplementation(platform("com.zegreatrob.tools:dependency-bom"))
+    commonMainImplementation("com.zegreatrob.tools:git-test")
+    commonTestImplementation("com.zegreatrob.tools:work-cards-core")
+    "jvmMainApi"(libs.org.jetbrains.kotlin.kotlin.test.junit5)
+    "jvmTestImplementation"("org.junit.jupiter:junit-jupiter-engine")
 }
 
-tasks.withType<Test> {
-    useJUnitPlatform()
-}
+tasks.withType<Test>().configureEach { useJUnitPlatform() }

@@ -1,10 +1,9 @@
 package com.zegreatrob.tools.workcards
 
 import com.zegreatrob.tools.workcards.ExplainWorkCardTestSpec.WorkCardSettings
-import java.io.File
 
 class NextWorkCardFunctionalTest : NextWorkCardTestSpec {
-    override lateinit var workspace: File
+    override lateinit var workspace: TestWorkspace
     override fun configure() {
         workspace.resolve("settings.gradle.kts").writeText("")
         workspace.resolve("build.gradle.kts").writeText(workCardsBuildScript(WorkCardSettings("cards", "done")))

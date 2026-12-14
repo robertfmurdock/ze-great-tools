@@ -7,7 +7,7 @@ import org.gradle.testkit.runner.TaskOutcome
 import java.io.File
 
 class ExplainWorkCardFunctionalTest : ExplainWorkCardTestSpec {
-    override lateinit var workspace: File
+    override lateinit var workspace: TestWorkspace
 
     private var sectionOptions = emptyList<String>()
 
@@ -26,6 +26,8 @@ class ExplainWorkCardFunctionalTest : ExplainWorkCardTestSpec {
         }
     }
 }
+
+fun workCardsRunner(workspace: TestWorkspace, vararg arguments: String) = workCardsRunner(File(workspace.path), *arguments)
 
 fun workCardsRunner(projectDir: File, vararg arguments: String): GradleRunner = GradleRunner.create()
     .withPluginClasspath()

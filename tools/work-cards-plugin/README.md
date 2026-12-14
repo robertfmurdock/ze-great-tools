@@ -17,8 +17,9 @@ plugins {
 
 Run `./gradlew listWorkCards -q --console=plain` from the project root. If your cards
 live outside `agents.d/work`, configure the [card layout](#card-layout) first.
-For direct JVM use, Maven Central provides `com.zegreatrob.tools:work-cards-core` at
-the same version.
+For direct library use, add `com.zegreatrob.tools:work-cards-core:<version>` to your
+Kotlin Multiplatform dependencies. Gradle selects the JVM or Node.js variant. For a JVM
+build using Maven, use `com.zegreatrob.tools:work-cards-core-jvm` at the same version.
 
 ## Try it in this checkout
 

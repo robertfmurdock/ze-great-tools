@@ -2,10 +2,9 @@ package com.zegreatrob.tools.workcards
 
 import com.zegreatrob.tools.workcards.WorkCardExampleTestSpec.ExampleResult
 import org.gradle.testkit.runner.TaskOutcome
-import java.io.File
 
 class WorkCardExampleFunctionalTest : WorkCardExampleTestSpec {
-    override lateinit var workspace: File
+    override lateinit var workspace: TestWorkspace
 
     override fun configure(exampleFile: String?) {
         workspace.resolve("settings.gradle.kts").writeText("")

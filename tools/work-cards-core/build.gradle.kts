@@ -1,19 +1,14 @@
 plugins {
     id("com.zegreatrob.tools.plugins.lint")
-    id("com.zegreatrob.tools.plugins.jvm")
-    id("com.zegreatrob.tools.plugins.publish")
+    id("com.zegreatrob.tools.plugins.library")
 }
 
-java {
-    withSourcesJar()
-    withJavadocJar()
+kotlin {
+    jvm()
+    js { nodejs() }
+    compilerOptions { freeCompilerArgs.add("-Xexpect-actual-classes") }
 }
 
-publishing.publications {
-    create<MavenPublication>("mavenJava") {
-        from(components["java"])
-        pom.description.set("Read, list and cross-reference Markdown work cards in a workspace.")
-    }
+publishing.publications.withType<MavenPublication>().configureEach {
+    pom.description.set("Read, list and cross-reference Markdown work cards in a workspace.")
 }
-
-kotlin.sourceSets.main { kotlin.srcDir("src/jvmMain/kotlin") }

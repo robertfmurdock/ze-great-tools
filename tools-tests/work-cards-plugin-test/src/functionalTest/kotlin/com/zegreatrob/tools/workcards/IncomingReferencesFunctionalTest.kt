@@ -1,9 +1,7 @@
 package com.zegreatrob.tools.workcards
 
-import java.io.File
-
 class IncomingReferencesFunctionalTest : IncomingReferencesTestSpec {
-    override lateinit var workspace: File
+    override lateinit var workspace: TestWorkspace
     override fun configure(active: String, archived: String) {
         writeFile("settings.gradle.kts", "")
         writeFile("build.gradle.kts", workCardsBuildScript(ExplainWorkCardTestSpec.WorkCardSettings(active, archived)))

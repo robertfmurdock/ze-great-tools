@@ -1,3 +1,3 @@
 package com.zegreatrob.tools.workcards
 
-internal fun fieldPattern(pattern: String) = Regex(pattern)
+internal actual fun fieldPattern(pattern: String) = Regex(pattern)

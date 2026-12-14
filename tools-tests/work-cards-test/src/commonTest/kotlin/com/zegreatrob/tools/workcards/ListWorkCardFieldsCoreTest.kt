@@ -1,0 +1,28 @@
+package com.zegreatrob.tools.workcards
+
+import com.zegreatrob.tools.workcards.ListWorkCardFieldsTestSpec.Field
+
+class ListWorkCardFieldsCoreTest : ListWorkCardFieldsTestSpec {
+    override lateinit var workspace: TestWorkspace
+    private lateinit var settings: List<Field>
+
+    override fun configure(fields: List<Field>) {
+        settings = fields
+    }
+
+    private fun fields() = settings.map { WorkCardField.from(it.name, it.missing, it.section, it.pattern, it.frontmatterKey) }
+
+    override fun list(): String = WorkCardLayout(
+        WorkspaceFile(workspace.path),
+        WorkCardLayout.DEFAULT_ACTIVE_DIRECTORY,
+        WorkCardLayout.DEFAULT_ARCHIVED_DIRECTORY,
+    ).listWorkCards(WorkCardListStatus.ACTIVE, fields()).toText(WorkCardListStatus.ACTIVE)
+
+    override fun listFiltered(field: String, value: String): String = WorkCardLayout(
+        WorkspaceFile(workspace.path),
+        WorkCardLayout.DEFAULT_ACTIVE_DIRECTORY,
+        WorkCardLayout.DEFAULT_ARCHIVED_DIRECTORY,
+    ).listWorkCards(WorkCardListStatus.ACTIVE, fields(), WorkCardFilter(field, value)).toText(WorkCardListStatus.ACTIVE)
+
+    override fun filterFailure(field: String, value: String): String = runCatching { listFiltered(field, value) }.exceptionOrNull()?.message.orEmpty()
+}

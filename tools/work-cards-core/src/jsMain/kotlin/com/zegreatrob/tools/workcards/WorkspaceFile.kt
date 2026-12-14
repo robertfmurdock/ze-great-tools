@@ -1,0 +1,48 @@
+package com.zegreatrob.tools.workcards
+
+@JsModule("node:fs")
+@JsNonModule
+private external val fs: dynamic
+
+@JsModule("node:path")
+@JsNonModule
+private external val paths: dynamic
+
+internal actual class ReadFailure(cause: Throwable) : Exception(cause)
+
+actual data class WorkspaceFile actual constructor(internal val pathname: String) : Comparable<WorkspaceFile> {
+    actual fun listFiles(): Array<WorkspaceFile>? = runCatching {
+        fs.readdirSync(pathname).unsafeCast<Array<String>>().map(::resolve).toTypedArray()
+    }.getOrNull()
+
+    actual override fun compareTo(other: WorkspaceFile) = pathname.compareTo(other.pathname)
+}
+
+internal actual val WorkspaceFile.name: String get() = paths.basename(pathname)
+internal actual val WorkspaceFile.parentFile get() = WorkspaceFile(paths.dirname(pathname))
+internal actual val WorkspaceFile.isAbsolute: Boolean get() = paths.isAbsolute(pathname)
+actual val WorkspaceFile.isDirectory: Boolean get() = stat()?.isDirectory() == true
+internal actual val WorkspaceFile.canonicalFile: WorkspaceFile get() = try {
+    WorkspaceFile(fs.realpathSync.native(pathname))
+} catch (failure: Throwable) {
+    if (failure.asDynamic().code != "ENOENT") throw ReadFailure(failure)
+    parentFile.canonicalFile.resolve(name).normalize()
+}
+
+private fun WorkspaceFile.stat(): dynamic = runCatching { fs.statSync(pathname) }.getOrNull()
+internal actual fun WorkspaceFile.isSymbolicLink(): Boolean = runCatching { fs.lstatSync(pathname).isSymbolicLink() == true }.getOrDefault(false)
+internal actual fun WorkspaceFile.normalize() = WorkspaceFile(paths.resolve(pathname))
+internal actual fun WorkspaceFile.relativePathFrom(root: WorkspaceFile) = (paths.relative(root.pathname, pathname) as String).replace(paths.sep as String, "/")
+internal actual fun WorkspaceFile.startsWith(root: WorkspaceFile): Boolean {
+    val relative = relativePathFrom(root)
+    return !WorkspaceFile(relative).isAbsolute && relative != ".." && !relative.startsWith("../")
+}
+
+actual fun WorkspaceFile.resolve(child: String) = if (paths.isAbsolute(child) as Boolean) WorkspaceFile(child) else WorkspaceFile("$pathname${paths.sep}$child")
+actual fun WorkspaceFile.absoluteNormalized() = normalize()
+actual val WorkspaceFile.isFile: Boolean get() = stat()?.isFile() == true
+actual fun WorkspaceFile.readText(): String = try {
+    fs.readFileSync(pathname, "utf8")
+} catch (failure: Throwable) {
+    throw ReadFailure(failure)
+}

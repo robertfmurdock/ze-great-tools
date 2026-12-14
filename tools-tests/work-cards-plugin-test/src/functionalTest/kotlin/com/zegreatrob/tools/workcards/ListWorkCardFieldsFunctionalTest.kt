@@ -1,10 +1,9 @@
 package com.zegreatrob.tools.workcards
 
 import com.zegreatrob.tools.workcards.ListWorkCardFieldsTestSpec.Field
-import java.io.File
 
 class ListWorkCardFieldsFunctionalTest : ListWorkCardFieldsTestSpec {
-    override lateinit var workspace: File
+    override lateinit var workspace: TestWorkspace
 
     override fun configure(fields: List<Field>) {
         writeCard("settings.gradle.kts", "")
