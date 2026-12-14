@@ -21,6 +21,36 @@ For direct library use, add `com.zegreatrob.tools:work-cards-core:<version>` to 
 Kotlin Multiplatform dependencies. Gradle selects the JVM or Node.js variant. For a JVM
 build using Maven, use `com.zegreatrob.tools:work-cards-core-jvm` at the same version.
 
+## Give agents the Work Cards skill
+
+Run `./gradlew help --task showWorkCardsSkill` to check that the project has the task.
+From the project root, save the skill for the interface your team uses. The export
+prints Markdown and works before you create any cards.
+
+```shell
+mkdir -p .agents/skills/work-cards
+./gradlew showWorkCardsSkill -q --console=plain > .agents/skills/work-cards/SKILL.md
+```
+
+[Codex](https://learn.chatgpt.com/docs/build-skills), [Gemini CLI](https://geminicli.com/docs/cli/skills/)
+and [GitHub Copilot](https://docs.github.com/en/copilot/concepts/customizations/agent-skills)
+can discover this path. For [Claude Code](https://code.claude.com/docs/en/skills), use
+`.claude/skills/work-cards` in both commands or link that directory to the existing skill.
+Register one copy per host. The agent needs permission to run the Gradle wrapper in its shell.
+
+Start a fresh session and ask “What’s the goal of ART-7?” using a real ID and heading.
+Check that the agent loads `work-cards` and runs just
+`./gradlew explainWorkCard --card=ART-7 --section=Goal -q --console=plain`.
+For agents without discovery, add this line to your project instructions, adjusting the path as needed.
+
+> For work card requests, read `.agents/skills/work-cards/SKILL.md` and use the project's commands.
+
+After upgrading, review the changes before replacing your copy.
+
+```shell
+./gradlew showWorkCardsSkill -q --console=plain | diff -u .agents/skills/work-cards/SKILL.md -
+```
+
 ## Try it in this checkout
 
 Run these commands from the repository root. The build already applies the plugin from

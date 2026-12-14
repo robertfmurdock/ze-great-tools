@@ -9,6 +9,10 @@ class WorkCardsPlugin : Plugin<Project> {
             activeDirectory.convention(WorkCardLayout.DEFAULT_ACTIVE_DIRECTORY)
             archivedDirectory.convention(WorkCardLayout.DEFAULT_ARCHIVED_DIRECTORY)
         }
+        project.tasks.register("showWorkCardsSkill", ShowWorkCardsSkillTask::class.java) { task ->
+            task.group = "help"
+            task.description = "Prints a SKILL.md for agents using the Work Cards Gradle tasks."
+        }
         project.tasks.register("showWorkCardExample", ShowWorkCardExampleTask::class.java) { task ->
             task.group = "help"
             task.description = "Prints the example work card for this workspace."

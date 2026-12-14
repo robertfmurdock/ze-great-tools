@@ -5,5 +5,5 @@ import com.github.ajalt.clikt.core.subcommands
 import com.zegreatrob.tools.cli.platformArgCorrection
 
 fun main(args: Array<String>) = WorkCards()
-    .subcommands(Example(), Explain(), ListWorkCards(), NextWorkCard(), References())
+    .subcommands(Example(), Explain(), ListWorkCards(), NextWorkCard(), References(), Skill())
     .main(platformArgCorrection(args))

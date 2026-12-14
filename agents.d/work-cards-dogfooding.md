@@ -4,6 +4,10 @@ Record the date, agent task, command (`explainWorkCard`, `listWorkCards`, or `wo
 
 ## Getting started
 
+- **2026-12-14** — With the exported CLI skill, fresh Codex sessions skipped the four help lookups observed without it. A goal-only request used one section report. For a move, one run also searched Markdown for the ID after the skill called out limits on incoming references. See [TOOL-109](work_completed/TOOL-109-work-cards-agent-skill.md).
+
+- **2026-12-14** — Planning [TOOL-109](work_completed/TOOL-109-work-cards-agent-skill.md), `listWorkCards` and `nextWorkCardId --prefix=TOOL` covered overlap and numbering. For archived TOOL-108, `explainWorkCard --section=Goal` showed two outgoing links while `findWorkCardReferences` found one incoming link. Choosing by link direction avoided a repository search.
+
 - **2026-12-14** — For [TOOL-108](work_completed/TOOL-108-work-cards-npm.md), the offline installation of npm pack output ran `work-cards explain TOOL-108 --section=Goal` against the checkout, including both local references before staging. The registry install of 5.3.0 found this entry as the only inbound link before archival.
 
 - **2026-12-13** — For [TOOL-105](work_completed/TOOL-105-work-cards-javascript-cli.md), `explainWorkCard` surfaced the TOOL-86 publication handoff. The offline npm installation with only Node on PATH matched the installed JVM reports for `explain TOOL-105` and `references TOOL-105`. The Gradle reference task found no inbound links before the first archive. On re-close, the KMP Node launcher found this entry as the sole inbound link.
