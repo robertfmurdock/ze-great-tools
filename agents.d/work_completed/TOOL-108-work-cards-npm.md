@@ -14,23 +14,9 @@ Ship the [Work Cards CLI](../../command-line-tools/work-cards-cli/README.md) as 
 4. Publication — [CLI release](../../command-line-tools/build.gradle.kts) selects publish. Snapshots dry-run and stable versions publish publicly with provenance.
 5. Consumer — npm installs the scoped package and exposes `work-cards list`.
 
-## Constraints and acceptance evidence
+## Outcome
 
-Check installed metadata and CLI behavior, exercise snapshot jsPublish, inspect a stable release dry run including the JVM checksum, and install npm's own pack output. Local evidence establishes release readiness. Only a live Actions release can prove registry access and provenance. The maintainer owns first publication and npm trust setup before pushing. No automatic push or live publish during validation.
-
-## Plan
-
-1. Maintainer — sign in and publish the verified 0.0.0-bootstrap.0 tarball under the bootstrap tag, then configure main.yml as a trusted publisher. The package must exist before npm accepts trust.
-2. Maintainer — push the validated change within the trust window. Codex — verify the stable release, provenance and registry install before closeout.
-
-If the temporary archive expires, rebuild from the root before publishing. Skip the first two commands if the bootstrap version already exists.
-
-```sh
-./gradlew :command-line-tools:work-cards-cli:jsCliTar -Pversion=0.0.0-bootstrap.0 -q --console=plain
-npm publish ./command-line-tools/work-cards-cli/build/distributions/work-cards-js.tgz --access public --tag bootstrap
-npm trust github @continuous-excellence/work-cards --repo robertfmurdock/ze-great-tools --file main.yml --allow-publish
-npm trust list @continuous-excellence/work-cards
-```
+[Build 49305456073](https://github.com/robertfmurdock/ze-great-tools/actions/runs/49305456073) published `@continuous-excellence/work-cards@5.3.0` from b5466a46. The [GitHub release](https://github.com/robertfmurdock/ze-great-tools/releases/tag/5.3.0) includes the JVM ZIP and checksum.
 
 ## Execution log
 
@@ -38,3 +24,20 @@ npm trust list @continuous-excellence/work-cards
 - [Installed metadata test](../../command-line-tools/work-cards-cli/src/jsTest/kotlin/com/zegreatrob/tools/workcards/cli/NpmPackageTest.kt) failed on private=true before applying the convention. The installed launcher suite passed after migration. Snapshot jsPublish dry-ran public access with the snapshot tag. Both 5.3.0 and 5.3.0-SNAPSHOT root release dry runs selected jsPublish and the JVM ZIP checksum. [Convention tests](../../tools-plugins/src/test/kotlin/com/zegreatrob/tools/plugins/NpmCliPluginTest.kt) cover the provenance and dry-run arguments.
 - The original fingerprint saw only Kotlin artifacts. Adding the tarball exposed a stale documented filename, also caught by the independent review (under a minute, token usage unavailable). The shared filename now defaults to the existing name for Digger and Tagger and respects the Work Cards override. Confirmed work-cards-js.tgz in the fingerprint and the original sibling filenames on disk.
 - The npm pack output for 0.0.0-bootstrap.0 installed offline and explained this card. The bootstrap dry run used public access and a separate tag to leave latest for CI. IDEA formatting and inspections passed. No workflow edits or new credentials required in Git.
+- 2026-12-14 — The maintainer configured npm trust for main.yml. The approved push triggered stable publication. The fingerprint diff returned 1 as expected for changed artifacts. The full local check and CI passed.
+
+## Closeout review
+
+### Component map
+
+- Trigger → build — The CLI fingerprint now includes jsCliTar. The module supplies the scoped name, executable, git repository and file list to NpmCliPlugin. Its archive name convention lets the module retain work-cards-js.tgz.
+- Verification → publication → consumer — installNodeCli consumes the Gradle archive. The shared jsPublish runs npm in the generated package directory, so registry installation independently checks npm's file selection and launcher.
+
+### Test walkthrough
+
+- Trigger → build — Both release graphs selected the npm tasks. The live workflow detected changed artifacts and released 5.3.0.
+- Verification — [installedPackageAllowsPublicationFromTheReleaseRepository](../../command-line-tools/work-cards-cli/src/jsTest/kotlin/com/zegreatrob/tools/workcards/cli/NpmPackageTest.kt) checks the private flag and repository in the installed manifest.
+- Publication — [snapshotPublishReusesConfigurationCache and releasePublishReusesConfigurationCache](../../tools-plugins/src/test/kotlin/com/zegreatrob/tools/plugins/NpmCliPluginTest.kt) assert dry-run versus provenance arguments. The release log confirms jsPublish succeeded.
+- Consumer — A fresh install of latest with scripts disabled resolved 5.3.0. npm audit signatures verified the registry signature and attestation. The command listed TOOL-108 and found its inbound link. [workspaceOptionLocatesCardsAndSettingsFileFromAnotherDirectory and oversizedCardNumberReportsTheFullInput](../../command-line-tools/work-cards-cli/src/commonTest/kotlin/com/zegreatrob/tools/workcards/cli/ListWorkCardsCliTest.kt) check the packaged command's output and failure status.
+
+Whole-change review covered Testmints assertions, Gradle wiring, packaging and docs. The filename fix above resolved the independent review finding. No further changes needed.

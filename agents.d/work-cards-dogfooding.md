@@ -4,7 +4,7 @@ Record the date, agent task, command (`explainWorkCard`, `listWorkCards`, or `wo
 
 ## Getting started
 
-- **2026-12-14** — For [TOOL-108](work/TOOL-108-work-cards-npm.md), the offline installation of npm pack output ran `work-cards explain TOOL-108 --section=Goal` against the checkout, including both local references before staging. No fallback needed.
+- **2026-12-14** — For [TOOL-108](work_completed/TOOL-108-work-cards-npm.md), the offline installation of npm pack output ran `work-cards explain TOOL-108 --section=Goal` against the checkout, including both local references before staging. The registry install of 5.3.0 found this entry as the only inbound link before archival.
 
 - **2026-12-13** — For [TOOL-105](work_completed/TOOL-105-work-cards-javascript-cli.md), `explainWorkCard` surfaced the TOOL-86 publication handoff. The offline npm installation with only Node on PATH matched the installed JVM reports for `explain TOOL-105` and `references TOOL-105`. The Gradle reference task found no inbound links before the first archive. On re-close, the KMP Node launcher found this entry as the sole inbound link.
 
