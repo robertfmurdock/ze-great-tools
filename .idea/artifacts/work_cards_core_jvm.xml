@@ -1,0 +1,6 @@
+<component name="ArtifactManager">
+  <artifact type="jar" name="work-cards-core-jvm">
+    <output-path>$PROJECT_DIR$/tools/work-cards-core/build/libs</output-path>
+    <root id="archive" name="work-cards-core-jvm.jar" />
+  </artifact>
+</component>

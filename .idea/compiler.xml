@@ -2,9 +2,15 @@
 <project version="4">
   <component name="CompilerConfiguration">
     <bytecodeTargetLevel target="1.6">
+      <module name="command-line-tools.work-cards-cli.main" target="21" />
+      <module name="command-line-tools.work-cards-cli.test" target="21" />
+      <module name="tools-tests.work-cards-test.main" target="21" />
+      <module name="tools-tests.work-cards-test.test" target="21" />
       <module name="tools.dashboard-test-summary" target="21" />
       <module name="tools.dashboard-test-summary.main" target="21" />
       <module name="tools.dashboard-test-summary.test" target="21" />
+      <module name="tools.work-cards-core.main" target="21" />
+      <module name="tools.work-cards-core.test" target="21" />
     </bytecodeTargetLevel>
   </component>
 </project>
