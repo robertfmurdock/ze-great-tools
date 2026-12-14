@@ -14,7 +14,7 @@ with tracked work in Git; it does not define this process.
 
 **Current version: 5**
 
-Run `./gradlew showWorkCardExample -q --console=plain` to see a [worked example](WORK_CARD_EXAMPLE.md). Review it when updating this protocol.
+Review the project's [worked example](WORK_CARD_EXAMPLE.md) when updating this protocol.
 
 Use a card for requested planning, multi-slice work, or handoffs. A small standalone change can declare its design in the conversation. New or substantively revised cards put `**Work card protocol: 5**` below the title. Apply the current closeout rules to active and reopened cards. Preserve the recorded version on archived snapshots.
 
@@ -22,7 +22,7 @@ Use a card for requested planning, multi-slice work, or handoffs. A small standa
 
 - Assign each work card a permanent ID in the form `TOOL-1`, `TOOL-2`, and so on. Use it in both the filename (`TOOL-1-short-slug.md`) and the title (`# TOOL-1 — Short title`).
 - For a new card, check numbered filenames in both `agents.d/work/` and `agents.d/work_completed/`. Use one more than the highest number, starting at 1. If concurrent branches assign the same number, keep the ID already on the target branch and renumber the incoming card, including its title and references, before merging.
-- `./gradlew nextWorkCardId --prefix=TOOL -q --console=plain` suggests the next ID across both directories. It does not reserve the ID or prevent concurrent collisions.
+- Use the work-cards skill's next ID suggestion with prefix `TOOL` for this check. A suggestion does not reserve an ID.
 - Keep the same ID and filename when archiving or reopening a card. Update inbound links when the card changes directories.
 
 ## Card content

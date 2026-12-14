@@ -1,3 +1,5 @@
+import com.zegreatrob.tools.workcards.gradleWorkCardsSkill
+
 plugins {
     id("com.zegreatrob.tools.dashboard-test-summary")
     id("com.zegreatrob.tools.tagger")
@@ -11,6 +13,23 @@ plugins {
 
 workCards {
     exampleFile.set("agents.d/context/WORK_CARD_EXAMPLE.md")
+}
+
+val checkWorkCardsSkill = tasks.register("checkWorkCardsSkill") {
+    group = "verification"
+    description = "Checks that the repository's Work Cards skill matches the Gradle export."
+    val path = ".agents/skills/work-cards/SKILL.md"
+    val skill = layout.projectDirectory.file(path).asFile
+    inputs.files(skill).withPathSensitivity(PathSensitivity.RELATIVE)
+    mustRunAfter(tasks.named("installWorkCardsSkill"))
+    doLast {
+        if (!skill.isFile || skill.readText() != gradleWorkCardsSkill() + "\n") {
+            throw GradleException(
+                "$path is missing or out of date. Review ./gradlew showWorkCardsSkill -q --console=plain " +
+                    "and refresh with ./gradlew installWorkCardsSkill --force.",
+            )
+        }
+    }
 }
 
 dashboardTestSummary {
@@ -145,6 +164,7 @@ tasks {
     }
     check {
         dependsOn(checkConventionSchemas)
+        dependsOn(checkWorkCardsSkill)
         dependsOn(provider { gradle.includedBuilds.map { it.task(":check") }.toList() })
     }
     clean {

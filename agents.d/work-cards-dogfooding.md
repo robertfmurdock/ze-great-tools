@@ -6,7 +6,9 @@ For notable work card requests, include how the agent found the command when kno
 
 ## Getting started
 
-- **2026-12-14** — Before local adoption, opening [TOOL-110](work/TOOL-110-install-and-dogfood-work-cards-skill.md) used the repository instructions for `listWorkCards` and `nextWorkCardId --prefix=TOOL`. They supplied the active survey and next ID without an archive listing. No Work Cards skill was available in the session.
+- **2026-12-14** — After [TOOL-110](work_completed/TOOL-110-install-and-dogfood-work-cards-skill.md), a fresh Codex session asked for TOOL-108’s goal and source lines read the context index and project skill, then ran only `explainWorkCard --card=TOOL-108 --section=Goal` with quiet flags. It correctly cited lines 5–7 without help, listings, file searches or extra card reads. AGENTS.md points to the skill, so automatic selection and fallback cannot be distinguished from this run.
+
+- **2026-12-14** — Before local adoption, opening [TOOL-110](work_completed/TOOL-110-install-and-dogfood-work-cards-skill.md) used the repository instructions for `listWorkCards` and `nextWorkCardId --prefix=TOOL`. They supplied the active survey and next ID without an archive listing. No Work Cards skill was available in the session.
 
 - **2026-12-14** — With the exported CLI skill, fresh Codex sessions skipped the four help lookups observed without it. A goal-only request used one section report. For a move, one run also searched Markdown for the ID after the skill called out limits on incoming references. See [TOOL-109](work_completed/TOOL-109-work-cards-agent-skill.md).
 
