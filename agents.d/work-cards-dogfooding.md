@@ -2,7 +2,11 @@
 
 Record the date, agent task, command (`explainWorkCard`, `listWorkCards`, or `work-cards`) and build if known, observed result, and the fallback or extra work. Record avoidance too: the tool applied but the agent used something else, and why. Add the outcome that would have saved work and link any resulting card. Group entries by the outcome the agent needed, following the [Digger log](digger-dogfooding.md) format.
 
+For notable work card requests, include how the agent found the command when known (skill discovery, explicit prompt, repository instructions or fallback). Note whether it chose a sufficient report, what extra reads it needed and why. Distinguish missed discovery or misleading guidance from a command limitation. If skill use is unclear, say so. A successful command alone does not establish that the skill helped.
+
 ## Getting started
+
+- **2026-12-14** — Before local adoption, opening [TOOL-110](work/TOOL-110-install-and-dogfood-work-cards-skill.md) used the repository instructions for `listWorkCards` and `nextWorkCardId --prefix=TOOL`. They supplied the active survey and next ID without an archive listing. No Work Cards skill was available in the session.
 
 - **2026-12-14** — With the exported CLI skill, fresh Codex sessions skipped the four help lookups observed without it. A goal-only request used one section report. For a move, one run also searched Markdown for the ID after the skill called out limits on incoming references. See [TOOL-109](work_completed/TOOL-109-work-cards-agent-skill.md).
 
