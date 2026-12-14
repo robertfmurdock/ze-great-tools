@@ -56,6 +56,7 @@ tasks {
         }
     }
     generateFingerprint {
+        publishedArtifacts.from(project(":work-cards-cli").tasks.withType<Tar>().named { it == "jsCliTar" })
         digestInputDumpFile.set(layout.buildDirectory.file("fingerprint-dump.txt"))
     }
 }

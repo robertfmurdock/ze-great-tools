@@ -21,10 +21,18 @@ On Windows, use `bin\work-cards.bat`. Keep the adjacent `lib` directory in place
 Use a [settings file](#settings-file) for your team's layout and
 [`--field`](#list-and-select-cards) to show estimates or other metadata.
 
+## Install from npm
+
+With Node.js 23 or later and npm, install the CLI and list the active cards in your project.
+
+```shell
+npm install --global @continuous-excellence/work-cards
+work-cards list
+```
+
 ## Install a local Node.js build
 
-From the repository root, build the private npm package with Gradle. Install it into a
-directory of your choice with npm and Node.js 23 or later.
+To try a checkout before release, run these commands from the repository root.
 
 ```shell
 ./gradlew :command-line-tools:work-cards-cli:jsCliTar -q --console=plain
@@ -35,7 +43,7 @@ work-cards list
 ```
 
 The installed command needs only Node.js. You can copy the tarball to another machine
-and install it there. This package is built locally and has no public npm release.
+and install it there.
 
 Both launchers read UTF-8 files and use the same settings. For section fields, use patterns
 accepted by both Java and JavaScript. A leading `(?i)` enables case-insensitive matching

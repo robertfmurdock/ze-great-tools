@@ -158,7 +158,7 @@ class NpmCliPlugin : Plugin<Project> {
                 )
                 from(mainNpmProjectDir)
                 compression = Compression.GZIP
-                archiveFileName.set("${project.name}-js.tgz")
+                archiveFileName.convention("${project.name}-js.tgz")
             }
 
             project.tasks.register<Exec>("jsLink") {

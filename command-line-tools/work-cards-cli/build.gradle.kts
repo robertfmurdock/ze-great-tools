@@ -1,12 +1,12 @@
 @file:OptIn(org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi::class)
 
 import org.gradle.crypto.checksum.Checksum
-import org.jetbrains.kotlin.gradle.targets.js.npm.npmProject
 
 plugins {
     id("org.jetbrains.kotlin.multiplatform")
     id("org.jetbrains.kotlin.plugin.serialization") version embeddedKotlinVersion
     id("com.zegreatrob.tools.plugins.lint")
+    id("com.zegreatrob.tools.plugins.npm-cli")
     alias(libs.plugins.org.gradle.crypto.checksum)
 }
 
@@ -23,16 +23,19 @@ kotlin {
         nodejs()
         useCommonJs()
         binaries.executable()
-        compilations.named("main") {
-            packageJson {
-                name = "@continuous-excellence/work-cards"
-                customField("private", true)
-                customField("license", "MIT")
-                customField("bin", mapOf("work-cards" to "kotlin/bin/work-cards"))
-                customField("engines", mapOf("node" to ">=23"))
-            }
-        }
     }
+}
+
+val npmFiles = listOf("kotlin/**/*.js", "kotlin/bin/work-cards", "README.md", "LICENSE")
+
+npmCli {
+    files.set(npmFiles)
+    repositoryUrl.set("git+https://github.com/robertfmurdock/ze-great-tools.git")
+    packageName.set("@continuous-excellence/work-cards")
+    description.set("List, explain and find references to Markdown work cards in Git repositories.")
+    binaryName.set("work-cards")
+    directory.set("command-line-tools/work-cards-cli")
+    keywords.set(listOf("markdown", "work-cards", "project-management"))
 }
 
 dependencies {
@@ -74,18 +77,12 @@ tasks.named<Test>("jvmTest") {
     doFirst { systemProperty("workCardsLauncher", launcher.get()) }
 }
 
-val jsCliTar = tasks.register<Tar>("jsCliTar") {
-    group = "distribution"
-    description = "Builds the local Work Cards npm package"
-    compression = Compression.GZIP
-    archiveFileName.set("work-cards-js.tgz")
-    dependsOn(tasks.named("jsPackageJson"), tasks.named("jsProductionExecutableCompileSync"))
-    into("package") {
-        from(kotlin.js().compilations.named("main").flatMap { it.npmProject.dir }) {
-            include("package.json", "kotlin/**/*.js", "kotlin/bin/work-cards")
-            filesMatching("kotlin/bin/work-cards") { permissions { unix("755") } }
-        }
-        from("README.md", "../../LICENSE")
+tasks.withType<Tar>().configureEach {
+    if (name == "jsCliTar") {
+        archiveFileName.set("work-cards-js.tgz")
+        into("package")
+        include(npmFiles + "package.json")
+        filesMatching("kotlin/bin/work-cards") { permissions { unix("755") } }
     }
 }
 
@@ -93,7 +90,7 @@ val nodeConsumer = layout.buildDirectory.dir("node-consumer")
 val installNodeCli = tasks.register<Exec>("installNodeCli") {
     group = "verification"
     description = "Installs the local Work Cards tarball in a consumer directory"
-    val tarball = jsCliTar.flatMap { it.archiveFile }
+    val tarball = tasks.named<Tar>("jsCliTar").flatMap { it.archiveFile }
     inputs.file(tarball)
     outputs.dir(nodeConsumer)
     workingDir(nodeConsumer)
