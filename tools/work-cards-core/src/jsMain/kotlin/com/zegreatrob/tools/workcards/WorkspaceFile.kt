@@ -8,7 +8,7 @@ private external val fs: dynamic
 @JsNonModule
 private external val paths: dynamic
 
-internal actual class ReadFailure(cause: Throwable) : Exception(cause)
+internal actual class WorkspaceFailure(cause: Throwable) : Exception(cause)
 
 actual data class WorkspaceFile actual constructor(internal val pathname: String) : Comparable<WorkspaceFile> {
     actual fun listFiles(): Array<WorkspaceFile>? = runCatching {
@@ -25,7 +25,7 @@ actual val WorkspaceFile.isDirectory: Boolean get() = stat()?.isDirectory() == t
 internal actual val WorkspaceFile.canonicalFile: WorkspaceFile get() = try {
     WorkspaceFile(fs.realpathSync.native(pathname))
 } catch (failure: Throwable) {
-    if (failure.asDynamic().code != "ENOENT") throw ReadFailure(failure)
+    if (failure.asDynamic().code != "ENOENT") throw WorkspaceFailure(failure)
     parentFile.canonicalFile.resolve(name).normalize()
 }
 
@@ -41,8 +41,26 @@ internal actual fun WorkspaceFile.startsWith(root: WorkspaceFile): Boolean {
 actual fun WorkspaceFile.resolve(child: String) = if (paths.isAbsolute(child) as Boolean) WorkspaceFile(child) else WorkspaceFile("$pathname${paths.sep}$child")
 actual fun WorkspaceFile.absoluteNormalized() = normalize()
 actual val WorkspaceFile.isFile: Boolean get() = stat()?.isFile() == true
-actual fun WorkspaceFile.readText(): String = try {
-    fs.readFileSync(pathname, "utf8")
+actual fun WorkspaceFile.readText(): String = fileOperation { fs.readFileSync(pathname, "utf8") }
+
+private inline fun <T> fileOperation(block: () -> T): T = try {
+    block()
 } catch (failure: Throwable) {
-    throw ReadFailure(failure)
+    throw WorkspaceFailure(failure)
+}
+
+internal actual fun WorkspaceFile.createSkillFile(markdown: String): Unit = fileOperation {
+    fs.mkdirSync(parentFile.pathname, kotlin.js.json("recursive" to true))
+    fs.writeFileSync(pathname, markdown, kotlin.js.json("flag" to "wx"))
+}
+
+internal actual fun WorkspaceFile.replaceSkillFile(markdown: String): Unit = fileOperation {
+    val directory = fs.mkdtempSync(parentFile.resolve(".skill-").pathname) as String
+    val temporary = WorkspaceFile(directory).resolve("SKILL.md").pathname
+    try {
+        fs.writeFileSync(temporary, markdown, "utf8")
+        fs.renameSync(temporary, pathname)
+    } finally {
+        fs.rmSync(directory, kotlin.js.json("recursive" to true, "force" to true))
+    }
 }

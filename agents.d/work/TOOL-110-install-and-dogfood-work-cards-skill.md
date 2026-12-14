@@ -9,7 +9,7 @@ Let teams install the [TOOL-109 skill](../work_completed/TOOL-109-work-cards-age
 ## Flow
 
 1. From the project root, run `work-cards skill --install` with either [CLI](../../command-line-tools/work-cards-cli/README.md) or `./gradlew installWorkCardsSkill` with the [plugin](../../tools/work-cards-plugin/README.md). The adapter passes its existing export and the requested destination to shared installation logic. Create missing directories and write `.agents/skills/work-cards/SKILL.md`.
-2. Select `.claude/skills/work-cards/SKILL.md` with `--install=claude` or Gradle’s `--target=claude`. Accept a custom project-relative destination through the same options. Document exactly how paths resolve. Report the resulting path and whether the file changed.
+2. Select `.claude/skills/work-cards/SKILL.md` with `--install=claude` or Gradle’s `--target=claude`. For a custom target, append SKILL.md to the specified project-relative directory. Reject traversal and symlinks. Report the resulting path and whether the file changed.
 3. Run the Gradle installer here and commit its output. Point agents to that file when discovery is unavailable. Remove duplicated command recipes from [AGENTS.md](../../AGENTS.md) and the [checklist](../context/WORK_CHECKLIST.md), preserving local policy, prefix, evidence requirements and workflow.
 4. This repository’s `check` compares the committed skill with the current Gradle export. A missing or stale copy fails with a review and refresh command. Agents record notable results in the existing log so maintainers can distinguish discovery problems, guidance problems and command limitations.
 
@@ -22,9 +22,9 @@ Let teams install the [TOOL-109 skill](../work_completed/TOOL-109-work-cards-age
 
 ## Plan
 
-1. Current owner is the agent picking up this card. Deliver explicit installation, safe repeat and replacement behavior, and updated setup and upgrade examples across both CLIs and Gradle together.
-2. Use the installer here, simplify local instructions, wire the read-only comparison into `check`, and record the first fresh-session observation against the baseline.
+1. Current owner is the agent picking up this card. Use the installer here, simplify local instructions, wire the read-only comparison into `check`, and record the first fresh-session observation against the baseline.
 
 ## Execution log
 
 - 2026-12-14 — TOOL-109 verified discovery in a separate consumer. This checkout still uses handwritten instructions. The maintainer agreed to opt-in writes, local adoption and drift detection, and identified routine dogfooding as the continuing measure of skill effectiveness.
+- 2026-12-14 — Both adapters now install explicitly. A blocked target exposed an unhandled native Node error, so the filesystem adapter now normalizes write failures alongside read failures. A separate Gradle project ran check without a skill, then installed a file identical to the quiet export. Repeating the install preserved its inode and modification time.

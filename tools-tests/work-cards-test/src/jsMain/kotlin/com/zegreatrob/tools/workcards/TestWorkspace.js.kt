@@ -18,3 +18,5 @@ actual fun TestWorkspace.writeText(content: String) {
 actual fun TestWorkspace.linkTo(target: TestWorkspace) {
     fs.symlinkSync(target.path, path)
 }
+
+actual fun TestWorkspace.readText(): String = fs.readFileSync(path, "utf8")

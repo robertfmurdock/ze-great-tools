@@ -1,22 +1,42 @@
 package com.zegreatrob.tools.workcards.cli
 
 import com.github.ajalt.clikt.core.CliktCommand
+import com.github.ajalt.clikt.core.CliktError
 import com.github.ajalt.clikt.core.Context
+import com.github.ajalt.clikt.parameters.options.flag
+import com.github.ajalt.clikt.parameters.options.option
+import com.github.ajalt.clikt.parameters.options.optionalValue
+import com.zegreatrob.tools.workcards.WorkspaceFile
+import com.zegreatrob.tools.workcards.installWorkCardsSkill
 import com.zegreatrob.tools.workcards.workCardsSkill
 
 class Skill : CliktCommand(name = "skill") {
-    override fun help(context: Context) = "Print a SKILL.md for agents using the work-cards CLI."
+    override fun help(context: Context) = "Print or install a SKILL.md for agents using the work-cards CLI."
 
-    override fun run() = echo(
-        workCardsSkill(
-            explain = "work-cards explain ART-7",
-            section = "work-cards explain ART-7 --section Goal",
-            references = "work-cards references ART-7",
-            list = "work-cards list",
-            archived = "work-cards list --status archived",
-            filter = "work-cards list --filter-field size --filter-value S",
-            next = "work-cards next --prefix ART",
-            example = "work-cards example",
-        ),
+    private val install by option(
+        help = "Install in the agents (default) or claude skill directory, or a project-relative directory.",
+    ).optionalValue("agents")
+
+    private val force by option(help = "Replace differing skill content when installing.").flag()
+
+    override fun run() {
+        val target = install
+        if (target == null) return echo(cliSkill())
+        try {
+            echo(installWorkCardsSkill(WorkspaceFile("."), cliSkill() + "\n", target, force))
+        } catch (failure: IllegalArgumentException) {
+            throw CliktError(failure.message.orEmpty(), statusCode = 1)
+        }
+    }
+
+    private fun cliSkill() = workCardsSkill(
+        explain = "work-cards explain ART-7",
+        section = "work-cards explain ART-7 --section Goal",
+        references = "work-cards references ART-7",
+        list = "work-cards list",
+        archived = "work-cards list --status archived",
+        filter = "work-cards list --filter-field size --filter-value S",
+        next = "work-cards next --prefix ART",
+        example = "work-cards example",
     )
 }

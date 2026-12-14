@@ -13,3 +13,5 @@ class TestWorkspace(val path: String = createTempDirectory().replace("\\", "/"))
 expect fun TestWorkspace.mkdirs()
 expect fun TestWorkspace.writeText(content: String)
 expect fun TestWorkspace.linkTo(target: TestWorkspace)
+
+expect fun TestWorkspace.readText(): String

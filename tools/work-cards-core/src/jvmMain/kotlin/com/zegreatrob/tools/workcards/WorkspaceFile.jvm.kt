@@ -1,13 +1,15 @@
 package com.zegreatrob.tools.workcards
 
 import java.nio.file.Files
+import java.nio.file.StandardCopyOption.REPLACE_EXISTING
+import java.nio.file.StandardOpenOption.CREATE_NEW
 import kotlin.io.normalize as normalizeFile
 import kotlin.io.readText as readFileText
 import kotlin.io.resolve as resolveFile
 import kotlin.io.startsWith as startsWithFile
 
 actual typealias WorkspaceFile = java.io.File
-internal actual typealias ReadFailure = java.io.IOException
+internal actual typealias WorkspaceFailure = java.io.IOException
 
 internal actual val WorkspaceFile.name get() = getName()
 internal actual val WorkspaceFile.parentFile get() = getParentFile()
@@ -23,3 +25,18 @@ actual fun WorkspaceFile.resolve(child: String) = resolveFile(child)
 actual fun WorkspaceFile.absoluteNormalized() = absoluteFile.normalizeFile()
 actual val WorkspaceFile.isFile get() = isFile()
 actual fun WorkspaceFile.readText() = readFileText()
+
+internal actual fun WorkspaceFile.createSkillFile(markdown: String) {
+    Files.createDirectories(parentFile.toPath())
+    Files.writeString(toPath(), markdown, CREATE_NEW)
+}
+
+internal actual fun WorkspaceFile.replaceSkillFile(markdown: String) {
+    val temporary = Files.createTempFile(parentFile.toPath(), "skill-", ".tmp")
+    try {
+        Files.writeString(temporary, markdown)
+        Files.move(temporary, toPath(), REPLACE_EXISTING)
+    } finally {
+        Files.deleteIfExists(temporary)
+    }
+}

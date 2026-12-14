@@ -23,20 +23,24 @@ build using Maven, use `com.zegreatrob.tools:work-cards-core-jvm` at the same ve
 
 ## Give agents the Work Cards skill
 
-Run `./gradlew help --task showWorkCardsSkill` to check that the project has the task.
-From the project root, save the skill for the interface your team uses. The export
-prints Markdown and works before you create any cards.
+From the project root, install the skill for the Gradle tasks in one step.
 
 ```shell
-mkdir -p .agents/skills/work-cards
-./gradlew showWorkCardsSkill -q --console=plain > .agents/skills/work-cards/SKILL.md
+./gradlew installWorkCardsSkill
 ```
+
+This creates missing directories and saves `.agents/skills/work-cards/SKILL.md`.
+An identical copy stays untouched. The installer reports the path and whether it changed.
 
 [Codex](https://learn.chatgpt.com/docs/build-skills), [Gemini CLI](https://geminicli.com/docs/cli/skills/)
 and [GitHub Copilot](https://docs.github.com/en/copilot/concepts/customizations/agent-skills)
 can discover this path. For [Claude Code](https://code.claude.com/docs/en/skills), use
-`.claude/skills/work-cards` in both commands or link that directory to the existing skill.
+`./gradlew installWorkCardsSkill --target=claude` to write `.claude/skills/work-cards/SKILL.md`.
 Register one copy per host. The agent needs permission to run the Gradle wrapper in its shell.
+
+For a custom location, `./gradlew installWorkCardsSkill --target=team/work-cards`
+writes `team/work-cards/SKILL.md` under the Gradle project.
+Use a relative directory with forward slashes and no `.`, `..` or symbolic links.
 
 Start a fresh session and ask “What’s the goal of ART-7?” using a real ID and heading.
 Check that the agent loads `work-cards` and runs just
@@ -45,11 +49,15 @@ For agents without discovery, add this line to your project instructions, adjust
 
 > For work card requests, read `.agents/skills/work-cards/SKILL.md` and use the project's commands.
 
-After upgrading, review the changes before replacing your copy.
+`./gradlew showWorkCardsSkill -q --console=plain` still prints Markdown without installing.
+After upgrading, compare the proposed skill with your copy.
 
 ```shell
 ./gradlew showWorkCardsSkill -q --console=plain | diff -u .agents/skills/work-cards/SKILL.md -
 ```
+
+If you want to replace a differing file, run `./gradlew installWorkCardsSkill --force`.
+Repeat your target option if you chose another directory.
 
 ## Try it in this checkout
 

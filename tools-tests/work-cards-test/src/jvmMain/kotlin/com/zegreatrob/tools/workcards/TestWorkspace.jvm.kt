@@ -16,3 +16,5 @@ actual fun TestWorkspace.writeText(content: String) {
 actual fun TestWorkspace.linkTo(target: TestWorkspace) {
     Files.createSymbolicLink(File(path).toPath(), File(target.path).toPath())
 }
+
+actual fun TestWorkspace.readText(): String = File(path).readText()

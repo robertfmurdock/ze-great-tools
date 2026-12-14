@@ -51,20 +51,24 @@ on both. Other Java-specific syntax, such as `\Q...\E`, and regex error messages
 
 ## Give agents the Work Cards skill
 
-Run `work-cards skill --help` to check that your installed CLI supports the export.
-From the project root, save the skill for the interface your team uses. The export
-prints Markdown and works before you create any cards.
+From the project root, install the skill for the CLI in one step.
 
 ```shell
-mkdir -p .agents/skills/work-cards
-work-cards skill > .agents/skills/work-cards/SKILL.md
+work-cards skill --install
 ```
+
+This creates missing directories and saves `.agents/skills/work-cards/SKILL.md`.
+An identical copy stays untouched. The installer reports the path and whether it changed.
 
 [Codex](https://learn.chatgpt.com/docs/build-skills), [Gemini CLI](https://geminicli.com/docs/cli/skills/)
 and [GitHub Copilot](https://docs.github.com/en/copilot/concepts/customizations/agent-skills)
 can discover this path. For [Claude Code](https://code.claude.com/docs/en/skills), use
-`.claude/skills/work-cards` in both commands or link that directory to the existing skill.
+`work-cards skill --install=claude` to write `.claude/skills/work-cards/SKILL.md`.
 Register one copy per host. The agent needs permission to run the CLI in its shell.
+
+For a custom location, `work-cards skill --install=team/work-cards`
+writes `team/work-cards/SKILL.md` under the current directory.
+Use a relative directory with forward slashes and no `.`, `..` or symbolic links.
 
 Start a fresh session and ask “What’s the goal of ART-7?” using a real ID and heading.
 Check that the agent loads `work-cards` and runs just
@@ -73,11 +77,15 @@ For agents without discovery, add this line to your project instructions, adjust
 
 > For work card requests, read `.agents/skills/work-cards/SKILL.md` and use the project's commands.
 
-After upgrading, review the changes before replacing your copy.
+`work-cards skill` still prints Markdown without installing.
+After upgrading, compare the proposed skill with your copy.
 
 ```shell
 work-cards skill | diff -u .agents/skills/work-cards/SKILL.md -
 ```
+
+If you want to replace a differing file, run `work-cards skill --install --force`.
+Repeat your target option if you chose another directory.
 
 ## Try it in this checkout
 
@@ -166,7 +174,8 @@ The suggestion does not reserve an ID. Check again before merging concurrent wor
 
 ## Settings file
 
-Every option except `--workspace` can also come from a `.work-cards` JSON file in the
+Skill installation and replacement require explicit command-line options.
+Report options except `--workspace` can also come from a `.work-cards` JSON file in the
 workspace. Keys are the option names in camel case, and `fields` holds the `--field` objects.
 An option given on the command line replaces the file's value.
 

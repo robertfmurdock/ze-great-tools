@@ -5,7 +5,7 @@ expect class WorkspaceFile(pathname: String) : Comparable<WorkspaceFile> {
     fun listFiles(): Array<WorkspaceFile>?
 }
 
-internal expect class ReadFailure : Exception
+internal expect class WorkspaceFailure : Exception
 internal expect val WorkspaceFile.name: String
 internal expect val WorkspaceFile.parentFile: WorkspaceFile
 internal expect val WorkspaceFile.canonicalFile: WorkspaceFile
@@ -25,3 +25,6 @@ internal fun WorkspaceFile.readLines(): List<String> {
     val lines = readText().lines()
     return if (lines.last().isEmpty()) lines.dropLast(1) else lines
 }
+
+internal expect fun WorkspaceFile.createSkillFile(markdown: String)
+internal expect fun WorkspaceFile.replaceSkillFile(markdown: String)

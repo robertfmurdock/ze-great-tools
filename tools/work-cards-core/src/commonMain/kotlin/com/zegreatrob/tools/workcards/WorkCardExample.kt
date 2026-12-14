@@ -9,7 +9,7 @@ fun workCardExample(workspace: WorkspaceFile, exampleFile: String?): String {
         val file = workspace.exampleWithinWorkspace(exampleFile)
         require(file.isFile) { readError }
         file.readText().removeSuffix("\n").removeSuffix("\r")
-    } catch (failure: ReadFailure) {
+    } catch (failure: WorkspaceFailure) {
         throw IllegalArgumentException(readError, failure)
     }
 }

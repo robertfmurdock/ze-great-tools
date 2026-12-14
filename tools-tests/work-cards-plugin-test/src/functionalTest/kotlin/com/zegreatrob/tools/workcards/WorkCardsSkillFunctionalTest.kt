@@ -1,6 +1,9 @@
 package com.zegreatrob.tools.workcards
 
-class WorkCardsSkillFunctionalTest : WorkCardsSkillTestSpec {
+import com.zegreatrob.tools.workcards.InstallWorkCardsSkillTestSpec.Installation
+import org.gradle.testkit.runner.TaskOutcome
+
+class WorkCardsSkillFunctionalTest : InstallWorkCardsSkillTestSpec {
     override val expectedCommands = listOf(
         "explainWorkCard --card=ART-7 --section=Goal",
         "explainWorkCard --card=ART-7",
@@ -12,9 +15,20 @@ class WorkCardsSkillFunctionalTest : WorkCardsSkillTestSpec {
         "showWorkCardExample",
     ).map { "./gradlew $it -q --console=plain" }
 
-    override fun exportSkill(workspace: TestWorkspace): String {
+    private fun configure(workspace: TestWorkspace) {
         workspace.resolve("settings.gradle.kts").writeText("")
         workspace.resolve("build.gradle.kts").writeText("plugins { id(\"com.zegreatrob.tools.work-cards\") }")
+    }
+
+    override fun install(workspace: TestWorkspace, target: String?, force: Boolean): Installation {
+        configure(workspace)
+        val options = listOfNotNull(target?.let { "--target=$it" }, "--force".takeIf { force })
+        val result = workCardsRunner(workspace, "installWorkCardsSkill", "-q", *options.toTypedArray()).run()
+        return Installation(result.task(":installWorkCardsSkill")?.outcome == TaskOutcome.SUCCESS, result.output.trimEnd())
+    }
+
+    override fun exportSkill(workspace: TestWorkspace): String {
+        configure(workspace)
         return workCardsRunner(workspace, "showWorkCardsSkill", "-q", "--console=plain").build().output
     }
 }
