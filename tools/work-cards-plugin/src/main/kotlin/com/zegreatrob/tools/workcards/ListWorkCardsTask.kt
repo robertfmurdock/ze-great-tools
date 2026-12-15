@@ -30,11 +30,13 @@ abstract class ListWorkCardsTask : DefaultTask() {
     @get:Nested
     abstract val fields: ListProperty<WorkCardFieldSpec>
 
-    @get:Input @get:Optional
+    @get:Input
+    @get:Optional
     @get:Option(option = "filter-field", description = "Configured field name to filter")
     abstract val filterField: Property<String>
 
-    @get:Input @get:Optional
+    @get:Input
+    @get:Optional
     @get:Option(option = "filter-value", description = "Exact field value to match")
     abstract val filterValue: Property<String>
 
