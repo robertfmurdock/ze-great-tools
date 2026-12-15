@@ -1,12 +1,10 @@
 # Work cards dogfooding log
 
-Record the date, agent task, command (`explainWorkCard`, `listWorkCards`, or `work-cards`) and build if known, observed result, and the fallback or extra work. Record avoidance too: the tool applied but the agent used something else, and why. Add the outcome that would have saved work and link any resulting card. Group entries by the outcome the agent needed, following the [Digger log](digger-dogfooding.md) format.
-
-For notable work card requests, include how the agent found the command when known (skill discovery, explicit prompt, repository instructions or fallback). Note whether it chose a sufficient report, what extra reads it needed and why. Distinguish missed discovery or misleading guidance from a command limitation. If skill use is unclear, say so. A successful command alone does not establish that the skill helped.
+Follow the [agent tool dogfooding guidance](context/WORK_CHECKLIST.md#agent-tool-dogfooding). A useful observation might explain how one report answered the question or why the agent needed extra reads. When discovery mattered, record how the agent found the command if known. Distinguish misleading guidance from a command limitation. A successful command alone does not establish that the skill helped.
 
 ## Getting started
 
-- **2026-12-15** — For [TOOL-111](work_completed/TOOL-111-render-cli-markdown.md), the repository skill supplied the next ID and example commands. Comparing packaged `work-cards list --format rendered` with the source revealed repeated paths on terminals without hyperlinks. The new list test now checks each path appears once.
+- **2026-12-15** — Opening [TOOL-111](work_completed/TOOL-111-render-cli-markdown.md), I used the project skill to run `./gradlew nextWorkCardId --prefix=TOOL showWorkCardExample -q --console=plain`. One invocation supplied the next ID and the card structure without a directory scan or help lookup.
 
 - **2026-12-14** — After [TOOL-110](work_completed/TOOL-110-install-and-dogfood-work-cards-skill.md), a fresh Codex session asked for TOOL-108’s goal and source lines read the context index and project skill, then ran only `explainWorkCard --card=TOOL-108 --section=Goal` with quiet flags. It correctly cited lines 5–7 without help, listings, file searches or extra card reads. AGENTS.md points to the skill, so automatic selection and fallback cannot be distinguished from this run.
 
@@ -26,6 +24,8 @@ For notable work card requests, include how the agent found the command when kno
 
 ## Reading a card
 
+- **2026-12-15** — During TOOL-111, piping `work-cards explain TOOL-111 --section Goal` from both packaged launchers preserved the path and original lines 5–8. The same command in a terminal rendered the heading without line numbers. The piped report gave me the source locations directly.
+
 - **2026-12-13** — For TOOL-99, `explainWorkCard` supplied the design review and `findWorkCardReferences` found the three links to update on archive. Both `showWorkCardExample` and the installed `work-cards example` reproduced the worked example from this checkout.
 
 - **2026-12-13** — Executing TOOL-98, `explainWorkCard --card=TOOL-98` gave the initial walkthrough. Adding `--section=Flow` returned only lines 9–13 with the path and no unrelated references.
@@ -44,9 +44,15 @@ For notable work card requests, include how the agent found the command when kno
 
 ## Finding incoming references
 
+- **2026-12-15** — Before moving TOOL-111, the locally packaged Node CLI's `work-cards references TOOL-111` explicitly reported no matching Markdown links. That was enough to proceed without a separate search.
+
 - **2026-12-13** — Closing TOOL-98, `findWorkCardReferences --card=TOOL-98` identified all three links from TOOL-94 and TOOL-100 to update for the move.
 
 - **2026-12-11** — Closing TOOL-96, `findWorkCardReferences --card=TOOL-96` found three links in two archived cards to update before moving it. The result is bounded by the documented Markdown and directory exclusions.
+
+## Reading a list
+
+- **2026-12-15** — During TOOL-111, comparing packaged `work-cards list --format rendered` with the source revealed repeated paths on terminals without hyperlinks. The new list test now checks each path appears once.
 
 ## Allocating the next card ID
 

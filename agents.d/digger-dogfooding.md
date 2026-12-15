@@ -1,6 +1,6 @@
 # Digger dogfooding log
 
-Record the date, agent task, Digger command and version or build if known, observed result, and Git fallback or extra work. Keep a minimal reproduction when useful. Add the outcome that would have saved work and link any resulting card. Keep private repository data and full command dumps out of entries.
+Follow the [agent tool dogfooding guidance](context/WORK_CHECKLIST.md#agent-tool-dogfooding). A useful observation might explain how Digger supplied the evidence for a handoff in one query, or why the agent needed Git to check the range. Keep a minimal reproduction when useful. Leave out private repository data and full command dumps.
 
 ## Commit evidence in a contribution
 

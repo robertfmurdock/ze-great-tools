@@ -44,8 +44,15 @@ Cards record decisions, not conventions; see [Maintaining guidance](index.md#mai
 - Prefer cards that can be played independently and in any order, even when their outcomes are related. Share landed changes when cards overlap. Require another card first only when a specific missing capability blocks safe delivery; record why and what observable condition unblocks it. Remove satisfied prerequisites on resume.
 - Use the delivery evidence relevant to the change. Passing CI can establish what it actually checks, and published artifacts can establish specific release outcomes. Add bounded checks with explicit pass conditions for consequential gaps. Label inference and historical gaps accurately.
 - A local check standing in for release evidence must be representative: CI's inputs (such as `-Pversion`), CI's task graph, and the artifact used as its consumer would (run it, apply the plugin, install the package).
-- **Agent tool dogfooding** — During card work, log notable use, avoidance, or friction with this repository's agent-facing tools: [Digger](../digger-dogfooding.md) and [work cards](../work-cards-dogfooding.md). Avoidance means the tool applied but you used something else; say why.
 - Prefer existing verification capabilities. Evidence needs alone do not authorize publishing, provisioning external resources, or adding maintained tooling. New or retained tooling follows [tooling lifetime](TOOLING_LIFETIME.md). Agree with the maintainer on the decision, observation window, and expected signal before adding telemetry that requires waiting for real traffic.
+
+### Agent tool dogfooding
+
+When [Digger](../digger-dogfooding.md) or [Work Cards](../work-cards-dogfooding.md) makes a noticeable difference to an agent's task, record what happened in the relevant log. A report that answered the question in one read is as useful to know about as one that sent the agent searching elsewhere. If the tool fit but you chose another approach, explain why.
+
+One concrete observation is enough. Skip the entry when nothing stands out. Don't look for a counterexample, run extra probes to fill the log, or invent a fix.
+
+Group entries by the outcome the agent needed. Include the date, task, command or alternative, and version or build if known. Describe what the result let you do or what work remained. Link any resulting card.
 
 ## Before committing behavior changes
 
@@ -58,7 +65,7 @@ Cards record decisions, not conventions; see [Maintaining guidance](index.md#mai
 
 On resume, inspect Git state, delivery commits, tests, and prior evidence. Carry forward valid results. If paused or blocked, keep the card active with the next action, concrete blocker, and enough context to resume uncommitted work.
 
-Once acceptance evidence is complete, perform the [whole-change refactor review](REFACTOR_AGENT.md) in the main session and use its delegation criteria for focused independent checks. Fix warranted in-scope findings through normal slice validation, and refresh the closeout review after those fixes. Reconcile old checklist items against valid delivery evidence or an explicit owner decision. Confirm tool dogfooding entries from the card's work are logged. Give distinct follow-up outcomes their own cards.
+Once acceptance evidence is complete, perform the [whole-change refactor review](REFACTOR_AGENT.md) in the main session and use its delegation criteria for focused independent checks. Fix warranted in-scope findings through normal slice validation, and refresh the closeout review after those fixes. Reconcile old checklist items against valid delivery evidence or an explicit owner decision. If a tool helped or got in the way enough to warrant a [dogfooding observation](#agent-tool-dogfooding), make sure it's recorded. Give distinct follow-up outcomes their own cards.
 
 ### Closeout review
 
