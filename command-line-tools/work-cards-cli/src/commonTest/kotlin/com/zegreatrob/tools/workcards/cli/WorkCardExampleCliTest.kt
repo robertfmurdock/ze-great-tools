@@ -11,6 +11,18 @@ import com.zegreatrob.tools.workcards.writeText
 import kotlin.test.Test
 
 class WorkCardExampleCliTest : WorkCardExampleTestSpec {
+    @Test
+    fun markdownFlagOverridesRenderedSetting() = setup(object {
+        val source = "**Example**"
+    }) {
+        workspace.writeSettingsFile("exampleFile" to "card.md".jsonString(), "format" to "rendered".jsonString())
+        workspace.resolve("card.md").writeText(source)
+    } exercise {
+        runPackagedCli(workspace, "example", "--format", "markdown")
+    } verify { run ->
+        run.assertIsEqualTo(CliRun(0, "$source\n", ""))
+    }
+
     override lateinit var workspace: TestWorkspace
 
     override fun configure(exampleFile: String?) {

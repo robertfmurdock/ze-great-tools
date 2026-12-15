@@ -112,7 +112,9 @@ private fun List<String>.frontmatterLength(): Int {
 
 private fun String.unquoted() = if (length >= 2 && first() == last() && first() in "\"'") substring(1, length - 1) else this
 
-fun List<ListedWorkCard>.toText(selection: WorkCardListStatus): String {
+fun List<ListedWorkCard>.toText(selection: WorkCardListStatus): String = toText(selection, linkPaths = true)
+
+fun List<ListedWorkCard>.toText(selection: WorkCardListStatus, linkPaths: Boolean): String {
     val summary = "**${selection.label.replaceFirstChar(Char::uppercase)} work cards ($size)**"
     if (isEmpty()) return "$summary\n\nNo work cards found."
     return (
@@ -120,7 +122,8 @@ fun List<ListedWorkCard>.toText(selection: WorkCardListStatus): String {
             val status = if (selection == WorkCardListStatus.ALL) " (${card.status.label})" else ""
             val linkText = "`${card.path}`"
             val fields = card.fields.values.joinToString("") { " · ${it.escapeMarkdownInline()}" }
-            "- ${card.title.escapeMarkdownTitle()}$status$fields · [$linkText](${card.path.markdownTarget()})"
+            val path = if (linkPaths) "[$linkText](${card.path.markdownTarget()})" else linkText
+            "- ${card.title.escapeMarkdownTitle()}$status$fields · $path"
         }
         ).joinToString("\n")
 }

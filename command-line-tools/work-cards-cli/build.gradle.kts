@@ -42,6 +42,7 @@ dependencies {
     commonMainImplementation("com.zegreatrob.tools:work-cards-core")
     commonMainImplementation("com.zegreatrob.tools:cli-tools")
     commonMainImplementation(libs.com.github.ajalt.clikt.clikt)
+    commonMainImplementation(libs.com.github.ajalt.clikt.clikt.markdown)
     commonMainImplementation(platform(libs.org.jetbrains.kotlinx.kotlinx.serialization.bom))
     commonMainImplementation("org.jetbrains.kotlinx:kotlinx-serialization-json")
 

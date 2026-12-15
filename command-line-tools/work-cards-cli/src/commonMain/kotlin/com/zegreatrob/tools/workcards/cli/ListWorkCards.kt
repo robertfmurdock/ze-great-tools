@@ -4,6 +4,7 @@ import com.github.ajalt.clikt.core.CliktCommand
 import com.github.ajalt.clikt.core.CliktError
 import com.github.ajalt.clikt.core.Context
 import com.github.ajalt.clikt.core.context
+import com.github.ajalt.clikt.core.terminal
 import com.github.ajalt.clikt.parameters.options.default
 import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.clikt.parameters.types.choice
@@ -28,13 +29,17 @@ class ListWorkCards : CliktCommand(name = "list") {
     private val activeDirectory by activeDirectoryOption()
     private val archivedDirectory by archivedDirectoryOption()
     private val fields by fieldOption()
+    private val format by formatOption()
     private val filterField by option("--filter-field", help = "Configured field name to filter")
     private val filterValue by option("--filter-value", help = "Exact field value to match")
 
     override fun run() {
         val selection = WorkCardListStatus.valueOf(status.uppercase())
         try {
-            echo(layout().listWorkCards(selection, fields, workCardFilter(filterField, filterValue)).toText(selection))
+            val cards = layout().listWorkCards(selection, fields, workCardFilter(filterField, filterValue))
+            val render = markdownRenderer(format)
+            val source = cards.toText(selection, linkPaths = render == null || terminal.terminalInfo.ansiHyperLinks)
+            echo(render?.invoke(source) ?: source)
         } catch (failure: IllegalArgumentException) {
             throw CliktError(failure.message.orEmpty(), statusCode = 1)
         }

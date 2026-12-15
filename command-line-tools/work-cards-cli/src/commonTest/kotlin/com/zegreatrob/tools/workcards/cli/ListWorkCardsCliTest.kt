@@ -11,6 +11,22 @@ import com.zegreatrob.tools.workcards.writeText
 import kotlin.test.Test
 
 class ListWorkCardsCliTest : ListWorkCardsTestSpec {
+    @Test
+    fun rendersListFromWorkspaceSettingsEvenWhenPiped() = setup(object {
+        val path = "agents.d/work/ART-7-card.md"
+    }) {
+        workspace.writeSettingsFile("format" to "rendered".jsonString())
+        workspace.resolve("agents.d/work").mkdirs()
+        workspace.resolve(path).writeText("# Read me")
+    } exercise {
+        runPackagedCli(workspace, "list")
+    } verify { run ->
+        run.exitCode.assertIsEqualTo(0, run.stderr)
+        run.stdout.lines().first().trim().assertIsEqualTo("Active work cards (1)")
+        run.stdout.contains("Read me · $path").assertIsEqualTo(true, run.stdout)
+        run.stdout.indexOf(path).assertIsEqualTo(run.stdout.lastIndexOf(path), run.stdout)
+    }
+
     override lateinit var workspace: TestWorkspace
     private lateinit var settings: Settings
     override fun configure(settings: Settings) {

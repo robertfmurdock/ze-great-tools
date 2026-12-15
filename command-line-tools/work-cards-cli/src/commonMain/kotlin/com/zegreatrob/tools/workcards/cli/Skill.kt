@@ -3,6 +3,7 @@ package com.zegreatrob.tools.workcards.cli
 import com.github.ajalt.clikt.core.CliktCommand
 import com.github.ajalt.clikt.core.CliktError
 import com.github.ajalt.clikt.core.Context
+import com.github.ajalt.clikt.core.context
 import com.github.ajalt.clikt.parameters.options.flag
 import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.clikt.parameters.options.optionalValue
@@ -13,6 +14,11 @@ import com.zegreatrob.tools.workcards.workCardsSkill
 class Skill : CliktCommand(name = "skill") {
     override fun help(context: Context) = "Print or install a SKILL.md for agents using the work-cards CLI."
 
+    init {
+        context { valueSources(SettingsFileSource { WorkspaceFile(".") }) }
+    }
+
+    private val format by formatOption()
     private val install by option(
         help = "Install in the agents (default) or claude skill directory, or a project-relative directory.",
     ).optionalValue("agents")
@@ -21,7 +27,7 @@ class Skill : CliktCommand(name = "skill") {
 
     override fun run() {
         val target = install
-        if (target == null) return echo(cliSkill())
+        if (target == null) return echoMarkdown(cliSkill(), format)
         try {
             echo(installWorkCardsSkill(WorkspaceFile("."), cliSkill() + "\n", target, force))
         } catch (failure: IllegalArgumentException) {

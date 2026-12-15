@@ -81,7 +81,7 @@ For agents without discovery, add this line to your project instructions, adjust
 After upgrading, compare the proposed skill with your copy.
 
 ```shell
-work-cards skill | diff -u .agents/skills/work-cards/SKILL.md -
+work-cards skill --format markdown | diff -u .agents/skills/work-cards/SKILL.md -
 ```
 
 If you want to replace a differing file, run `work-cards skill --install --force`.
@@ -120,17 +120,31 @@ on standard error and exit status 1.
 workflow as the [Gradle plugin](../../tools/work-cards-plugin/README.md#incoming-links).
 
 Use `work-cards explain TOOL-65 --section "Execution Log"` to read a heading and its
-subsections with original line numbers and only their local links. The name must match one
+subsections with only their local references. The name must match one
 complete heading, ignoring case and surrounding whitespace. Blank, missing, and repeated
 names produce an error on standard error and exit status 1. The flag overrides the top-level
 `section` key in `.work-cards`. Omit both to read the whole card.
+
+## Choose an output format
+
+`list`, `explain`, `example` and `skill` default to `--format auto`. They render Markdown
+in a terminal and preserve the source when you pipe or redirect output. To change the
+workspace default, set `"format": "rendered"` or `"format": "markdown"` in `.work-cards`.
+An explicit flag overrides that setting. Skill installation always writes Markdown source.
+
+Use `markdown` to see original line numbers in an explanation or `rendered` to send
+formatted text to a pager. Local references keep their source line numbers in both modes.
+
+```shell
+work-cards explain TOOL-65 --format markdown
+work-cards list --format rendered | less
+```
 
 ## Repository example
 
 Run `work-cards example` to print the example selected by the workspace. Set `exampleFile`
 in `.work-cards` or override it with `work-cards example --example-file docs/example.md`.
-Paths are relative to the root selected by `--workspace`. The command prints the Markdown
-without interpreting its structure. If the setting is absent, the path leaves the workspace,
+Paths are relative to the root selected by `--workspace`. If the setting is absent, the path leaves the workspace,
 or the file cannot be read, the command reports the problem on standard error and exits with status 1.
 
 ## List and select cards
@@ -141,7 +155,7 @@ or the file cannot be read, the command reports the problem on standard error an
 | `--active-directory <dir>`   | `agents.d/work`           | Workspace-relative directory of active cards   |
 | `--archived-directory <dir>` | `agents.d/work_completed` | Workspace-relative directory of archived cards |
 
-`work-cards list` prints a Markdown list with workspace-relative path links. By default, it
+`work-cards list` shows workspace-relative paths. Markdown source links to each card. By default, it
 lists active cards. Use `--status archived` for archived cards or `--status all` to see both
 sets with their status. The selected directories must exist. Use `--active-directory` and `--archived-directory`
 to override them for `list`, `explain`, `references`, or `next`.

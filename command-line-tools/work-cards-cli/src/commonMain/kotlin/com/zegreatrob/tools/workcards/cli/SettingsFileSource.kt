@@ -21,7 +21,7 @@ class SettingsFileSource(private val workspace: () -> WorkspaceFile) : ValueSour
     private val settings: JsonObject? by lazy { readSettings(workspace().resolve(SETTINGS_FILE)) }
 
     override fun getValues(context: Context, option: Option): List<ValueSource.Invocation> {
-        if (WORKSPACE_OPTION in option.names) return emptyList()
+        if (option.names.any { it in flagOnlyOptions }) return emptyList()
         return when (val value = settings?.get(option.settingsKey())) {
             null -> emptyList()
             is JsonArray -> value.map { ValueSource.Invocation.value(it.text()) }
@@ -46,4 +46,4 @@ private fun readSettings(file: WorkspaceFile): JsonObject? = file.takeIf(Workspa
 }
 
 const val SETTINGS_FILE = ".work-cards"
-private const val WORKSPACE_OPTION = "--workspace"
+private val flagOnlyOptions = setOf("--workspace", "--install", "--force")

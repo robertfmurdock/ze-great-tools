@@ -15,11 +15,12 @@ class Example : CliktCommand(name = "example") {
     }
 
     private val workspace by workspaceOption()
+    private val format by formatOption()
     private val exampleFile by option(help = "Workspace-relative path to the example work card")
 
     override fun run() {
         try {
-            echo(workCardExample(workspace, exampleFile))
+            echoMarkdown(workCardExample(workspace, exampleFile), format)
         } catch (failure: IllegalArgumentException) {
             throw CliktError(failure.message.orEmpty(), statusCode = 1)
         }

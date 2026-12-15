@@ -1,11 +1,28 @@
 package com.zegreatrob.tools.workcards.cli
 
 import com.zegreatrob.minassert.assertIsEqualTo
+import com.zegreatrob.testmints.setup
 import com.zegreatrob.tools.workcards.InstallWorkCardsSkillTestSpec
 import com.zegreatrob.tools.workcards.InstallWorkCardsSkillTestSpec.Installation
 import com.zegreatrob.tools.workcards.TestWorkspace
+import kotlin.test.Test
 
 class WorkCardsSkillCliTest : InstallWorkCardsSkillTestSpec {
+    @Test
+    fun rendersSkillToStdoutWithoutInstallingFromSettings() = setup(object {
+        val workspace = TestWorkspace().apply {
+            writeSettingsFile("format" to "rendered".jsonString(), "install" to "agents".jsonString())
+        }
+    }) exercise {
+        runPackagedCli(workspace, "skill")
+    } verifyAnd { run ->
+        run.exitCode.assertIsEqualTo(0, run.stderr)
+        run.stdout.contains("work-cards explain ART-7").assertIsEqualTo(true)
+        run.stdout.contains("# Work cards").assertIsEqualTo(false)
+    } teardown {
+        workspace.deleteRecursively()
+    }
+
     override val expectedCommands = listOf(
         "work-cards explain ART-7 --section Goal",
         "work-cards explain ART-7",

@@ -11,7 +11,7 @@ import com.zegreatrob.tools.workcards.absoluteNormalized
 import com.zegreatrob.tools.workcards.explainWorkCard
 
 class Explain : CliktCommand(name = "explain") {
-    override fun help(context: Context) = "Print a work card with numbered lines and its local references."
+    override fun help(context: Context) = "Print a work card and local references. Use --format markdown for numbered source."
 
     private val cardId by argument("ID", help = "Work card ID, for example TOOL-65")
 
@@ -24,10 +24,11 @@ class Explain : CliktCommand(name = "explain") {
     private val archivedDirectory by archivedDirectoryOption()
 
     private val section by option(help = "Show only the named heading and its subsections")
+    private val format by formatOption()
 
     override fun run() {
         try {
-            echo(layout().explainWorkCard(cardId, section))
+            echo(layout().explainWorkCard(cardId, section, markdownRenderer(format)))
         } catch (failure: IllegalArgumentException) {
             throw CliktError(failure.message.orEmpty(), statusCode = 1)
         }

@@ -1,25 +1,32 @@
 package com.zegreatrob.tools.workcards
 
 /** Reports the whole card or one named section. Invalid selections throw [IllegalArgumentException]. */
-fun WorkCardLayout.explainWorkCard(cardId: String, section: String? = null): String = when (val lookup = findWorkCard(cardId)) {
+fun WorkCardLayout.explainWorkCard(cardId: String, section: String? = null): String = explainWorkCard(cardId, section, null)
+
+fun WorkCardLayout.explainWorkCard(
+    cardId: String,
+    section: String?,
+    renderMarkdown: ((String) -> String)?,
+): String = when (val lookup = findWorkCard(cardId)) {
     is WorkCardLookup.Failure -> throw IllegalArgumentException(lookup.message)
 
     is WorkCardLookup.Found -> lookup.card.run {
-        if (section == null) toText() else report(sectionLines(section.trim()))
+        report(section?.let { sectionLines(it.trim()) } ?: (1..lines.size), renderMarkdown)
     }
 }
 
 fun WorkCard.toText(): String = report(1..lines.size)
 
-private fun WorkCard.report(range: IntRange): String {
+private fun WorkCard.report(range: IntRange, renderMarkdown: ((String) -> String)? = null): String {
     val header = "$id (${status.label}) — $path"
-    val numbered = range.map { number ->
+    val body = renderMarkdown?.invoke(range.joinToString("\n") { lines[it - 1] }) ?: range.joinToString("\n") { number ->
         val line = lines[number - 1]
         if (line.isEmpty()) "$number |" else "$number | $line"
     }
     val links = references.filter { it.line in range }.takeIf { it.isNotEmpty() }
         ?.joinToString("\n", prefix = "Local references (card line → target)\n") { "${it.line} → ${it.target}" }
-    return listOfNotNull((listOf(header) + numbered).joinToString("\n"), links).joinToString("\n\n")
+    val report = if (range.isEmpty()) header else "$header\n$body"
+    return listOfNotNull(report, links).joinToString("\n\n")
 }
 
 private data class Heading(val line: Int, val level: Int, val title: String)

@@ -6,6 +6,8 @@ For notable work card requests, include how the agent found the command when kno
 
 ## Getting started
 
+- **2026-12-15** — For [TOOL-111](work_completed/TOOL-111-render-cli-markdown.md), the repository skill supplied the next ID and example commands. Comparing packaged `work-cards list --format rendered` with the source revealed repeated paths on terminals without hyperlinks. The new list test now checks each path appears once.
+
 - **2026-12-14** — After [TOOL-110](work_completed/TOOL-110-install-and-dogfood-work-cards-skill.md), a fresh Codex session asked for TOOL-108’s goal and source lines read the context index and project skill, then ran only `explainWorkCard --card=TOOL-108 --section=Goal` with quiet flags. It correctly cited lines 5–7 without help, listings, file searches or extra card reads. AGENTS.md points to the skill, so automatic selection and fallback cannot be distinguished from this run.
 
 - **2026-12-14** — Before local adoption, opening [TOOL-110](work_completed/TOOL-110-install-and-dogfood-work-cards-skill.md) used the repository instructions for `listWorkCards` and `nextWorkCardId --prefix=TOOL`. They supplied the active survey and next ID without an archive listing. No Work Cards skill was available in the session.
