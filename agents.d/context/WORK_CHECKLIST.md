@@ -52,6 +52,8 @@ When [Digger](../digger-dogfooding.md) or [Work Cards](../work-cards-dogfooding.
 
 One concrete observation is enough. Skip the entry when nothing stands out. Don't look for a counterexample, run extra probes to fill the log, or invent a fix.
 
+When the work already gives you a credible comparison, note what the tool saved or added for the same task. Name the alternative and prefer measured differences such as fewer tool calls or lines returned. Label estimates and state their assumptions. Fewer lines alone don't establish tokens, time, or money saved. A qualitative observation is enough when a number would be guesswork.
+
 Group entries by the outcome the agent needed. Include the date, task, command or alternative, and version or build if known. Describe what the result let you do or what work remained. Link any resulting card.
 
 ## Before committing behavior changes
