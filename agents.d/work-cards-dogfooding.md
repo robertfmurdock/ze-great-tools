@@ -44,6 +44,8 @@ Follow the [agent tool dogfooding guidance](context/WORK_CHECKLIST.md#agent-tool
 
 ## Finding incoming references
 
+- **2026-12-16** — Reviewing [TOOL-112](work_completed/TOOL-112-review-work-cards.md) at b3d33fd1, both installed CLIs missed a link copied directly from list output for a parenthesized filename. [TOOL-113](work/TOOL-113-work-card-link-destinations.md) records the reproduction. The Gradle incoming report confirmed all five ordinary follow-up links after archiving.
+
 - **2026-12-15** — Before moving TOOL-111, the locally packaged Node CLI's `work-cards references TOOL-111` explicitly reported no matching Markdown links. That was enough to proceed without a separate search.
 
 - **2026-12-13** — Closing TOOL-98, `findWorkCardReferences --card=TOOL-98` identified all three links from TOOL-94 and TOOL-100 to update for the move.
