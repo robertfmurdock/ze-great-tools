@@ -13,8 +13,8 @@ interface ListWorkCardFieldsTestSpec {
     fun list(): String
     fun ordered(status: String, completion: String, direction: String? = null): String
 
-    fun listFiltered(field: String, value: String): String
-    fun filterFailure(field: String, value: String): String
+    fun listFiltered(field: String, value: String, operator: String? = null): String
+    fun filterFailure(field: String, value: String, operator: String? = null): String
 
     data class Field(
         val name: String,
@@ -126,6 +126,72 @@ interface ListWorkCardFieldsTestSpec {
     } verify { message ->
         message.contains("Set 'missing' for field 'owner' to a fallback such as 'Unassigned'.")
             .assertIsEqualTo(true, message)
+    }
+
+    private fun configureSizes() {
+        configure(listOf(Field("size", "1", frontmatterKey = "size")))
+        writeCard("agents.d/work/CPL-1-small.md", "---\nsize: 2\n---\n# Small")
+        writeCard("agents.d/work/CPL-2-limit.md", "---\nsize: 10\n---\n# Limit")
+        writeCard("agents.d/work/CPL-3-unit.md", "---\nsize: 2 hours\n---\n# Unit")
+        writeCard("agents.d/work/CPL-4-missing.md", "# Missing")
+    }
+
+    @Test
+    fun lessThanExcludesBoundaryUnitsAndMissingValues() = setup(object {}) {
+        configureSizes()
+    } exercise {
+        listFiltered("size", "10", "lt")
+    } verify { report ->
+        report.lines().drop(2).map { it.substringBefore(" · [") }.assertIsEqualTo(listOf("- Small · 2"))
+    }
+
+    @Test
+    fun inclusiveUpperBoundMatchesEquivalentDecimals() = setup(object {}) {
+        configureSizes()
+    } exercise {
+        listFiltered("size", "+002.00", "lte")
+    } verify { report ->
+        report.lines().drop(2).map { it.substringBefore(" · [") }.assertIsEqualTo(listOf("- Small · 2"))
+    }
+
+    @Test
+    fun greaterThanLimitReturnsEmptyReport() = setup(object {}) {
+        configureSizes()
+    } exercise {
+        listFiltered("size", "10", "gt")
+    } verify { report ->
+        report.assertIsEqualTo("**Active work cards (0)**\n\nNo work cards found.")
+    }
+
+    @Test
+    fun inclusiveLowerBoundDistinguishesNegativeFractions() = setup(object {}) {
+        configure(listOf(Field("size", "?", frontmatterKey = "size")))
+        writeCard("agents.d/work/CPL-1-a.md", "---\nsize: -1.25000000000000001\n---\n# Below")
+        writeCard("agents.d/work/CPL-2-b.md", "---\nsize: -1.25\n---\n# Equal")
+        writeCard("agents.d/work/CPL-3-c.md", "---\nsize: 0\n---\n# Above")
+    } exercise {
+        listFiltered("size", "-1.250", "gte")
+    } verify { report ->
+        report.lines().drop(2).map { it.substringBefore(" · [") }
+            .assertIsEqualTo(listOf("- Equal · -1.25", "- Above · 0"))
+    }
+
+    @Test
+    fun rejectsUnknownFilterOperator() = setup(object {}) {
+        configureSizes()
+    } exercise {
+        filterFailure("size", "2", "between")
+    } verify { message ->
+        message.contains("Unknown filter operator 'between'").assertIsEqualTo(true, message)
+    }
+
+    @Test
+    fun rejectsNonDecimalThreshold() = setup(object {}) {
+        configureSizes()
+    } exercise {
+        filterFailure("size", "2 hours", "gt")
+    } verify { message ->
+        message.contains("Expected a decimal filter value, got '2 hours'").assertIsEqualTo(true, message)
     }
 
     @Test

@@ -256,12 +256,24 @@ After configuring the `estimate` field, try
 `./gradlew listWorkCards --filter-field=estimate --filter-value='2 hours' -q --console=plain`.
 
 To filter a listing, provide both `--filter-field` and `--filter-value`. The field name must
-identify exactly one configured field. Names and extracted values match exactly, including case;
-cards with no extracted value never match, even when the requested value equals the `missing`
+identify exactly one configured field. Field names are case-sensitive. By default, extracted values
+must match exactly, including case. Cards with no extracted value never match, even when the requested value equals the
+`missing`
 display text. Unknown or duplicate field names and incomplete filters fail the task. A filter
 with no matches prints the usual empty report. Filtering applies within the selected status and
 retains all configured fields in the output. Core callers pass `WorkCardFilter` to
 `listWorkCards`.
+
+For a numeric comparison, add `--filter-operator`. For example, with a configured numeric
+`size` field, run `./gradlew listWorkCards --filter-field=size --filter-operator=lt --filter-value=5`.
+Core callers can pass `WorkCardFilter("size", "5", operator = "lt")`.
+
+Use `lt` (<), `lte` (≤), `gt` (>), or `gte` (≥). Both operands accept an optional sign (`+` or `-`), one or more ASCII
+digits and an optional decimal point followed by one or
+more digits. Comparisons are exact, so `+02.00` equals `2` and is less than `10`.
+Invalid operators and thresholds fail the request. Missing and nonnumeric values never match.
+For `2 hours`, capture just the digits with a section pattern such as `([0-9]+) hours`
+or store the number in frontmatter. The filter does no unit conversion.
 
 A listing uses the first `# ` title after frontmatter. If the card has no title, the listing uses its filename.
 

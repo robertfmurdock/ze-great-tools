@@ -26,9 +26,19 @@ class ListWorkCardFieldsSettingsFileCliTest : ListWorkCardFieldsTestSpec {
 
     override fun list(): String = runPackagedCli(workspace, "list").stdout.trimEnd()
 
-    override fun listFiltered(field: String, value: String): String = runPackagedCli(workspace, "list", "--filter-field", field, "--filter-value", value).stdout.trimEnd()
+    override fun listFiltered(field: String, value: String, operator: String?): String = filtered(field, value, operator).stdout.trimEnd()
 
-    override fun filterFailure(field: String, value: String): String = runPackagedCli(workspace, "list", "--filter-field", field, "--filter-value", value).let {
+    override fun filterFailure(field: String, value: String, operator: String?): String = filtered(field, value, operator).let {
         if (it.exitCode == 0) "" else it.stderr
+    }
+
+    private fun filtered(field: String, value: String, operator: String?): CliRun {
+        workspace.writeSettingsFile(
+            "fields" to configuredFields,
+            "filterField" to "\"$field\"",
+            "filterValue" to "\"$value\"",
+            *listOfNotNull(operator?.let { "filterOperator" to "\"$it\"" }).toTypedArray(),
+        )
+        return runPackagedCli(workspace, "list")
     }
 }

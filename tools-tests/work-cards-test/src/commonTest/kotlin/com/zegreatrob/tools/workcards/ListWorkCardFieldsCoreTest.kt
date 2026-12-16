@@ -24,11 +24,14 @@ class ListWorkCardFieldsCoreTest : ListWorkCardFieldsTestSpec {
         WorkCardLayout.DEFAULT_ARCHIVED_DIRECTORY,
     ).listWorkCards(WorkCardListStatus.ACTIVE, fields()).toText(WorkCardListStatus.ACTIVE)
 
-    override fun listFiltered(field: String, value: String): String = WorkCardLayout(
-        WorkspaceFile(workspace.path),
-        WorkCardLayout.DEFAULT_ACTIVE_DIRECTORY,
-        WorkCardLayout.DEFAULT_ARCHIVED_DIRECTORY,
-    ).listWorkCards(WorkCardListStatus.ACTIVE, fields(), WorkCardFilter(field, value)).toText(WorkCardListStatus.ACTIVE)
+    override fun listFiltered(field: String, value: String, operator: String?): String {
+        val filter = if (operator == null) WorkCardFilter(field, value) else WorkCardFilter(field, value, operator)
+        return WorkCardLayout(
+            WorkspaceFile(workspace.path),
+            WorkCardLayout.DEFAULT_ACTIVE_DIRECTORY,
+            WorkCardLayout.DEFAULT_ARCHIVED_DIRECTORY,
+        ).listWorkCards(WorkCardListStatus.ACTIVE, fields(), filter).toText(WorkCardListStatus.ACTIVE)
+    }
 
-    override fun filterFailure(field: String, value: String): String = runCatching { listFiltered(field, value) }.exceptionOrNull()?.message.orEmpty()
+    override fun filterFailure(field: String, value: String, operator: String?): String = runCatching { listFiltered(field, value, operator) }.exceptionOrNull()?.message.orEmpty()
 }

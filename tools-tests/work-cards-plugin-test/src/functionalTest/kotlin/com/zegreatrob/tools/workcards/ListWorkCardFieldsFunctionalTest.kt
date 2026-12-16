@@ -21,9 +21,18 @@ class ListWorkCardFieldsFunctionalTest : ListWorkCardFieldsTestSpec {
 
     override fun list(): String = workCardsRunner(workspace, "listWorkCards", "-q").build().output.trimEnd()
 
-    override fun listFiltered(field: String, value: String): String = workCardsRunner(workspace, "listWorkCards", "-q", "--filter-field=$field", "--filter-value=$value").build().output.trimEnd()
+    override fun listFiltered(field: String, value: String, operator: String?): String = filtered(field, value, operator).build().output.trimEnd()
 
-    override fun filterFailure(field: String, value: String): String = workCardsRunner(workspace, "listWorkCards", "-q", "--filter-field=$field", "--filter-value=$value").buildAndFail().output
+    override fun filterFailure(field: String, value: String, operator: String?): String = filtered(field, value, operator).buildAndFail().output
+
+    private fun filtered(field: String, value: String, operator: String?) = workCardsRunner(
+        workspace,
+        "listWorkCards",
+        "-q",
+        "--filter-field=$field",
+        "--filter-value=$value",
+        *listOfNotNull(operator?.let { "--filter-operator=$it" }).toTypedArray(),
+    )
 
     private fun fieldsBuildScript(fields: List<Field>) = (
         listOf("plugins { id(\"com.zegreatrob.tools.work-cards\") }", "workCards {") +

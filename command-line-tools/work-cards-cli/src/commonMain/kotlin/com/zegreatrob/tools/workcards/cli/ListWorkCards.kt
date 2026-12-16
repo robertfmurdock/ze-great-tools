@@ -33,12 +33,13 @@ class ListWorkCards : CliktCommand(name = "list") {
     private val completion by option("--completion", help = "Order by git archive time or field:NAME (UTC). Unknown last.")
     private val direction by option("--direction", help = "Completion order: newest (default) or oldest")
     private val filterField by option("--filter-field", help = "Configured field name to filter")
-    private val filterValue by option("--filter-value", help = "Exact field value to match")
+    private val filterValue by option("--filter-value", help = "Exact field value or decimal threshold")
+    private val filterOperator by option("--filter-operator", help = "Numeric comparison: lt, lte, gt or gte")
 
     override fun run() {
         val selection = WorkCardListStatus.valueOf(status.uppercase())
         try {
-            val cards = layout().listWorkCards(selection, fields, workCardFilter(filterField, filterValue), completion, direction)
+            val cards = layout().listWorkCards(selection, fields, workCardFilter(filterField, filterValue, filterOperator), completion, direction)
             val render = markdownRenderer(format)
             val source = cards.toText(selection, linkPaths = render == null || terminal.terminalInfo.ansiHyperLinks)
             echo(render?.invoke(source) ?: source)

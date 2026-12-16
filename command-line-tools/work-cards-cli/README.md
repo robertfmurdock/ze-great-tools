@@ -160,12 +160,13 @@ lists active cards. Use `--status archived` for archived cards or `--status all`
 sets with their status. The selected directories must exist. Use `--active-directory` and `--archived-directory`
 to override them for `list`, `explain`, `references`, or `next`.
 
-| Option                   | Default  | Meaning                                      |
-|--------------------------|----------|----------------------------------------------|
-| `--status <name>`        | `active` | Cards to list: `active`, `archived`, `all`   |
-| `--field <json>`         | none     | Field to report after each title; repeatable |
-| `--filter-field <name>`  | none     | Configured field to filter                   |
-| `--filter-value <value>` | none     | Exact extracted value to match               |
+| Option                   | Default  | Meaning                                             |
+|--------------------------|----------|-----------------------------------------------------|
+| `--status <name>`        | `active` | Cards to list: `active`, `archived`, `all`          |
+| `--field <json>`         | none     | Field to report after each title; repeatable        |
+| `--filter-field <name>`  | none     | Configured field to filter                          |
+| `--filter-value <value>` | none     | Exact text or decimal threshold                     |
+| `--filter-operator <op>` | none     | Numeric comparison using `lt`, `lte`, `gt` or `gte` |
 
 Each `--field` is a JSON object with a `name`, the `missing` text, and either a
 `frontmatterKey`, or a `section` and `pattern`. The
@@ -175,9 +176,14 @@ are read.
 ```shell
 work-cards list --field '{"name": "estimate", "frontmatterKey": "estimate", "missing": "No estimate"}'
 work-cards list --field '{"name": "estimate", "frontmatterKey": "estimate", "missing": "No estimate"}' --filter-field estimate --filter-value '2 hours'
+work-cards list --field '{"name":"size","frontmatterKey":"size","missing":"?"}' --filter-field size --filter-operator lt --filter-value 5
 ```
 
-Provide both filter options. Matching, missing values, errors, and empty results follow the
+Supply `--filter-field` and `--filter-value` together. Omit `--filter-operator` for exact,
+case-sensitive text matching. The last example selects sizes below 5. In `.work-cards`,
+use `"filterField": "size", "filterOperator": "lt", "filterValue": "5"`. Flags override
+the corresponding settings. Use a string to preserve the exact decimal digits. Matching, missing values, errors, and
+empty results follow the
 [plugin's field filtering rules](../../tools/work-cards-plugin/README.md#filter-by-a-field).
 
 ### Order by completion

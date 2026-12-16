@@ -30,11 +30,20 @@ class ListWorkCardFieldsCliTest : ListWorkCardFieldsTestSpec {
 
     override fun list(): String = runPackagedCli(workspace, "list", *fieldOptions.toTypedArray()).stdout.trimEnd()
 
-    override fun listFiltered(field: String, value: String): String = runPackagedCli(workspace, "list", *fieldOptions.toTypedArray(), "--filter-field", field, "--filter-value", value).stdout.trimEnd()
+    override fun listFiltered(field: String, value: String, operator: String?): String = filtered(field, value, operator).stdout.trimEnd()
 
-    override fun filterFailure(field: String, value: String): String = runPackagedCli(workspace, "list", *fieldOptions.toTypedArray(), "--filter-field", field, "--filter-value", value).let {
+    override fun filterFailure(field: String, value: String, operator: String?): String = filtered(field, value, operator).let {
         if (it.exitCode == 0) "" else it.stderr
     }
+
+    private fun filtered(field: String, value: String, operator: String?) = runPackagedCli(
+        workspace,
+        "list",
+        *fieldOptions.toTypedArray(),
+        "--filter-field=$field",
+        "--filter-value=$value",
+        *listOfNotNull(operator?.let { "--filter-operator=$it" }).toTypedArray(),
+    )
 
     @Test
     fun completionFlagsOverrideSettingsAndSortOnlyMatchingCards() = setup(object {
@@ -103,6 +112,20 @@ class ListWorkCardFieldsCliTest : ListWorkCardFieldsTestSpec {
         runPackagedCli(workspace, "list", "--filter-value", "team")
     } verify { run ->
         run.assertIsEqualTo(CliRun(0, "**Active work cards (1)**\n\n- One · team · [`agents.d/work/CPL-1-card.md`](agents.d/work/CPL-1-card.md)\n", ""))
+    }
+
+    @Test
+    fun operatorFlagOverridesSettingsWithinArchivedSelection() = setup(object {
+        val field = Field("size", "?", frontmatterKey = "size")
+    }) {
+        workspace.writeSettingsFile("fields" to "[${field.toJson()}]", "filterField" to "\"size\"", "filterValue" to "\"5\"", "filterOperator" to "\"lt\"")
+        writeCard("agents.d/work/CPL-1-active.md", "---\nsize: 9\n---\n# Active")
+        writeCard("agents.d/work_completed/CPL-2-old.md", "---\nsize: 8\n---\n# Archived")
+        writeCard("agents.d/work_completed/CPL-3-small.md", "---\nsize: 2\n---\n# Small")
+    } exercise {
+        runPackagedCli(workspace, "list", "--status", "archived", "--filter-operator", "gt")
+    } verify { run ->
+        run.assertIsEqualTo(CliRun(0, "**Archived work cards (1)**\n\n- Archived · 8 · [`agents.d/work_completed/CPL-2-old.md`](agents.d/work_completed/CPL-2-old.md)\n", ""))
     }
 
     @Test

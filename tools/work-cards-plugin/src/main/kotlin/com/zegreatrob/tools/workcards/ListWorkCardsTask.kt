@@ -37,8 +37,13 @@ abstract class ListWorkCardsTask : DefaultTask() {
 
     @get:Input
     @get:Optional
-    @get:Option(option = "filter-value", description = "Exact field value to match")
+    @get:Option(option = "filter-value", description = "Exact field value or decimal threshold")
     abstract val filterValue: Property<String>
+
+    @get:Input
+    @get:Optional
+    @get:Option(option = "filter-operator", description = "Numeric comparison: lt, lte, gt or gte")
+    abstract val filterOperator: Property<String>
 
     @get:Input
     @get:Optional
@@ -53,7 +58,7 @@ abstract class ListWorkCardsTask : DefaultTask() {
     @TaskAction
     fun list() {
         val selection = status.get()
-        val filter = workCardFilter(filterField.orNull, filterValue.orNull)
+        val filter = workCardFilter(filterField.orNull, filterValue.orNull, filterOperator.orNull)
         val cards = layout().listWorkCards(selection, fields.get().map(WorkCardFieldSpec::toField), filter, completion.orNull, direction.orNull)
         logger.quiet(cards.toText(selection))
     }
