@@ -10,7 +10,20 @@ import com.zegreatrob.tools.workcards.mkdirs
 import com.zegreatrob.tools.workcards.writeText
 import kotlin.test.Test
 
-class ListWorkCardsCliTest : ListWorkCardsTestSpec {
+interface ListWorkCardsCliTestSpec : ListWorkCardsTestSpec {
+    @Test
+    fun unknownStatusFails() = setup(object {}) {
+        configure(Settings())
+        writeFile("agents.d/work/TOOL-1-active.md", "# Active")
+        writeFile("agents.d/work_completed/TOOL-2-old.md", "# Archived")
+    } exercise {
+        list("pending")
+    } verify { outcome ->
+        outcome.assertFailureContains("invalid choice: pending")
+    }
+}
+
+class ListWorkCardsCliTest : ListWorkCardsCliTestSpec {
     @Test
     fun rendersListFromWorkspaceSettingsEvenWhenPiped() = setup(object {
         val path = "agents.d/work/ART-7-card.md"

@@ -24,9 +24,9 @@ class ListWorkCardFieldsSettingsFileCliTest : ListWorkCardFieldsTestSpec {
         return list()
     }
 
-    override fun list(): String = runPackagedCli(workspace, "list").stdout.trimEnd()
+    override fun list(): String = runPackagedCli(workspace, "list").successfulReport()
 
-    override fun listFiltered(field: String, value: String, operator: String?): String = filtered(field, value, operator).stdout.trimEnd()
+    override fun listFiltered(field: String, value: String, operator: String?): String = filtered(field, value, operator).successfulReport()
 
     override fun filterFailure(field: String, value: String, operator: String?): String = filtered(field, value, operator).let {
         if (it.exitCode == 0) "" else it.stderr

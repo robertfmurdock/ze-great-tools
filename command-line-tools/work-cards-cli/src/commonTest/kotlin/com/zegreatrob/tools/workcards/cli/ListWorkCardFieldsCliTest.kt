@@ -26,11 +26,11 @@ class ListWorkCardFieldsCliTest : ListWorkCardFieldsTestSpec {
         "--completion",
         completion,
         *listOfNotNull(direction?.let { "--direction=$it" }).toTypedArray(),
-    ).stdout.trimEnd()
+    ).successfulReport()
 
-    override fun list(): String = runPackagedCli(workspace, "list", *fieldOptions.toTypedArray()).stdout.trimEnd()
+    override fun list(): String = runPackagedCli(workspace, "list", *fieldOptions.toTypedArray()).successfulReport()
 
-    override fun listFiltered(field: String, value: String, operator: String?): String = filtered(field, value, operator).stdout.trimEnd()
+    override fun listFiltered(field: String, value: String, operator: String?): String = filtered(field, value, operator).successfulReport()
 
     override fun filterFailure(field: String, value: String, operator: String?): String = filtered(field, value, operator).let {
         if (it.exitCode == 0) "" else it.stderr
@@ -77,7 +77,7 @@ class ListWorkCardFieldsCliTest : ListWorkCardFieldsTestSpec {
     } exercise {
         runPackagedCli(workspace, "list", "--field", date.toJson(), "--completion", "field:done")
     } verify { run ->
-        run.stdout.trimEnd().lines().last().substringBefore(" · [").assertIsEqualTo("- Active · 2026-01-01 · completion unknown")
+        run.successfulReport().lines().last().substringBefore(" · [").assertIsEqualTo("- Active · 2026-01-01 · completion unknown")
     }
 
     @Test

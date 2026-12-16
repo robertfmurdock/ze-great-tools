@@ -204,20 +204,9 @@ interface ListWorkCardsTestSpec {
         outcome.assertFailureContains("docs/cards")
     }
 
-    @Test
-    fun unknownStatusFails() = setup(object {
-        val settings = Settings()
-    }) {
-        configure(settings)
-    } exercise {
-        list("pending")
-    } verify { it.assertFailure() }
-
     fun Outcome.assertReport(expected: String) = (this as? Outcome.Report)?.text
         .assertIsEqualTo(expected, "Expected report but was <$this>")
 
     fun Outcome.assertFailureContains(text: String) = (this as? Outcome.Failure)?.output?.contains(text)
         .assertIsEqualTo(true, "Expected failure containing <$text> but was <$this>")
-
-    fun Outcome.assertFailure() = (this is Outcome.Failure).assertIsEqualTo(true, "Expected failure but was <$this>")
 }

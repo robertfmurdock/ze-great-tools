@@ -16,7 +16,7 @@ Trace representative success and failure assertions, compare shared rules with i
 
 ## Outcome
 
-Reviewed the five modules at b3d33fd1. Prioritize [lost links](TOOL-113-work-card-link-destinations.md) and [test sensitivity](../work/TOOL-114-work-card-list-evidence.md). Separate changes cover [test turnaround](../work/TOOL-115-work-card-test-performance.md), [Gradle wiring](../work/TOOL-116-work-card-gradle-test-wiring.md) and [core readability](../work/TOOL-117-work-card-list-readability.md). This investigation changes no executable code.
+Reviewed the five modules at b3d33fd1. Prioritize [lost links](TOOL-113-work-card-link-destinations.md) and [test sensitivity](TOOL-114-work-card-list-evidence.md). Separate changes cover [test turnaround](../work/TOOL-115-work-card-test-performance.md), [Gradle wiring](../work/TOOL-116-work-card-gradle-test-wiring.md) and [core readability](../work/TOOL-117-work-card-list-readability.md). This investigation changes no executable code.
 
 ## Execution log
 
