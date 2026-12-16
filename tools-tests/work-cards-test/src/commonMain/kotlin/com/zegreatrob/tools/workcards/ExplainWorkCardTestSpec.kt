@@ -149,7 +149,7 @@ interface ExplainWorkCardTestSpec {
             """
             # TOOL-7 — Active card
 
-            See [archived](../work_completed/TOOL-3-old.md#outcome) and [build](<../../build.gradle.kts>).
+            See [archived](../work_completed/TOOL-3-old.md#outcome), [build](<../../build.gradle.kts>) and [notes](<notes(v2).md#goal>).
             Ignore [site](https://example.com), [root](/etc/hosts), [outside](../../../elsewhere.md), and [anchor](#goal).
             """.trimIndent(),
         )
@@ -162,12 +162,13 @@ interface ExplainWorkCardTestSpec {
                 TOOL-7 (active) — agents.d/work/TOOL-7-active-card.md
                 1 | # TOOL-7 — Active card
                 2 |
-                3 | See [archived](../work_completed/TOOL-3-old.md#outcome) and [build](<../../build.gradle.kts>).
+                3 | See [archived](../work_completed/TOOL-3-old.md#outcome), [build](<../../build.gradle.kts>) and [notes](<notes(v2).md#goal>).
                 4 | Ignore [site](https://example.com), [root](/etc/hosts), [outside](../../../elsewhere.md), and [anchor](#goal).
 
                 Local references (card line → target)
                 3 → agents.d/work_completed/TOOL-3-old.md#outcome
                 3 → build.gradle.kts
+                3 → agents.d/work/notes(v2).md#goal
                 """.trimIndent(),
             ),
         )

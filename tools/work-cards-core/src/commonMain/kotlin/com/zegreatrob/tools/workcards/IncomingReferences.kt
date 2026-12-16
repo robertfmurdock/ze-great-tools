@@ -31,11 +31,8 @@ fun WorkCardLayout.incomingReferences(card: WorkCard): IncomingReferenceReport {
 
 private fun isMarkdownFile(file: WorkspaceFile) = file.isFile && !file.isSymbolicLink() && file.name.substringAfterLast('.', "").equals("md", ignoreCase = true)
 
-private val inlineLink = Regex("""\]\(<?([^\s>)]+)>?\)""")
-
 private fun referencesIn(file: WorkspaceFile, root: WorkspaceFile, targets: Set<WorkspaceFile>): List<IncomingReference> = file.readLines().flatMapIndexed { index, line ->
-    inlineLink.findAll(line).mapNotNull { match ->
-        val destination = match.groupValues[1]
+    line.linkDestinations().mapNotNull { destination ->
         val path = destination.substringBefore('#')
         if (path.isEmpty() || path.startsWith("//") || ':' in path) return@mapNotNull null
         val target = if (path.startsWith('/')) root.resolve(path.removePrefix("/")) else file.parentFile.resolve(path)

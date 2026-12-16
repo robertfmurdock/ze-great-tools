@@ -29,11 +29,9 @@ private fun WorkCardLayout.readCard(status: WorkCardStatus, file: WorkspaceFile,
 
 private fun WorkCardLayout.relativePath(file: WorkspaceFile) = file.relativePathFrom(workspace)
 
-private val markdownLink = Regex("""\]\(<?([^\s>)]+)>?\)""")
-
 private fun WorkCardLayout.localReferences(card: WorkspaceFile, lines: List<String>) = lines.flatMapIndexed { index, line ->
-    markdownLink.findAll(line)
-        .mapNotNull { localTarget(card, it.groupValues[1]) }
+    line.linkDestinations()
+        .mapNotNull { localTarget(card, it) }
         .map { WorkCardReference(index + 1, it) }
         .toList()
 }

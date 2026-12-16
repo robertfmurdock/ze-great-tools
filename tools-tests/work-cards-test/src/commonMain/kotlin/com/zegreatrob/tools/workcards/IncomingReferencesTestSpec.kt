@@ -33,20 +33,20 @@ interface IncomingReferencesTestSpec {
     @Test
     fun findsLinksAcrossWorkspaceIncludingPreviousLocation() = setup(object {}) {
         configure("docs/cards", "docs/done")
-        writeFile("docs/done/TOOL-1-card.md", "# TOOL-1")
-        writeFile("README.md", "See [old](docs/cards/TOOL-1-card.md#goal).")
-        writeFile("docs/cards/TOOL-2-other.md", "[current](../done/TOOL-1-card.md)\n[root](/docs/done/TOOL-1-card.md#end)")
-        writeFile("docs/done/TOOL-3-old.md", "[card](TOOL-1-card.md#outcome)")
+        writeFile("docs/done/TOOL-1-card(v2).md", "# TOOL-1")
+        writeFile("README.md", "- TOOL-1 · [`docs/cards/TOOL-1-card(v2).md`](<docs/cards/TOOL-1-card(v2).md>)")
+        writeFile("docs/cards/TOOL-2-other.md", "[current](<../done/TOOL-1-card(v2).md>)\n[root](</docs/done/TOOL-1-card(v2).md#end>)")
+        writeFile("docs/done/TOOL-3-old.md", "[card](<TOOL-1-card(v2).md#outcome>)")
     } exercise {
         references("TOOL-1")
     } verify { result ->
         result.assertIsEqualTo(
             Outcome.Report(
                 "Incoming references to TOOL-1\n" +
-                    "README.md:1 → docs/cards/TOOL-1-card.md#goal\n" +
-                    "docs/cards/TOOL-2-other.md:1 → docs/done/TOOL-1-card.md\n" +
-                    "docs/cards/TOOL-2-other.md:2 → docs/done/TOOL-1-card.md#end\n" +
-                    "docs/done/TOOL-3-old.md:1 → docs/done/TOOL-1-card.md#outcome",
+                    "README.md:1 → docs/cards/TOOL-1-card(v2).md\n" +
+                    "docs/cards/TOOL-2-other.md:1 → docs/done/TOOL-1-card(v2).md\n" +
+                    "docs/cards/TOOL-2-other.md:2 → docs/done/TOOL-1-card(v2).md#end\n" +
+                    "docs/done/TOOL-3-old.md:1 → docs/done/TOOL-1-card(v2).md#outcome",
             ),
         )
     }
