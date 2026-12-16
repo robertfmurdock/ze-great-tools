@@ -201,7 +201,7 @@ interface ListWorkCardFieldsTestSpec {
         configure(listOf(owner))
         writeCard("agents.d/work/CPL-1-present.md", "---\nowner: none\n---\n# Present")
         writeCard("agents.d/work/CPL-2-missing.md", "# Missing")
-        writeCard("agents.d/work/CPL-3-case.md", "---\nowner: None\n---\n# Different case")
+        writeCard("agents.d/work/CPL-99999999999999999999-case.md", "---\nowner: None\n---\n# Different case")
     } exercise {
         listFiltered("owner", "none")
     } verify { report ->

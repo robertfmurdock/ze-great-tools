@@ -13,9 +13,9 @@ private fun WorkCardLayout.cardNumbers(directoryName: String, prefix: String): L
     val directory = workspace.resolve(directoryName)
     require(directory.isDirectory) { "Work card directory does not exist: $directoryName" }
     val files = requireNotNull(directory.listFiles()) { "Cannot read work card directory: $directoryName" }
-    val pattern = Regex("([A-Za-z]+)-([0-9]+)-.*\\.md")
-    return files.filter(WorkspaceFile::isFile).mapNotNull { file ->
-        pattern.matchEntire(file.name)?.takeIf { it.groupValues[1].equals(prefix, ignoreCase = true) }
-            ?.let { it.groupValues[2].toIntOrNull() ?: Int.MAX_VALUE }
+    return files.mapNotNull { file ->
+        val name = file.cardFileName() ?: return@mapNotNull null
+        if (!name.prefix.equals(prefix, ignoreCase = true)) return@mapNotNull null
+        name.digits.toIntOrNull() ?: Int.MAX_VALUE
     }
 }
