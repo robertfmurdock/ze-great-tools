@@ -40,9 +40,16 @@ Cards record decisions, not conventions; see [Maintaining guidance](index.md#mai
 
 ## Delivery and evidence
 
-- Give each card one independently deliverable outcome and a clear owner for its current slice. Link related work without duplicating status. An umbrella card needs its own integration or acceptance outcome.
-- Prefer cards that can be played independently and in any order, even when their outcomes are related. Share landed changes when cards overlap. Require another card first only when a specific missing capability blocks safe delivery; record why and what observable condition unblocks it. Remove satisfied prerequisites on resume.
-- Use the delivery evidence relevant to the change. Passing CI can establish what it actually checks, and published artifacts can establish specific release outcomes. Add bounded checks with explicit pass conditions for consequential gaps. Label inference and historical gaps accurately.
+### Keep cards independently deliverable
+
+- Give each card one independently deliverable outcome. One contributor owns its current slice through completion across any necessary module boundaries. Link related work without duplicating status. An umbrella card needs its own integration or acceptance outcome.
+- Prefer cards that can be played in any order. When two cards need the same change, either contributor may deliver it first. The other reuses the landed change and applicable evidence. Coordinate concurrent edits as needed. Overlap alone does not justify a shared prerequisite card or making each contributor wait for the other.
+- Before requiring another card to land first, consider a smaller useful outcome, an existing contract, or keeping tightly dependent slices together under one owner. Avoid speculative abstractions and duplicate implementations merely to achieve independence.
+- When ordering is unavoidable, name the missing capability, why delivery is unsafe without it, and the observable condition that unblocks the work. Limit the dependency to the affected slices. A preferred sequence or shared topic is insufficient. Remove satisfied prerequisites on resume.
+
+### Acceptance evidence
+
+- Use the delivery evidence relevant to the change. Passing CI can establish what it actually checks, and published artifacts can establish specific release outcomes. Add bounded checks with explicit pass conditions for consequential gaps. Require stronger proof for closeout only when a concrete requirement or risk justifies it. Label inference and historical gaps accurately.
 - A local check standing in for release evidence must be representative: CI's inputs (such as `-Pversion`), CI's task graph, and the artifact used as its consumer would (run it, apply the plugin, install the package).
 - Prefer existing verification capabilities. Evidence needs alone do not authorize publishing, provisioning external resources, or adding maintained tooling. New or retained tooling follows [tooling lifetime](TOOLING_LIFETIME.md). Agree with the maintainer on the decision, observation window, and expected signal before adding telemetry that requires waiting for real traffic.
 
