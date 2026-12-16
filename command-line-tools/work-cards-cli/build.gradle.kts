@@ -72,6 +72,7 @@ tasks.register<Checksum>("distZipChecksum") {
 
 tasks.named<Test>("jvmTest") {
     useJUnitPlatform()
+    maxParallelForks = 3
     val install = tasks.named<Sync>("installJvmDist")
     inputs.files(install)
     val launcher = install.map { it.destinationDir.resolve("bin/work-cards").absolutePath }
