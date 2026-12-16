@@ -180,6 +180,23 @@ work-cards list --field '{"name": "estimate", "frontmatterKey": "estimate", "mis
 Provide both filter options. Matching, missing values, errors, and empty results follow the
 [plugin's field filtering rules](../../tools/work-cards-plugin/README.md#filter-by-a-field).
 
+### Order by completion
+
+```shell
+work-cards list --status archived --completion git
+work-cards list --status archived --field '{"name":"done","frontmatterKey":"done","missing":"?"}' --completion field:done --direction oldest
+```
+
+Omit `--completion` for numeric ID order. Choose `git` for the archive commit time
+or `field:NAME` for a UTC date such as `2026-12-16` or `2026-12-16T17:03:00Z`.
+Both default to newest first. Active cards and unknown dates appear last with
+`completion unknown`. See [completion ordering](../../tools/work-cards-plugin/README.md#order-by-completion)
+for date syntax, first-parent history and shallow clone limitations.
+
+To save the first example in `.work-cards`, use
+`{"status":"archived","completion":"git","direction":"newest"}`.
+Flags override the corresponding settings.
+
 ## Suggest an ID
 
 `work-cards next --prefix TOOL` checks both card directories and suggests the next number.

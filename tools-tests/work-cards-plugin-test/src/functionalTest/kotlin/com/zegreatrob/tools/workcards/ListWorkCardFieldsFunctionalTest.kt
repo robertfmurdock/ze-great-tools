@@ -10,6 +10,15 @@ class ListWorkCardFieldsFunctionalTest : ListWorkCardFieldsTestSpec {
         writeCard("build.gradle.kts", fieldsBuildScript(fields))
     }
 
+    override fun ordered(status: String, completion: String, direction: String?): String = workCardsRunner(
+        workspace,
+        "listWorkCards",
+        "-q",
+        "--card-status=$status",
+        "--completion=$completion",
+        *listOfNotNull(direction?.let { "--direction=$it" }).toTypedArray(),
+    ).build().output.trimEnd()
+
     override fun list(): String = workCardsRunner(workspace, "listWorkCards", "-q").build().output.trimEnd()
 
     override fun listFiltered(field: String, value: String): String = workCardsRunner(workspace, "listWorkCards", "-q", "--filter-field=$field", "--filter-value=$value").build().output.trimEnd()

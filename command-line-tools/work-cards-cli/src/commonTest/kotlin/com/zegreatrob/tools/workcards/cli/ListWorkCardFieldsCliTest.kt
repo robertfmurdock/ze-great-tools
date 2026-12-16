@@ -17,12 +17,68 @@ class ListWorkCardFieldsCliTest : ListWorkCardFieldsTestSpec {
         fieldOptions = fields.flatMap { listOf("--field", it.toJson()) }
     }
 
+    override fun ordered(status: String, completion: String, direction: String?): String = runPackagedCli(
+        workspace,
+        "list",
+        *fieldOptions.toTypedArray(),
+        "--status",
+        status,
+        "--completion",
+        completion,
+        *listOfNotNull(direction?.let { "--direction=$it" }).toTypedArray(),
+    ).stdout.trimEnd()
+
     override fun list(): String = runPackagedCli(workspace, "list", *fieldOptions.toTypedArray()).stdout.trimEnd()
 
     override fun listFiltered(field: String, value: String): String = runPackagedCli(workspace, "list", *fieldOptions.toTypedArray(), "--filter-field", field, "--filter-value", value).stdout.trimEnd()
 
     override fun filterFailure(field: String, value: String): String = runPackagedCli(workspace, "list", *fieldOptions.toTypedArray(), "--filter-field", field, "--filter-value", value).let {
         if (it.exitCode == 0) "" else it.stderr
+    }
+
+    @Test
+    fun completionFlagsOverrideSettingsAndSortOnlyMatchingCards() = setup(object {
+        val date = Field("date", "?", section = "Done", pattern = "On (.*)")
+        val owner = Field("owner", "?", frontmatterKey = "owner")
+    }) {
+        workspace.writeSettingsFile(
+            "fields" to "[${date.toJson()},${owner.toJson()}]",
+            "completion" to "\"git\"",
+            "direction" to "\"newest\"",
+        )
+        writeCard("agents.d/work_completed/CPL-1-a.md", "---\nowner: a\n---\n# Later\n## Done\nOn 2026-02-01")
+        writeCard("agents.d/work_completed/CPL-2-b.md", "---\nowner: a\n---\n# Earlier\n## Done\nOn 2026-01-01")
+        writeCard("agents.d/work_completed/CPL-3-c.md", "# Other")
+    } exercise {
+        runPackagedCli(
+            workspace, "list", "--status", "archived", "--completion", "field:date", "--direction", "oldest",
+            "--filter-field", "owner", "--filter-value", "a",
+        )
+    } verify { run ->
+        run.exitCode.assertIsEqualTo(0, run.stderr)
+        run.stdout.trimEnd().lines().drop(2).map { it.substringBefore(" · [") }
+            .assertIsEqualTo(listOf("- Earlier · 2026-01-01 · a", "- Later · 2026-02-01 · a"))
+    }
+
+    @Test
+    fun activeOnlyHasNoCompletionEvenWithADate() = setup(object {
+        val date = Field("done", "?", frontmatterKey = "done")
+    }) {
+        writeCard("agents.d/work/CPL-1-a.md", "---\ndone: 2026-01-01\n---\n# Active")
+    } exercise {
+        runPackagedCli(workspace, "list", "--field", date.toJson(), "--completion", "field:done")
+    } verify { run ->
+        run.stdout.trimEnd().lines().last().substringBefore(" · [").assertIsEqualTo("- Active · 2026-01-01 · completion unknown")
+    }
+
+    @Test
+    fun unknownCompletionFieldNamesTheMissingConfiguration() = setup(object {}) {
+        workspace.resolve("agents.d/work").mkdirs()
+    } exercise {
+        runPackagedCli(workspace, "list", "--completion", "field:done")
+    } verify { run ->
+        run.exitCode.assertIsEqualTo(1)
+        run.stderr.contains("Unknown completion field 'done'").assertIsEqualTo(true, run.stderr)
     }
 
     @Test

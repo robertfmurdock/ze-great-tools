@@ -56,7 +56,7 @@ Follow the [agent tool dogfooding guidance](context/WORK_CHECKLIST.md#agent-tool
 
 ## Allocating the next card ID
 
-- **2026-12-11** — Creating [TOOL-104](work/TOOL-104-order-work-cards-by-completion.md), `listWorkCards` surveyed active work in ID order and `nextWorkCardId --prefix=TOOL` supplied the next ID. Completion ordering needs a separate source because ID order does not establish when work finished.
+- **2026-12-11** — Creating [TOOL-104](work_completed/TOOL-104-order-work-cards-by-completion.md), `listWorkCards` surveyed active work in ID order and `nextWorkCardId --prefix=TOOL` supplied the next ID. Completion ordering needs a separate source because ID order does not establish when work finished.
 
 - **2026-12-11** — Creating TOOL-103, `nextWorkCardId --prefix=TOOL` returned the next ID across active and archived cards without a full listing.
 

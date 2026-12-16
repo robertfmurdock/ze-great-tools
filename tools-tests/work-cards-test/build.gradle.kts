@@ -18,6 +18,7 @@ dependencies {
     commonMainImplementation(libs.testmints.standard)
     commonMainImplementation(platform("com.zegreatrob.tools:dependency-bom"))
     commonMainImplementation("com.zegreatrob.tools:git-test")
+    commonMainImplementation("com.zegreatrob.tools:git-adapter")
     commonTestImplementation("com.zegreatrob.tools:work-cards-core")
     "jvmMainApi"(libs.org.jetbrains.kotlin.kotlin.test.junit5)
     "jvmTestImplementation"("org.junit.jupiter:junit-jupiter-engine")

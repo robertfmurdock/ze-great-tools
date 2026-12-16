@@ -40,11 +40,21 @@ abstract class ListWorkCardsTask : DefaultTask() {
     @get:Option(option = "filter-value", description = "Exact field value to match")
     abstract val filterValue: Property<String>
 
+    @get:Input
+    @get:Optional
+    @get:Option(option = "completion", description = "Order by git archive time or field:NAME (UTC). Unknown last.")
+    abstract val completion: Property<String>
+
+    @get:Input
+    @get:Optional
+    @get:Option(option = "direction", description = "Completion order: newest (default) or oldest")
+    abstract val direction: Property<String>
+
     @TaskAction
     fun list() {
         val selection = status.get()
         val filter = workCardFilter(filterField.orNull, filterValue.orNull)
-        val cards = layout().listWorkCards(selection, fields.get().map(WorkCardFieldSpec::toField), filter)
+        val cards = layout().listWorkCards(selection, fields.get().map(WorkCardFieldSpec::toField), filter, completion.orNull, direction.orNull)
         logger.quiet(cards.toText(selection))
     }
 

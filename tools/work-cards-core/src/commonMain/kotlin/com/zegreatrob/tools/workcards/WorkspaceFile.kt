@@ -28,3 +28,4 @@ internal fun WorkspaceFile.readLines(): List<String> {
 
 internal expect fun WorkspaceFile.createSkillFile(markdown: String)
 internal expect fun WorkspaceFile.replaceSkillFile(markdown: String)
+internal expect val WorkspaceFile.absolutePathString: String

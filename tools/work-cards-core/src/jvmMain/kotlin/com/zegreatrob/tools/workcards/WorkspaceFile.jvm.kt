@@ -40,3 +40,4 @@ internal actual fun WorkspaceFile.replaceSkillFile(markdown: String) {
         Files.deleteIfExists(temporary)
     }
 }
+internal actual val WorkspaceFile.absolutePathString get() = absolutePath

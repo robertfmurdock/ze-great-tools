@@ -12,6 +12,12 @@ class ListWorkCardFieldsCoreTest : ListWorkCardFieldsTestSpec {
 
     private fun fields() = settings.map { WorkCardField.from(it.name, it.missing, it.section, it.pattern, it.frontmatterKey) }
 
+    override fun ordered(status: String, completion: String, direction: String?): String {
+        val selection = WorkCardListStatus.valueOf(status.uppercase())
+        return WorkCardLayout(WorkspaceFile(workspace.path), "agents.d/work", "agents.d/work_completed")
+            .listWorkCards(selection, fields(), completion = completion, direction = direction).toText(selection)
+    }
+
     override fun list(): String = WorkCardLayout(
         WorkspaceFile(workspace.path),
         WorkCardLayout.DEFAULT_ACTIVE_DIRECTORY,

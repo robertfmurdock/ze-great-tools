@@ -2,6 +2,7 @@ package com.zegreatrob.tools.workcards
 
 import com.zegreatrob.minassert.assertIsEqualTo
 import com.zegreatrob.testmints.setup
+import com.zegreatrob.tools.adapter.git.runProcess
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -10,6 +11,8 @@ interface ListWorkCardFieldsTestSpec {
     var workspace: TestWorkspace
     fun configure(fields: List<Field>)
     fun list(): String
+    fun ordered(status: String, completion: String, direction: String? = null): String
+
     fun listFiltered(field: String, value: String): String
     fun filterFailure(field: String, value: String): String
 
@@ -31,6 +34,85 @@ interface ListWorkCardFieldsTestSpec {
 
     fun writeCard(path: String, content: String) {
         workspace.resolve(path).writeText(content)
+    }
+
+    @Test
+    fun shallowRootDoesNotSupplyAnArchiveDate() = setup(object {}) {
+        configure(emptyList())
+        git("init")
+        writeCard("agents.d/work_completed/CPL-2-old.md", "# Existing")
+        commit(1)
+        writeCard(".git/shallow", git("rev-parse", "HEAD"))
+    } exercise {
+        ordered("archived", "git")
+    } verify { report ->
+        report.lines().last().substringBefore(" · [").assertIsEqualTo("- Existing · completion unknown")
+    }
+
+    @Test
+    fun oldestArchiveEntryUsesLatestMoveAndIgnoresLaterEdits() = setup(object {
+        val first = "agents.d/work_completed/CPL-1-first card.md"
+        val second = "agents.d/work_completed/CPL-2-second.md"
+        val active = "agents.d/work/CPL-1-first card.md"
+        val removed = "agents.d/work_completed/CPL-3-removed.md"
+    }) {
+        configure(emptyList())
+        git("init")
+        writeCard(first, "# First")
+        writeCard(removed, "# Removed")
+        commit(1)
+        workspace.resolve("agents.d/work").mkdirs()
+        git("mv", first, active)
+        git("rm", removed)
+        writeCard(second, "# Second")
+        commit(2)
+        git("mv", active, first)
+        commit(3)
+        writeCard(second, "# Edited")
+        commit(4)
+        writeCard(removed, "# Uncommitted")
+    } exercise {
+        ordered("archived", "git", "oldest")
+    } verify { report ->
+        report.lines().drop(2).map { it.substringBefore(" · [") }
+            .assertIsEqualTo(listOf("- Edited", "- First", "- Uncommitted · completion unknown"))
+    }
+
+    private fun git(vararg args: String) = runProcess(listOf("git") + args, workspace.path)
+
+    private fun commit(day: Int) {
+        git("add", "agents.d")
+        runProcess(
+            listOf("git", "-c", "commit.gpgsign=false", "-c", "user.name=Fixture", "-c", "user.email=test@example.org", "commit", "-m", "Day $day"),
+            workspace.path,
+            mapOf("GIT_COMMITTER_DATE" to "2026-01-0${day}T12:00:00Z"),
+        )
+    }
+
+    @Test
+    fun newestDatesFirstWithUnknownCompletionsLast() = setup(object {
+        val date = Field("done", "2099-01-01", frontmatterKey = "done")
+    }) {
+        configure(listOf(date))
+        writeCard("agents.d/work/CPL-1-a.md", "---\ndone: 2030-01-01\n---\n# Active")
+        writeCard("agents.d/work_completed/CPL-2-b.md", "# Missing")
+        writeCard("agents.d/work_completed/CPL-3-c.md", "---\ndone: 2025-02-29\n---\n# Invalid")
+        writeCard("agents.d/work_completed/CPL-4-d.md", "---\ndone: 2024-02-29\n---\n# Four")
+        writeCard("agents.d/work_completed/CPL-10-e.md", "---\ndone: 2024-02-29T00:00:00Z\n---\n# Ten")
+        writeCard("agents.d/work_completed/CPL-12-f.md", "---\ndone: 2024-02-29T00:00:01Z\n---\n# Latest")
+    } exercise {
+        ordered("all", "field:done")
+    } verify { report ->
+        report.lines().drop(2).map { it.substringBefore(" · [") }.assertIsEqualTo(
+            listOf(
+                "- Latest (archived) · 2024-02-29T00:00:01Z",
+                "- Four (archived) · 2024-02-29",
+                "- Ten (archived) · 2024-02-29T00:00:00Z",
+                "- Active (active) · 2030-01-01 · completion unknown",
+                "- Missing (archived) · 2099-01-01 · completion unknown",
+                "- Invalid (archived) · 2025-02-29 · completion unknown",
+            ),
+        )
     }
 
     @Test

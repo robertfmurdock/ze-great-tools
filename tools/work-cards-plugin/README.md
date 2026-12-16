@@ -264,3 +264,39 @@ retains all configured fields in the output. Core callers pass `WorkCardFilter` 
 `listWorkCards`.
 
 A listing uses the first `# ` title after frontmatter. If the card has no title, the listing uses its filename.
+
+### Order by completion
+
+To see recent archive commits first, run the following command.
+
+```shell
+./gradlew listWorkCards --card-status=archived --completion=git -q --console=plain
+```
+
+If you record completion dates in a [configured field](#card-fields) named `done`,
+you can list the earliest dates first.
+
+```shell
+./gradlew listWorkCards --card-status=archived --completion=field:done --direction=oldest -q --console=plain
+```
+
+Without `--completion`, cards keep their numeric ID order. With either source, the
+default direction is `newest`. Filtering runs before ordering. Ties keep numeric ID,
+full ID and status order, then path. Core callers can use
+`layout.listWorkCards(WorkCardListStatus.ARCHIVED, completion = "git", direction = "oldest")`.
+
+- **Field** reads the extracted value from frontmatter or a section pattern without
+  consulting Git. Use exactly `YYYY-MM-DD` (midnight UTC) or `YYYY-MM-DDTHH:mm:ssZ`
+  (UTC, 24-hour clock), for example `2026-12-16T17:03:00Z`. Missing values, invalid
+  dates and display placeholders supply no date. An uncommitted card can have a valid date.
+- **Git** uses the committer time of the latest addition of the current archive path
+  along HEAD's first-parent chain. A merge counts when the path enters that chain.
+  Moving a card into the archive, re-archiving it or renaming it within the archive
+  adds a path. Editing it in place keeps the previous time. This is a proxy for completion.
+  Rewriting history can change the result. Git reads local history only and ignores
+  uncommitted changes. New paths and paths deleted at HEAD have no time. Shallow
+  repositories, failed reads and Git versions without `--no-lazy-fetch` yield no times.
+
+Cards without a time always come last, marked `completion unknown`
+(`completionUnknown` in core). This includes every active card in `active` and `all`.
+Neither source falls back to the other.

@@ -30,13 +30,15 @@ class ListWorkCards : CliktCommand(name = "list") {
     private val archivedDirectory by archivedDirectoryOption()
     private val fields by fieldOption()
     private val format by formatOption()
+    private val completion by option("--completion", help = "Order by git archive time or field:NAME (UTC). Unknown last.")
+    private val direction by option("--direction", help = "Completion order: newest (default) or oldest")
     private val filterField by option("--filter-field", help = "Configured field name to filter")
     private val filterValue by option("--filter-value", help = "Exact field value to match")
 
     override fun run() {
         val selection = WorkCardListStatus.valueOf(status.uppercase())
         try {
-            val cards = layout().listWorkCards(selection, fields, workCardFilter(filterField, filterValue))
+            val cards = layout().listWorkCards(selection, fields, workCardFilter(filterField, filterValue), completion, direction)
             val render = markdownRenderer(format)
             val source = cards.toText(selection, linkPaths = render == null || terminal.terminalInfo.ansiHyperLinks)
             echo(render?.invoke(source) ?: source)

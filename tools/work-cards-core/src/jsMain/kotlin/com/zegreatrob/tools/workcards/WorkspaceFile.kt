@@ -64,3 +64,4 @@ internal actual fun WorkspaceFile.replaceSkillFile(markdown: String): Unit = fil
         fs.rmSync(directory, kotlin.js.json("recursive" to true, "force" to true))
     }
 }
+internal actual val WorkspaceFile.absolutePathString get() = pathname

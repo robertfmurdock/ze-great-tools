@@ -14,6 +14,7 @@ data class ListedWorkCard(
     val path: String,
     /** Configured [WorkCardField] values by field name, in configured order. */
     val fields: Map<String, String> = emptyMap(),
+    val completionUnknown: Boolean = false,
 )
 
 data class WorkCardFilter(val field: String, val value: String)
@@ -27,14 +28,26 @@ fun WorkCardLayout.listWorkCards(
     selection: WorkCardListStatus,
     fields: List<WorkCardField> = emptyList(),
     filter: WorkCardFilter? = null,
+): List<ListedWorkCard> = listWorkCards(selection, fields, filter, null)
+
+fun WorkCardLayout.listWorkCards(
+    selection: WorkCardListStatus,
+    fields: List<WorkCardField> = emptyList(),
+    filter: WorkCardFilter? = null,
+    completion: String?,
+    direction: String? = null,
 ): List<ListedWorkCard> {
     require(fields.map { it.name }.distinct().size == fields.size) { "Duplicate work card field names." }
     val filterField = filter?.let { requested ->
         requireNotNull(fields.find { it.name == requested.field }) { "Unknown work card field '${requested.field}'." }
     }
-    return selectedLocations(selection)
+    val cards = selectedLocations(selection)
         .flatMap { (status, directoryName) -> cardsAt(status, directoryName, fields, filterField, filter?.value) }
-        .sortedWith(compareBy(ListedWorkCard::number, ListedWorkCard::id, { it.status.ordinal }))
+    val ordered = orderCards(cards, fields, completion, direction)
+    if (fields.isEmpty()) return ordered
+    return ordered.map { card ->
+        card.copy(fields = fields.associate { it.name to (card.fields[it.name] ?: it.missing) })
+    }
 }
 
 private fun WorkCardLayout.selectedLocations(selection: WorkCardListStatus) = listOfNotNull(
@@ -79,7 +92,7 @@ private fun WorkspaceFile.toListedWorkCard(
         title = lines.drop(lines.frontmatterLength()).firstOrNull { it.startsWith("# ") }?.removePrefix("# ") ?: name,
         status = status,
         path = path,
-        fields = fields.associate { it.name to (it.valueIn(lines) ?: it.missing) },
+        fields = fields.mapNotNull { field -> field.valueIn(lines)?.let { field.name to it } }.toMap(),
     )
 }
 
@@ -122,8 +135,9 @@ fun List<ListedWorkCard>.toText(selection: WorkCardListStatus, linkPaths: Boolea
             val status = if (selection == WorkCardListStatus.ALL) " (${card.status.label})" else ""
             val linkText = "`${card.path}`"
             val fields = card.fields.values.joinToString("") { " · ${it.escapeMarkdownInline()}" }
+            val unknown = if (card.completionUnknown) " · completion unknown" else ""
             val path = if (linkPaths) "[$linkText](${card.path.markdownTarget()})" else linkText
-            "- ${card.title.escapeMarkdownTitle()}$status$fields · $path"
+            "- ${card.title.escapeMarkdownTitle()}$status$fields$unknown · $path"
         }
         ).joinToString("\n")
 }

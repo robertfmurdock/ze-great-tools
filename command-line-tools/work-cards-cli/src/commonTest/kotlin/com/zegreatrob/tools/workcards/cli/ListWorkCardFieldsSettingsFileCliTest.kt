@@ -7,8 +7,21 @@ import com.zegreatrob.tools.workcards.TestWorkspace
 class ListWorkCardFieldsSettingsFileCliTest : ListWorkCardFieldsTestSpec {
     override lateinit var workspace: TestWorkspace
 
+    private lateinit var configuredFields: String
+
     override fun configure(fields: List<Field>) {
-        workspace.writeSettingsFile("fields" to fields.joinToString(", ", "[", "]") { it.toJson() })
+        configuredFields = fields.joinToString(", ", "[", "]") { it.toJson() }
+        workspace.writeSettingsFile("fields" to configuredFields)
+    }
+
+    override fun ordered(status: String, completion: String, direction: String?): String {
+        workspace.writeSettingsFile(
+            "fields" to configuredFields,
+            "status" to "\"$status\"",
+            "completion" to "\"$completion\"",
+            *listOfNotNull(direction?.let { "direction" to "\"$it\"" }).toTypedArray(),
+        )
+        return list()
     }
 
     override fun list(): String = runPackagedCli(workspace, "list").stdout.trimEnd()
