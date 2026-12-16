@@ -106,6 +106,7 @@ val installNodeCli = tasks.register<Exec>("installNodeCli") {
 kotlin.js().nodejs {
     testTask {
         inputs.files(installNodeCli)
-        environment("WORK_CARDS_LAUNCHER", nodeConsumer.get().file("node_modules/.bin/work-cards").asFile.absolutePath)
+        val launcher = nodeConsumer.map { it.file("node_modules/.bin/work-cards").asFile.absolutePath }
+        doFirst { environment("WORK_CARDS_LAUNCHER", launcher.get()) }
     }
 }
