@@ -4,17 +4,19 @@
 
 ## Goal
 
-Deliver a standalone Gradle plugin that gives GitHub observers useful live activity and a final outcome for each Gradle invocation. Support GitHub Actions detection and explicit configuration outside Actions, using native GitHub Checks semantics without coupling to a dashboard. Preserve build behavior, configuration cache compatibility, parallel execution, and multi-project and composite builds. Public release is separate work in [TOOL-102](../work/TOOL-102-publish-gradle-github-checks-plugin.md).
+Deliver a standalone Gradle plugin that gives GitHub observers the names of tasks running right now and a final outcome for each Gradle invocation. Support GitHub Actions detection and explicit configuration outside Actions, using native GitHub Checks semantics without coupling to a dashboard. Preserve build behavior, configuration cache compatibility, parallel execution, and multi-project and composite builds. Public release is separate work in [TOOL-102](TOOL-102-publish-gradle-github-checks-plugin.md).
 
 ## Flow
 
 1. A build owner applies the plugin and supplies credentials and any overrides; in GitHub Actions the plugin detects the repository and commit from the environment. Explicit configuration supports other environments.
-2. Supported Gradle lifecycle and event sources feed build activity to an aggregator. It records recent completions, outcomes, elapsed reporting time and completion count. Task starts, configuration and resolution phases are unavailable through this listener.
+2. Supported Gradle lifecycle and event sources feed build activity to an aggregator. The check leads with active task paths and removes them as they finish. Recent completions and elapsed time provide context. Today only completions are wired.
 3. A throttled GitHub client creates and updates an independently owned check run for this invocation. Concurrent invocations on the same commit retain separate identities. Reporting errors are visible to the build owner but do not fail an otherwise successful build by default.
 4. On normal completion the plugin publishes the actual outcome and a useful execution summary. Interrupted or abruptly terminated processes may not get a final callback; the design provides feasible mitigation and documents remaining limitations.
 5. A consumer applies the locally built plugin and sees the check on the intended commit. The root project applies the [local plugin](../../tools/github-checks-plugin/README.md) once. Public installation is covered by TOOL-102.
 
 ## Constraints and acceptance evidence
+
+- During a long first task, observe its path on the check before any task finishes. During overlapping tasks see both paths, then only the remaining one when its peer finishes. Keep finished tasks out of the active list, including on failure and cache reuse. Verify skipped, no-action and up-to-date tasks retain their behavior. Require a hosted observation of a running task before closing.
 
 - Investigate supported Gradle APIs before choosing the plugin type or promising individual events. Establish what can be observed during configuration, dependency resolution, task starts and completions, and build completion with configuration cache enabled, including cache reuse, parallelism, multi-project and composite builds. Document unsupported or approximate observations and omit misleading percentages or totals. Use representative executable probes where documentation alone does not establish behavior.
 - Establish GitHub Checks authentication, token permissions, check ownership and identity, lifecycle and conclusion semantics, API limits, and behavior on rate limiting. Determine which Actions events and credentials can create checks; document unsupported contexts and explicit outside-Actions configuration. Never log credentials or include sensitive build data by default.
@@ -24,9 +26,11 @@ Deliver a standalone Gradle plugin that gives GitHub observers useful live activ
 - Document application, supported Gradle and GitHub contexts, permissions, overrides, reported data, limitations, and failure behavior for consumers. Verify documentation links and apply the repository's human-facing documentation checks.
 - Verify a consumer can apply the locally built plugin. A local endpoint does not establish hosted GitHub behavior: an operator with suitable repository credentials must exercise an Actions run, concurrent invocations and a failure on GitHub to establish real authentication and check lifecycle behavior; arrange access during planning. Keep the plugin unpublished while its public surface is evaluated.
 
-## Outcome
+## Plan
 
-The maintainer accepted the root plugin, environment settings and live check format. The plugin remains unpublished. TOOL-102 can select release channels.
+1. Establish a reliable task-start signal under configuration-cache reuse. Compare in-build observation with Tooling API TaskStartEvent from a launcher. Discuss any change to the ordinary Gradle invocation with the maintainer first.
+2. Extend the parallel TestKit scenario to prove active membership and removal. Lead the check with current tasks and retain the completion summary. Verify composite coverage and task behavior.
+3. Repeat hosted verification with separate push approval. Keep TOOL-102 on hold until the maintainer reviews the live result.
 
 ## Execution log
 
@@ -41,7 +45,10 @@ The maintainer accepted the root plugin, environment settings and live check for
 - [Hosted probe](https://github.com/robertfmurdock/ze-great-tools/actions/runs/50087090760) on 7a025a7f used the same plugin as ebc1c711 with a branch-only consumer and workflow. The local consumer ran passProbe successfully. The worktree check needed origin/main as Tagger's comparison branch for that command.
 - The hosted one-task snapshot exposed plural wording missed by the five-task assertion. Extended the cache-reuse case to require singular wording, reproduced the failure and fixed Activity.summary locally. No second push. The maintainer approved closeout on hosted success.
 
-## Component map and test walkthrough
+- Reopened after reviewing the hosted result with the maintainer. During a minute of work the only visible task was :prepare, which had already finished. The previous test proved update timing but explicitly expected the long task to be absent. Current work is the primary requirement.
+- A disposable Gradle 9.9.4 probe with two parallel subprojects observed both tasks via an always-true onlyIf predicate before their actions on cache store and reuse. It also observed skipped and empty tasks. This is an eligibility check, insufficient alone to prove action execution. No production change.
+
+## Initial delivery component map and test walkthrough
 
 Reviewed the complete change in ebc1c711 with Testmints, Gradle best practices and the code style and documentation guidance. The [module](../../tools/github-checks-plugin/build.gradle.kts) uses the JVM and lint conventions plus java-gradle-plugin, with no publication plugin. The [consumer guide](../../tools/github-checks-plugin/README.md) passed IDEA formatting and inspections. All cases below are in [ChecksTest](../../tools/github-checks-plugin/src/test/kotlin/com/zegreatrob/tools/checks/ChecksTest.kt).
 
