@@ -22,7 +22,8 @@ internal class Activity {
     @Synchronized
     fun summary(): String {
         val seconds = (System.nanoTime() - started) / 1_000_000_000
-        return "$count tasks finished · ${seconds}s since reporting started\n\n" +
+        val noun = if (count == 1) "task" else "tasks"
+        return "$count $noun finished · ${seconds}s since reporting started\n\n" +
             recent.joinToString("\n") { "- `$it`" }
     }
 }

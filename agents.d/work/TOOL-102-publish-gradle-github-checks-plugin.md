@@ -8,7 +8,7 @@ Make the Gradle GitHub Checks plugin installable by outside consumers through th
 
 ## Flow
 
-1. [TOOL-101](TOOL-101-gradle-github-checks-plugin.md) delivers and evaluates the plugin locally and against GitHub. Until that outcome and maintainer satisfaction are established, initial publication is blocked.
+1. [TOOL-101](../work_completed/TOOL-101-gradle-github-checks-plugin.md) verified the plugin locally and against GitHub. The maintainer accepted the public surface.
 2. A stable commit runs the root release and the plugin's included build contributes the selected publication tasks. Snapshot releases do not attempt Plugin Portal publication.
 3. An outside consumer resolves the published plugin by its public coordinates and applies it to a build. Today no published plugin is available from this work.
 
@@ -20,7 +20,7 @@ Make the Gradle GitHub Checks plugin installable by outside consumers through th
 
 ## Plan
 
-1. Current owner: the contributor picking up this card. Wait for TOOL-101's evaluated plugin and the maintainer's satisfaction with its public surface; then choose coordinates and channels.
+1. Current owner: the contributor picking up this card. Choose coordinates and channels.
 2. Add publication and root release wiring, verify representative local release and consumer evidence, and document installation.
 3. Verify the normal release and hosted availability; record any remaining gaps.
 

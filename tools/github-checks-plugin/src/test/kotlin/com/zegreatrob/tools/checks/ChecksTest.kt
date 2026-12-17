@@ -150,6 +150,7 @@ class ChecksTest {
         creates.map { it.field("external_id") }.distinct().size.assertIsEqualTo(2)
         creates.map { it.field("head_sha") }.assertIsEqualTo(listOf(sha, sha))
         api.requests.last().field("conclusion").assertIsEqualTo("success")
+        api.requests.last().summary().startsWith("1 task finished · ").assertIsEqualTo(true)
         api.requests.all { it.authorized }.assertIsEqualTo(true)
     } teardown { api.close() }
 }
