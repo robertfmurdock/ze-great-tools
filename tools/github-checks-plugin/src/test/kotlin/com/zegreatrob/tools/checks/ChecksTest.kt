@@ -1,0 +1,213 @@
+package com.zegreatrob.tools.checks
+
+import com.sun.net.httpserver.HttpServer
+import com.zegreatrob.minassert.assertIsEqualTo
+import com.zegreatrob.testmints.setup
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.gradle.testkit.runner.GradleRunner
+import org.junit.jupiter.api.io.TempDir
+import java.io.File
+import java.net.InetSocketAddress
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.test.Test
+
+class ChecksTest {
+    @TempDir lateinit var dir: File
+
+    @Test
+    fun slowEndpointTimesOutWithoutFailingTheBuild() = setup(object {
+        val api = ChecksApi(holdResponse = true)
+        val build = consumer(dir, api)
+    }) exercise {
+        build.build()
+    } verifyAnd { result ->
+        api.requests.map { it.route }.assertIsEqualTo(listOf("POST "))
+        api.responseReleased.assertIsEqualTo(false)
+        result.output.contains("timed out").assertIsEqualTo(true)
+    } teardown { api.close() }
+
+    @Test
+    fun cancellationInGradleFailureChainCompletesAsCancelled() = setup(object {
+        val api = ChecksApi()
+        val build = consumer(dir, api).withArguments("--configuration-cache", "stopBuild")
+        init {
+            dir.resolve("build.gradle").appendText("\ntasks.register('stopBuild') { doLast { throw new org.gradle.api.BuildCancelledException() } }")
+        }
+    }) exercise {
+        build.buildAndFail()
+    } verifyAnd {
+        api.requests.last().field("status").assertIsEqualTo("completed")
+        api.requests.last().field("conclusion").assertIsEqualTo("cancelled")
+    } teardown { api.close() }
+
+    @Test
+    fun rateLimitStopsRequestsAndWarnsWithoutLeakingCredentials() = setup(object {
+        val api = ChecksApi(429)
+        val build = consumer(dir, api)
+    }) exercise {
+        build.build()
+    } verifyAnd { result ->
+        api.requests.map { it.route }.assertIsEqualTo(listOf("POST "))
+        result.output.contains("HTTP 429").assertIsEqualTo(true)
+        result.output.contains("rate limit").assertIsEqualTo(true)
+        result.output.contains("fixture-token").assertIsEqualTo(false)
+    } teardown { api.close() }
+
+    @Test
+    fun explicitTargetReceivesFailureWithoutBuildSecrets() = setup(object {
+        val api = ChecksApi()
+        val build = consumer(dir, api).withEnvironment(
+            System.getenv() + mapOf(
+                "GITHUB_ACTIONS" to "false",
+                "GITHUB_REPOSITORY" to "wrong/repo",
+                "GITHUB_SHA" to "b".repeat(40),
+                "GRADLE_CHECKS_REPOSITORY" to "example/project",
+                "GRADLE_CHECKS_SHA" to sha,
+                "GRADLE_CHECKS_API" to api.url,
+                "GRADLE_CHECKS_TOKEN" to "fixture-token",
+            ),
+        ).withArguments("--configuration-cache", "broken")
+        init {
+            dir.resolve("build.gradle").appendText("\ntasks.register('broken') { doLast { throw new GradleException('private failure') } }")
+        }
+    }) exercise {
+        build.buildAndFail()
+    } verifyAnd { result ->
+        result.output.contains("private failure").assertIsEqualTo(true)
+        api.requests.first().field("head_sha").assertIsEqualTo(sha)
+        api.requests.last().field("conclusion").assertIsEqualTo("failure")
+        api.requests.last().summary().contains(":broken — failed").assertIsEqualTo(true)
+        api.requests.last().summary().contains("private failure").assertIsEqualTo(false)
+    } teardown { api.close() }
+
+    @Test
+    fun parallelCompositeReportsFinishedTasksBeforeWorkEnds() = setup(object {
+        val api = ChecksApi()
+        val build = consumer(dir, api).withArguments("--configuration-cache", "--parallel", "--max-workers=3", "work")
+        init {
+            dir.resolve("settings.gradle").appendText("\ninclude 'left', 'right'\nincludeBuild 'other'")
+            val other = dir.resolve("other").apply { mkdir() }
+            other.resolve("settings.gradle").writeText("rootProject.name='other'")
+            other.resolve("build.gradle").writeText("tasks.register('prepare') { doLast { println 'private output' } }")
+            dir.resolve("build.gradle").appendText(
+                """
+                |
+                |subprojects {
+                |    tasks.register('begin') { doLast { println 'private output' } }
+                |    tasks.register('work') {
+                |        dependsOn 'begin', gradle.includedBuild('other').task(':prepare')
+                |        doLast {
+                |            println "started " + path + " " + System.currentTimeMillis()
+                |            Thread.sleep(12500)
+                |            println "ended " + path + " " + System.currentTimeMillis()
+                |        }
+                |    }
+                |}
+                """.trimMargin(),
+            )
+            listOf("left", "right").forEach { dir.resolve(it).mkdir() }
+        }
+    }) exercise {
+        build.build()
+    } verifyAnd { result ->
+        val live = api.requests.filter { it.route == "PATCH /1" && it.field("status") == "in_progress" }
+        live.size.assertIsEqualTo(1)
+        val update = live.single()
+        listOf(":left:work", ":right:work").forEach { task ->
+            val start = result.output.substringAfter("started $task ").lineSequence().first().toLong()
+            val end = result.output.substringAfter("ended $task ").lineSequence().first().toLong()
+            (update.received in start..end).assertIsEqualTo(true)
+        }
+        val summary = update.summary()
+        listOf(":left:begin", ":right:begin", ":other:prepare").forEach {
+            summary.contains("$it — executed").assertIsEqualTo(true)
+        }
+        summary.contains(":left:work").assertIsEqualTo(false)
+        val final = api.requests.last().summary()
+        final.contains("5 tasks finished").assertIsEqualTo(true)
+        final.contains(":right:work — executed").assertIsEqualTo(true)
+        final.contains(":left:work — executed").assertIsEqualTo(true)
+        final.contains("private output").assertIsEqualTo(false)
+    } teardown { api.close() }
+
+    @Test
+    fun eachInvocationOwnsItsCheckEvenOnCacheReuse() = setup(object {
+        val api = ChecksApi()
+        val build = consumer(dir, api)
+    }) exercise {
+        build.build()
+        build.build()
+    } verifyAnd { result ->
+        result.output.contains("Reusing configuration cache").assertIsEqualTo(true)
+        api.requests.map { it.route }.assertIsEqualTo(listOf("POST ", "PATCH /1", "POST ", "PATCH /3"))
+        api.requests.map { it.field("status") }.assertIsEqualTo(listOf("in_progress", "completed", "in_progress", "completed"))
+        val creates = api.requests.filter { it.route == "POST " }
+        creates.map { it.field("external_id") }.distinct().size.assertIsEqualTo(2)
+        creates.map { it.field("head_sha") }.assertIsEqualTo(listOf(sha, sha))
+        api.requests.last().field("conclusion").assertIsEqualTo("success")
+        api.requests.all { it.authorized }.assertIsEqualTo(true)
+    } teardown { api.close() }
+}
+
+private val sha = "a".repeat(40)
+
+private fun consumer(dir: File, api: ChecksApi): GradleRunner {
+    dir.resolve("settings.gradle").writeText("rootProject.name='consumer'")
+    dir.resolve("build.gradle").writeText("plugins { id 'com.zegreatrob.tools.github-checks' }")
+    return GradleRunner.create().withProjectDir(dir).withPluginClasspath()
+        .withEnvironment(
+            System.getenv() + mapOf(
+                "GITHUB_ACTIONS" to "true",
+                "GITHUB_REPOSITORY" to "example/project",
+                "GITHUB_SHA" to sha,
+                "GRADLE_CHECKS_TOKEN" to "fixture-token",
+                "GRADLE_CHECKS_API" to api.url,
+            ),
+        ).withArguments("--configuration-cache", "help")
+}
+
+private data class Request(val route: String, val body: JsonObject, val authorized: Boolean) {
+    val received = System.currentTimeMillis()
+    fun summary() = body.getValue("output").jsonObject.getValue("summary").jsonPrimitive.content
+    fun field(name: String) = body.getValue(name).jsonPrimitive.content
+}
+
+private class ChecksApi(private val rejection: Int? = null, holdResponse: Boolean = false) {
+    private val release = CountDownLatch(if (holdResponse) 1 else 0)
+
+    @Volatile var responseReleased = false
+    val requests = CopyOnWriteArrayList<Request>()
+    private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+    val url = "http://127.0.0.1:${server.address.port}"
+
+    init {
+        val path = "/repos/example/project/check-runs"
+        server.createContext(path) { exchange ->
+            val method = exchange.requestMethod
+            val body = Json.parseToJsonElement(exchange.requestBody.reader().readText()).jsonObject
+            requests.add(
+                Request(
+                    "$method ${exchange.requestURI.path.removePrefix(path)}",
+                    body,
+                    exchange.requestHeaders.getFirst("Authorization") == "Bearer fixture-token",
+                ),
+            )
+            release.await(10, TimeUnit.SECONDS)
+            responseReleased = true
+            val response = (if (rejection == null) """{"id":${requests.size}}""" else "fixture-token").toByteArray()
+            exchange.sendResponseHeaders(rejection ?: if (method == "POST") 201 else 200, response.size.toLong())
+            exchange.responseBody.use { it.write(response) }
+        }
+        server.start()
+    }
+
+    fun close() {
+        release.countDown()
+        server.stop(0)
+    }
+}
