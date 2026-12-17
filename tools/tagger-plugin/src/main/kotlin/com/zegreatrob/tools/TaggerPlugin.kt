@@ -209,7 +209,14 @@ class TaggerPlugin : Plugin<Project> {
         if gh release view $version --json isDraft --jq ".isDraft" | grep -q "false"; then
             echo "Release $version already published, skipping"
         else
-            gh release edit $version --draft=false
+            gh release edit $version --draft=false || {
+                edit_status=$?
+                if draft=$(gh release view $version --json isDraft --jq ".isDraft") && [ "${'$'}draft" = "false" ]; then
+                    echo "GitHub confirmed release $version was published after the edit failed"
+                else
+                    exit "${'$'}edit_status"
+                fi
+            }
         fi
     """.trimIndent()
 

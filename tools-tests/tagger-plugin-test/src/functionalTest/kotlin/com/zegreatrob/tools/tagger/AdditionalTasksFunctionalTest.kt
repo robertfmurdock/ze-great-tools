@@ -30,6 +30,45 @@ class AdditionalTasksFunctionalTest {
         val retry: BuildResult,
     )
 
+    private val view = "release|view|1.2.3|--json|isDraft|--jq|.isDraft"
+    private val edit = "release|edit|1.2.3|--draft=false"
+
+    @Test
+    fun failedEditConfirmedPublished() = publicationWithGeneratedDraftSetting(
+        true,
+        "SUCCESS",
+        listOf(view, edit, view),
+        afterFailedEdit = "false",
+    )
+
+    @Test
+    fun alreadyPublishedReleaseSkipsEdit() = publicationWithGeneratedDraftSetting(
+        true,
+        "SUCCESS",
+        listOf(view),
+        initiallyDraft = false,
+    )
+
+    @Test
+    fun stillDraftPreservesEditFailure() = unconfirmedPublication("true")
+
+    @Test
+    fun failedLookupEvenWithFalseOutputPreservesEditFailure() = unconfirmedPublication("false", lookupExit = 9)
+
+    @Test
+    fun emptyLookupPreservesEditFailure() = unconfirmedPublication("")
+
+    @Test
+    fun unexpectedLookupPreservesEditFailure() = unconfirmedPublication("unexpected false")
+
+    private fun unconfirmedPublication(output: String, lookupExit: Int = 0) = publicationWithGeneratedDraftSetting(
+        true,
+        "FAILED",
+        listOf(view, edit, view),
+        afterFailedEdit = output,
+        lookupExit = lookupExit,
+    )
+
     @Test
     fun generatedNonDraftSettingSkipsDraftPublication() = publicationWithGeneratedDraftSetting(
         false,
@@ -41,13 +80,16 @@ class AdditionalTasksFunctionalTest {
     fun generatedDraftSettingEnablesDraftPublication() = publicationWithGeneratedDraftSetting(
         true,
         "SUCCESS",
-        listOf("release", "edit", "1.2.3", "--draft=false"),
+        listOf(view, edit),
     )
 
     private fun publicationWithGeneratedDraftSetting(
         draft: Boolean,
         expectedOutcome: String,
         expectedArguments: List<String>,
+        initiallyDraft: Boolean = true,
+        afterFailedEdit: String? = null,
+        lookupExit: Int = 0,
     ) = setup(object : TemporaryProject() {
         val output = File(projectDir, "gh-called.txt")
     }) {
@@ -56,8 +98,19 @@ class AdditionalTasksFunctionalTest {
             writeText(
                 """
                 #!/bin/sh
-                if [ "$2" = "view" ]; then echo true; exit 0; fi
-                printf '%s\n' "$@" > "${output.absolutePath}"
+                IFS="|"
+                echo "$*" >> "${output.absolutePath}"
+                if [ "$2" = "view" ]; then
+                    if [ -f edited ]; then
+                        echo "$afterFailedEdit"
+                        exit $lookupExit
+                    else
+                        echo $initiallyDraft
+                    fi
+                else
+                    touch edited
+                    ${if (afterFailedEdit == null) "exit 0" else "echo 'edit failed: HTTP 500' >&2; exit 17"}
+                fi
                 """.trimIndent(),
             )
             setExecutable(true)
@@ -82,13 +135,19 @@ class AdditionalTasksFunctionalTest {
             """.trimIndent(),
         )
     } exercise {
-        pluginRunner(projectDir)
+        val runner = pluginRunner(projectDir)
             .withArguments("githubReleasePublish", "-x", "githubReleaseUpload", "-Pversion=1.2.3", "--configuration-cache", "--console=plain")
-            .build()
+        if (expectedOutcome == "FAILED") runner.buildAndFail() else runner.build()
     } verify { result ->
         result.task(":generateDraftSetting")?.outcome?.name.assertIsEqualTo("SUCCESS")
         result.task(":githubReleasePublish")?.outcome?.name.assertIsEqualTo(expectedOutcome)
         (output.takeIf { it.exists() }?.readLines() ?: emptyList()).assertIsEqualTo(expectedArguments)
+        if (expectedOutcome == "FAILED") {
+            result.output.contains("edit failed: HTTP 500").assertIsEqualTo(true)
+            result.output.contains("non-zero exit value 17").assertIsEqualTo(true)
+        } else if (afterFailedEdit != null) {
+            result.output.contains("GitHub confirmed release 1.2.3 was published after the edit failed").assertIsEqualTo(true)
+        }
     }
 
     @Test
