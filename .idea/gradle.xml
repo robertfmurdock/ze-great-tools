@@ -32,6 +32,7 @@
                   <project path="$PROJECT_DIR$/tools/fingerprint-plugin" />
                   <project path="$PROJECT_DIR$/tools/git-adapter" />
                   <project path="$PROJECT_DIR$/tools/git-test" />
+                  <project path="$PROJECT_DIR$/tools/github-checks-plugin" />
                   <project path="$PROJECT_DIR$/tools/plugin-dependency-bom" />
                   <project path="$PROJECT_DIR$/tools/tagger-core" />
                   <project path="$PROJECT_DIR$/tools/tagger-gradle" />
@@ -112,6 +113,7 @@
             <option value="$PROJECT_DIR$/tools/fingerprint-plugin" />
             <option value="$PROJECT_DIR$/tools/git-adapter" />
             <option value="$PROJECT_DIR$/tools/git-test" />
+            <option value="$PROJECT_DIR$/tools/github-checks-plugin" />
             <option value="$PROJECT_DIR$/tools/plugin-dependency-bom" />
             <option value="$PROJECT_DIR$/tools/tagger-core" />
             <option value="$PROJECT_DIR$/tools/tagger-gradle" />
