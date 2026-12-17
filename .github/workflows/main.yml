@@ -11,6 +11,7 @@ permissions:
 jobs:
   build-job:
     permissions:
+      checks: write
       contents: write
       id-token: write
     name: "Build"
@@ -72,6 +73,8 @@ jobs:
       - name: Version
         run: ./gradlew calculateVersion -PexportToGithub=true -PtaggerForceSnapshot=${{ env.FINGERPRINT_MATCHES_PREVIOUS }} --scan
       - name: Build 🔨
+        env:
+          GRADLE_CHECKS_TOKEN: ${{ github.token }}
         run: ./gradlew check dashboardTestSummary --continue -Pversion=${{ env.TAGGER_VERSION }} --no-configuration-cache --scan
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: ${{ always() }}

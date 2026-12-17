@@ -2,6 +2,7 @@ import com.zegreatrob.tools.workcards.gradleWorkCardsSkill
 
 plugins {
     id("com.zegreatrob.tools.dashboard-test-summary")
+    id("com.zegreatrob.tools.github-checks")
     id("com.zegreatrob.tools.tagger")
     id("com.zegreatrob.tools.digger")
     id("com.zegreatrob.tools.plugins.lint")
