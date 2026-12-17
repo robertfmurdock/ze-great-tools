@@ -1,7 +1,21 @@
 # GitHub Checks for Gradle
 
-This unpublished project plugin reports one **Gradle** check per invocation to GitHub.
+This project plugin reports one **Gradle** check per invocation to GitHub.
 It targets Gradle 9.9.4 and JDK 21. Use it for visibility. A green build can finish without a check.
+
+## Install a release
+
+Once the first release is available, replace `<version>` with the published version.
+Apply the plugin once in the root `build.gradle.kts`. Leave subprojects and included builds alone.
+
+```kotlin
+plugins {
+    id("com.zegreatrob.tools.github-checks") version "<version>"
+}
+```
+
+Gradle uses the Plugin Portal by default. To resolve the plugin from Maven Central,
+include `mavenCentral()` in `pluginManagement.repositories` in `settings.gradle.kts`.
 
 ## Try a local checkout
 
@@ -17,7 +31,7 @@ pluginManagement {
 }
 ```
 
-Apply the plugin once in the root `build.gradle.kts`. Leave subprojects and included builds alone.
+Apply the local plugin without a version in the root `build.gradle.kts`.
 
 ```kotlin
 plugins {
@@ -27,7 +41,7 @@ plugins {
 
 ## Choose the target
 
-In a trusted GitHub Actions job with both checkouts available, grant the job these permissions.
+In a trusted GitHub Actions job, grant the job these permissions.
 
 ```yaml
 permissions:

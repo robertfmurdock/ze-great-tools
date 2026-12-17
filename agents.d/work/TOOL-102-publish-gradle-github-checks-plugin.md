@@ -9,8 +9,8 @@ Make the Gradle GitHub Checks plugin installable by outside consumers through th
 ## Flow
 
 1. [TOOL-101](../work_completed/TOOL-101-gradle-github-checks-plugin.md) verified current-task visibility on GitHub. The maintainer accepted the plugin surface and observed behavior.
-2. A stable commit runs the root release and the plugin's included build contributes the selected publication tasks. Snapshot releases do not attempt Plugin Portal publication.
-3. An outside consumer resolves the published plugin by its public coordinates and applies it to a build. Today no published plugin is available from this work.
+2. The [tools build](../../tools/build.gradle.kts) fingerprints GitHub Checks. The root release selects its Portal upload on stable versions and Maven publication through Sonatype for both stable and snapshot versions.
+3. An outside consumer applies `com.zegreatrob.tools.github-checks` in the [root build](../../tools/github-checks-plugin/README.md#install-a-release). Local resolution is verified. Public availability awaits the first stable release.
 
 ## Constraints and acceptance evidence
 
@@ -20,10 +20,11 @@ Make the Gradle GitHub Checks plugin installable by outside consumers through th
 
 ## Plan
 
-1. Current owner: the contributor picking up this card. Choose coordinates and channels.
-2. Add publication and root release wiring, verify representative local release and consumer evidence, and document installation.
-3. Verify the normal release and hosted availability; record any remaining gaps.
+After the next normal stable release, inspect the CI Release step, check the released version in Plugin Portal and Maven Central metadata and resolve the marker and implementation separately from each channel. Update the installation example with the verified version and complete closeout. No public release has run for this change.
 
 ## Execution log
 
 - Publication separated from TOOL-101 at the maintainer's request so the plugin can be evaluated before its first public release.
+- Kept the existing plugin ID and applied the [module publication conventions](../../tools/github-checks-plugin/build.gradle.kts) used by Work Cards. The existing release aggregate discovers both channels. Added the module to the release fingerprint because CI forces a snapshot when the fingerprint is unchanged. The aggregate manifest includes the plugin JAR and sources.
+- Used 5.7.0 as the candidate minor after 5.6.1. The root release dry run selected publishPlugins, both Sonatype publications and staging close. With 5.7.0-SNAPSHOT it selected both Maven publications and no publishPlugins task. The snapshot graph also lists staging close, which alone says nothing about remote execution.
+- The generated marker POM depends on `com.zegreatrob.tools:github-checks-plugin:5.7.0`, matching the implementation POM. Published both to an isolated local Maven repository with a disposable signing key. A standalone Gradle 9.9.4 build resolved the ID and version from that repository with Maven Central for dependencies, asserted plugin application and ran help with configuration caching. This verifies local installation only.

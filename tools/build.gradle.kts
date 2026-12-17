@@ -25,6 +25,7 @@ fingerprintConfig {
         "digger-plugin",
         "digger-gradle",
         "fingerprint-plugin",
+        "github-checks-plugin",
         "tagger-plugin",
         "tagger-gradle",
         "work-cards-core",
