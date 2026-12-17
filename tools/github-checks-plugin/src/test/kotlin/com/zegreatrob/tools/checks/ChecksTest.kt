@@ -8,6 +8,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.gradle.testkit.runner.GradleRunner
+import org.gradle.testkit.runner.TaskOutcome
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.net.InetSocketAddress
@@ -18,6 +19,50 @@ import kotlin.test.Test
 
 class ChecksTest {
     @TempDir lateinit var dir: File
+
+    @Test
+    fun firstTaskIsVisibleOnCacheReuseWithoutChangingOtherOutcomes() = setup(object {
+        val api = ChecksApi()
+        val build = consumer(dir, api).withArguments("--configuration-cache", "first", "empty", "skipMe", "generate")
+        init {
+            dir.resolve("build.gradle").appendText(
+                """
+                |
+                |tasks.register('first') {
+                |    def marker = file('warm')
+                |    doLast {
+                |        if (marker.exists()) Thread.sleep(12500)
+                |        marker.text = 'ready'
+                |    }
+                |}
+                |tasks.register('empty') { mustRunAfter 'first' }
+                |tasks.register('skipMe') {
+                |    mustRunAfter 'first'
+                |    onlyIf { false }
+                |    doLast { throw new GradleException('should be skipped') }
+                |}
+                |tasks.register('generate') {
+                |    mustRunAfter 'first'
+                |    def output = file('generated')
+                |    outputs.file(output)
+                |    doLast { output.text = 'generated' }
+                |}
+                """.trimMargin(),
+            )
+        }
+    }) exercise {
+        build.build()
+        build.build()
+    } verifyAnd { result ->
+        result.output.contains("Reusing configuration cache").assertIsEqualTo(true)
+        val live = api.requests.single { it.route == "PATCH /3" && it.field("status") == "in_progress" }
+        live.running().assertIsEqualTo(setOf(":first"))
+        live.summary().substringAfter("\n\n").substringBefore(" · ").assertIsEqualTo("0 tasks finished")
+        result.task(":empty")?.outcome.assertIsEqualTo(TaskOutcome.UP_TO_DATE)
+        result.task(":skipMe")?.outcome.assertIsEqualTo(TaskOutcome.SKIPPED)
+        result.task(":generate")?.outcome.assertIsEqualTo(TaskOutcome.UP_TO_DATE)
+        api.requests.last().running().assertIsEqualTo(emptySet())
+    } teardown { api.close() }
 
     @Test
     fun slowEndpointTimesOutWithoutFailingTheBuild() = setup(object {
@@ -81,12 +126,13 @@ class ChecksTest {
         result.output.contains("private failure").assertIsEqualTo(true)
         api.requests.first().field("head_sha").assertIsEqualTo(sha)
         api.requests.last().field("conclusion").assertIsEqualTo("failure")
+        api.requests.last().running().assertIsEqualTo(emptySet())
         api.requests.last().summary().contains(":broken — failed").assertIsEqualTo(true)
         api.requests.last().summary().contains("private failure").assertIsEqualTo(false)
     } teardown { api.close() }
 
     @Test
-    fun parallelCompositeReportsFinishedTasksBeforeWorkEnds() = setup(object {
+    fun parallelCompositeShowsOnlyTasksStillRunning() = setup(object {
         val api = ChecksApi()
         val build = consumer(dir, api).withArguments("--configuration-cache", "--parallel", "--max-workers=3", "work")
         init {
@@ -103,7 +149,7 @@ class ChecksTest {
                 |        dependsOn 'begin', gradle.includedBuild('other').task(':prepare')
                 |        doLast {
                 |            println "started " + path + " " + System.currentTimeMillis()
-                |            Thread.sleep(12500)
+                |            Thread.sleep(path == ':left:work' ? 12500 : 22500)
                 |            println "ended " + path + " " + System.currentTimeMillis()
                 |        }
                 |    }
@@ -116,18 +162,22 @@ class ChecksTest {
         build.build()
     } verifyAnd { result ->
         val live = api.requests.filter { it.route == "PATCH /1" && it.field("status") == "in_progress" }
-        live.size.assertIsEqualTo(1)
-        val update = live.single()
+        live.size.assertIsEqualTo(2)
+        val update = live.first()
         listOf(":left:work", ":right:work").forEach { task ->
             val start = result.output.substringAfter("started $task ").lineSequence().first().toLong()
             val end = result.output.substringAfter("ended $task ").lineSequence().first().toLong()
             (update.received in start..end).assertIsEqualTo(true)
+            (live.last().received in start..end).assertIsEqualTo(task == ":right:work")
         }
         val summary = update.summary()
         listOf(":left:begin", ":right:begin", ":other:prepare").forEach {
             summary.contains("$it — executed").assertIsEqualTo(true)
         }
-        summary.contains(":left:work").assertIsEqualTo(false)
+        update.running().assertIsEqualTo(setOf(":left:work", ":right:work"))
+        live.last().running().assertIsEqualTo(setOf(":right:work"))
+        live.last().summary().contains(":left:work — executed").assertIsEqualTo(true)
+        api.requests.last().running().assertIsEqualTo(emptySet())
         val final = api.requests.last().summary()
         final.contains("5 tasks finished").assertIsEqualTo(true)
         final.contains(":right:work — executed").assertIsEqualTo(true)
@@ -174,6 +224,9 @@ private fun consumer(dir: File, api: ChecksApi): GradleRunner {
 
 private data class Request(val route: String, val body: JsonObject, val authorized: Boolean) {
     val received = System.currentTimeMillis()
+    fun running() = summary().substringAfter("### Running now\n", "").substringBefore("\n\n")
+        .lines().filter { it.startsWith("- `") }.map { it.substringAfter('`').substringBefore('`') }.toSet()
+
     fun summary() = body.getValue("output").jsonObject.getValue("summary").jsonPrimitive.content
     fun field(name: String) = body.getValue(name).jsonPrimitive.content
 }

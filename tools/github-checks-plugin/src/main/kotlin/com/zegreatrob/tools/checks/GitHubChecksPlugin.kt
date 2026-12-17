@@ -3,12 +3,14 @@ package com.zegreatrob.tools.checks
 import org.gradle.api.BuildCancelledException
 import org.gradle.api.Plugin
 import org.gradle.api.Project
+import org.gradle.api.Task
 import org.gradle.api.flow.BuildWorkResult
 import org.gradle.api.flow.FlowAction
 import org.gradle.api.flow.FlowParameters
 import org.gradle.api.flow.FlowProviders
 import org.gradle.api.flow.FlowScope
 import org.gradle.api.provider.Property
+import org.gradle.api.provider.Provider
 import org.gradle.api.services.BuildService
 import org.gradle.api.services.BuildServiceParameters
 import org.gradle.api.services.ServiceReference
@@ -27,10 +29,23 @@ abstract class GitHubChecksPlugin @Inject constructor(
     override fun apply(project: Project) {
         val service = project.gradle.sharedServices.registerIfAbsent("githubChecks", ChecksService::class.java) {}
         events.onTaskCompletion(service)
+        project.gradle.taskGraph.whenReady { graph ->
+            graph.allTasks.forEach { it.observeProcessing(service) }
+        }
         flows.always(FinishCheck::class.java) {
             it.parameters.service.set(service)
             it.parameters.result.set(results.buildWorkResult)
         }
+    }
+}
+
+// Register after the task's own predicates so a rejected task normally never reaches this one.
+private fun Task.observeProcessing(service: Provider<ChecksService>) {
+    if (actions.isEmpty()) return
+    usesService(service)
+    onlyIf { candidate ->
+        service.get().started(candidate.path)
+        true
     }
 }
 
@@ -51,6 +66,10 @@ internal abstract class ChecksService :
     OperationCompletionListener,
     AutoCloseable {
     private val reporter = ChecksClient.fromEnvironment()?.let(::Reporter)
+
+    fun started(path: String) {
+        reporter?.activity?.started(path)
+    }
 
     override fun onFinish(event: FinishEvent) {
         if (event is TaskFinishEvent) reporter?.activity?.record(event)

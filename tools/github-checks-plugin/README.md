@@ -65,14 +65,22 @@ with a trusted HTTPS API base URL. It receives the token. HTTP on `127.0.0.1` is
 
 The service creates an in-progress run with a random external ID and updates only the returned run ID.
 Concurrent invocations share a display name. Use the individual run IDs to distinguish them.
-Every ten seconds at most, the worker sends elapsed reporting time, the observed completion count and
-the last ten task paths with outcomes. Paths are sanitized and truncated to 240 characters.
-Task names can still reveal project details. Logs, exception text, command arguments and dependency
-coordinates are excluded.
+The first periodic update arrives after about ten seconds. While work continues, **Running now**
+lists up to 40 task paths, oldest first, with elapsed seconds and an overflow count. Below that,
+the check shows elapsed reporting time, how many tasks finished and the last ten outcomes.
+Short builds may only create and finish a check.
 
-Gradle delivers completion events asynchronously across projects and included builds. A check can
-start late, and short builds may only create and finish a run. No reliable current task list,
-configuration or resolution phase, total or percentage is available through this listener.
+The root plugin observes its own build and subprojects. Once Gradle assembles the task graph, the
+plugin adds an always-true `onlyIf` predicate to tasks with actions. It starts timing when Gradle
+reaches that predicate and stops when the asynchronous completion event arrives. This measures
+task processing, including input and cache checks. An up-to-date task may appear briefly.
+Updates are snapshots and can lag the build. The plugin leaves task actions unchanged.
+
+Included builds contribute completion events only. Their active tasks, configuration and dependency
+resolution phases, totals and percentages are unavailable. Paths are sanitized and truncated to
+240 characters. Task names can still reveal project details. Logs, exception text, command arguments
+and dependency coordinates are excluded.
+
 The final snapshot may miss late events. Gradle's build work result determines success or failure,
 including failures outside tasks after registration. A reported Gradle cancellation maps to cancelled.
 

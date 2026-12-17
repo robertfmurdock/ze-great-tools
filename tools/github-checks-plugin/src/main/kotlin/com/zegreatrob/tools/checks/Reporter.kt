@@ -18,7 +18,7 @@ internal class Reporter(private val client: ChecksClient) {
     private val updates = worker.scheduleWithFixedDelay({ update(null) }, 10, 10, TimeUnit.SECONDS)
 
     private fun update(conclusion: String?) {
-        id?.let { report { client.update(it, activity.summary(), conclusion) } }
+        id?.let { report { client.update(it, activity.summary(final = conclusion != null), conclusion) } }
     }
 
     private fun report(send: () -> Unit) {
