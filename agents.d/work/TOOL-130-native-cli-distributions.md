@@ -4,7 +4,7 @@
 
 ## Goal
 
-Give users prebuilt `tagger`, `digger` and `work-cards` commands that run without Java, Node or Kotlin installed. Deliver supported, versioned GitHub release downloads for all three. Start with macOS ARM64, the host measured in [TOOL-106](../work_completed/TOOL-106-tagger-native-proof-of-concept.md). Decide the initial OS and architecture matrix before promising additional platforms. Preserve existing JVM and npm distributions, Gradle plugins and GitHub Action behavior. [Wasm evaluation](TOOL-129-investigate-wasm-tagger.md) is independent.
+Give users prebuilt `tagger`, `digger` and `work-cards` commands that run without Java, Node or Kotlin installed. Deliver supported, versioned GitHub release downloads for all three. Start with macOS ARM64, the host measured in [TOOL-106](../work_completed/TOOL-106-tagger-native-proof-of-concept.md). Decide the initial OS and architecture matrix before promising additional platforms. Preserve existing JVM and npm distributions, Gradle plugins and GitHub Action behavior. [Wasm evaluation](../work_completed/TOOL-129-investigate-wasm-tagger.md) is independent.
 
 ## Flow
 
