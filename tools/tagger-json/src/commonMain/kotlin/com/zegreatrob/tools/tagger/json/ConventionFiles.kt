@@ -1,17 +1,23 @@
+@file:OptIn(com.zegreatrob.tools.InternalToolsApi::class)
+
 package com.zegreatrob.tools.tagger.json
 
+import com.zegreatrob.tools.InternalToolsApi
 import com.zegreatrob.tools.conventions.sharedConventionFileNames
 import kotlinx.serialization.json.Json
 
+@InternalToolsApi
 class ConventionFileException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 private val conventionJson = Json { ignoreUnknownKeys = true }
 
+@InternalToolsApi
 fun loadConventionConfig(readFile: (fileName: String) -> String?): TaggerConfig = listOfNotNull(
     readConfig(".digger", readFile)?.commitConventions(),
     readSharedConfig(readFile),
 ).fold(TaggerConfig(), TaggerConfig::orElse)
 
+@InternalToolsApi
 fun TaggerConfig.orElse(fallback: TaggerConfig) = TaggerConfig(
     releaseBranch = releaseBranch ?: fallback.releaseBranch,
     implicitPatch = implicitPatch ?: fallback.implicitPatch,

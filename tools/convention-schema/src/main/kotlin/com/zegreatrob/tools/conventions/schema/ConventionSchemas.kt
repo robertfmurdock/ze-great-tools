@@ -1,3 +1,5 @@
+@file:OptIn(com.zegreatrob.tools.InternalToolsApi::class)
+
 package com.zegreatrob.tools.conventions.schema
 
 import com.zegreatrob.tools.conventions.ConventionTool

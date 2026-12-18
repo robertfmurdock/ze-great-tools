@@ -27,3 +27,7 @@ tasks {
         }
     }
 }
+
+publishing.publications.withType<MavenPublication>().configureEach {
+    pom.description.set("Bundles dependencies for the Digger Gradle plugin. Apply the plugin in your build. Standalone use is unsupported.")
+}

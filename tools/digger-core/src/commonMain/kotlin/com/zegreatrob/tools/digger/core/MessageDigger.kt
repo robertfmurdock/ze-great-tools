@@ -1,5 +1,10 @@
+@file:OptIn(com.zegreatrob.tools.InternalToolsApi::class)
+
 package com.zegreatrob.tools.digger.core
 
+import com.zegreatrob.tools.InternalToolsApi
+
+@InternalToolsApi
 class MessageDigger(
     majorRegex: Regex = Defaults.majorRegex,
     minorRegex: Regex = Defaults.minorRegex,

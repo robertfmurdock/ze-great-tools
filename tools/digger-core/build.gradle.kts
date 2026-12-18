@@ -17,3 +17,7 @@ dependencies {
     commonMainApi(project(":digger-model"))
     commonMainApi(project(":git-adapter"))
 }
+
+publishing.publications.withType<MavenPublication>().configureEach {
+    pom.description.set("Analyzes Git history and commit messages for the Digger Gradle plugin and CLI. Use those tools for analysis or digger-json for contribution data. Standalone use is unsupported.")
+}

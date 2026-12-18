@@ -20,3 +20,11 @@ kotlin {
         }
     }
 }
+
+dependencies {
+    commonMainApi(project(":tools-annotations"))
+}
+
+publishing.publications.withType<MavenPublication>().configureEach {
+    pom.description.set("Provides bundled help for the Tagger CLI. Use the CLI to read the guide. Standalone use is unsupported.")
+}

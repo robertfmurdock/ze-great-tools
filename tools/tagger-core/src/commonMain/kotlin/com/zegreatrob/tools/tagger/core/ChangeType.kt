@@ -1,5 +1,8 @@
+@file:OptIn(com.zegreatrob.tools.InternalToolsApi::class)
+
 package com.zegreatrob.tools.tagger.core
 
+import com.zegreatrob.tools.InternalToolsApi
 import com.zegreatrob.tools.adapter.git.CommitRef
 import com.zegreatrob.tools.adapter.git.GitStatus
 import com.zegreatrob.tools.adapter.git.TagRef
@@ -7,6 +10,7 @@ import com.zegreatrob.tools.digger.core.SemverType
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 
+@InternalToolsApi
 fun TaggerCore.calculateNextVersion(
     implicitPatch: Boolean,
     allowDetachedHead: Boolean,
@@ -165,6 +169,7 @@ enum class SnapshotReason(val message: String) {
     }
 }
 
+@InternalToolsApi
 fun TaggerCore.tagReport() = adapter.listTags().groupBy { tag ->
     "${tag.dateTime.toLocalDateTime(TimeZone.currentSystemDefault()).year} Week ${tag.weekNumber()}"
 }.toList().sortedBy { (key) -> key }.joinToString("\n") { (key, value) ->

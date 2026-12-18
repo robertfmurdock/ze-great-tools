@@ -1,3 +1,5 @@
+@file:OptIn(com.zegreatrob.tools.InternalToolsApi::class)
+
 package com.zegreatrob.tools.workcards
 
 class NextWorkCardCoreSpecTest : NextWorkCardTestSpec {

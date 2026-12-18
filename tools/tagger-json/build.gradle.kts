@@ -34,3 +34,7 @@ tasks {
         useJUnitPlatform()
     }
 }
+
+publishing.publications.withType<MavenPublication>().configureEach {
+    pom.description.set("Decodes Tagger settings for the Gradle plugin and CLI. Configure Tagger through those tools. Standalone use is unsupported.")
+}

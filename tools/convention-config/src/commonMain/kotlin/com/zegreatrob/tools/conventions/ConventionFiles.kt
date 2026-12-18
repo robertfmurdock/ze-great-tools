@@ -1,9 +1,13 @@
 package com.zegreatrob.tools.conventions
 
+import com.zegreatrob.tools.InternalToolsApi
+
 /** Aliases for the one convention file shared by every tool; more than one present is an error. */
+@InternalToolsApi
 val sharedConventionFileNames = listOf(".ze-great-tools", ".zegreattools", ".zgt")
 
 /** Descriptions of the commit-message patterns every tool reads, shared so each file documents them identically. */
+@InternalToolsApi
 object CommitConventionDescriptions {
     const val MAJOR = "Regex matching commit subjects that trigger a major version bump."
     const val VERSION_SCOPE =

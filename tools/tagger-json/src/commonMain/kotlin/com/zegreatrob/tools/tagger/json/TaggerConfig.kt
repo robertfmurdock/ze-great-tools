@@ -1,11 +1,13 @@
 package com.zegreatrob.tools.tagger.json
 
+import com.zegreatrob.tools.InternalToolsApi
 import com.zegreatrob.tools.conventions.CommitConventionDescriptions
 import com.zegreatrob.tools.conventions.ConventionSetting
 import com.zegreatrob.tools.tagger.core.VersionRegex
 import kotlinx.serialization.Serializable
 
 @Serializable
+@InternalToolsApi
 data class TaggerConfig(
     @ConventionSetting("Branch whose builds produce release versions; other branches produce -SNAPSHOT versions.")
     val releaseBranch: String? = null,
@@ -35,6 +37,7 @@ data class TaggerConfig(
     val versionRegexScope: String? = null,
 )
 
+@InternalToolsApi
 val runtimeDefaultConfig = TaggerConfig(
     implicitPatch = true,
     forceSnapshot = false,

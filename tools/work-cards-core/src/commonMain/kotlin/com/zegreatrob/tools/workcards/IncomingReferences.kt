@@ -1,7 +1,13 @@
+@file:OptIn(com.zegreatrob.tools.InternalToolsApi::class)
+
 package com.zegreatrob.tools.workcards
 
+import com.zegreatrob.tools.InternalToolsApi
+
+@InternalToolsApi
 data class IncomingReference(val source: String, val line: Int, val target: String)
 
+@InternalToolsApi
 data class IncomingReferenceReport(val cardId: String, val references: List<IncomingReference>) {
     fun toText(): String {
         val matches = references.map { "${it.source}:${it.line} → ${it.target}" }
@@ -10,6 +16,7 @@ data class IncomingReferenceReport(val cardId: String, val references: List<Inco
     }
 }
 
+@InternalToolsApi
 fun WorkCardLayout.incomingReferences(card: WorkCard): IncomingReferenceReport {
     val root = workspace.absoluteNormalized()
     val targets = listOf(activeDirectory, archivedDirectory)

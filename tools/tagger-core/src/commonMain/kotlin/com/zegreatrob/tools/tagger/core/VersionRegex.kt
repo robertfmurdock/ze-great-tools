@@ -1,9 +1,11 @@
 package com.zegreatrob.tools.tagger.core
 
+import com.zegreatrob.tools.InternalToolsApi
 import com.zegreatrob.tools.digger.core.CommitSubjectClassifier
 import com.zegreatrob.tools.digger.core.MessageDigger
 import com.zegreatrob.tools.digger.core.containsAllSemverGroups
 
+@InternalToolsApi
 data class VersionRegex(
     val none: Regex,
     val patch: Regex,

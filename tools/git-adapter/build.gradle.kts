@@ -24,6 +24,7 @@ kotlin {
 }
 
 dependencies {
+    commonMainApi(project(":tools-annotations"))
     commonMainApi(platform(project(":plugin-dependency-bom")))
     commonTestImplementation(kotlin("test", embeddedKotlinVersion))
     commonTestImplementation(project(":git-test"))
@@ -41,4 +42,8 @@ tasks {
         environment("GIT_CONFIG_COUNT", "0")
         environment("GIT_CONFIG_PARAMETERS", "")
     }
+}
+
+publishing.publications.withType<MavenPublication>().configureEach {
+    pom.description.set("Runs Git commands for ze-great-tools plugins and CLIs. GitStatus is part of Tagger version diagnostics. Standalone Git access is unsupported.")
 }

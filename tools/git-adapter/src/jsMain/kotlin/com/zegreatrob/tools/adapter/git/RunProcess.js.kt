@@ -1,8 +1,10 @@
 package com.zegreatrob.tools.adapter.git
 
+import com.zegreatrob.tools.InternalToolsApi
 import kotlin.js.Json
 import kotlin.js.json
 
+@InternalToolsApi
 actual fun runProcess(args: List<String>, workingDirectory: String, env: Map<String, String>): String {
     require(args.isNotEmpty()) { "Cannot run process with empty arguments list" }
     val program = args.first()

@@ -13,6 +13,7 @@ kotlin {
 }
 
 dependencies {
+    commonMainApi(project(":tools-annotations"))
     commonMainApi(platform(project(":plugin-dependency-bom")))
     commonMainApi("org.jetbrains.kotlinx:kotlinx-serialization-core")
     commonMainApi("org.jetbrains.kotlinx:kotlinx-serialization-json")
@@ -26,4 +27,8 @@ tasks {
     named<Test>("jvmTest") {
         useJUnitPlatform()
     }
+}
+
+publishing.publications.withType<MavenPublication>().configureEach {
+    pom.description.set("Reads shared commit conventions for Tagger and Digger. Configure their plugins or CLIs directly. Standalone use is unsupported.")
 }

@@ -1,5 +1,8 @@
 package com.zegreatrob.tools.workcards
 
+import com.zegreatrob.tools.InternalToolsApi
+
+@InternalToolsApi
 sealed interface WorkCardLookup {
     data class Found(val card: WorkCard) : WorkCardLookup
 

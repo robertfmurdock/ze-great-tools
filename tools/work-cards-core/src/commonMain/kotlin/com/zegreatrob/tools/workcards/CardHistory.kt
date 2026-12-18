@@ -1,3 +1,5 @@
+@file:OptIn(com.zegreatrob.tools.InternalToolsApi::class)
+
 package com.zegreatrob.tools.workcards
 
 internal enum class HistoryEvent(override val label: String) : CardDate {

@@ -9,10 +9,11 @@ kotlin {
     compilerOptions { freeCompilerArgs.add("-Xexpect-actual-classes") }
 }
 
-publishing.publications.withType<MavenPublication>().configureEach {
-    pom.description.set("Read, list and cross-reference Markdown work cards in a workspace.")
+dependencies {
+    commonMainApi(project(":tools-annotations"))
+    commonMainImplementation(project(":git-adapter"))
 }
 
-dependencies {
-    commonMainImplementation(project(":git-adapter"))
+publishing.publications.withType<MavenPublication>().configureEach {
+    pom.description.set("Reads and cross-references Markdown work cards. Use the Work Cards Gradle plugin or CLI. WorkCardListStatus supports typed task configuration. Standalone use is unsupported.")
 }

@@ -1,5 +1,8 @@
 package com.zegreatrob.tools.tagger.core
 
+import com.zegreatrob.tools.InternalToolsApi
+
+@InternalToolsApi
 fun String.asSemverComponents(): List<Int>? = stripPrefix()
     .split(".")
     .map(String::toInt)

@@ -36,3 +36,7 @@ tasks {
         useJUnitPlatform()
     }
 }
+
+publishing.publications.withType<MavenPublication>().configureEach {
+    pom.description.set("Parse and write Digger contributions in Kotlin with ContributionParser and toJsonString. Settings codecs are internal to the Digger plugin and CLI.")
+}

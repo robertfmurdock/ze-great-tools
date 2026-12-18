@@ -1,5 +1,8 @@
 package com.zegreatrob.tools.tagger.core
 
+import com.zegreatrob.tools.InternalToolsApi
+
+@InternalToolsApi
 object TagErrors {
     fun wrapper(
         messages: String,

@@ -1,7 +1,9 @@
 package com.zegreatrob.tools.digger.core
 
+import com.zegreatrob.tools.InternalToolsApi
 import com.zegreatrob.tools.adapter.git.CommitRef
 
+@InternalToolsApi
 fun allPaths(
     log: List<CommitRef>,
     firstTagCommit: CommitRef,

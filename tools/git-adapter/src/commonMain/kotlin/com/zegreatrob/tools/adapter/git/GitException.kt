@@ -1,5 +1,10 @@
+@file:OptIn(com.zegreatrob.tools.InternalToolsApi::class)
+
 package com.zegreatrob.tools.adapter.git
 
+import com.zegreatrob.tools.InternalToolsApi
+
+@InternalToolsApi
 sealed class GitException(
     message: String,
     open val command: String,
@@ -41,7 +46,7 @@ sealed class GitException(
     }
 }
 
-class GitRepositoryNotFoundException(
+internal class GitRepositoryNotFoundException(
     override val command: String,
     override val exitCode: Int,
     override val stderr: String,
@@ -54,7 +59,7 @@ class GitRepositoryNotFoundException(
     cause = cause,
 )
 
-class GitTagAlreadyExistsException(
+internal class GitTagAlreadyExistsException(
     val tagName: String,
     override val command: String,
     override val exitCode: Int,
@@ -68,7 +73,7 @@ class GitTagAlreadyExistsException(
     cause = cause,
 )
 
-class GitInvalidRefException(
+internal class GitInvalidRefException(
     val ref: String,
     override val command: String,
     override val exitCode: Int,
@@ -82,7 +87,7 @@ class GitInvalidRefException(
     cause = cause,
 )
 
-class GitUncommittedChangesException(
+internal class GitUncommittedChangesException(
     override val command: String,
     override val exitCode: Int,
     override val stderr: String,
@@ -95,7 +100,7 @@ class GitUncommittedChangesException(
     cause = cause,
 )
 
-class GitCommandExecutionException(
+internal class GitCommandExecutionException(
     override val command: String,
     override val exitCode: Int,
     override val stderr: String,

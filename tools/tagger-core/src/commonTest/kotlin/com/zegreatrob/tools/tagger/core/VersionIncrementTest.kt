@@ -1,3 +1,5 @@
+@file:OptIn(com.zegreatrob.tools.InternalToolsApi::class)
+
 package com.zegreatrob.tools.tagger.core
 
 import com.zegreatrob.tools.adapter.git.CommitRef

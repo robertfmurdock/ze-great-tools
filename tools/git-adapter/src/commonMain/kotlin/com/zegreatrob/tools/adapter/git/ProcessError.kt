@@ -1,5 +1,8 @@
 package com.zegreatrob.tools.adapter.git
 
+import com.zegreatrob.tools.InternalToolsApi
+
+@InternalToolsApi
 data class ProcessError(
     val exitCode: Int,
     val stderr: String,

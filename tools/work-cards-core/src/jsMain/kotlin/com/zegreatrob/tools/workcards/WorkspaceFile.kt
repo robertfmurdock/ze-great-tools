@@ -1,4 +1,8 @@
+@file:OptIn(com.zegreatrob.tools.InternalToolsApi::class)
+
 package com.zegreatrob.tools.workcards
+
+import com.zegreatrob.tools.InternalToolsApi
 
 @JsModule("node:fs")
 @JsNonModule
@@ -21,6 +25,8 @@ actual data class WorkspaceFile actual constructor(internal val pathname: String
 internal actual val WorkspaceFile.name: String get() = paths.basename(pathname)
 internal actual val WorkspaceFile.parentFile get() = WorkspaceFile(paths.dirname(pathname))
 internal actual val WorkspaceFile.isAbsolute: Boolean get() = paths.isAbsolute(pathname)
+
+@InternalToolsApi
 actual val WorkspaceFile.isDirectory: Boolean get() = stat()?.isDirectory() == true
 internal actual val WorkspaceFile.canonicalFile: WorkspaceFile get() = try {
     WorkspaceFile(fs.realpathSync.native(pathname))
@@ -38,9 +44,16 @@ internal actual fun WorkspaceFile.startsWith(root: WorkspaceFile): Boolean {
     return !WorkspaceFile(relative).isAbsolute && relative != ".." && !relative.startsWith("../")
 }
 
+@InternalToolsApi
 actual fun WorkspaceFile.resolve(child: String) = if (paths.isAbsolute(child) as Boolean) WorkspaceFile(child) else WorkspaceFile("$pathname${paths.sep}$child")
+
+@InternalToolsApi
 actual fun WorkspaceFile.absoluteNormalized() = normalize()
+
+@InternalToolsApi
 actual val WorkspaceFile.isFile: Boolean get() = stat()?.isFile() == true
+
+@InternalToolsApi
 actual fun WorkspaceFile.readText(): String = fileOperation { fs.readFileSync(pathname, "utf8") }
 
 private inline fun <T> fileOperation(block: () -> T): T = try {

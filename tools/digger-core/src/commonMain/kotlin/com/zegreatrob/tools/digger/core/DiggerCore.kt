@@ -1,8 +1,10 @@
 package com.zegreatrob.tools.digger.core
 
+import com.zegreatrob.tools.InternalToolsApi
 import com.zegreatrob.tools.adapter.git.GitAdapter
 import com.zegreatrob.tools.adapter.git.TagRef
 
+@InternalToolsApi
 class DiggerCore(
     private val label: String?,
     private val gitWrapper: GitAdapter,

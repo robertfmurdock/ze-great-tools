@@ -1,7 +1,12 @@
+@file:OptIn(com.zegreatrob.tools.InternalToolsApi::class)
+
 package com.zegreatrob.tools.workcards
+
+import com.zegreatrob.tools.InternalToolsApi
 
 private val workCardId = Regex("[A-Za-z]+-[0-9]+")
 
+@InternalToolsApi
 fun WorkCardLayout.findWorkCard(input: String): WorkCardLookup {
     val id = input.trim().takeIf(workCardId::matches) ?: return WorkCardLookup.Malformed(input.trim())
     val matches = locations().flatMap { (status, directory) -> matchingFiles(directory, id).map { status to it } }

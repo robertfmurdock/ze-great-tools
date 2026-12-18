@@ -1,5 +1,10 @@
+@file:OptIn(com.zegreatrob.tools.InternalToolsApi::class)
+
 package com.zegreatrob.tools.workcards
 
+import com.zegreatrob.tools.InternalToolsApi
+
+@InternalToolsApi
 fun workCardExample(workspace: WorkspaceFile, exampleFile: String?): String {
     require(!exampleFile.isNullOrBlank()) {
         "No work card example configured. Set exampleFile to a workspace-relative path."

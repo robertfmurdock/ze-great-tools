@@ -1,5 +1,8 @@
 package com.zegreatrob.tools.tagger.core
 
+import com.zegreatrob.tools.InternalToolsApi
+
+@InternalToolsApi
 fun buildNoUpstreamError(): String = """
 ⚠️  HEAD has no upstream tracking branch (detached HEAD).
 

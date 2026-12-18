@@ -21,6 +21,18 @@
 
 Basic tools for continuous development and release.
 
+## Kotlin library support
+
+Use the Gradle plugins or CLIs to run the tools. For contribution data, use
+[Digger’s Kotlin parser and writers](tools/digger-plugin/README.md#read-and-write-contributions-in-kotlin)
+with the `Contribution` model. Types exposed by Gradle tasks and extensions, including
+`WorkCardListStatus` and Tagger version results, are supported in those APIs.
+
+Other implementation APIs can change without notice. Kotlin warns when you use a declaration
+marked with `@InternalToolsApi`. Builds that treat warnings as errors can fail. If you accept
+that risk, annotate the calling function with `@OptIn(com.zegreatrob.tools.InternalToolsApi::class)`.
+The marker does not restrict Java calls or prevent dependency resolution.
+
 ## Work Cards
 
 Pick up a piece of work where someone else left off. Run `./gradlew listWorkCards -q --console=plain`

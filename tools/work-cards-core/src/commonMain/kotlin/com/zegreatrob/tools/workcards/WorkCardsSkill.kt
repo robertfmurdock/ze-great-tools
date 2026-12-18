@@ -1,5 +1,8 @@
 package com.zegreatrob.tools.workcards
 
+import com.zegreatrob.tools.InternalToolsApi
+
+@InternalToolsApi
 fun workCardsSkill(
     explain: String,
     section: String,

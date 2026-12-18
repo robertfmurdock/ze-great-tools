@@ -1,18 +1,24 @@
+@file:OptIn(com.zegreatrob.tools.InternalToolsApi::class)
+
 package com.zegreatrob.tools.conventions
 
+import com.zegreatrob.tools.InternalToolsApi
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
+@InternalToolsApi
 enum class ConventionTool(val displayName: String, val fileName: String, val schemaFileName: String) {
     TAGGER("Tagger", ".tagger", "tagger.schema.json"),
     DIGGER("Digger", ".digger", "digger.schema.json"),
 }
 
+@InternalToolsApi
 const val SHARED_SCHEMA_FILE_NAME = "ze-great-tools.schema.json"
 
+@InternalToolsApi
 class SettingsFileException(message: String) : Exception(message)
 
 private const val SCHEMA_KEY = "\$schema"
@@ -25,10 +31,12 @@ private val pinnedReferences = listOf(
     Regex("^(https://raw\\.githubusercontent\\.com/robertfmurdock/ze-great-tools/)\\d+\\.\\d+\\.\\d+(/schemas/[^/]+)$"),
 )
 
+@InternalToolsApi
 data class GeneratedSettingsFile(val fileName: String, val path: String, val contents: String)
 
 private val prettyJson = Json { prettyPrint = true }
 
+@InternalToolsApi
 fun ConventionTool.generateSettingsFile(
     file: String?,
     directory: String,
@@ -43,6 +51,7 @@ fun ConventionTool.generateSettingsFile(
     return GeneratedSettingsFile(name, path, prettyJson.encodeToString(JsonObject.serializer(), settings))
 }
 
+@InternalToolsApi
 fun ConventionTool.settingsFile(
     fileName: String,
     defaults: JsonObject,

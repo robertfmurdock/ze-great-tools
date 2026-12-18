@@ -1,5 +1,10 @@
+@file:OptIn(com.zegreatrob.tools.InternalToolsApi::class)
+
 package com.zegreatrob.tools.workcards
 
+import com.zegreatrob.tools.InternalToolsApi
+
+@InternalToolsApi
 fun installWorkCardsSkill(workspace: WorkspaceFile, markdown: String, target: String = "agents", force: Boolean = false): String {
     val path = skillPath(target)
     val file = workspace.skillFile(path)

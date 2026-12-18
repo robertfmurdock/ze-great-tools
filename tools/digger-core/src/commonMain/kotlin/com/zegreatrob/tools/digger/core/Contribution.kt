@@ -1,8 +1,12 @@
+@file:OptIn(com.zegreatrob.tools.InternalToolsApi::class)
+
 package com.zegreatrob.tools.digger.core
 
+import com.zegreatrob.tools.InternalToolsApi
 import com.zegreatrob.tools.adapter.git.CommitRef
 import com.zegreatrob.tools.digger.model.Contribution
 
+@InternalToolsApi
 fun MessageDigger.contribution(commitRefs: List<CommitRef>): Contribution {
     val messageDigResults =
         commitRefs.map { commit ->

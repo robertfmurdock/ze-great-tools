@@ -1,4 +1,8 @@
+@file:OptIn(com.zegreatrob.tools.InternalToolsApi::class)
+
 package com.zegreatrob.tools.workcards
+
+import com.zegreatrob.tools.InternalToolsApi
 
 enum class WorkCardListStatus(val label: String) {
     ACTIVE("active"),
@@ -6,6 +10,7 @@ enum class WorkCardListStatus(val label: String) {
     ALL("all"),
 }
 
+@InternalToolsApi
 data class ListedWorkCard(
     val id: String,
     val number: Int,
@@ -17,6 +22,7 @@ data class ListedWorkCard(
     internal val unknownDate: String? = null,
 )
 
+@InternalToolsApi
 class WorkCardFilter internal constructor(
     internal val field: String,
     private val value: String,
@@ -58,12 +64,14 @@ private class Decimal(val negative: Boolean, val whole: String, val fraction: St
     }
 }
 
+@InternalToolsApi
 fun workCardFilter(field: String?, value: String?, operator: String?): WorkCardFilter? {
     if (field == null && value == null && operator == null) return null
     require(field != null && value != null) { "Both filter field and filter value are required." }
     return WorkCardFilter(field, value, operator)
 }
 
+@InternalToolsApi
 fun WorkCardLayout.listWorkCards(
     selection: WorkCardListStatus,
     fields: List<WorkCardField> = emptyList(),
@@ -74,6 +82,7 @@ fun WorkCardLayout.listWorkCards(
     "Completion only dates archived paths. Use sortedWorkCards with entered or field:NAME. May be removed in next major version.",
     ReplaceWith("sortedWorkCards(selection, if (completion == \"git\") \"entered\" else completion, fields, filter, direction)"),
 )
+@InternalToolsApi
 fun WorkCardLayout.listWorkCards(
     selection: WorkCardListStatus,
     fields: List<WorkCardField> = emptyList(),
@@ -82,6 +91,7 @@ fun WorkCardLayout.listWorkCards(
     direction: String? = null,
 ): List<ListedWorkCard> = sortedWorkCards(selection, null, fields, filter, direction, completion)
 
+@InternalToolsApi
 fun WorkCardLayout.sortedWorkCards(
     selection: WorkCardListStatus,
     sort: String?,
@@ -122,6 +132,7 @@ private fun List<ListedWorkCard>.withDisplayValues(fields: List<WorkCardField>):
     }
 }
 
+@InternalToolsApi
 fun List<ListedWorkCard>.toText(selection: WorkCardListStatus, linkPaths: Boolean = true): String {
     val summary = "**${selection.label.replaceFirstChar(Char::uppercase)} work cards ($size)**"
     if (isEmpty()) return "$summary\n\nNo work cards found."

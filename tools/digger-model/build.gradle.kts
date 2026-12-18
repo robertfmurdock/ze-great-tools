@@ -22,3 +22,7 @@ tasks {
         useJUnitPlatform()
     }
 }
+
+publishing.publications.withType<MavenPublication>().configureEach {
+    pom.description.set("Defines Contribution for Digger Gradle results and the supported digger-json contribution format.")
+}

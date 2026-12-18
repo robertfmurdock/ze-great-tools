@@ -1,10 +1,14 @@
+@file:OptIn(com.zegreatrob.tools.InternalToolsApi::class)
+
 package com.zegreatrob.tools.tagger.core
 
+import com.zegreatrob.tools.InternalToolsApi
 import com.zegreatrob.tools.adapter.git.GitException
 import com.zegreatrob.tools.adapter.git.ProcessError
 
 private fun String.isSnapshot() = contains("SNAPSHOT")
 
+@InternalToolsApi
 fun TaggerCore.tag(
     version: String,
     releaseBranch: String?,

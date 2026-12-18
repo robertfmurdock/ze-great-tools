@@ -1,5 +1,6 @@
 package com.zegreatrob.tools.tagger.guide
 
+import com.zegreatrob.tools.InternalToolsApi
 import kotlin.js.json
 
 @JsModule("node:fs")
@@ -17,4 +18,5 @@ private external object NodePath {
 @JsName("__dirname")
 private external val nodeDirname: String
 
+@InternalToolsApi
 actual fun getTaggerGuideContent(): String = NodeFs.readFileSync(NodePath.join(nodeDirname, "help", "tagger-guide.md"), json("encoding" to "utf-8"))

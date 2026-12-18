@@ -1,5 +1,8 @@
 package com.zegreatrob.tools.digger.core
 
+import com.zegreatrob.tools.InternalToolsApi
+
+@InternalToolsApi
 class CommitSubjectClassifier(
     major: Regex,
     minor: Regex,

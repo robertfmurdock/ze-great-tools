@@ -1,8 +1,11 @@
+@file:OptIn(com.zegreatrob.tools.InternalToolsApi::class)
+
 package com.zegreatrob.tools.adapter.git
 
+import com.zegreatrob.tools.InternalToolsApi
 import kotlin.time.Instant
 
-class GitAdapter(
+class GitAdapter @InternalToolsApi constructor(
     private val workingDirectory: String,
     private val env: Map<String, String> = emptyMap(),
     private val commandLogger: ((String) -> Unit)? = null,

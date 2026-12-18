@@ -24,3 +24,7 @@ dependencies {
     commonTestImplementation(kotlin("test", embeddedKotlinVersion))
     "jvmTestImplementation"(kotlin("test-junit", embeddedKotlinVersion))
 }
+
+publishing.publications.withType<MavenPublication>().configureEach {
+    pom.description.set("Calculates versions and tags commits for the Tagger Gradle plugin and CLI. Use the plugin or CLI directly. Gradle version results are supported, standalone calculations are unsupported.")
+}

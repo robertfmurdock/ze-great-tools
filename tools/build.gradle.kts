@@ -28,6 +28,7 @@ fingerprintConfig {
         "github-checks-plugin",
         "tagger-plugin",
         "tagger-gradle",
+        "tools-annotations",
         "work-cards-core",
         "work-cards-plugin",
     )

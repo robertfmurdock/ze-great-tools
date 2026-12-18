@@ -1,6 +1,9 @@
 package com.zegreatrob.tools.workcards
 
+import com.zegreatrob.tools.InternalToolsApi
+
 /** A value [listWorkCards] reads from each card [source], or [missing] when the card has none. */
+@InternalToolsApi
 data class WorkCardField(val name: String, val source: WorkCardFieldSource, val missing: String) {
     companion object {
         /** Builds a field from adapter settings, which must name either [frontmatterKey], or both [section] and [pattern]. */
@@ -20,6 +23,7 @@ data class WorkCardField(val name: String, val source: WorkCardFieldSource, val 
     }
 }
 
+@InternalToolsApi
 sealed interface WorkCardFieldSource {
     /**
      * The first capture group (or whole match) of the last line matching [pattern] under the card's

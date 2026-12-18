@@ -1,5 +1,8 @@
+@file:OptIn(com.zegreatrob.tools.InternalToolsApi::class)
+
 package com.zegreatrob.tools.digger.json
 
+import com.zegreatrob.tools.InternalToolsApi
 import com.zegreatrob.tools.conventions.CommitConventionDescriptions
 import com.zegreatrob.tools.conventions.ConventionSetting
 import com.zegreatrob.tools.conventions.sharedConventionFileNames
@@ -9,6 +12,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 @Serializable
+@InternalToolsApi
 data class DiggerConfig(
     @ConventionSetting(CommitConventionDescriptions.MAJOR)
     val majorRegex: String? = null,
@@ -32,6 +36,7 @@ data class DiggerConfig(
     val versionRegexScope: String? = null,
 )
 
+@InternalToolsApi
 val diggerDefaultConfig = DiggerConfig(
     majorRegex = MessageDigger.Defaults.majorRegex.pattern,
     minorRegex = MessageDigger.Defaults.minorRegex.pattern,
@@ -42,18 +47,22 @@ val diggerDefaultConfig = DiggerConfig(
     tagRegex = DiggerCore.Defaults.tagRegex.pattern,
 )
 
+@InternalToolsApi
 class ConventionFileException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 private val conventionJson = Json { ignoreUnknownKeys = true }
 
+@InternalToolsApi
 fun loadDiggerConfig(readFile: (fileName: String) -> String?): DiggerConfig = listOfNotNull(
     readConfig(".digger", readFile),
     readConfig(".tagger", readFile)?.commitConventions(),
     readSharedConfig(readFile),
 ).fold(DiggerConfig()) { config, fallback -> config.orElse(fallback) }
 
+@InternalToolsApi
 fun String?.toConventionRegex(settingName: String, default: Regex): Regex = this?.toConventionRegex(settingName) ?: default
 
+@InternalToolsApi
 fun String.toConventionRegex(settingName: String): Regex = try {
     Regex(this)
 } catch (exception: Throwable) {
@@ -86,6 +95,7 @@ private fun DiggerConfig.commitConventions() = DiggerConfig(
     versionRegexScope = versionRegexScope,
 )
 
+@InternalToolsApi
 fun DiggerConfig.orElse(fallback: DiggerConfig) = DiggerConfig(
     majorRegex = majorRegex ?: fallback.majorRegex,
     minorRegex = minorRegex ?: fallback.minorRegex,
