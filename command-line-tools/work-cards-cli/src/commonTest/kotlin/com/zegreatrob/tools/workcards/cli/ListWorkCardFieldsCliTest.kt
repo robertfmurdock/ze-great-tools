@@ -67,6 +67,16 @@ class ListWorkCardFieldsCliTest : ListWorkCardFieldsTestSpec {
     }
 
     @Test
+    fun explicitDirectionRequiresADateSort() = setup(object {}) {
+        workspace.resolve("agents.d/work").mkdirs()
+    } exercise {
+        runPackagedCli(workspace, "list", "--sort=id", "--direction=oldest")
+    } verify { run ->
+        run.exitCode.assertIsEqualTo(1)
+        run.stderr.contains("Set --sort=created, entered or field:NAME before using --direction").assertIsEqualTo(true, run.stderr)
+    }
+
+    @Test
     fun explicitDateSortReplacesBothConfiguredSelectorsButKeepsDirection() = setup(object {
         val date = Field("done", "?", frontmatterKey = "done")
     }) {

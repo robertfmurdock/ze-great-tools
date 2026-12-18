@@ -93,10 +93,10 @@ fun WorkCardLayout.sortedWorkCards(
     direction: String? = null,
     completion: String? = null,
 ): List<ListedWorkCard> {
-    require(sort == null || completion == null) { "Choose either --sort or deprecated --completion, then remove the other." }
+    val order = cardOrder(sort, completion, direction, fields)
     val listing = ListingFields(fields, filter)
     val cards = selectedLocations(selection).flatMap { (status, directory) -> cardsAt(status, directory, listing) }
-    return orderCards(cards, fields, completion, direction, sort).withDisplayValues(fields)
+    return orderCards(cards, order).withDisplayValues(fields)
 }
 
 private fun WorkCardLayout.selectedLocations(selection: WorkCardListStatus) = when (selection) {

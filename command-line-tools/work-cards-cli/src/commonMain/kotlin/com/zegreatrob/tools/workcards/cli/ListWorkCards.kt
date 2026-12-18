@@ -42,16 +42,16 @@ class ListWorkCards : CliktCommand(name = "list") {
     override fun run() {
         val selection = WorkCardListStatus.valueOf(status.uppercase())
         try {
-            val order = ListOrder(sort, completion, direction).withDefaults(
-                ListOrder(settings["sort"], settings["completion"], settings["direction"]),
+            val options = OrderOptions(sort, completion, direction).withDefaults(
+                OrderOptions(settings["sort"], settings["completion"], settings["direction"]),
             )
             val cards = layout().sortedWorkCards(
                 selection,
-                order.sort,
+                options.sort,
                 fields,
                 workCardFilter(filterField, filterValue, filterOperator),
-                order.direction,
-                order.completion,
+                options.direction,
+                options.completion,
             )
             val render = markdownRenderer(format)
             val source = cards.toText(selection, linkPaths = render == null || terminal.terminalInfo.ansiHyperLinks)
@@ -68,8 +68,8 @@ class ListWorkCards : CliktCommand(name = "list") {
     )
 }
 
-private data class ListOrder(val sort: String?, val completion: String?, val direction: String?) {
-    fun withDefaults(defaults: ListOrder): ListOrder {
+private data class OrderOptions(val sort: String?, val completion: String?, val direction: String?) {
+    fun withDefaults(defaults: OrderOptions): OrderOptions {
         val selector = if (sort == null && completion == null) defaults else this
         val defaultDirection = if (sort == "id") null else defaults.direction
         return selector.copy(direction = direction ?: defaultDirection)

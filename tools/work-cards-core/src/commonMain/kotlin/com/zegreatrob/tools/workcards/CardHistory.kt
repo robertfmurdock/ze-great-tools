@@ -1,6 +1,11 @@
 package com.zegreatrob.tools.workcards
 
-internal fun WorkCardLayout.historyTimes(cards: List<ListedWorkCard>, sort: String): Map<String, Long?> {
+internal enum class HistoryEvent(override val label: String) : CardDate {
+    CREATED("created"),
+    ENTERED("entered"),
+}
+
+internal fun WorkCardLayout.historyTimes(cards: List<ListedWorkCard>, event: HistoryEvent): Map<String, Long?> {
     if (cards.isEmpty()) return emptyMap()
     val directories = mapOf(
         workspace.resolve(activeDirectory).relativePathFrom(workspace) to WorkCardStatus.ACTIVE,
@@ -17,7 +22,7 @@ internal fun WorkCardLayout.historyTimes(cards: List<ListedWorkCard>, sort: Stri
         )
         log.replay(directories, histories)
         cards.associate { card ->
-            card.path to histories[card.id]?.time(card.status, sort)?.takeIf { counts[card.id] == 1 }
+            card.path to histories[card.id]?.time(card.status, event)?.takeIf { counts[card.id] == 1 }
         }
     }.getOrDefault(emptyMap())
 }
@@ -42,11 +47,12 @@ private class CardHistory {
         current = next
     }
 
-    fun time(status: WorkCardStatus, sort: String): Long? = when {
-        ambiguous -> null
-        sort == "created" -> created
-        current == status -> entered
-        else -> null
+    fun time(status: WorkCardStatus, event: HistoryEvent): Long? {
+        if (ambiguous) return null
+        return when (event) {
+            HistoryEvent.CREATED -> created
+            HistoryEvent.ENTERED -> entered.takeIf { current == status }
+        }
     }
 }
 
