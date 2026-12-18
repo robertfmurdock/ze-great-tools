@@ -206,7 +206,7 @@ Use only one selector at a time.
 
 ### Order by completion
 
-The archive-only `--completion` selector and Kotlin completion overload are deprecated
+The archive-only `--completion` selector is deprecated
 and may be removed in the next major version. Replace `--completion=git` with
 `--sort=entered` and `--completion=field:done` with `--sort=field:done`.
 The new sorts also date active cards. Renaming an archived file resets the legacy

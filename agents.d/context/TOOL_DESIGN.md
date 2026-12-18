@@ -13,8 +13,13 @@ brief: Kotlin Multiplatform defaults, adapter parity, CLI configuration, outside
 - Put shared logic in `commonMain`. Consume other modules through multiplatform dependencies. Isolate platform operations, including test fixture I/O, behind small `expect`/`actual` boundaries. Avoid importing another module's source directories.
 - Share scenarios across both adapters and platforms. Put reusable specs in `tools-tests/<tool>-test/src/commonMain` and their core and CLI implementations in `commonTest`. Verify that `jvmTest` and `jsNodeTest` each discover and run the shared scenarios, including direct core tests. A JVM harness launching Node checks the executable but cannot establish that the specs run on JS.
 
+## Supported API boundaries
+- Support an intermediate library API for direct use only when the project explicitly designates it as supported. Format APIs are the usual candidates. Publication, Kotlin `public` visibility and direct core tests alone establish no support commitment.
+- Treat everything exposed through a public Gradle plugin API as public, including types from other modules in extension, task and DSL signatures. Check generic arguments, callbacks and return types. For example, `ListWorkCardsTask.status: Property<WorkCardListStatus>` exposes the enum without making the rest of Work Cards core a supported library.
+- Prefer simple Gradle properties and plugin-owned types that guide callers toward valid configuration. Translate to shared implementation types inside the plugin. When exposing a type across modules improves the caller experience, document why and maintain the exposed contract.
+
 ## Feature parity across adapters
-- A user-facing feature lands in every form a tool ships (core library, Gradle plugin, CLI) in the same card. A shared spec in `tools-tests/<tool>-test` defines the behavior, and each adapter implements it.
+- A user-facing feature lands in every supported interface a tool ships (typically the Gradle plugin and CLI) in the same card. A shared spec in `tools-tests/<tool>-test` defines the behavior, and each adapter implements it.
 - [Minimal surface](PLAYBOOK_CODE_STYLE.md#minimal-surface) applies to the feature, not to each adapter separately. A caller of the feature through one adapter justifies the setting in all of them.
 - Put validation and other rules in the core so adapters report the same behavior and messages.
 

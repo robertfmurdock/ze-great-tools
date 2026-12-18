@@ -10,6 +10,8 @@ Plugins here have different consumers and publication requirements. Choose the p
 
 ## Choose the right shape
 
+Review [supported API boundaries](TOOL_DESIGN.md#supported-api-boundaries) when designing or changing extensions, tasks and DSLs.
+
 - `tools/` contains the Digger, Fingerprint, Tagger, and Certifier public build plugins. They publish to the Gradle Plugin Portal and Maven Central.
 - `tools-plugins/` contains internal precompiled convention plugins and the public Dashboard Test Summary project plugin. Internal build tooling and public Portal plugins in this build do not all have the same publication targets.
 - A project plugin is applied after settings evaluation. Use a settings plugin only when settings-time behavior is required; its lifecycle and classpath requirements differ.

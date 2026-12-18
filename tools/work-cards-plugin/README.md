@@ -17,9 +17,12 @@ plugins {
 
 Run `./gradlew listWorkCards -q --console=plain` from the project root. If your cards
 live outside `agents.d/work`, configure the [card layout](#card-layout) first.
-For direct library use, add `com.zegreatrob.tools:work-cards-core:<version>` to your
-Kotlin Multiplatform dependencies. Gradle selects the JVM or Node.js variant. For a JVM
-build using Maven, use `com.zegreatrob.tools:work-cards-core-jvm` at the same version.
+
+The supported interfaces are the Gradle plugin and
+the [Work Cards CLI](../../command-line-tools/work-cards-cli/README.md).
+The plugin API includes types it exposes, such as `WorkCardListStatus` on the
+`listWorkCards` task. The shared `work-cards-core` artifact is an implementation
+dependency. Direct use of it as a standalone library is unsupported.
 
 ## Give agents the Work Cards skill
 
@@ -154,8 +157,6 @@ workCards {
 
 The task prints the Markdown without scanning cards or interpreting headings. It fails if
 the setting is absent, the path is absolute or leaves the project, or the file cannot be read.
-The core function `workCardExample(workspace: File, exampleFile: String?)` returns the text
-without the final line ending and throws `IllegalArgumentException` for these failures.
 
 ## Card layout
 
@@ -309,18 +310,13 @@ unknown dates. An uncommitted new ID has neither date. An uncommitted status
 change retains known creation but has no entry date until committed. Uncommitted
 edits and same-status renames preserve known dates.
 
-In Kotlin, use `layout.sortedWorkCards(WorkCardListStatus.ALL, "entered")`.
-The result's `unknownDate` names the sort key when its date is missing.
-
 ### Order by completion
 
-The archive-only `--completion` selector and Kotlin completion overload are deprecated
+The archive-only `--completion` selector is deprecated
 and may be removed in the next major version. Replace `--completion=git` with
 `--sort=entered` and `--completion=field:done` with `--sort=field:done`.
 The new sorts also date active cards. Renaming an archived file resets the legacy
 Git date but preserves its status entry date.
-For example, migrate `layout.listWorkCards(selection, completion = "git")` to
-`layout.sortedWorkCards(selection, "entered")`.
 
 To see recent archive commits first, run the following command.
 
@@ -337,8 +333,7 @@ you can list the earliest dates first.
 
 Without either selector, cards keep their numeric ID order. With either source, the
 default direction is `newest`. Filtering runs before ordering. Ties keep numeric ID,
-full ID and status order, then path. Core callers can use
-`layout.listWorkCards(WorkCardListStatus.ARCHIVED, completion = "git", direction = "oldest")`.
+full ID and status order, then path.
 
 - **Field** reads the extracted value from frontmatter or a section pattern without
   consulting Git. Use exactly `YYYY-MM-DD` (midnight UTC) or `YYYY-MM-DDTHH:mm:ssZ`
@@ -352,6 +347,6 @@ full ID and status order, then path. Core callers can use
   uncommitted changes. New paths and paths deleted at HEAD have no time. Shallow
   repositories, failed reads and Git versions without `--no-lazy-fetch` yield no times.
 
-Cards without a time always come last, marked `completion unknown`
-(`completionUnknown` in core). This includes every active card in `active` and `all`.
+Cards without a time always come last, marked `completion unknown`. This includes every active card in `active` and
+`all`.
 Neither source falls back to the other.

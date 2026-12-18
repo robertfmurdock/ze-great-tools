@@ -47,6 +47,7 @@ See `agents.d/context/TESTING.md` for complete TDD cycle, TestMints patterns, an
 - Keep only WHY that cannot be expressed in code
 
 ### Backward Compatibility
+- Apply compatibility and deprecation rules to [supported APIs](TOOL_DESIGN.md#supported-api-boundaries). For implementation changes, update internal callers together and preserve the supported behavior they deliver.
 - When introducing alternatives, test both old and new APIs
 - Verify no regression explicitly
 
