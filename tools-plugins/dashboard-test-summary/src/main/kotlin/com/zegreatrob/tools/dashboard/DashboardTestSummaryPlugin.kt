@@ -5,32 +5,30 @@ import org.gradle.api.Project
 import org.gradle.api.artifacts.Configuration
 import org.gradle.api.attributes.Category
 import org.gradle.api.attributes.VerificationType
+import org.gradle.api.configuration.BuildFeatures
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.RegularFile
 import org.gradle.api.provider.Provider
 import org.gradle.api.tasks.Delete
 import org.gradle.api.tasks.testing.AbstractTestTask
+import javax.inject.Inject
+
+private const val PROJECT_COUNTS_TYPE = "dashboard-project-test-counts"
 
 abstract class DashboardTestSummaryExtension {
     abstract val reports: ConfigurableFileCollection
     abstract val includedCounts: ConfigurableFileCollection
 }
 
-class DashboardTestSummaryPlugin : Plugin<Project> {
+class DashboardTestSummaryPlugin @Inject constructor(private val features: BuildFeatures) : Plugin<Project> {
     override fun apply(project: Project) {
-        if (project.tasks.findByName("collectDashboardProjectTestCounts") != null) return
-        val options = project.extensions.create(
-            "dashboardTestSummary",
-            DashboardTestSummaryExtension::class.java,
-        )
-        configureProject(project, project.extensions.getByType(DashboardTestSummaryExtension::class.java))
-        project.subprojects { child ->
-            val childOptions = child.extensions.findByType(DashboardTestSummaryExtension::class.java)
-                ?: child.extensions.create("dashboardTestSummary", DashboardTestSummaryExtension::class.java)
-            configureProject(child, childOptions)
-        }
+        val options = project.extensions.create("dashboardTestSummary", DashboardTestSummaryExtension::class.java)
+        val projectCounts = configureProject(project, options)
         if (project == project.rootProject) {
-            configureBuild(project, options)
+            if (!features.isolatedProjects.active.get()) {
+                project.subprojects { it.pluginManager.apply(DashboardTestSummaryPlugin::class.java) }
+            }
+            configureBuild(project, options, projectCounts)
         }
     }
 }
@@ -50,14 +48,16 @@ private fun configureProject(project: Project, options: DashboardTestSummaryExte
         )
         task.countsFile.set(layout.buildDirectory.file("dashboard/project-test-counts.json"))
     }
+    val countsFile = projectCounts.flatMap { it.countsFile }
     configurations.consumable("dashboardProjectTestCountsElements") { configuration ->
-        configuration.verificationVariant(project, "dashboard-project-test-counts")
-        configuration.outgoing.artifact(projectCounts.flatMap { it.countsFile })
+        configuration.verificationVariant(project, PROJECT_COUNTS_TYPE)
+        configuration.outgoing.artifact(countsFile)
     }
+    countsFile
 }
 
-private fun configureBuild(project: Project, options: DashboardTestSummaryExtension) = with(project) {
-    val localCounts = collectBuildCounts()
+private fun configureBuild(project: Project, options: DashboardTestSummaryExtension, projectCounts: Provider<RegularFile>) = with(project) {
+    val localCounts = collectBuildCounts(projectCounts)
     tasks.register("dashboardTestSummaryCounts", MergeJUnitCounts::class.java) { task ->
         task.countsFiles.from(localCounts)
         task.countsFiles.from(options.includedCounts)
@@ -66,12 +66,14 @@ private fun configureBuild(project: Project, options: DashboardTestSummaryExtens
     registerSummary(localCounts, options.includedCounts)
 }
 
-private fun Project.collectBuildCounts(): Provider<RegularFile> {
+private fun Project.collectBuildCounts(rootCounts: Provider<RegularFile>): Provider<RegularFile> {
+    val scope = configurations.dependencyScope("dashboardProjects").get()
+    subprojects.forEach { child ->
+        dependencies.add(scope.name, dependencies.project(mapOf("path" to child.path)))
+    }
+    val childCounts = verificationInputs("dashboardProjectTestCounts", PROJECT_COUNTS_TYPE, scope)
     return tasks.register("collectDashboardBuildTestCounts", MergeJUnitCounts::class.java) { task ->
-        task.countsFiles.from(tasks.named("collectDashboardProjectTestCounts", CollectJUnitCounts::class.java).flatMap { it.countsFile })
-        subprojects.forEach { child ->
-            task.countsFiles.from(child.tasks.named("collectDashboardProjectTestCounts", CollectJUnitCounts::class.java).flatMap { it.countsFile })
-        }
+        task.countsFiles.from(rootCounts, childCounts)
         task.countsFile.set(layout.buildDirectory.file("dashboard/build-test-counts.json"))
     }.flatMap { it.countsFile }
 }

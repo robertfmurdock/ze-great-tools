@@ -15,6 +15,18 @@ plugins {
 }
 ```
 
+With Gradle Isolated Projects enabled, also apply the plugin in every subproject, including
+those without tests. Each project supplies its own counts to the root. You can use a shared
+convention plugin or add this block to each subproject's `build.gradle.kts`:
+
+```kotlin
+plugins {
+    id("com.zegreatrob.tools.dashboard-test-summary")
+}
+```
+
+With isolation disabled, applying the plugin at the root covers all subprojects automatically.
+
 Each build produces `build/dashboard/build-test-counts.json`. The top-level build explicitly
 registers included-build task dependencies and supplies those files to its own plugin:
 

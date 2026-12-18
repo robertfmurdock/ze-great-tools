@@ -6,6 +6,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.gradle.testkit.runner.GradleRunner
+import org.gradle.testkit.runner.TaskOutcome
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import kotlin.test.Test
@@ -52,14 +53,25 @@ class DashboardTestSummaryTest {
     }
 
     @Test
-    fun `counts a shared included build once and reuses configuration cache`() = setup(object {
-        val build = composite()
+    fun `counts a shared included build once and reuses configuration cache`() = checkComposite(isolated = false)
+
+    @Test
+    fun `counts a shared included build once and reuses configuration cache under isolation`() = checkComposite(isolated = true)
+
+    private fun checkComposite(isolated: Boolean) = setup(object {
+        val build = composite(isolated)
         val expected = summaryJson(total = 5, passed = 4, failed = 0, skipped = 1)
     }) exercise {
-        build.build()
-        build.build()
-    } verify { result ->
+        val fresh = build.build()
+        val firstSummary = summary()
+        Triple(fresh, firstSummary, build.build())
+    } verify { (fresh, firstSummary, result) ->
+        fresh.output.contains("Configuration cache entry stored.").assertIsEqualTo(true)
+        firstSummary.assertIsEqualTo(expected)
         result.output.contains("Reusing configuration cache.").assertIsEqualTo(true)
+        result.task(":dashboardTestSummary")
+            ?.outcome
+            .assertIsEqualTo(TaskOutcome.SUCCESS)
         summary().assertIsEqualTo(expected)
     }
 
@@ -70,7 +82,7 @@ class DashboardTestSummaryTest {
     }) exercise {
         build.buildAndFail()
     } verify { result ->
-        result.output.contains(":producer:test FAILED").assertIsEqualTo(true)
+        result.output.contains(":producer:sub:test FAILED").assertIsEqualTo(true)
         summary().assertIsEqualTo(expected)
     }
 
@@ -81,7 +93,7 @@ class DashboardTestSummaryTest {
             parentFile.mkdirs()
             writeText(summaryJson(total = 9, passed = 9, failed = 0, skipped = 0, attempt = 1).toString())
         }
-        val previousXml = directory.resolve("producer/build/custom-junit/TEST-old.xml").apply {
+        val previousXml = directory.resolve("producer/sub/build/custom-junit/TEST-old.xml").apply {
             parentFile.mkdirs()
             writeText("""<testsuite><testcase name="old"/></testsuite>""")
         }
@@ -96,7 +108,7 @@ class DashboardTestSummaryTest {
     fun `ignores stale XML when a test task disables XML reporting`() = setup(object {
         val build = compositeWithProducer(testConfiguration = "reports.junitXml.required.set(false)")
         val expected = summaryJson(total = 1, passed = 1, failed = 0, skipped = 0)
-        val staleXml = directory.resolve("producer/build/custom-junit/TEST-stale.xml").apply {
+        val staleXml = directory.resolve("producer/sub/build/custom-junit/TEST-stale.xml").apply {
             parentFile.mkdirs()
             writeText("""<testsuite><testcase name="stale"/></testsuite>""")
         }
@@ -113,8 +125,9 @@ class DashboardTestSummaryTest {
         settings(directory, "fixture", """includeBuild("producer")""")
         report(directory)
         val producer = directory.resolve("producer")
-        settings(producer, "producer")
-        javaTest(producer, testBody, testConfiguration)
+        settings(producer, "producer", """include("sub")""")
+        producer.resolve("build.gradle.kts").writeText("""plugins { id("com.zegreatrob.tools.dashboard-test-summary") }""")
+        javaTest(producer.resolve("sub"), testBody, testConfiguration)
         directory.resolve("build.gradle.kts").appendText(
             """
             dashboardTestSummary.includedCounts.from(layout.projectDirectory.file("producer/build/dashboard/build-test-counts.json"))
@@ -123,10 +136,10 @@ class DashboardTestSummaryTest {
             }
             """.trimIndent(),
         )
-        return runner()
+        return runner(isolated = true)
     }
 
-    private fun composite(): GradleRunner {
+    private fun composite(isolated: Boolean): GradleRunner {
         settings(
             directory,
             "fixture",
@@ -138,7 +151,7 @@ class DashboardTestSummaryTest {
             """.trimIndent(),
         )
         report(directory)
-        javaTest(directory.resolve("sub"))
+        javaTest(directory.resolve("sub"), applyPlugin = isolated)
         for (name in listOf("left", "right")) {
             val child = directory.resolve(name)
             settings(child, name, """includeBuild("../shared")""")
@@ -166,7 +179,7 @@ class DashboardTestSummaryTest {
             }
             """.trimIndent(),
         )
-        return runner()
+        return runner(isolated = isolated)
     }
 
     private fun report(project: File, cases: String = """<testcase name="passes"/>""") {
@@ -180,12 +193,12 @@ class DashboardTestSummaryTest {
         project.resolve("report.xml").writeText("<testsuite>$cases</testsuite>")
     }
 
-    private fun javaTest(project: File, testBody: String = "", testConfiguration: String = "") {
+    private fun javaTest(project: File, testBody: String = "", testConfiguration: String = "", applyPlugin: Boolean = true) {
         project.mkdirs()
         project.resolve("build.gradle.kts").writeText(
             """
             plugins {
-                id("com.zegreatrob.tools.dashboard-test-summary")
+                ${if (applyPlugin) """id("com.zegreatrob.tools.dashboard-test-summary")""" else ""}
                 java
             }
             group = "example"
@@ -232,7 +245,7 @@ class DashboardTestSummaryTest {
         return runner(githubEnvironment)
     }
 
-    private fun runner(githubEnvironment: Boolean = true) = GradleRunner.create()
+    private fun runner(githubEnvironment: Boolean = true, isolated: Boolean = false) = GradleRunner.create()
         .withProjectDir(directory)
         .withPluginClasspath()
         .withEnvironment(
@@ -243,7 +256,14 @@ class DashboardTestSummaryTest {
                 "GITHUB_SHA" to headSha,
             ) else emptyMap(),
         )
-        .withArguments("dashboardTestSummary", "--continue", "--configuration-cache", "--console=plain")
+        .withArguments(
+            "dashboardTestSummary",
+            "--continue",
+            "--configuration-cache",
+            "--configuration-cache-problems=fail",
+            "--console=plain",
+            if (isolated) "--isolated-projects" else "--no-isolated-projects",
+        )
 
     private fun summaryJson(total: Int, passed: Int, failed: Int, skipped: Int, attempt: Int = runAttempt) = buildJsonObject {
         put("schemaVersion", 1)
