@@ -12,7 +12,7 @@ Load cost: tokens shown are approximate full file size.
 - [GRADLE_PLUGIN_ARCHITECTURE.md](GRADLE_PLUGIN_ARCHITECTURE.md) (~800t) — plugin types, commit-triggered stable release wiring, coordinate rules, and publication traps. Load when designing, adding, moving, or publishing a Gradle plugin.
 - [GITHUB_ACTIONS_PLAYBOOK.md](GITHUB_ACTIONS_PLAYBOOK.md) (~500t) — CI/CD orchestration. Load when adding/changing workflows.
 - [GIT_WORKFLOW.md](GIT_WORKFLOW.md) (~350t) — commit standards. Load when creating commits, or analyzing git history.
-- [REFACTOR_AGENT.md](REFACTOR_AGENT.md) (~400t) — whole-change review before archiving a card, and when to delegate.
+- [REFACTOR_AGENT.md](REFACTOR_AGENT.md) (~400t) — before repeating mechanical edits or archiving a card.
 - [TOOLING_LIFETIME.md](TOOLING_LIFETIME.md) (~250t) — when tooling earns a permanent home; remove it with its last use. Load when adding, retaining, or removing tooling or dependencies.
 
 ## Situational
