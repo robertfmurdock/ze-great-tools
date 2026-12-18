@@ -186,6 +186,56 @@ class ChecksTest {
     } teardown { api.close() }
 
     @Test
+    fun includedWorkSharesOneCheckWithSameNamedRootWorkOnFreshAndReusedGraphs() = setup(object {
+        val api = ChecksApi()
+        val build = consumer(dir, api).withArguments("--configuration-cache", "--parallel", "--max-workers=3", "allWork")
+
+        fun work(path: String, duration: Int) = """
+            tasks.register('work') {
+                doLast {
+                    println "started $path " + System.currentTimeMillis()
+                    Thread.sleep($duration)
+                    println "ended $path " + System.currentTimeMillis()
+                }
+            }
+        """.trimIndent()
+
+        init {
+            dir.resolve("settings.gradle").appendText("\nincludeBuild 'other'")
+            val other = dir.resolve("other").apply { mkdir() }
+            other.resolve("settings.gradle").writeText("rootProject.name='other'")
+            other.resolve("build.gradle").writeText(work(":other:work", 12500))
+            dir.resolve("build.gradle").appendText(
+                "\n" + work(":work", 22500) +
+                    "\ntasks.register('allWork') { dependsOn 'work', gradle.includedBuild('other').task(':work') }",
+            )
+        }
+    }) exercise {
+        listOf(build.build(), build.build())
+    } verifyAnd { results ->
+        results.last().output.contains("Reusing configuration cache").assertIsEqualTo(true)
+        api.requests.size.assertIsEqualTo(8)
+        results.forEachIndexed { index, result ->
+            val requests = api.requests.chunked(4)[index]
+            val patch = "PATCH /${index * 4 + 1}"
+            requests.map { it.route }.assertIsEqualTo(listOf("POST ", patch, patch, patch))
+            val (_, overlap, survivor, final) = requests
+            listOf(":work", ":other:work").forEach { path ->
+                val start = result.output.substringAfter("started $path ").lineSequence().first().toLong()
+                val end = result.output.substringAfter("ended $path ").lineSequence().first().toLong()
+                (overlap.received in start..end).assertIsEqualTo(true)
+                (survivor.received in start..end).assertIsEqualTo(path == ":work")
+            }
+            overlap.running().assertIsEqualTo(setOf(":work", ":other:work"))
+            survivor.running().assertIsEqualTo(setOf(":work"))
+            survivor.summary().contains(":other:work — executed").assertIsEqualTo(true)
+            final.running().assertIsEqualTo(emptySet())
+            final.summary().startsWith("3 tasks finished").assertIsEqualTo(true)
+            final.field("conclusion").assertIsEqualTo("success")
+        }
+    } teardown { api.close() }
+
+    @Test
     fun eachInvocationOwnsItsCheckEvenOnCacheReuse() = setup(object {
         val api = ChecksApi()
         val build = consumer(dir, api)

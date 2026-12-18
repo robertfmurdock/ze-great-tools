@@ -84,16 +84,20 @@ lists up to 40 task paths, oldest first, with elapsed seconds and an overflow co
 the check shows elapsed reporting time, how many tasks finished and the last ten outcomes.
 Short builds may only create and finish a check.
 
-The root plugin observes its own build and subprojects. Once Gradle assembles the task graph, the
-plugin adds an always-true `onlyIf` predicate to tasks with actions. It starts timing when Gradle
-reaches that predicate and stops when the asynchronous completion event arrives. This measures
+The root plugin observes its own build, its subprojects and included builds it can reach through
+task dependencies. For example, if a root task depends on both `:work` and `:other:work`, you can
+see them running at the same time. An included build selected only on the command line,
+with no dependency connecting it to the root graph, contributes completion events only.
+
+Once Gradle assembles the task graphs, the plugin adds an always-true `onlyIf` predicate to
+tasks with actions. It starts timing when Gradle reaches that predicate and stops when the
+asynchronous completion event arrives. This measures
 task processing, including input and cache checks. An up-to-date task may appear briefly.
 Updates are snapshots and can lag the build. The plugin leaves task actions unchanged.
 
-Included builds contribute completion events only. Their active tasks, configuration and dependency
-resolution phases, totals and percentages are unavailable. Paths are sanitized and truncated to
-240 characters. Task names can still reveal project details. Logs, exception text, command arguments
-and dependency coordinates are excluded.
+The check omits configuration and dependency resolution phases, totals and percentages.
+Paths are sanitized and truncated to 240 characters. Task names can still reveal project details.
+Logs, exception text, command arguments and dependency coordinates are excluded.
 
 The final snapshot may miss late events. Gradle's build work result determines success or failure,
 including failures outside tasks after registration. A reported Gradle cancellation maps to cancelled.

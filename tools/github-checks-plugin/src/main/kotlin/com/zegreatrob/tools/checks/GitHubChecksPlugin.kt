@@ -4,6 +4,7 @@ import org.gradle.api.BuildCancelledException
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.Task
+import org.gradle.api.execution.TaskExecutionGraph
 import org.gradle.api.flow.BuildWorkResult
 import org.gradle.api.flow.FlowAction
 import org.gradle.api.flow.FlowParameters
@@ -30,7 +31,7 @@ abstract class GitHubChecksPlugin @Inject constructor(
         val service = project.gradle.sharedServices.registerIfAbsent("githubChecks", ChecksService::class.java) {}
         events.onTaskCompletion(service)
         project.gradle.taskGraph.whenReady { graph ->
-            graph.allTasks.forEach { it.observeProcessing(service) }
+            graph.observeBuilds(service)
         }
         flows.always(FinishCheck::class.java) {
             it.parameters.service.set(service)
@@ -39,12 +40,26 @@ abstract class GitHubChecksPlugin @Inject constructor(
     }
 }
 
+private fun TaskExecutionGraph.observeBuilds(service: Provider<ChecksService>) {
+    val visited = mutableSetOf<TaskExecutionGraph>()
+    fun visit(graph: TaskExecutionGraph) {
+        if (!visited.add(graph)) return
+        graph.allTasks.forEach { task ->
+            task.observeProcessing(service)
+            // A dependency can belong to another build even though allTasks is build-local.
+            graph.getDependencies(task).forEach { visit(it.project.gradle.taskGraph) }
+        }
+    }
+    visit(this)
+}
+
 // Register after the task's own predicates so a rejected task normally never reaches this one.
 private fun Task.observeProcessing(service: Provider<ChecksService>) {
     if (actions.isEmpty()) return
+    val taskPath = project.gradle.buildPath.removeSuffix(":") + path
     usesService(service)
-    onlyIf { candidate ->
-        service.get().started(candidate.path)
+    onlyIf {
+        service.get().started(taskPath)
         true
     }
 }
