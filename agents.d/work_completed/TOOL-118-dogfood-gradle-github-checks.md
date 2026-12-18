@@ -4,7 +4,7 @@
 
 ## Goal
 
-Let contributors follow this repository's Gradle verification on the commit's Checks page and see how it finished. Use the plugin from the checkout so changes get exercised before [public release](../work/TOOL-102-publish-gradle-github-checks-plugin.md).
+Let contributors follow this repository's Gradle verification on the commit's Checks page and see how it finished. Use the plugin from the checkout so changes get exercised before [public release](TOOL-102-publish-gradle-github-checks-plugin.md).
 
 ## Flow
 

@@ -5,12 +5,11 @@ It targets Gradle 9.9.4 and JDK 21. Use it for visibility. A green build can fin
 
 ## Install a release
 
-Once the first release is available, replace `<version>` with the published version.
 Apply the plugin once in the root `build.gradle.kts`. Leave subprojects and included builds alone.
 
 ```kotlin
 plugins {
-    id("com.zegreatrob.tools.github-checks") version "<version>"
+    id("com.zegreatrob.tools.github-checks") version "5.8.0"
 }
 ```
 
@@ -84,8 +83,11 @@ lists up to 40 task paths, oldest first, with elapsed seconds and an overflow co
 the check shows elapsed reporting time, how many tasks finished and the last ten outcomes.
 Short builds may only create and finish a check.
 
-The root plugin observes its own build, its subprojects and included builds it can reach through
-task dependencies. For example, if a root task depends on both `:work` and `:other:work`, you can
+Version 5.8.0 shows running tasks in the root build and its subprojects. For included builds,
+it reports only completed tasks.
+
+The local checkout also shows running tasks in included builds it can reach through task
+dependencies. For example, if a root task depends on both `:work` and `:other:work`, you can
 see them running at the same time. An included build selected only on the command line,
 with no dependency connecting it to the root graph, contributes completion events only.
 

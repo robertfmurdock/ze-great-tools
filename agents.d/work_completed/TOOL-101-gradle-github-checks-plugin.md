@@ -4,7 +4,7 @@
 
 ## Goal
 
-Deliver a standalone Gradle plugin that gives GitHub observers the names of tasks running right now and a final outcome for each Gradle invocation. Support GitHub Actions detection and explicit configuration outside Actions, using native GitHub Checks semantics without coupling to a dashboard. Preserve build behavior, configuration cache compatibility, parallel execution, and multi-project and composite builds. Public release is separate work in [TOOL-102](../work/TOOL-102-publish-gradle-github-checks-plugin.md).
+Deliver a standalone Gradle plugin that gives GitHub observers the names of tasks running right now and a final outcome for each Gradle invocation. Support GitHub Actions detection and explicit configuration outside Actions, using native GitHub Checks semantics without coupling to a dashboard. Preserve build behavior, configuration cache compatibility, parallel execution, and multi-project and composite builds. Public release is separate work in [TOOL-102](TOOL-102-publish-gradle-github-checks-plugin.md).
 
 ## Flow
 
