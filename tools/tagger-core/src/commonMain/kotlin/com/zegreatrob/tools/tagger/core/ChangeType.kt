@@ -95,7 +95,7 @@ private fun highestPriority(
     else -> right
 }
 
-enum class ChangeType(val priority: Int) {
+internal enum class ChangeType(val priority: Int) {
     Major(3) {
         override fun increment(components: List<Int>): String {
             val (major) = components

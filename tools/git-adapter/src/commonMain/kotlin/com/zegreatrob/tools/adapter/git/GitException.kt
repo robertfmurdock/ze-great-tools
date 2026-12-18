@@ -108,7 +108,7 @@ class GitCommandExecutionException(
     cause = cause,
 )
 
-fun parseGitError(command: String, exitCode: Int, stderr: String, cause: Throwable? = null): GitException = when {
+internal fun parseGitError(command: String, exitCode: Int, stderr: String, cause: Throwable? = null): GitException = when {
     stderr.contains("not a git repository", ignoreCase = true) ||
         stderr.contains("must be run in a work tree", ignoreCase = true) ->
         GitRepositoryNotFoundException(command, exitCode, stderr, cause)
@@ -142,4 +142,4 @@ fun parseGitError(command: String, exitCode: Int, stderr: String, cause: Throwab
     else -> GitCommandExecutionException(command, exitCode, stderr, cause)
 }
 
-fun parseGitError(error: ProcessError): GitException = parseGitError(error.command, error.exitCode, error.stderr, error)
+internal fun parseGitError(error: ProcessError): GitException = parseGitError(error.command, error.exitCode, error.stderr, error)

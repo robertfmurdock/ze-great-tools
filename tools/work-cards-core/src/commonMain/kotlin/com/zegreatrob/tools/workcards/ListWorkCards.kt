@@ -17,12 +17,11 @@ data class ListedWorkCard(
     internal val unknownDate: String? = null,
 )
 
-data class WorkCardFilter(val field: String, val value: String, val operator: String?) {
-    constructor(field: String, value: String) : this(field, value, null)
-
-    // Keep the original copy and copy$default signatures for compiled callers.
-    fun copy(field: String = this.field, value: String = this.value) = WorkCardFilter(field, value, operator)
-
+class WorkCardFilter internal constructor(
+    internal val field: String,
+    private val value: String,
+    private val operator: String?,
+) {
     private val threshold = operator?.let {
         require(it in listOf("lt", "lte", "gt", "gte")) { "Unknown filter operator '$it'. Use lt, lte, gt or gte." }
         requireNotNull(decimal(value)) { "Expected a decimal filter value, got '$value'." }
@@ -58,8 +57,6 @@ private class Decimal(val negative: Boolean, val whole: String, val fraction: St
         return if (negative) -magnitude else magnitude
     }
 }
-
-fun workCardFilter(field: String?, value: String?): WorkCardFilter? = workCardFilter(field, value, null)
 
 fun workCardFilter(field: String?, value: String?, operator: String?): WorkCardFilter? {
     if (field == null && value == null && operator == null) return null
@@ -125,9 +122,7 @@ private fun List<ListedWorkCard>.withDisplayValues(fields: List<WorkCardField>):
     }
 }
 
-fun List<ListedWorkCard>.toText(selection: WorkCardListStatus): String = toText(selection, linkPaths = true)
-
-fun List<ListedWorkCard>.toText(selection: WorkCardListStatus, linkPaths: Boolean): String {
+fun List<ListedWorkCard>.toText(selection: WorkCardListStatus, linkPaths: Boolean = true): String {
     val summary = "**${selection.label.replaceFirstChar(Char::uppercase)} work cards ($size)**"
     if (isEmpty()) return "$summary\n\nNo work cards found."
     return joinToString("\n", prefix = "$summary\n\n") { it.markdown(selection, linkPaths) }

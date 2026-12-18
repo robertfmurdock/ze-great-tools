@@ -108,13 +108,19 @@ open class TaggerExtension(
         convention(mergedConfig.map { it.majorRegex?.let { pattern -> Regex(pattern) } ?: VersionRegex.Defaults.major })
     }
 
-    val core get() = TaggerCore(GitAdapter(workingDirectory.get().asFile.absolutePath))
+    @Deprecated(
+        "Exposes low-level Git operations. Use lastVersionAndTag() or calculateVersion() for version queries. " +
+            "May be removed in next major version.",
+    )
+    val core get() = createCore()
 
-    fun lastVersionAndTag() = core.lastVersionAndTag()
+    private fun createCore() = TaggerCore(GitAdapter(workingDirectory.get().asFile.absolutePath))
+
+    fun lastVersionAndTag() = createCore().lastVersionAndTag()
 
     private fun resolveAllowDetachedHead(): Boolean = allowDetachedHeadProperty.orNull ?: false
 
-    fun calculateVersion() = core.calculateNextVersion(
+    fun calculateVersion() = createCore().calculateNextVersion(
         implicitPatch = implicitPatch.get(),
         versionRegex = versionRegex(),
         allowDetachedHead = resolveAllowDetachedHead(),

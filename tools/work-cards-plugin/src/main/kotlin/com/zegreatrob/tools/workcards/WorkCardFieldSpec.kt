@@ -6,7 +6,7 @@ import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.Optional
 import javax.inject.Inject
 
-/** A `listWorkCards` field read from either [frontmatterKey], or [section] and [pattern]; see [WorkCardFieldSource]. */
+/** A `listWorkCards` field read from either [frontmatterKey] or the combination of [section] and [pattern]. */
 abstract class WorkCardFieldSpec @Inject constructor(private val name: String) : Named {
     @Input
     override fun getName() = name

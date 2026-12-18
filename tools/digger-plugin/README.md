@@ -16,6 +16,30 @@ plugins {
 
 ```
 
+## Read and write contributions in Kotlin
+
+The `com.zegreatrob.tools:digger-json` library supports Kotlin/JVM and Kotlin/JS consumers of contribution files.
+Use the same release version as Digger. The supported API covers `ContributionParser.parseContribution`
+(a nullable result), `parseContributions` (a list), the `Contribution` model from `digger-model` and the
+`toJsonString()` extensions on a contribution and an iterable of contributions.
+
+```kotlin
+import com.zegreatrob.tools.digger.json.ContributionParser
+import com.zegreatrob.tools.digger.json.toJsonString
+
+fun keepTaggedContributions(fileContents: String): String =
+    ContributionParser.parseContributions(fileContents)
+        .filter { it.tagName != null }
+        .toJsonString()
+```
+
+Pass the contents of a Gradle output file directly. For CLI output with `--format=json`, extract the
+[`data` payload](../../docs/cli-json-schemas.md#digger-cli) first. Use `storyIds` for ordered IDs.
+The parser also reads older files containing only `storyId`.
+
+The Gradle extension returns the same model from `currentContributionData()` and `allContributionData()`.
+Configuration codecs, Git traversal and commit parsing are implementation details.
+
 ## Getting Help
 
 For a comprehensive usage guide with prerequisites, best practices, and workflow guidance:

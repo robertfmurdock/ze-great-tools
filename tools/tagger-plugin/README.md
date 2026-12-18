@@ -20,6 +20,16 @@ tagger {
 }
 ```
 
+## Query versions from a build script
+
+Use `tagger.lastVersionAndTag()` to read the previous version and tag from the configured working directory.
+It returns a pair or `null` when there is no previous version. Use `tagger.calculateVersion()` for the configured
+calculation and handle its `VersionResult.Success` or `VersionResult.Failure`.
+
+Replace `tagger.core.lastVersionAndTag()` with `tagger.lastVersionAndTag()` and remove the core function import.
+The deprecated `core` getter exposes low-level Git operations and may be removed in the next major version.
+For custom Git operations, manage your own Git client.
+
 ## Getting Help
 
 For a comprehensive usage guide with best practices and workflow guidance:
@@ -164,10 +174,10 @@ releases to be created as drafts first using the `githubReleaseDraft` property:
 ```kotlin
 tagger {
     githubReleaseEnabled.set(true)
-    
+
     // Publish immediately (default) - simpler workflow
     githubReleaseDraft.set(false)  // Can be omitted, this is the default
-    
+
     // OR: Draft-first - recommended for supply chain security
     githubReleaseDraft.set(true)
 }

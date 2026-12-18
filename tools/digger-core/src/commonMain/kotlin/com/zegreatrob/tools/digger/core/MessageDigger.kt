@@ -96,4 +96,4 @@ private fun List<Token>.values(kind: TokenKind, group: String) = asSequence()
 
 private fun Regex.forMessages() = Regex(pattern, options + RegexOption.IGNORE_CASE + RegexOption.MULTILINE)
 
-fun List<SemverType>.highestPrioritySemver() = maxOrNull()
+internal fun List<SemverType>.highestPrioritySemver() = maxOrNull()

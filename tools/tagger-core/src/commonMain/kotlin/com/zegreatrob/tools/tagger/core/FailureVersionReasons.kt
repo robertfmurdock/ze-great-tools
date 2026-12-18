@@ -9,7 +9,7 @@ If this is a new repository, use `tag` to set the initial version.""",
     VersionMissingElements("the most recent tag did not have all three semver components."),
 }
 
-fun lightweightTagsFound(tags: List<String>): String = buildString {
+internal fun lightweightTagsFound(tags: List<String>): String = buildString {
     appendLine("found ${tags.size} tag${if (tags.size == 1) "" else "s"} (${tags.joinToString(", ")}) but ${if (tags.size == 1) "it is" else "they are"} lightweight.")
     appendLine("Tagger requires annotated tags so it can record version metadata.")
     appendLine()

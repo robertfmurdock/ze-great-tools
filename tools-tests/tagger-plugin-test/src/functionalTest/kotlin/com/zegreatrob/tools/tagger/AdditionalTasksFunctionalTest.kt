@@ -349,7 +349,19 @@ class AdditionalTasksFunctionalTest {
     fun versionAndReportTasksReadTheConfiguredRepository() = setup(object : TemporaryProject() {
         val initialTag = "1.2.3"
     }) {
-        writeBuildFile(projectDir)
+        File(projectDir, "build.gradle.kts").writeText(
+            """
+            import com.zegreatrob.tools.tagger.core.lastVersionAndTag
+
+            plugins { id("com.zegreatrob.tools.tagger") }
+
+            tagger {
+                @Suppress("DEPRECATION")
+                println("legacy=" + core.lastVersionAndTag()?.second)
+                println("extension=" + lastVersionAndTag()?.second)
+            }
+            """.trimIndent(),
+        )
         writeGitIgnore(projectDir)
         initializeGitRepo(
             directory = projectDir,
@@ -366,6 +378,8 @@ class AdditionalTasksFunctionalTest {
         result.task(":previousVersion")?.outcome?.name.assertIsEqualTo("SUCCESS")
         result.task(":commitReport")?.outcome?.name.assertIsEqualTo("SUCCESS")
         val lines = result.output.trim().lines()
+        lines.contains("legacy=$initialTag").assertIsEqualTo(true, result.output)
+        lines.contains("extension=$initialTag").assertIsEqualTo(true, result.output)
         lines.contains(initialTag).assertIsEqualTo(true, result.output)
         lines.contains("COMMIT REPORT-------").assertIsEqualTo(true, result.output)
         lines.contains("COMMIT REPORT OVAH--").assertIsEqualTo(true, result.output)

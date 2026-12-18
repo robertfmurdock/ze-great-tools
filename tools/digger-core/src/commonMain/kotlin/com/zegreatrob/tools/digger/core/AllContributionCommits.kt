@@ -4,7 +4,7 @@ import com.zegreatrob.tools.adapter.git.CommitRef
 import com.zegreatrob.tools.adapter.git.GitAdapter
 import com.zegreatrob.tools.adapter.git.TagRef
 
-fun GitAdapter.allContributionCommits(
+internal fun GitAdapter.allContributionCommits(
     tagRefs: List<TagRef>,
     fullLog: List<CommitRef>,
 ): List<Pair<TagRef?, List<CommitRef>>> = sortIntoTagSets(
@@ -14,7 +14,7 @@ fun GitAdapter.allContributionCommits(
     log = fullLog,
 )
 
-fun GitAdapter.sortIntoTagSets(
+private fun GitAdapter.sortIntoTagSets(
     tagRefs: List<TagRef>,
     log: List<CommitRef>,
 ): List<Pair<TagRef?, List<CommitRef>>> = tagRefs.tagPairs()

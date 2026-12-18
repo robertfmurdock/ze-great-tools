@@ -32,7 +32,7 @@ class ListWorkCardFieldsCoreTest : ListWorkCardFieldsTestSpec {
     ).listWorkCards(WorkCardListStatus.ACTIVE, fields()).toText(WorkCardListStatus.ACTIVE)
 
     override fun listFiltered(field: String, value: String, operator: String?): String {
-        val filter = if (operator == null) WorkCardFilter(field, value) else WorkCardFilter(field, value, operator)
+        val filter = workCardFilter(field, value, operator)
         return WorkCardLayout(
             WorkspaceFile(workspace.path),
             WorkCardLayout.DEFAULT_ACTIVE_DIRECTORY,

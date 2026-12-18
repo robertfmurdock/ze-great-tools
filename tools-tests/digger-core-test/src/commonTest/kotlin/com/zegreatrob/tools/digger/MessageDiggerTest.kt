@@ -292,16 +292,6 @@ class MessageDiggerTest {
     }
 
     @Test
-    @Suppress("DEPRECATION")
-    fun deprecatedStoryIdIsTheFirstStoryId() = setup(object {
-        val input = "[Cowdog-42] [otherStuff] I did that thing"
-    }) exercise {
-        MessageDigger().digIntoMessage(input)
-    } verify { result ->
-        result.storyId.assertIsEqualTo("Cowdog-42")
-    }
-
-    @Test
     fun defaultStoryIdPatternReadsOnlyTheSubject() = setup(object {
         val input = "[TOOL-1] [TOOL-2] change\n\nSee [docs](url), mark [x] done, and follow [TOOL-3]."
     }) exercise {

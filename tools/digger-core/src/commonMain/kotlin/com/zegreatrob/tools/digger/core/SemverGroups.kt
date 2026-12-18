@@ -9,7 +9,7 @@ internal val semverGroups = listOf(
 
 fun String.containsAllSemverGroups() = semverGroups.all { (name, _) -> contains("?<$name>") }
 
-fun Regex.highestSemverGroup(input: String): SemverType? = findAll(input)
+internal fun Regex.highestSemverGroup(input: String): SemverType? = findAll(input)
     .flatMap { match -> semverGroups.filter { (name, _) -> match.hasGroup(name) }.map { it.second } }
     .maxOrNull()
 

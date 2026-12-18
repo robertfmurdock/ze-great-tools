@@ -1,12 +1,10 @@
 package com.zegreatrob.tools.workcards
 
 /** Reports the whole card or one named section. Invalid selections throw [IllegalArgumentException]. */
-fun WorkCardLayout.explainWorkCard(cardId: String, section: String? = null): String = explainWorkCard(cardId, section, null)
-
 fun WorkCardLayout.explainWorkCard(
     cardId: String,
-    section: String?,
-    renderMarkdown: ((String) -> String)?,
+    section: String? = null,
+    renderMarkdown: ((String) -> String)? = null,
 ): String = when (val lookup = findWorkCard(cardId)) {
     is WorkCardLookup.Failure -> throw IllegalArgumentException(lookup.message)
 
@@ -15,9 +13,7 @@ fun WorkCardLayout.explainWorkCard(
     }
 }
 
-fun WorkCard.toText(): String = report(1..lines.size)
-
-private fun WorkCard.report(range: IntRange, renderMarkdown: ((String) -> String)? = null): String {
+private fun WorkCard.report(range: IntRange, renderMarkdown: ((String) -> String)?): String {
     val header = "$id (${status.label}) — $path"
     val body = renderMarkdown?.invoke(range.joinToString("\n") { lines[it - 1] }) ?: range.joinToString("\n") { number ->
         val line = lines[number - 1]
