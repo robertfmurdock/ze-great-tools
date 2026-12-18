@@ -7,28 +7,35 @@ import com.zegreatrob.tools.adapter.git.TagRef
 internal fun GitAdapter.allContributionCommits(
     tagRefs: List<TagRef>,
     fullLog: List<CommitRef>,
-): List<Pair<TagRef?, List<CommitRef>>> = sortIntoTagSets(
-    tagRefs = tagRefs
-        .distinctBy { it.commitId }
-        .filter { fullLog.map(CommitRef::id).contains(it.commitId) },
-    log = fullLog,
-)
+): List<Pair<TagRef?, List<CommitRef>>> {
+    if (fullLog.isEmpty()) return emptyList()
+    val commits = fullLog.associateBy(CommitRef::id)
+    val tags = tagRefs.distinctBy { it.commitId }.filter { it.commitId in commits }
+    if (tags.isEmpty()) return listOf(null to fullLog.alwaysLeftParent())
 
-private fun GitAdapter.sortIntoTagSets(
-    tagRefs: List<TagRef>,
-    log: List<CommitRef>,
-): List<Pair<TagRef?, List<CommitRef>>> = tagRefs.tagPairs()
-    .map { (earlierTag, nextTag) ->
-        earlierTag to if (earlierTag == null && nextTag != null) {
-            logWithRange("^${nextTag.commitId}", "HEAD")
-        } else if (earlierTag != null && nextTag != null) {
-            logWithRange("^${nextTag.commitId}", earlierTag.commitId)
-        } else if (earlierTag != null) {
-            logWithRange(earlierTag.commitId)
-        } else {
-            log.alwaysLeftParent()
-        }
+    return tags.tagPairs().map { (tag, previous) ->
+        val start = tag?.commitId ?: fullLog.first().id
+        val end = previous?.commitId
+        tag to (commits.linearRange(start, end) ?: gitRange(start, end))
     }.filter { it.second.isNotEmpty() }
+}
+
+private fun GitAdapter.gitRange(start: String, end: String?) = if (end == null) {
+    logWithRange(start)
+} else {
+    logWithRange("^$end", start)
+}
+
+// Only a single-parent path proves both membership and order. Let Git order merges.
+private fun Map<String, CommitRef>.linearRange(start: String, end: String?): List<CommitRef>? = buildList {
+    var id: String? = start
+    while (id != end) {
+        val commit = this@linearRange[id] ?: return null
+        if (commit.parents.size > 1) return null
+        add(commit)
+        id = commit.parents.singleOrNull()
+    }
+}
 
 private fun List<TagRef>.tagPairs(): List<Pair<TagRef?, TagRef?>> = listOf(Pair(null, firstOrNull())) + mapIndexed { index, commitRef ->
     commitRef to getOrNull(index + 1)

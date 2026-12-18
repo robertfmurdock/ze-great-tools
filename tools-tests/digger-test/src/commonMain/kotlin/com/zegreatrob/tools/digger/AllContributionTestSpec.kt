@@ -777,16 +777,22 @@ interface AllContributionTestSpec : SetupWithOverrides {
     }
 
     @Test
-    fun withShowCommandsEnabledLogsGitCommandsToOutput() = longAsyncSetup(object {}) {
+    fun linearHistoryUsesOneTagListingAndOneLog() = longAsyncSetup(object {}) {
         setupWithOverrides(showCommands = true)
-        initializeGitRepo(commits = listOf("commit 1"))
+        val git = initializeGitRepo(commits = listOf("first", "second"))
+        git.config("user.name", "Test")
+        git.config("user.email", "Test")
+        git.addTag("release")
+        git.addCommitWithMessage("third")
     } exercise {
         runAllContributionData()
     } verify { result ->
-        result.output.contains("git").assertIsEqualTo(
-            true,
-            "Expected git commands in output when showCommands enabled. Output:\n${result.output}",
-        )
+        parseAll(result.data).map { it.tagName to it.commitCount }
+            .assertIsEqualTo(listOf(null to 1, "release" to 2))
+        Regex("""git --no-pager (tag|log) """).findAll(result.output)
+            .map { it.groupValues[1] }
+            .toList()
+            .assertIsEqualTo(listOf("tag", "log"))
     }
 
     @Test

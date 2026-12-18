@@ -21,6 +21,7 @@ class AllContributionDataTest : AllContributionTestSpec {
 
     override fun setupWithDefaults() {
         arguments = listOf(
+            "all-contribution-data",
             "--output-file=$outputFile",
             projectDir,
         )
@@ -40,6 +41,7 @@ class AllContributionDataTest : AllContributionTestSpec {
     ) {
         val baseFlags = if (showCommands == true) listOf("--show-commands") else emptyList()
         arguments = baseFlags + listOf(
+            "all-contribution-data",
             "--output-file=$outputFile",
             projectDir,
         ) + listOfNotNull(
@@ -56,7 +58,7 @@ class AllContributionDataTest : AllContributionTestSpec {
     }
 
     override fun runAllContributionData(): AllContributionTestSpec.AllContributionDataResult {
-        val output = AllContributionData()
+        val output = cli()
             .test(arguments)
             .output
         return AllContributionTestSpec.AllContributionDataResult(

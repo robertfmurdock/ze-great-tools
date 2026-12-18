@@ -39,7 +39,7 @@ class DiggerCore(
 
     fun allContributionData() = gitWrapper
         .allContributionCommits(tagRefs(), gitWrapper.log())
-        .map { range -> range.first to messageDigger.contribution(range.second.toList()) }
+        .map { range -> range.first to messageDigger.contribution(range.second) }
         .map { (tag, contribution) ->
             contribution.copy(
                 label = label,
