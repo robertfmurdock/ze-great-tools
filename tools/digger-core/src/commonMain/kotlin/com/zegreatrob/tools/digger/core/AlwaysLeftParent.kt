@@ -2,12 +2,9 @@ package com.zegreatrob.tools.digger.core
 
 import com.zegreatrob.tools.adapter.git.CommitRef
 
-internal fun List<CommitRef>.alwaysLeftParent() = fold(emptyList<CommitRef>()) { acc, commit ->
-    if (acc.isEmpty()) {
-        acc + commit
-    } else if (commit.id == acc.last().parents.firstOrNull()) {
-        acc + commit
-    } else {
-        acc
+// Preserve Git log order even when a merge exposes a parent before its child.
+internal fun List<CommitRef>.alwaysLeftParent(): List<CommitRef> = buildList {
+    for (commit in this@alwaysLeftParent) {
+        if (isEmpty() || commit.id == last().parents.firstOrNull()) add(commit)
     }
 }

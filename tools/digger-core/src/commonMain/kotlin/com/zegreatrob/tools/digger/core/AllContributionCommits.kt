@@ -9,34 +9,34 @@ internal fun GitAdapter.allContributionCommits(
     fullLog: List<CommitRef>,
 ): List<Pair<TagRef?, List<CommitRef>>> {
     if (fullLog.isEmpty()) return emptyList()
-    val commits = fullLog.associateBy(CommitRef::id)
+    val commits = if (tagRefs.isEmpty()) emptyMap() else fullLog.associateBy(CommitRef::id)
     val tags = tagRefs.distinctBy { it.commitId }.filter { it.commitId in commits }
     if (tags.isEmpty()) return listOf(null to fullLog.alwaysLeftParent())
 
-    return tags.tagPairs().map { (tag, previous) ->
-        val start = tag?.commitId ?: fullLog.first().id
-        val end = previous?.commitId
-        tag to (commits.linearRange(start, end) ?: gitRange(start, end))
+    val boundaries = listOf<TagRef?>(null) + tags + null
+    return boundaries.zipWithNext { tag, previous ->
+        val includedId = tag?.commitId ?: fullLog.first().id
+        val excludedId = previous?.commitId
+        tag to (commits.linearRange(includedId, excludedId) ?: gitRange(includedId, excludedId))
     }.filter { it.second.isNotEmpty() }
 }
 
-private fun GitAdapter.gitRange(start: String, end: String?) = if (end == null) {
-    logWithRange(start)
+private fun GitAdapter.gitRange(includedId: String, excludedId: String?) = if (excludedId == null) {
+    logWithRange(includedId)
 } else {
-    logWithRange("^$end", start)
+    logWithRange("^$excludedId", includedId)
 }
 
 // Only a single-parent path proves both membership and order. Let Git order merges.
-private fun Map<String, CommitRef>.linearRange(start: String, end: String?): List<CommitRef>? = buildList {
-    var id: String? = start
-    while (id != end) {
+private fun Map<String, CommitRef>.linearRange(
+    includedId: String,
+    excludedId: String?,
+): List<CommitRef>? = buildList {
+    var id: String? = includedId
+    while (id != excludedId) {
         val commit = this@linearRange[id] ?: return null
         if (commit.parents.size > 1) return null
         add(commit)
         id = commit.parents.singleOrNull()
     }
-}
-
-private fun List<TagRef>.tagPairs(): List<Pair<TagRef?, TagRef?>> = listOf(Pair(null, firstOrNull())) + mapIndexed { index, commitRef ->
-    commitRef to getOrNull(index + 1)
 }
