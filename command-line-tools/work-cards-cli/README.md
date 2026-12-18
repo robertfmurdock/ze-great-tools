@@ -186,14 +186,38 @@ the corresponding settings. Use a string to preserve the exact decimal digits. M
 empty results follow the
 [plugin's field filtering rules](../../tools/work-cards-plugin/README.md#filter-by-a-field).
 
+### Sort work cards
+
+```shell
+work-cards list --status=archived --sort=created
+work-cards list --status=archived --sort=entered
+work-cards list --status=all --field '{"name":"done","frontmatterKey":"done","missing":"?"}' --sort=field:done --direction=oldest
+```
+
+Use `id` for the default numeric order, `created` for first appearance,
+`entered` for the start of the current status or `field:NAME` for a configured
+UTC date. Date sorts default to newest first. Unknown dates come last.
+See [sorting rules](../../tools/work-cards-plugin/README.md#sort-work-cards)
+for Git history, missing dates and ties.
+
+Save defaults in `.work-cards` with `{"status":"archived","sort":"entered","direction":"newest"}`.
+An explicit `--sort` or `--completion` overrides either selector in settings.
+Use only one selector at a time.
+
 ### Order by completion
+
+The archive-only `--completion` selector and Kotlin completion overload are deprecated
+and may be removed in the next major version. Replace `--completion=git` with
+`--sort=entered` and `--completion=field:done` with `--sort=field:done`.
+The new sorts also date active cards. Renaming an archived file resets the legacy
+Git date but preserves its status entry date.
 
 ```shell
 work-cards list --status archived --completion git
 work-cards list --status archived --field '{"name":"done","frontmatterKey":"done","missing":"?"}' --completion field:done --direction oldest
 ```
 
-Omit `--completion` for numeric ID order. Choose `git` for the archive commit time
+Omit both selectors for numeric ID order. Choose `git` for the archive commit time
 or `field:NAME` for a UTC date such as `2026-12-16` or `2026-12-16T17:03:00Z`.
 Both default to newest first. Active cards and unknown dates appear last with
 `completion unknown`. See [completion ordering](../../tools/work-cards-plugin/README.md#order-by-completion)

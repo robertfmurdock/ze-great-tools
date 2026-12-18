@@ -17,6 +17,17 @@ class ListWorkCardFieldsCliTest : ListWorkCardFieldsTestSpec {
         fieldOptions = fields.flatMap { listOf("--field", it.toJson()) }
     }
 
+    override fun sorted(status: String, sort: String, direction: String?): String = runPackagedCli(
+        workspace,
+        "list",
+        *fieldOptions.toTypedArray(),
+        "--status",
+        status,
+        "--sort",
+        sort,
+        *listOfNotNull(direction?.let { "--direction=$it" }).toTypedArray(),
+    ).successfulReport()
+
     override fun ordered(status: String, completion: String, direction: String?): String = runPackagedCli(
         workspace,
         "list",
@@ -46,13 +57,33 @@ class ListWorkCardFieldsCliTest : ListWorkCardFieldsTestSpec {
     )
 
     @Test
+    fun explicitSortOverridesInheritedCompletion() = setup(object {}) {
+        workspace.writeSettingsFile("completion" to "\"git\"", "direction" to "\"newest\"")
+        writeCard("agents.d/work/CPL-1-a.md", "# Active")
+    } exercise {
+        runPackagedCli(workspace, "list", "--sort=id")
+    } verify { run ->
+        run.successfulReport().lines().last().substringBefore(" · [").assertIsEqualTo("- Active")
+    }
+
+    @Test
+    fun conflictingFlagsNameBothSelectors() = setup(object {}) {
+        workspace.resolve("agents.d/work").mkdirs()
+    } exercise {
+        runPackagedCli(workspace, "list", "--sort=id", "--completion=git")
+    } verify { run ->
+        run.exitCode.assertIsEqualTo(1)
+        run.stderr.contains("Choose either --sort or deprecated --completion").assertIsEqualTo(true, run.stderr)
+    }
+
+    @Test
     fun completionFlagsOverrideSettingsAndSortOnlyMatchingCards() = setup(object {
         val date = Field("date", "?", section = "Done", pattern = "On (.*)")
         val owner = Field("owner", "?", frontmatterKey = "owner")
     }) {
         workspace.writeSettingsFile(
             "fields" to "[${date.toJson()},${owner.toJson()}]",
-            "completion" to "\"git\"",
+            "sort" to "\"created\"",
             "direction" to "\"newest\"",
         )
         writeCard("agents.d/work_completed/CPL-1-a.md", "---\nowner: a\n---\n# Later\n## Done\nOn 2026-02-01")

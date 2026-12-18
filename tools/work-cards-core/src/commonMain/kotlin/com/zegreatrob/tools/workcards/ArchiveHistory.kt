@@ -14,7 +14,7 @@ internal fun WorkCardLayout.archiveTimes(archived: List<ListedWorkCard>): Map<St
     }.getOrDefault(emptyMap())
 }
 
-private fun WorkCardLayout.git(vararg args: String) = runProcess(
+internal fun WorkCardLayout.git(vararg args: String) = runProcess(
     listOf("git", "--no-lazy-fetch", "--literal-pathspecs") + args,
     workspace.absoluteNormalized().absolutePathString,
 )

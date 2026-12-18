@@ -14,6 +14,16 @@ class ListWorkCardFieldsSettingsFileCliTest : ListWorkCardFieldsTestSpec {
         workspace.writeSettingsFile("fields" to configuredFields)
     }
 
+    override fun sorted(status: String, sort: String, direction: String?): String {
+        workspace.writeSettingsFile(
+            "fields" to configuredFields,
+            "status" to "\"$status\"",
+            "sort" to "\"$sort\"",
+            *listOfNotNull(direction?.let { "direction" to "\"$it\"" }).toTypedArray(),
+        )
+        return list()
+    }
+
     override fun ordered(status: String, completion: String, direction: String?): String {
         workspace.writeSettingsFile(
             "fields" to configuredFields,

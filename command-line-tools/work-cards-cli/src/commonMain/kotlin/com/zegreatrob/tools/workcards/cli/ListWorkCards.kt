@@ -11,15 +11,17 @@ import com.github.ajalt.clikt.parameters.types.choice
 import com.zegreatrob.tools.workcards.WorkCardLayout
 import com.zegreatrob.tools.workcards.WorkCardListStatus
 import com.zegreatrob.tools.workcards.absoluteNormalized
-import com.zegreatrob.tools.workcards.listWorkCards
+import com.zegreatrob.tools.workcards.sortedWorkCards
 import com.zegreatrob.tools.workcards.toText
 import com.zegreatrob.tools.workcards.workCardFilter
 
 class ListWorkCards : CliktCommand(name = "list") {
     override fun help(context: Context) = "List work cards as Markdown with workspace-relative path links."
 
+    private val settings = SettingsFileSource { workspace }
+
     init {
-        context { valueSources(SettingsFileSource { workspace }) }
+        context { valueSources(settings) }
     }
 
     private val workspace by workspaceOption()
@@ -30,8 +32,9 @@ class ListWorkCards : CliktCommand(name = "list") {
     private val archivedDirectory by archivedDirectoryOption()
     private val fields by fieldOption()
     private val format by formatOption()
-    private val completion by option("--completion", help = "Order by git archive time or field:NAME (UTC). Unknown last.")
-    private val direction by option("--direction", help = "Completion order: newest (default) or oldest")
+    private val sort by option("--sort", help = "Order by id (default), created, entered or field:NAME (UTC). Unknown dates last.")
+    private val completion by option("--completion", help = "Deprecated archive order. Use --sort=entered or --sort=field:NAME.")
+    private val direction by option("--direction", help = "Date order: newest (default) or oldest")
     private val filterField by option("--filter-field", help = "Configured field name to filter")
     private val filterValue by option("--filter-value", help = "Exact field value or decimal threshold")
     private val filterOperator by option("--filter-operator", help = "Numeric comparison: lt, lte, gt or gte")
@@ -39,7 +42,16 @@ class ListWorkCards : CliktCommand(name = "list") {
     override fun run() {
         val selection = WorkCardListStatus.valueOf(status.uppercase())
         try {
-            val cards = layout().listWorkCards(selection, fields, workCardFilter(filterField, filterValue, filterOperator), completion, direction)
+            val explicitSort = sort != null && !settings.inherited("sort")
+            val explicitCompletion = completion != null && !settings.inherited("completion")
+            val cards = layout().sortedWorkCards(
+                selection,
+                sort.takeUnless { explicitCompletion && !explicitSort },
+                fields,
+                workCardFilter(filterField, filterValue, filterOperator),
+                direction.takeUnless { explicitSort && sort == "id" && settings.inherited("direction") },
+                completion.takeUnless { explicitSort && !explicitCompletion },
+            )
             val render = markdownRenderer(format)
             val source = cards.toText(selection, linkPaths = render == null || terminal.terminalInfo.ansiHyperLinks)
             echo(render?.invoke(source) ?: source)

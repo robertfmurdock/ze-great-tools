@@ -1,0 +1,78 @@
+package com.zegreatrob.tools.workcards
+
+internal fun WorkCardLayout.historyTimes(cards: List<ListedWorkCard>, sort: String): Map<String, Long?> {
+    if (cards.isEmpty()) return emptyMap()
+    val directories = mapOf(
+        workspace.resolve(activeDirectory).relativePathFrom(workspace) to WorkCardStatus.ACTIVE,
+        workspace.resolve(archivedDirectory).relativePathFrom(workspace) to WorkCardStatus.ARCHIVED,
+    )
+    val histories = cards.associate { it.id to CardHistory() }
+    val counts = directories.keys.flatMap { workspace.resolve(it).listFiles().orEmpty().toList() }
+        .mapNotNull { it.cardFileName()?.id }.groupingBy { it }.eachCount()
+    return runCatching {
+        if (git("rev-parse", "--is-shallow-repository").trim() != "false") return emptyMap()
+        val log = git(
+            "log", "--reverse", "--relative", "--first-parent", "--diff-merges=first-parent", "--no-renames", "--diff-filter=AD",
+            "--format=%ct", "--name-status", "-z", "HEAD", "--", activeDirectory, archivedDirectory,
+        )
+        log.replay(directories, histories)
+        cards.associate { card ->
+            card.path to histories[card.id]?.time(card.status, sort)?.takeIf { counts[card.id] == 1 }
+        }
+    }.getOrDefault(emptyMap())
+}
+
+private class CardHistory {
+    private val paths = mutableMapOf<String, WorkCardStatus>()
+    private var created: Long? = null
+    private var ambiguous = false
+
+    private var current: WorkCardStatus? = null
+    private var entered: Long? = null
+
+    fun change(path: String, status: WorkCardStatus?) {
+        if (status == null) paths.remove(path) else paths[path] = status
+    }
+
+    fun finishCommit(time: Long) {
+        if (paths.size > 1) ambiguous = true
+        val next = paths.values.singleOrNull()
+        if (created == null && next != null) created = time
+        if (next != current) entered = time
+        current = next
+    }
+
+    fun time(status: WorkCardStatus, sort: String): Long? = when {
+        ambiguous -> null
+        sort == "created" -> created
+        current == status -> entered
+        else -> null
+    }
+}
+
+private fun String.replay(directories: Map<String, WorkCardStatus>, histories: Map<String, CardHistory>) {
+    val tokens = splitToSequence('\u0000').iterator()
+    val changed = mutableSetOf<CardHistory>()
+    var time = 0L
+    while (tokens.hasNext()) {
+        when (val token = tokens.next().trimStart()) {
+            "A", "D" -> {
+                val path = tokens.next()
+                val status = directories[path.substringBeforeLast('/', "")] ?: continue
+                val id = parseCardName(path.substringAfterLast('/'))?.id ?: continue
+                val history = histories[id] ?: continue
+                history.change(path, status.takeIf { token == "A" })
+                changed.add(history)
+            }
+
+            "" -> Unit
+
+            else -> {
+                changed.forEach { it.finishCommit(time) }
+                changed.clear()
+                time = token.toLong()
+            }
+        }
+    }
+    changed.forEach { it.finishCommit(time) }
+}

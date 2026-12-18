@@ -14,8 +14,29 @@ data class ListedWorkCard(
     val path: String,
     /** Configured [WorkCardField] values by field name, in configured order. */
     val fields: Map<String, String> = emptyMap(),
-    val completionUnknown: Boolean = false,
-)
+    val completionUnknown: Boolean,
+    val unknownDate: String?,
+) {
+    constructor(
+        id: String,
+        number: Int,
+        title: String,
+        status: WorkCardStatus,
+        path: String,
+        fields: Map<String, String> = emptyMap(),
+        completionUnknown: Boolean = false,
+    ) : this(id, number, title, status, path, fields, completionUnknown, null)
+
+    fun copy(
+        id: String = this.id,
+        number: Int = this.number,
+        title: String = this.title,
+        status: WorkCardStatus = this.status,
+        path: String = this.path,
+        fields: Map<String, String> = this.fields,
+        completionUnknown: Boolean = this.completionUnknown,
+    ) = ListedWorkCard(id, number, title, status, path, fields, completionUnknown, unknownDate)
+}
 
 data class WorkCardFilter(val field: String, val value: String, val operator: String?) {
     constructor(field: String, value: String) : this(field, value, null)
@@ -71,18 +92,32 @@ fun WorkCardLayout.listWorkCards(
     selection: WorkCardListStatus,
     fields: List<WorkCardField> = emptyList(),
     filter: WorkCardFilter? = null,
-): List<ListedWorkCard> = listWorkCards(selection, fields, filter, null)
+): List<ListedWorkCard> = sortedWorkCards(selection, null, fields, filter)
 
+@Deprecated(
+    "Completion only dates archived paths. Use sortedWorkCards with entered or field:NAME. May be removed in next major version.",
+    ReplaceWith("sortedWorkCards(selection, if (completion == \"git\") \"entered\" else completion, fields, filter, direction)"),
+)
 fun WorkCardLayout.listWorkCards(
     selection: WorkCardListStatus,
     fields: List<WorkCardField> = emptyList(),
     filter: WorkCardFilter? = null,
     completion: String?,
     direction: String? = null,
+): List<ListedWorkCard> = sortedWorkCards(selection, null, fields, filter, direction, completion)
+
+fun WorkCardLayout.sortedWorkCards(
+    selection: WorkCardListStatus,
+    sort: String?,
+    fields: List<WorkCardField> = emptyList(),
+    filter: WorkCardFilter? = null,
+    direction: String? = null,
+    completion: String? = null,
 ): List<ListedWorkCard> {
+    require(sort == null || completion == null) { "Choose either --sort or deprecated --completion, then remove the other." }
     val listing = ListingFields(fields, filter)
     val cards = selectedLocations(selection).flatMap { (status, directory) -> cardsAt(status, directory, listing) }
-    return orderCards(cards, fields, completion, direction).withDisplayValues(fields)
+    return orderCards(cards, fields, completion, direction, sort).withDisplayValues(fields)
 }
 
 private fun WorkCardLayout.selectedLocations(selection: WorkCardListStatus) = when (selection) {
@@ -123,7 +158,7 @@ private fun ListedWorkCard.markdown(selection: WorkCardListStatus, linkPaths: Bo
     val statusText = if (selection == WorkCardListStatus.ALL) " (${status.label})" else ""
     val linkText = "`$path`"
     val fieldText = fields.values.joinToString("") { " · ${it.escapeMarkdownInline()}" }
-    val unknown = if (completionUnknown) " · completion unknown" else ""
+    val unknown = if (completionUnknown) " · completion unknown" else unknownDate?.let { " · ${it.escapeMarkdownInline()} unknown" }.orEmpty()
     val target = if (linkPaths) "[$linkText](${path.markdownTarget()})" else linkText
     return "- ${title.escapeMarkdownTitle()}$statusText$fieldText$unknown · $target"
 }

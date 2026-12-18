@@ -11,6 +11,7 @@ interface ListWorkCardFieldsTestSpec {
     var workspace: TestWorkspace
     fun configure(fields: List<Field>)
     fun list(): String
+    fun sorted(status: String, sort: String, direction: String? = null): String
     fun ordered(status: String, completion: String, direction: String? = null): String
 
     fun listFiltered(field: String, value: String, operator: String? = null): String
@@ -44,9 +45,11 @@ interface ListWorkCardFieldsTestSpec {
         commit(1)
         writeCard(".git/shallow", git("rev-parse", "HEAD"))
     } exercise {
-        ordered("archived", "git")
-    } verify { report ->
-        report.lines().last().substringBefore(" · [").assertIsEqualTo("- Existing · completion unknown")
+        listOf(ordered("archived", "git"), sorted("archived", "created"), sorted("archived", "entered"))
+    } verify { reports ->
+        reports.flatMap { it.rows() }.assertIsEqualTo(
+            listOf("- Existing · completion unknown", "- Existing · created unknown", "- Existing · entered unknown"),
+        )
     }
 
     @Test
@@ -78,6 +81,106 @@ interface ListWorkCardFieldsTestSpec {
             .assertIsEqualTo(listOf("- Edited", "- First", "- Uncommitted · completion unknown"))
     }
 
+    private class January {
+        val a = "agents.d/work/CPL-1-a.md"
+        val b = "agents.d/work/CPL-2-b.md"
+        val archive = "agents.d/work_completed"
+        val renamed = "$archive/CPL-2-renamed.md"
+    }
+
+    private fun reopen(cards: January) = with(cards) {
+        configure(emptyList())
+        git("init")
+        writeCard(a, "# A")
+        commit(1)
+        writeCard(b, "# B")
+        commit(3)
+        workspace.resolve(archive).mkdirs()
+        git("mv", a, archive)
+        commit(5)
+        git("mv", "$archive/CPL-1-a.md", a)
+        commit(8)
+    }
+
+    @Test
+    fun reopenedCardKeepsCreationButStartsANewStay() = setup(January()) {
+        reopen(this)
+    } exercise {
+        sorted("active", "created") to sorted("active", "entered")
+    } verify { (created, entered) ->
+        created.rows().assertIsEqualTo(listOf("- B", "- A"))
+        entered.rows().assertIsEqualTo(listOf("- A", "- B"))
+    }
+
+    @Test
+    fun creationAndEntrySurviveArchiveRename() = setup(January()) {
+        reopen(this)
+        git("mv", b, archive)
+        commit(10)
+        git("mv", a, archive)
+        commit(12)
+        git("mv", "$archive/CPL-2-b.md", renamed)
+        commit(13)
+        writeCard(renamed, "# Edited B")
+        commit(14)
+    } exercise {
+        listOf("created", "entered").map { sorted("archived", it) } + ordered("archived", "git")
+    } verify { reports ->
+        reports.map { it.rows() }.assertIsEqualTo(
+            listOf(listOf("- Edited B", "- A"), listOf("- A", "- Edited B"), listOf("- Edited B", "- A")),
+        )
+    }
+
+    @Test
+    fun mergeIntroducesArchivedCardOnFirstParent() = setup(object {
+        val archive = "agents.d/work_completed"
+    }) {
+        configure(emptyList())
+        git("init")
+        writeCard("agents.d/work/CPL-1-a.md", "# First")
+        commit(1)
+        git("checkout", "-b", "side")
+        writeCard("$archive/CPL-2-b.md", "# Merged")
+        commit(2)
+        git("checkout", "-")
+        writeCard("agents.d/work/CPL-3-c.md", "# Middle")
+        commit(3)
+        git("-c", "user.name=Fixture", "-c", "user.email=test@example.org", "merge", "--no-commit", "side")
+        commit(4)
+        writeCard("$archive/CPL-1-copy.md", "# Duplicate")
+    } exercise {
+        sorted("all", "created") to sorted("all", "entered", "oldest")
+    } verify { (created, entered) ->
+        created.rows().assertIsEqualTo(
+            listOf("- Merged (archived)", "- Middle (active)", "- First (active) · created unknown", "- Duplicate (archived) · created unknown"),
+        )
+        entered.rows().assertIsEqualTo(
+            listOf("- Middle (active)", "- Merged (archived)", "- First (active) · entered unknown", "- Duplicate (archived) · entered unknown"),
+        )
+    }
+
+    @Test
+    fun returnAfterGapUsesCommitOrderEvenWhenClockMovesBack() = setup(object {
+        val archived = "agents.d/work_completed/CPL-1-return.md"
+    }) {
+        configure(emptyList())
+        git("init")
+        writeCard(archived, "# Return")
+        commit(9)
+        git("rm", archived)
+        writeCard("agents.d/work_completed/CPL-2-stay.md", "# Stay")
+        commit(6)
+        writeCard(archived, "# Return")
+        commit(3)
+    } exercise {
+        sorted("archived", "created") to sorted("archived", "entered")
+    } verify { (created, entered) ->
+        created.rows().assertIsEqualTo(listOf("- Return", "- Stay"))
+        entered.rows().assertIsEqualTo(listOf("- Stay", "- Return"))
+    }
+
+    private fun String.rows() = lines().drop(2).map { it.substringBefore(" · [") }
+
     private fun git(vararg args: String) = runProcess(listOf("git") + args, workspace.path)
 
     private fun commit(day: Int) {
@@ -85,7 +188,7 @@ interface ListWorkCardFieldsTestSpec {
         runProcess(
             listOf("git", "-c", "commit.gpgsign=false", "-c", "user.name=Fixture", "-c", "user.email=test@example.org", "commit", "-m", "Day $day"),
             workspace.path,
-            mapOf("GIT_COMMITTER_DATE" to "2026-01-0${day}T12:00:00Z"),
+            mapOf("GIT_COMMITTER_DATE" to "2026-01-${day.toString().padStart(2, '0')}T12:00:00Z"),
         )
     }
 
@@ -101,8 +204,18 @@ interface ListWorkCardFieldsTestSpec {
         writeCard("agents.d/work_completed/CPL-10-e.md", "---\ndone: 2024-02-29T00:00:00Z\n---\n# Ten")
         writeCard("agents.d/work_completed/CPL-12-f.md", "---\ndone: 2024-02-29T00:00:01Z\n---\n# Latest")
     } exercise {
-        ordered("all", "field:done")
-    } verify { report ->
+        sorted("all", "field:done", "oldest") to ordered("all", "field:done")
+    } verify { (sorted, report) ->
+        sorted.rows().assertIsEqualTo(
+            listOf(
+                "- Four (archived) · 2024-02-29",
+                "- Ten (archived) · 2024-02-29T00:00:00Z",
+                "- Latest (archived) · 2024-02-29T00:00:01Z",
+                "- Active (active) · 2030-01-01",
+                "- Missing (archived) · 2099-01-01 · field:done unknown",
+                "- Invalid (archived) · 2025-02-29 · field:done unknown",
+            ),
+        )
         report.lines().drop(2).map { it.substringBefore(" · [") }.assertIsEqualTo(
             listOf(
                 "- Latest (archived) · 2024-02-29T00:00:01Z",

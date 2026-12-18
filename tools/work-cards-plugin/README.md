@@ -277,7 +277,50 @@ or store the number in frontmatter. The filter does no unit conversion.
 
 A listing uses the first `# ` title after frontmatter. If the card has no title, the listing uses its filename.
 
+### Sort work cards
+
+Choose the cards with `--card-status` and the order with `--sort`.
+
+```shell
+./gradlew listWorkCards --card-status=archived --sort=created -q --console=plain
+./gradlew listWorkCards --card-status=archived --sort=entered -q --console=plain
+./gradlew listWorkCards --card-status=all --sort=field:done --direction=oldest -q --console=plain
+```
+
+The default `id` order uses numeric IDs. Both `id` and `field:NAME` work without Git.
+Date sorts default to `--direction=newest`. They order matching cards across both
+statuses together. Ties use numeric ID, full ID, status and path. Missing dates
+come last in either direction, marked with the sort key and `unknown`.
+
+- `created` dates the first appearance of a permanent filename ID in either directory.
+  A card can start in the archive. Moving in from elsewhere counts as an appearance.
+- `entered` dates the start of the current stay in the current status. Reopening,
+  returning to the archive or returning after an absence starts a new stay.
+  The original creation date survives a gap. Edits and renames that keep the ID
+  and status preserve both dates.
+- `field:NAME` reads a [configured field](#card-fields) before display defaults.
+  Use `YYYY-MM-DD` at midnight UTC or `YYYY-MM-DDTHH:mm:ssZ`. Invalid dates are unknown.
+
+Git sorts use local first-parent history in commit order and compare committer
+timestamps. A branch addition first visible at merge dates to that merge. The
+lookup reads both directories together without fetching. Shallow or unavailable
+history and IDs duplicated in the working tree or any first-parent snapshot give
+unknown dates. An uncommitted new ID has neither date. An uncommitted status
+change retains known creation but has no entry date until committed. Uncommitted
+edits and same-status renames preserve known dates.
+
+In Kotlin, use `layout.sortedWorkCards(WorkCardListStatus.ALL, "entered")`.
+The result's `unknownDate` names the sort key when its date is missing.
+
 ### Order by completion
+
+The archive-only `--completion` selector and Kotlin completion overload are deprecated
+and may be removed in the next major version. Replace `--completion=git` with
+`--sort=entered` and `--completion=field:done` with `--sort=field:done`.
+The new sorts also date active cards. Renaming an archived file resets the legacy
+Git date but preserves its status entry date.
+For example, migrate `layout.listWorkCards(selection, completion = "git")` to
+`layout.sortedWorkCards(selection, "entered")`.
 
 To see recent archive commits first, run the following command.
 
@@ -292,7 +335,7 @@ you can list the earliest dates first.
 ./gradlew listWorkCards --card-status=archived --completion=field:done --direction=oldest -q --console=plain
 ```
 
-Without `--completion`, cards keep their numeric ID order. With either source, the
+Without either selector, cards keep their numeric ID order. With either source, the
 default direction is `newest`. Filtering runs before ordering. Ties keep numeric ID,
 full ID and status order, then path. Core callers can use
 `layout.listWorkCards(WorkCardListStatus.ARCHIVED, completion = "git", direction = "oldest")`.

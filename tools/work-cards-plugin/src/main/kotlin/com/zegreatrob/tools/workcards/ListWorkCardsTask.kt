@@ -47,19 +47,31 @@ abstract class ListWorkCardsTask : DefaultTask() {
 
     @get:Input
     @get:Optional
-    @get:Option(option = "completion", description = "Order by git archive time or field:NAME (UTC). Unknown last.")
+    @get:Option(option = "sort", description = "Order by id (default), created, entered or field:NAME (UTC). Unknown dates last.")
+    abstract val sort: Property<String>
+
+    @get:Input
+    @get:Optional
+    @get:Option(option = "completion", description = "Deprecated archive order. Use --sort=entered or --sort=field:NAME.")
     abstract val completion: Property<String>
 
     @get:Input
     @get:Optional
-    @get:Option(option = "direction", description = "Completion order: newest (default) or oldest")
+    @get:Option(option = "direction", description = "Date order: newest (default) or oldest")
     abstract val direction: Property<String>
 
     @TaskAction
     fun list() {
         val selection = status.get()
         val filter = workCardFilter(filterField.orNull, filterValue.orNull, filterOperator.orNull)
-        val cards = layout().listWorkCards(selection, fields.get().map(WorkCardFieldSpec::toField), filter, completion.orNull, direction.orNull)
+        val cards = layout().sortedWorkCards(
+            selection,
+            sort.orNull,
+            fields.get().map(WorkCardFieldSpec::toField),
+            filter,
+            direction.orNull,
+            completion.orNull,
+        )
         logger.quiet(cards.toText(selection))
     }
 
