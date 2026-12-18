@@ -5,6 +5,7 @@ plugins {
 
 kotlin {
     compilerOptions { optIn.add("com.zegreatrob.tools.InternalToolsApi") }
+    if (providers.gradleProperty("nativeCli").isPresent) macosArm64()
     jvm()
     js { nodejs() }
 }

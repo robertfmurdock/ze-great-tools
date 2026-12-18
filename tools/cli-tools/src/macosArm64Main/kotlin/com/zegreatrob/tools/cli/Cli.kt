@@ -1,7 +1,15 @@
+@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class, kotlinx.cinterop.BetaInteropApi::class)
+
 package com.zegreatrob.tools.cli
 
 import com.github.ajalt.clikt.core.CliktError
-import platform.Foundation.*
+import platform.Foundation.NSBundle
+import platform.Foundation.NSFileManager
+import platform.Foundation.NSString
+import platform.Foundation.NSUTF8StringEncoding
+import platform.Foundation.create
+import platform.Foundation.stringWithContentsOfFile
+import platform.Foundation.writeToFile
 
 actual fun platformArgCorrection(args: Array<String>) = args
 

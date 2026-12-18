@@ -2,6 +2,8 @@
 
 **Work card protocol: 5**
 
+Prototype paths below refer to revision `a8c149b439d639faad35bcf24307f36eb0ba07bc` before retirement.
+
 ## Goal
 
 Decide whether either Kotlin/Wasm target earns a place in CLI distribution. Use Tagger as the first workload because [TOOL-106](../work_completed/TOOL-106-tagger-native-proof-of-concept.md) measured the same command across three runtimes. Test two distinct propositions: wasmJs could improve the existing Node path, and wasmWasi could deliver a portable command with low startup cost. Neither result gates native delivery.
@@ -27,7 +29,7 @@ For standalone commands continue [native delivery](../work/TOOL-130-native-cli-d
 
 macOS 27.2.1 arm64, Git 2.56.1, Corretto 22, Node 26.15.1, Gradle 9.9.4, Kotlin 2.5.0. All commands reported 5.8.1. Only this host was exercised. Git must be on PATH.
 
-Reconstruction recipe for the disposable builds, from a fresh clone at 13979cdb. Copy the [standalone settings](../../experiments/tagger-native/settings.gradle.kts) and [build](../../experiments/tagger-native/build.gradle.kts) into experiments/wasm. Keep the catalogs, generated version, common sources and tests. Replace macosArm64 with the target under test, remove cinterop opt-ins and replace the native install task as below. No root inclusion. Commands from clone root.
+Reconstruction recipe for the disposable builds, from a fresh clone at 13979cdb. Copy the standalone settings (`experiments/tagger-native/settings.gradle.kts`) and build (`experiments/tagger-native/build.gradle.kts`) into experiments/wasm. Keep the catalogs, generated version, common sources and tests. Replace macosArm64 with the target under test, remove cinterop opt-ins and replace the native install task as below. No root inclusion. Commands from clone root.
 
 ```
 ./gradlew -p experiments/wasm compileKotlinWasmJs compileKotlinWasmWasi --continue -Pversion=5.8.0
@@ -48,7 +50,7 @@ Node preview1 exposed proc_exit and proc_raise only among proc/spawn/exec names.
 
 Wasmtime reported “unknown import: wasi_snapshot_preview1::proc_spawn has not been defined”. This probes a hypothetical extension. The [WASI CLI imports](https://github.com/WebAssembly/wasi-cli/blob/main/wit/imports.wit) also lack process launch. Directory grants alone cannot run Git. The smallest credible bridge would embed Wasmtime and expose a Git-specific import accepting argv, cwd and environment overrides and returning status and both streams. It needs explicit host execution permission and a host binary per OS/architecture alongside Git and the module. The stock arm64 runtime alone measured 59,980,400 bytes, not an estimate for an embedded host. A Node bridge brings back Node. Neither solves Clikt resolution. Stopped before implementing a host or porting libraries.
 
-**wasmJs.** With `wasmJs { nodejs(); binaries.executable() }` alone, both Clikt artifacts, JSON and datetime resolved. Compilation identified seven missing actuals. Under src/wasmJsMain/kotlin copy native [Guide](../../experiments/tagger-native/src/macosArm64Main/kotlin/Guide.kt) and [Ranges](../../experiments/tagger-native/src/macosArm64Main/kotlin/Ranges.kt). Keep the shared [main](../../command-line-tools/tagger-cli/src/commonMain/kotlin/com/zegreatrob/tools/tagger/cli/Main.kt). Implement the remaining hooks with experimental Kotlin js() string interop:
+**wasmJs.** With `wasmJs { nodejs(); binaries.executable() }` alone, both Clikt artifacts, JSON and datetime resolved. Compilation identified seven missing actuals. Under src/wasmJsMain/kotlin copy native Guide (`experiments/tagger-native/src/macosArm64Main/kotlin/Guide.kt`) and Ranges (`experiments/tagger-native/src/macosArm64Main/kotlin/Ranges.kt`). Keep the shared [main](../../command-line-tools/tagger-cli/src/commonMain/kotlin/com/zegreatrob/tools/tagger/cli/Main.kt). Implement the remaining hooks with experimental Kotlin js() string interop:
 
 - platformArgCorrection decodes JSON.stringify(process.argv.slice(2)). Use process.getBuiltinModule for fs, path and child_process. readFromFile returns null on missing, otherwise readFileSync UTF-8. writeToFile calls writeFileSync. loadHelpResource resolves relative to dirname(process.argv[1]).
 - [runProcess](../../tools/git-adapter/src/commonMain/kotlin/com/zegreatrob/tools/adapter/git/RunProcess.kt) passes JSON argv and overrides plus cwd to this JS body. Decode the reply with kotlinx.serialization. Return stdout on zero, otherwise throw ProcessError(status ?: -1, stderr.orEmpty(), args.joinToString(" ")).

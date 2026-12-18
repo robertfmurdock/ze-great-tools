@@ -9,6 +9,7 @@ group = "com.zegreatrob.tools"
 kotlin {
     compilerOptions { optIn.add("com.zegreatrob.tools.InternalToolsApi") }
     jvmToolchain(21)
+    if (providers.gradleProperty("nativeCli").isPresent) macosArm64()
     jvm()
     js { nodejs() }
 }

@@ -4,6 +4,9 @@ plugins {
 }
 
 kotlin {
+    if (providers.gradleProperty("nativeCli").isPresent) {
+        macosArm64()
+    }
     jvm()
     js { nodejs() }
 }

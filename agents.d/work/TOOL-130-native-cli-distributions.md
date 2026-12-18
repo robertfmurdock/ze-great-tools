@@ -8,7 +8,7 @@ Give users prebuilt `tagger`, `digger` and `work-cards` commands that run withou
 
 ## Flow
 
-1. A release selects a version through the existing [workflow](../../.github/workflows/main.yml). Today the [root build](../../build.gradle.kts) collects JVM archives, checksums and other assets. Only Tagger has an experimental native build.
+1. A release selects a version through the existing [workflow](../../.github/workflows/main.yml). Today the [root build](../../build.gradle.kts) collects JVM archives, checksums and other assets. Tagger has an opt-in local macOS ARM64 archive.
 2. A compatible runner invokes Gradle for each supported target with that same revision and version. The [three CLI modules](../../command-line-tools/settings.gradle.kts) reuse their common commands, core modules and settings. Shared native adapters supply file access, terminal output, resources and Git processes. Work Cards also needs workspace traversal, path validation and skill installation.
 3. Gradle packages each executable with required resources, executable permissions and a SHA-256 checksum. The release job collects verified artifacts from the target runners and attaches them to the existing release before it becomes public.
 4. A user selects the tool and platform, verifies the digest, extracts the archive, adds its command directory to PATH and invokes the tool from another directory. Document runtime dependencies such as Git for repository operations. Show installation, upgrade and troubleshooting in each CLI guide.
@@ -27,7 +27,7 @@ Give users prebuilt `tagger`, `digger` and `work-cards` commands that run withou
 
 ## Plan
 
-1. Trace the native dependency, release and runner matrix. Carry Tagger through production modules to a locally installable, tested archive. Retire the [standalone experiment](../../experiments/tagger-native/build.gradle.kts) once its last use is replaced, preserving historical evidence and repairing links.
+1. Verify [Tagger](../../command-line-tools/tagger-cli/build.gradle.kts) on a hosted macOS runner and establish a signing and notarization path before advertising support.
 2. Deliver the Digger archive and parity checks using the same Git, file, terminal and packaging infrastructure.
 3. Deliver the Work Cards archive and parity checks with native workspace and skill-file operations.
 4. Integrate the three verified archives for each selected host with release selection, asset validation, installation docs and consumer checks. Confirm the first ordinary release and close out against actual downloads.
@@ -35,3 +35,5 @@ Give users prebuilt `tagger`, `digger` and `work-cards` commands that run withou
 ## Execution log
 
 - 2026-12-18: Opened for all three CLIs after TOOL-106 measured 39 ms for native Tagger on a small history versus 152 ms for Node and 411 ms for JVM. Native rebuilds took tens of seconds. Distribute prebuilt commands and measure the other tools independently.
+- 2026-12-18: Local candidate is macOS ARM64, exercised on 27.2.1. Use a hosted Apple silicon runner for the next check. No minimum OS or public support promise yet. Linux x64 has the current release runner but needs replacements for Foundation process and file operations and a tested libc baseline. Windows x64 needs process, path and executable packaging adapters. Other architectures have no consumer evidence. The local keychain lists Apple Development identities only. Before public macOS delivery, the maintainer needs to confirm Developer ID Application signing and notarization access for CI and verify the downloaded command with platform protections enabled.
+- 2026-12-18: Replaced the standalone build with opt-in production module targets. Run `./gradlew -PnativeCli -Pversion=5.8.1 :command-line-tools:tagger-cli:nativeDistributionTest :command-line-tools:tagger-cli:macosArm64Test :tools:tagger-core:macosArm64Test` on Apple silicon. This version is a local fixture. [Archive tests](../../command-line-tools/tagger-cli/src/jvmTest/kotlin/com/zegreatrob/tools/tagger/cli/NativeDistributionTest.kt) check the checksum, executable and adjacent help after extraction, JVM parity including a large Git body and literal %n, settings merge and an annotated tag on a local bare remote. Missing directories produce the same failure status and stdout as JVM with a native launch diagnostic in place of the Java stack trace. Native XML reports include inherited calculation and tagging specs. Debug symbol generation warned about cached Kotlin/Native objects. The ordinary Tagger assemble and Maven local dry run selected no native work. Opting in added a macOS publication and affected root metadata, so the library convention rejects publishing in that mode. Keep the normal Ubuntu release separate from native builds.

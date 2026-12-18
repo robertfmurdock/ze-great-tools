@@ -1,7 +1,16 @@
+@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class, kotlinx.cinterop.BetaInteropApi::class)
+
 package com.zegreatrob.tools.adapter.git
 
 import kotlinx.cinterop.readBytes
-import platform.Foundation.*
+import platform.Foundation.NSFileHandle
+import platform.Foundation.NSPipe
+import platform.Foundation.NSProcessInfo
+import platform.Foundation.NSTask
+import platform.Foundation.currentDirectoryPath
+import platform.Foundation.launchPath
+import platform.Foundation.readDataToEndOfFile
+import platform.Foundation.seekToFileOffset
 import platform.darwin.DISPATCH_TIME_FOREVER
 import platform.darwin.dispatch_semaphore_create
 import platform.darwin.dispatch_semaphore_signal
@@ -10,6 +19,7 @@ import platform.posix.fclose
 import platform.posix.fileno
 import platform.posix.tmpfile
 
+@com.zegreatrob.tools.InternalToolsApi
 actual fun runProcess(args: List<String>, workingDirectory: String, env: Map<String, String>): String {
     require(args.isNotEmpty() && args.first().isNotBlank())
     // Spool stderr separately so a full error pipe cannot block Git while draining stdout.
@@ -42,5 +52,4 @@ actual fun runProcess(args: List<String>, workingDirectory: String, env: Map<Str
     }
 }
 
-private fun NSFileHandle.readText() =
-    readDataToEndOfFile().run { bytes?.readBytes(length.toInt())?.decodeToString().orEmpty() }
+private fun NSFileHandle.readText() = readDataToEndOfFile().run { bytes?.readBytes(length.toInt())?.decodeToString().orEmpty() }

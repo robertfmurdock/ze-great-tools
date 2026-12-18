@@ -1,4 +1,6 @@
-package prototype
+@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class, kotlinx.cinterop.BetaInteropApi::class)
+
+package com.zegreatrob.tools.tagger.cli
 
 import com.github.ajalt.clikt.core.context
 import com.github.ajalt.clikt.core.main
@@ -7,12 +9,11 @@ import com.github.ajalt.mordant.terminal.PrintRequest
 import com.github.ajalt.mordant.terminal.Terminal
 import com.github.ajalt.mordant.terminal.TerminalInterface
 import com.zegreatrob.tools.adapter.git.GitException
-import com.zegreatrob.tools.tagger.cli.cli
 import platform.posix.fputs
 import platform.posix.stderr
 import kotlin.system.exitProcess
 
-fun main(args: Array<String>) {
+fun nativeMain(args: Array<String>) {
     try {
         cli().context {
             terminal = Terminal(terminalInterface = LiteralErrors(terminal.terminalInterface))

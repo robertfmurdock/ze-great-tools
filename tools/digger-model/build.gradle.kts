@@ -8,6 +8,9 @@ plugins {
 group = "com.zegreatrob.tools"
 
 kotlin {
+    if (providers.gradleProperty("nativeCli").isPresent) {
+        macosArm64()
+    }
     jvm()
     js { nodejs() }
 }

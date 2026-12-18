@@ -18,3 +18,10 @@ tasks {
 tasks.withType<PublishToMavenRepository>().configureEach {
     mustRunAfter(tasks.withType<Sign>())
 }
+
+// The root multiplatform metadata also advertises every enabled target.
+if (providers.gradleProperty("nativeCli").isPresent) {
+    tasks.withType<AbstractPublishToMaven>().configureEach {
+        error("Publish libraries without -PnativeCli so CLI-only variants stay private.")
+    }
+}
