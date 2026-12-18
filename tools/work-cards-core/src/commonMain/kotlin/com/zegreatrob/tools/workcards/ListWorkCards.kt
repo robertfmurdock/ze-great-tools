@@ -14,29 +14,8 @@ data class ListedWorkCard(
     val path: String,
     /** Configured [WorkCardField] values by field name, in configured order. */
     val fields: Map<String, String> = emptyMap(),
-    val completionUnknown: Boolean,
-    val unknownDate: String?,
-) {
-    constructor(
-        id: String,
-        number: Int,
-        title: String,
-        status: WorkCardStatus,
-        path: String,
-        fields: Map<String, String> = emptyMap(),
-        completionUnknown: Boolean = false,
-    ) : this(id, number, title, status, path, fields, completionUnknown, null)
-
-    fun copy(
-        id: String = this.id,
-        number: Int = this.number,
-        title: String = this.title,
-        status: WorkCardStatus = this.status,
-        path: String = this.path,
-        fields: Map<String, String> = this.fields,
-        completionUnknown: Boolean = this.completionUnknown,
-    ) = ListedWorkCard(id, number, title, status, path, fields, completionUnknown, unknownDate)
-}
+    internal val unknownDate: String? = null,
+)
 
 data class WorkCardFilter(val field: String, val value: String, val operator: String?) {
     constructor(field: String, value: String) : this(field, value, null)
@@ -158,7 +137,7 @@ private fun ListedWorkCard.markdown(selection: WorkCardListStatus, linkPaths: Bo
     val statusText = if (selection == WorkCardListStatus.ALL) " (${status.label})" else ""
     val linkText = "`$path`"
     val fieldText = fields.values.joinToString("") { " · ${it.escapeMarkdownInline()}" }
-    val unknown = if (completionUnknown) " · completion unknown" else unknownDate?.let { " · ${it.escapeMarkdownInline()} unknown" }.orEmpty()
+    val unknown = unknownDate?.let { " · ${it.escapeMarkdownInline()} unknown" }.orEmpty()
     val target = if (linkPaths) "[$linkText](${path.markdownTarget()})" else linkText
     return "- ${title.escapeMarkdownTitle()}$statusText$fieldText$unknown · $target"
 }

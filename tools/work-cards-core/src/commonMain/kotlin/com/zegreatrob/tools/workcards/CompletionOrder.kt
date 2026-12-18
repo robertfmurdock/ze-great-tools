@@ -23,16 +23,11 @@ internal fun WorkCardLayout.orderCards(
         sort == "created" || sort == "entered" -> historyTimes(cards, sort)
         else -> cards.fieldTimes(fields, requireNotNull(sort), legacy = false)
     }
+    val dateLabel = sort ?: "completion"
     val chronological = compareBy<ListedWorkCard> { times[it.path] }
     val order = if (direction == "oldest") chronological else chronological.reversed()
     return cards.sortedWith(compareBy<ListedWorkCard> { times[it.path] == null }.then(order).then(idOrder).thenBy(ListedWorkCard::path))
-        .map {
-            when {
-                times[it.path] != null -> it
-                completion != null -> it.copy(completionUnknown = true)
-                else -> it.copy(unknownDate = sort)
-            }
-        }
+        .map { if (times[it.path] == null) it.copy(unknownDate = dateLabel) else it }
 }
 
 private val dateSyntax = Regex("""[0-9]{4}-[0-9]{2}-[0-9]{2}(?:T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]Z)?""")

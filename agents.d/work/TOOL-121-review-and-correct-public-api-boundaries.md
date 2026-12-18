@@ -30,3 +30,4 @@ Make the code, documentation and compatibility work match the [supported API bou
 ## Execution log
 
 - 2026-12-18 — The maintainer clarified the support boundary in the discussion following TOOL-120. Guidance landed in `853fa663`. This card applies it to existing code across the repository.
+- 2026-12-18 — Reviewed TOOL-120 at `4c8f8a91`. Gradle exposes `WorkCardListStatus` through the task property, while [ListedWorkCard](../../tools/work-cards-core/src/commonMain/kotlin/com/zegreatrob/tools/workcards/ListWorkCards.kt) stays behind the report renderer. Removed its manual JVM constructor and copy overloads and replaced the completion flag with a single internal missing-date label. Direct model consumers lose those signatures. CLI and Gradle keep the same output. Retained the deprecated completion entry point for TOOL-120's explicit current-major commitment. TOOL-103's filter and the broader inventory remain open.
