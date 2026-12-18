@@ -6,6 +6,7 @@ import com.zegreatrob.tools.adapter.git.GitStatus
 import com.zegreatrob.tools.adapter.git.TagRef
 import com.zegreatrob.tools.digger.core.SemverType
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 
 fun TaggerCore.calculateNextVersion(
@@ -168,14 +169,16 @@ enum class SnapshotReason(val message: String) {
 
 @InternalToolsApi
 fun TaggerCore.tagReport() = adapter.listTags().groupBy { tag ->
-    "${tag.dateTime.toLocalDateTime(TimeZone.currentSystemDefault()).year} Week ${tag.weekNumber()}"
+    "${tag.dateTime.toLocalDateTime(zone()).year} Week ${tag.weekNumber()}"
 }.toList().sortedBy { (key) -> key }.joinToString("\n") { (key, value) ->
     "$key has ${value.size} tags [${value.joinToString { tag -> tag.name }}]"
 }
 
-private fun TagRef.weekNumber() = (dateTime.toLocalDateTime(TimeZone.currentSystemDefault()).dayOfYear / 7)
+private fun TagRef.weekNumber() = (dateTime.toLocalDateTime(zone()).dayOfYear / 7)
     .toString()
     .padWeekNumber()
+
+private fun zone(): TimeZone = TimeZoneContext.System.currentTimeZone()
 
 private fun String.padWeekNumber() = if (length == 1) "0$this" else this
 
