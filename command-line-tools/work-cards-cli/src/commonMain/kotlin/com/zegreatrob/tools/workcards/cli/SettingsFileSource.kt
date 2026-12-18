@@ -16,23 +16,25 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 
-/** Supplies each option missing from the command line from the same-named camel-case key in the workspace's `.work-cards` file. */
-class SettingsFileSource(private val workspace: () -> WorkspaceFile) : ValueSource {
-    private val inherited = mutableSetOf<String>()
-
-    internal fun inherited(key: String) = key in inherited
-
-    private val settings: JsonObject? by lazy { readSettings(workspace().resolve(SETTINGS_FILE)) }
+class SettingsFileSource(
+    private val groupedKeys: Set<String> = emptySet(),
+    private val workspace: () -> WorkspaceFile,
+) : ValueSource {
+    private val settings by lazy { readSettings(workspace().resolve(SETTINGS_FILE)) }
 
     override fun getValues(context: Context, option: Option): List<ValueSource.Invocation> {
         if (option.names.any { it in flagOnlyOptions }) return emptyList()
         val key = option.settingsKey()
-        val value = settings?.get(key) ?: return emptyList()
-        inherited.add(key)
-        return when (value) {
-            is JsonArray -> value.map { ValueSource.Invocation.value(it.text()) }
-            else -> ValueSource.Invocation.just(value.text())
-        }
+        if (key in groupedKeys) return emptyList()
+        return values(key).map { ValueSource.Invocation.value(it) }
+    }
+
+    internal operator fun get(key: String): String? = values(key).lastOrNull()
+
+    private fun values(key: String): List<String> = when (val value = settings?.get(key)) {
+        null -> emptyList()
+        is JsonArray -> value.map { it.text() }
+        else -> listOf(value.text())
     }
 
     private fun Option.settingsKey() = valueSourceKey

@@ -26,7 +26,9 @@ brief: Kotlin Multiplatform defaults, adapter parity, CLI configuration, outside
 ## CLI configuration
 - Accept every CLI setting both as a flag and from the tool's settings file in the target directory (`.tagger`, `.digger`). A flag overrides the file.
 - The option that locates the file, such as the repository or workspace directory, is flag-only.
-- Pattern: Tagger's `ConfigFileSource` maps each option to a camel-case file key through a Clikt `ValueSource`.
+- Identify the unit of precedence before choosing a parser mechanism. For independent options, follow Tagger's `ConfigFileSource` and map each option to a camel-case file key through a Clikt `ValueSource`.
+- When several options express one choice, keep flags and settings separate until that choice is resolved. Select the highest-priority source that supplies the choice, then validate its alternatives together. Resolve independent defaults separately. For example, Work Cards `--sort` and `--completion` compete for one selector, while date direction can come from either source.
+- Verify the distinction with conflicting alternatives in one source and an explicit alternative overriding a different configured one. Apply the [data flow review](PLAYBOOK_CODE_STYLE.md#data-flow) before adding state to a shared adapter.
 
 ## Outside users' conventions
 - When a tool reads user-authored content, support the formats outside users commonly use, such as YAML frontmatter for Markdown metadata, not only this repository's own practice.

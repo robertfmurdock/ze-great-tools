@@ -27,6 +27,8 @@ See `agents.d/context/TESTING.md` for complete TDD cycle, TestMints patterns, an
 - Name intent, not implementation
 
 ### Data Flow
+- Before wiring a framework, state the caller's decision and the ordinary Kotlin values needed to make it. Keep framework callbacks responsible for translating inputs and outputs. Put shared rules in core and adapter-specific choices in plain functions near the adapter.
+- During review, ask whether the decision can be evaluated with those values alone. If it needs callback order, mutable flags or a record of which getters ran, revisit where inputs are combined. See [CLI configuration](TOOL_DESIGN.md#cli-configuration).
 - Use immutable structures and functional transforms (`map`, `filter`, `fold`)
 - Avoid loops with `break`, `continue`, or mutable accumulators
 

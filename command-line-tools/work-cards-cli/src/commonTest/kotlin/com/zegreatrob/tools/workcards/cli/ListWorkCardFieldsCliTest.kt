@@ -67,6 +67,31 @@ class ListWorkCardFieldsCliTest : ListWorkCardFieldsTestSpec {
     }
 
     @Test
+    fun explicitDateSortReplacesBothConfiguredSelectorsButKeepsDirection() = setup(object {
+        val date = Field("done", "?", frontmatterKey = "done")
+    }) {
+        workspace.writeSettingsFile("sort" to "\"id\"", "completion" to "\"git\"", "direction" to "\"oldest\"")
+        writeCard("agents.d/work/CPL-1-a.md", "---\ndone: 2026-02-01\n---\n# Later")
+        writeCard("agents.d/work/CPL-2-b.md", "---\ndone: 2026-01-01\n---\n# Earlier")
+    } exercise {
+        runPackagedCli(workspace, "list", "--field", date.toJson(), "--sort=field:done")
+    } verify { run ->
+        run.successfulReport().lines().drop(2).map { it.substringBefore(" · [") }
+            .assertIsEqualTo(listOf("- Earlier · 2026-01-01", "- Later · 2026-02-01"))
+    }
+
+    @Test
+    fun conflictingSettingsFailWhenNoSelectorOverridesThem() = setup(object {}) {
+        workspace.writeSettingsFile("sort" to "\"id\"", "completion" to "\"git\"")
+        workspace.resolve("agents.d/work").mkdirs()
+    } exercise {
+        runPackagedCli(workspace, "list")
+    } verify { run ->
+        run.exitCode.assertIsEqualTo(1)
+        run.stderr.contains("Choose either --sort or deprecated --completion").assertIsEqualTo(true, run.stderr)
+    }
+
+    @Test
     fun conflictingFlagsNameBothSelectors() = setup(object {}) {
         workspace.resolve("agents.d/work").mkdirs()
     } exercise {

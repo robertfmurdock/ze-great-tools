@@ -18,7 +18,7 @@ import com.zegreatrob.tools.workcards.workCardFilter
 class ListWorkCards : CliktCommand(name = "list") {
     override fun help(context: Context) = "List work cards as Markdown with workspace-relative path links."
 
-    private val settings = SettingsFileSource { workspace }
+    private val settings = SettingsFileSource(groupedKeys = setOf("sort", "completion", "direction")) { workspace }
 
     init {
         context { valueSources(settings) }
@@ -42,15 +42,16 @@ class ListWorkCards : CliktCommand(name = "list") {
     override fun run() {
         val selection = WorkCardListStatus.valueOf(status.uppercase())
         try {
-            val explicitSort = sort != null && !settings.inherited("sort")
-            val explicitCompletion = completion != null && !settings.inherited("completion")
+            val order = ListOrder(sort, completion, direction).withDefaults(
+                ListOrder(settings["sort"], settings["completion"], settings["direction"]),
+            )
             val cards = layout().sortedWorkCards(
                 selection,
-                sort.takeUnless { explicitCompletion && !explicitSort },
+                order.sort,
                 fields,
                 workCardFilter(filterField, filterValue, filterOperator),
-                direction.takeUnless { explicitSort && sort == "id" && settings.inherited("direction") },
-                completion.takeUnless { explicitSort && !explicitCompletion },
+                order.direction,
+                order.completion,
             )
             val render = markdownRenderer(format)
             val source = cards.toText(selection, linkPaths = render == null || terminal.terminalInfo.ansiHyperLinks)
@@ -65,4 +66,12 @@ class ListWorkCards : CliktCommand(name = "list") {
         activeDirectory,
         archivedDirectory,
     )
+}
+
+private data class ListOrder(val sort: String?, val completion: String?, val direction: String?) {
+    fun withDefaults(defaults: ListOrder): ListOrder {
+        val selector = if (sort == null && completion == null) defaults else this
+        val defaultDirection = if (sort == "id") null else defaults.direction
+        return selector.copy(direction = direction ?: defaultDirection)
+    }
 }
