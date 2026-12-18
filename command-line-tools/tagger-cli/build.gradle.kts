@@ -91,6 +91,7 @@ dependencies {
     commonMainImplementation(libs.com.github.ajalt.clikt.clikt)
     commonMainImplementation(libs.com.github.ajalt.clikt.clikt.markdown)
     commonMainImplementation("org.jetbrains.kotlinx:kotlinx-serialization-json")
+    "jvmTestImplementation"("com.zegreatrob.tools:native-cli-test")
     commonTestImplementation("com.zegreatrob.tools:tagger-test")
     commonTestImplementation(kotlin("test"))
     commonTestImplementation(libs.testmints.minassert)
@@ -141,65 +142,5 @@ tasks {
         commonMain {
             kotlin.srcDir(copyTemplates)
         }
-    }
-}
-
-tasks.named<Test>("jvmTest") { exclude("**/NativeDistributionTest*") }
-
-if (providers.gradleProperty("nativeCli").isPresent) {
-    val target = kotlin.macosArm64 {
-        binaries.executable(listOf(org.jetbrains.kotlin.gradle.plugin.mpp.NativeBuildType.RELEASE)) {
-            baseName = "tagger"
-            entryPoint = "com.zegreatrob.tools.tagger.cli.nativeMain"
-        }
-    }
-    val testHelp = tasks.register<Copy>("nativeTestHelp") {
-        from("src/commonMain/resources/help", npmCli.guideResourcesDir.dir("help"))
-        into(layout.buildDirectory.dir("bin/macosArm64/debugTest/help"))
-    }
-    tasks.withType<org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest>().configureEach {
-        inputs.files(testHelp)
-        environment("EXPECTED_VERSION", project.version.toString())
-        environment("GIT_CONFIG_GLOBAL", "/dev/null")
-        environment("GIT_CONFIG_SYSTEM", "/dev/null")
-        environment("GIT_CONFIG_COUNT", "0")
-        environment("GIT_CONFIG_PARAMETERS", "")
-    }
-    val binary = target.binaries.getExecutable("RELEASE")
-    val nativeZip = tasks.register<Zip>("nativeZip") {
-        group = "distribution"
-        description = "Package macOS ARM64 Tagger with its help files"
-        archiveBaseName.set("tagger")
-        archiveClassifier.set("macos-arm64")
-        from(binary.linkTaskProvider) {
-            include("tagger.kexe")
-            rename { "tagger" }
-            filePermissions { unix("755") }
-        }
-        from("src/commonMain/resources")
-        from(npmCli.guideResourcesDir)
-    }
-    val checksum = tasks.register<Checksum>("nativeZipChecksum") {
-        group = "distribution"
-        description = "Generate SHA-256 for the macOS ARM64 download"
-        inputFiles.from(nativeZip)
-        outputDirectory.set(layout.buildDirectory.dir("checksums"))
-        checksumAlgorithm.set(Checksum.Algorithm.SHA256)
-        appendFileNameToChecksum.set(false)
-    }
-    val extracted = layout.buildDirectory.dir("installed native é")
-    val extractNative = tasks.register<Sync>("extractNative") {
-        from(zipTree(nativeZip.flatMap { it.archiveFile }))
-        into(extracted)
-    }
-    tasks.register<Test>("nativeDistributionTest") {
-        group = "verification"
-        description = "Compare extracted native Tagger with the installed JVM command"
-        val suite = kotlin.jvm().compilations.getByName("test")
-        testClassesDirs = suite.output.classesDirs
-        classpath = suite.output.allOutputs + suite.runtimeDependencyFiles
-        include("**/NativeDistributionTest.class")
-        inputs.files(nativeZip, checksum, extractNative, tasks.named("installJvmDist"))
-        doFirst { systemProperty("nativeCommand", extracted.get().file("tagger").asFile.absolutePath) }
     }
 }

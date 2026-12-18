@@ -34,6 +34,7 @@ dependencyResolutionManagement {
 rootProject.name = "tools-tests"
 includeBuild("../tools")
 
+include("native-cli-test")
 include("tagger-test")
 include("tagger-core-test")
 include("tagger-plugin-test")

@@ -7,6 +7,8 @@ plugins {
     id("com.zegreatrob.tools.dashboard-test-summary")
     id("com.zegreatrob.tools.plugins.yarn-lock")
     base
+    alias(libs.plugins.org.gradle.crypto.checksum) apply false
+    id("com.zegreatrob.tools.plugins.npm-cli") apply false
     alias(libs.plugins.org.jetbrains.kotlin.multiplatform) apply false
     alias(libs.plugins.nl.littlerobots.version.catalog.update)
     id("com.zegreatrob.tools.fingerprint")
@@ -15,6 +17,9 @@ plugins {
 group = "com.zegreatrob.tools"
 
 subprojects {
+    plugins.withId("com.zegreatrob.tools.plugins.npm-cli") {
+        if (name != "work-cards-cli") configureNativeCli()
+    }
     plugins.withId("org.jetbrains.kotlin.multiplatform") {
         dependencies {
             add("commonTestImplementation", platform(libs.testmints.bom))
@@ -67,5 +72,76 @@ versionCatalogUpdate {
     val rejectRegex = "^[0-9.]+[0-9](-RC|-M[0-9]*|-RC[0-9]*.*|-rc[0-9]*|-beta.*|-Beta.*|-alpha.*|-dev.*)$".toRegex()
     versionSelector { versionCandidate ->
         !rejectRegex.matches(versionCandidate.candidate.version)
+    }
+}
+
+@OptIn(ExperimentalKotlinGradlePluginApi::class)
+fun Project.configureNativeCli() {
+    tasks.withType<Test>().matching { it.name == "jvmTest" }.configureEach { exclude("**/NativeDistributionTest*") }
+
+    if (!providers.gradleProperty("nativeCli").isPresent) return
+    val kotlin = extensions.getByType<KotlinMultiplatformExtension>()
+    val command = name.removeSuffix("-cli")
+    val npmCli = extensions.getByType<com.zegreatrob.tools.plugins.NpmCliExtension>()
+    val target = kotlin.macosArm64 {
+        binaries.executable(listOf(org.jetbrains.kotlin.gradle.plugin.mpp.NativeBuildType.RELEASE)) {
+            baseName = command
+            entryPoint = "com.zegreatrob.tools.${command.replace("-", "")}.cli.nativeMain"
+        }
+    }
+    val testHelp = tasks.register<Copy>("nativeTestHelp") {
+        from("src/commonMain/resources/help")
+        from(npmCli.guideResourcesDir.dir("help"))
+        into(layout.buildDirectory.dir("bin/macosArm64/debugTest/help"))
+    }
+    tasks.withType<org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest>().configureEach {
+        inputs.files(testHelp)
+        environment("EXPECTED_VERSION", project.version.toString())
+        environment("GIT_CONFIG_GLOBAL", "/dev/null")
+        environment("GIT_CONFIG_SYSTEM", "/dev/null")
+        environment("GIT_CONFIG_COUNT", "0")
+        environment("GIT_CONFIG_PARAMETERS", "")
+    }
+    val binary = target.binaries.getExecutable("RELEASE")
+    val nativeZip = tasks.register<Zip>("nativeZip") {
+        group = "distribution"
+        description = "Package macOS ARM64 $command with its help files"
+        archiveBaseName.set(command)
+        archiveClassifier.set("macos-arm64")
+        from(binary.linkTaskProvider) {
+            include("$command.kexe")
+            rename { command }
+            filePermissions { unix("755") }
+        }
+        from("src/commonMain/resources")
+        from(npmCli.guideResourcesDir)
+    }
+    val checksum = tasks.register<org.gradle.crypto.checksum.Checksum>("nativeZipChecksum") {
+        group = "distribution"
+        description = "Generate SHA-256 for the macOS ARM64 download"
+        inputFiles.from(nativeZip)
+        outputDirectory.set(layout.buildDirectory.dir("checksums"))
+        checksumAlgorithm.set(org.gradle.crypto.checksum.Checksum.Algorithm.SHA256)
+        appendFileNameToChecksum.set(false)
+    }
+    val extracted = layout.buildDirectory.dir("installed native é")
+    val extractNative = tasks.register<Sync>("extractNative") {
+        from(zipTree(nativeZip.flatMap { it.archiveFile }))
+        into(extracted)
+    }
+    tasks.register<Test>("nativeDistributionTest") {
+        group = "verification"
+        description = "Compare extracted native $command with the installed JVM command"
+        val suite = kotlin.jvm().compilations.getByName("test")
+        testClassesDirs = suite.output.classesDirs
+        classpath = suite.output.allOutputs + suite.runtimeDependencyFiles
+        include("**/NativeDistributionTest.class")
+        val install = tasks.named<Sync>("installJvmDist")
+        inputs.files(nativeZip, checksum, extractNative, install)
+        val jvm = install.map { it.destinationDir.resolve("bin/$command") }
+        doFirst {
+            systemProperty("nativeCommand", extracted.get().file(command).asFile.absolutePath)
+            systemProperty("jvmCommand", jvm.get().absolutePath)
+        }
     }
 }

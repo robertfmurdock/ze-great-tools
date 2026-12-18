@@ -12,8 +12,4 @@ internal val semverGroups = listOf(
 @InternalToolsApi
 fun String.containsAllSemverGroups() = semverGroups.all { (name, _) -> contains("?<$name>") }
 
-internal fun Regex.highestSemverGroup(input: String): SemverType? = findAll(input)
-    .flatMap { match -> semverGroups.filter { (name, _) -> match.hasGroup(name) }.map { it.second } }
-    .maxOrNull()
-
-private fun MatchResult.hasGroup(name: String) = runCatching { groups[name] != null }.getOrDefault(false)
+internal fun Regex.highestSemverGroup(input: String): SemverType? = semverCaptures(input).maxOfOrNull { it.type }

@@ -1,14 +1,14 @@
 package com.zegreatrob.tools.digger.core
 
-internal actual fun Regex.semverRanges(input: String): List<IntRange> = buildList {
+internal actual fun Regex.semverCaptures(input: String): List<SemverCapture> = buildList {
     val source = pattern
     val flags = "dgu" + (if (RegexOption.IGNORE_CASE in options) "i" else "") + (if (RegexOption.MULTILINE in options) "m" else "")
     val regex = js("new RegExp(source, flags)")
     var match: dynamic = regex.exec(input)
     while (match != null) {
-        semverGroupNames.forEach { name ->
+        semverGroups.forEach { (name, type) ->
             val indices = match.indices.groups[name]
-            if (indices != null && (indices[1] as Int) > (indices[0] as Int)) add((indices[0] as Int) until (indices[1] as Int))
+            if (indices != null) add(SemverCapture(type, (indices[0] as Int) until (indices[1] as Int)))
         }
         if ((match[0] as String).isEmpty()) regex.lastIndex = input.nextRegexIndex(regex.lastIndex as Int)
         match = regex.exec(input)

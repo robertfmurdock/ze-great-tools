@@ -10,7 +10,12 @@ group = "com.zegreatrob.tools"
 kotlin {
     if (providers.gradleProperty("nativeCli").isPresent) {
         macosArm64()
-        sourceSets.named("macosArm64Main") { dependencies { implementation(libs.com.github.ajalt.clikt.clikt) } }
+        sourceSets.named("macosArm64Main") {
+            dependencies {
+                implementation(libs.com.github.ajalt.clikt.clikt)
+                implementation(project(":git-adapter"))
+            }
+        }
     }
     jvm()
     js { nodejs() }

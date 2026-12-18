@@ -94,6 +94,7 @@ dependencies {
     commonMainImplementation(libs.com.github.ajalt.clikt.clikt.markdown)
     commonMainImplementation("org.jetbrains.kotlinx:kotlinx-serialization-json")
 
+    "jvmTestImplementation"("com.zegreatrob.tools:native-cli-test")
     commonTestImplementation("com.zegreatrob.tools:digger-test")
     commonTestImplementation(libs.org.jetbrains.kotlin.kotlin.test)
     commonTestImplementation(libs.testmints.minassert)

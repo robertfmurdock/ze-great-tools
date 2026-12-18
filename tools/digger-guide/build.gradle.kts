@@ -6,6 +6,10 @@ plugins {
 }
 
 kotlin {
+    if (providers.gradleProperty("nativeCli").isPresent) {
+        macosArm64()
+        sourceSets.named("macosArm64Main") { dependencies { implementation(project(":cli-tools")) } }
+    }
     jvm {
         @OptIn(ExperimentalKotlinGradlePluginApi::class)
         compilerOptions {

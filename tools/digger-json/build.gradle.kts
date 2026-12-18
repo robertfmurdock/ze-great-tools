@@ -9,6 +9,9 @@ plugins {
 group = "com.zegreatrob.tools"
 
 kotlin {
+    if (providers.gradleProperty("nativeCli").isPresent) {
+        macosArm64()
+    }
     compilerOptions { optIn.add("com.zegreatrob.tools.InternalToolsApi") }
     jvm()
     js { nodejs() }
