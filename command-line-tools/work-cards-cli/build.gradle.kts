@@ -1,5 +1,6 @@
 @file:OptIn(org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi::class)
 
+import org.apache.tools.ant.filters.ReplaceTokens
 import org.gradle.crypto.checksum.Checksum
 
 plugins {
@@ -10,7 +11,19 @@ plugins {
     alias(libs.plugins.org.gradle.crypto.checksum)
 }
 
+val copyTemplates = tasks.register<Copy>("copyTemplates") {
+    group = "build"
+    description = "Generate the Work Cards CLI version"
+    inputs.property("version", project.version)
+    filteringCharset = "UTF-8"
+    from("src/commonMain/templates") {
+        filter<ReplaceTokens>("tokens" to mapOf("WORK_CARDS_VERSION" to project.version.toString()))
+    }
+    into(layout.buildDirectory.dir("generated-sources/templates/kotlin/main"))
+}
+
 kotlin {
+    sourceSets.commonMain { kotlin.srcDir(copyTemplates) }
     compilerOptions { optIn.add("com.zegreatrob.tools.InternalToolsApi") }
     jvmToolchain(21)
     jvm {
@@ -47,6 +60,7 @@ dependencies {
     commonMainImplementation(platform(libs.org.jetbrains.kotlinx.kotlinx.serialization.bom))
     commonMainImplementation("org.jetbrains.kotlinx:kotlinx-serialization-json")
 
+    "jvmTestImplementation"("com.zegreatrob.tools:native-cli-test")
     commonTestImplementation("com.zegreatrob.tools:work-cards-test")
     commonTestImplementation(libs.org.jetbrains.kotlin.kotlin.test)
     commonTestImplementation(libs.testmints.minassert)
@@ -109,6 +123,18 @@ kotlin.js().nodejs {
     testTask {
         inputs.files(installNodeCli)
         val launcher = nodeConsumer.map { it.file("node_modules/.bin/work-cards").asFile.absolutePath }
+        doFirst { environment("WORK_CARDS_LAUNCHER", launcher.get()) }
+    }
+}
+
+if (providers.gradleProperty("nativeCli").isPresent) {
+    kotlin.sourceSets.named("macosArm64Test") {
+        dependencies { implementation("com.zegreatrob.tools:git-adapter") }
+    }
+    val installNative = tasks.named<Sync>("extractNative")
+    val launcher = installNative.map { it.destinationDir.resolve("work-cards").absolutePath }
+    tasks.withType<org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest>().configureEach {
+        inputs.files(installNative)
         doFirst { environment("WORK_CARDS_LAUNCHER", launcher.get()) }
     }
 }

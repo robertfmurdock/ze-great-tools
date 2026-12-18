@@ -2,6 +2,7 @@
 
 package com.zegreatrob.tools.adapter.git
 
+import com.zegreatrob.tools.InternalToolsApi
 import kotlinx.cinterop.readBytes
 import platform.Foundation.NSFileHandle
 import platform.Foundation.NSPipe
@@ -19,8 +20,18 @@ import platform.posix.fclose
 import platform.posix.fileno
 import platform.posix.tmpfile
 
-@com.zegreatrob.tools.InternalToolsApi
+@InternalToolsApi
 actual fun runProcess(args: List<String>, workingDirectory: String, env: Map<String, String>): String {
+    val result = captureProcess(args, workingDirectory, env)
+    if (result.status != 0) throw ProcessError(result.status, result.stderr, args.joinToString(" "))
+    return result.stdout
+}
+
+@InternalToolsApi
+data class ProcessOutput(val status: Int, val stdout: String, val stderr: String)
+
+@InternalToolsApi
+fun captureProcess(args: List<String>, workingDirectory: String, env: Map<String, String>): ProcessOutput {
     require(args.isNotEmpty() && args.first().isNotBlank())
     // Spool stderr separately so a full error pipe cannot block Git while draining stdout.
     val errors = checkNotNull(tmpfile())
@@ -42,11 +53,8 @@ actual fun runProcess(args: List<String>, workingDirectory: String, env: Map<Str
         }
         val output = stdout.fileHandleForReading.readText()
         dispatch_semaphore_wait(finished, DISPATCH_TIME_FOREVER)
-        if (process.terminationStatus != 0) {
-            stderr.seekToFileOffset(0u)
-            throw ProcessError(process.terminationStatus, stderr.readText(), args.joinToString(" "))
-        }
-        return output
+        stderr.seekToFileOffset(0u)
+        return ProcessOutput(process.terminationStatus, output, stderr.readText())
     } finally {
         fclose(errors)
     }

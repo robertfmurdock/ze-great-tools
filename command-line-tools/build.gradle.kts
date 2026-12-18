@@ -1,7 +1,10 @@
+import com.zegreatrob.tools.plugins.NpmCliExtension
 import nl.littlerobots.vcu.plugin.versionSelector
+import org.gradle.crypto.checksum.Checksum
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
-
+import org.jetbrains.kotlin.gradle.plugin.mpp.NativeBuildType
+import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest
 
 plugins {
     id("com.zegreatrob.tools.dashboard-test-summary")
@@ -18,7 +21,7 @@ group = "com.zegreatrob.tools"
 
 subprojects {
     plugins.withId("com.zegreatrob.tools.plugins.npm-cli") {
-        if (name != "work-cards-cli") configureNativeCli()
+        configureNativeCli()
     }
     plugins.withId("org.jetbrains.kotlin.multiplatform") {
         dependencies {
@@ -82,20 +85,20 @@ fun Project.configureNativeCli() {
     if (!providers.gradleProperty("nativeCli").isPresent) return
     val kotlin = extensions.getByType<KotlinMultiplatformExtension>()
     val command = name.removeSuffix("-cli")
-    val npmCli = extensions.getByType<com.zegreatrob.tools.plugins.NpmCliExtension>()
+    val npmCli = extensions.getByType<NpmCliExtension>()
     val target = kotlin.macosArm64 {
-        binaries.executable(listOf(org.jetbrains.kotlin.gradle.plugin.mpp.NativeBuildType.RELEASE)) {
+        binaries.executable(listOf(NativeBuildType.RELEASE)) {
             baseName = command
             entryPoint = "com.zegreatrob.tools.${command.replace("-", "")}.cli.nativeMain"
         }
     }
-    val testHelp = tasks.register<Copy>("nativeTestHelp") {
+    val testHelp = tasks.register<Sync>("nativeTestHelp") {
         from("src/commonMain/resources/help")
-        from(npmCli.guideResourcesDir.dir("help"))
+        if (npmCli.guideResourcesDir.isPresent) from(npmCli.guideResourcesDir.dir("help"))
         into(layout.buildDirectory.dir("bin/macosArm64/debugTest/help"))
     }
-    tasks.withType<org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest>().configureEach {
-        inputs.files(testHelp)
+    tasks.withType<KotlinNativeTest>().configureEach {
+        if (npmCli.guideResourcesDir.isPresent) inputs.files(testHelp)
         environment("EXPECTED_VERSION", project.version.toString())
         environment("GIT_CONFIG_GLOBAL", "/dev/null")
         environment("GIT_CONFIG_SYSTEM", "/dev/null")
@@ -105,7 +108,7 @@ fun Project.configureNativeCli() {
     val binary = target.binaries.getExecutable("RELEASE")
     val nativeZip = tasks.register<Zip>("nativeZip") {
         group = "distribution"
-        description = "Package macOS ARM64 $command with its help files"
+        description = "Package macOS ARM64 $command and resources"
         archiveBaseName.set(command)
         archiveClassifier.set("macos-arm64")
         from(binary.linkTaskProvider) {
@@ -114,14 +117,14 @@ fun Project.configureNativeCli() {
             filePermissions { unix("755") }
         }
         from("src/commonMain/resources")
-        from(npmCli.guideResourcesDir)
+        if (npmCli.guideResourcesDir.isPresent) from(npmCli.guideResourcesDir)
     }
-    val checksum = tasks.register<org.gradle.crypto.checksum.Checksum>("nativeZipChecksum") {
+    val checksum = tasks.register<Checksum>("nativeZipChecksum") {
         group = "distribution"
         description = "Generate SHA-256 for the macOS ARM64 download"
         inputFiles.from(nativeZip)
         outputDirectory.set(layout.buildDirectory.dir("checksums"))
-        checksumAlgorithm.set(org.gradle.crypto.checksum.Checksum.Algorithm.SHA256)
+        checksumAlgorithm.set(Checksum.Algorithm.SHA256)
         appendFileNameToChecksum.set(false)
     }
     val extracted = layout.buildDirectory.dir("installed native é")
@@ -132,6 +135,8 @@ fun Project.configureNativeCli() {
     tasks.register<Test>("nativeDistributionTest") {
         group = "verification"
         description = "Compare extracted native $command with the installed JVM command"
+        useJUnitPlatform()
+        environment("EXPECTED_VERSION", project.version)
         val suite = kotlin.jvm().compilations.getByName("test")
         testClassesDirs = suite.output.classesDirs
         classpath = suite.output.allOutputs + suite.runtimeDependencyFiles

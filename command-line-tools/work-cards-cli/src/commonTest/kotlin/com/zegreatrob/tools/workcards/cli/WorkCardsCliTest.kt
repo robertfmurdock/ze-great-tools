@@ -9,6 +9,18 @@ import kotlin.test.Test
 
 class WorkCardsCliTest {
     @Test
+    fun reportsVersion() = setup(object {
+        val workspace = TestWorkspace()
+    }) exercise {
+        runPackagedCli(workspace, "--version")
+    } verifyAnd { run ->
+        run.exitCode.assertIsEqualTo(0, run.stderr)
+        run.stdout.trim().assertIsEqualTo("work-cards version $WORK_CARDS_VERSION")
+    } teardown {
+        workspace.deleteRecursively()
+    }
+
+    @Test
     fun referencesHelpLocatesSettingsAndDefaultDirectories() = setup(object {
         val workspace = TestWorkspace()
     }) exercise {
