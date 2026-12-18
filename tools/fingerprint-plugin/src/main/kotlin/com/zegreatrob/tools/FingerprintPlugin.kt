@@ -4,14 +4,38 @@ import com.zegreatrob.tools.fingerprint.AggregateFingerprintsTask
 import com.zegreatrob.tools.fingerprint.CompareAggregateFingerprintsTask
 import com.zegreatrob.tools.fingerprint.FingerprintExtension
 import com.zegreatrob.tools.fingerprint.FingerprintTask
+import org.gradle.api.DefaultTask
 import org.gradle.api.Plugin
 import org.gradle.api.Project
+import org.gradle.api.artifacts.Configuration
+import org.gradle.api.attributes.Category
+import org.gradle.api.attributes.VerificationType
+import org.gradle.api.configuration.BuildFeatures
+import org.gradle.api.file.ConfigurableFileCollection
+import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.file.SourceDirectorySet
+import org.gradle.api.provider.ListProperty
+import org.gradle.api.tasks.Input
+import org.gradle.api.tasks.OutputFile
 import org.gradle.api.tasks.SourceSetContainer
+import org.gradle.api.tasks.TaskAction
 import org.gradle.jvm.tasks.Jar
+import org.gradle.work.DisableCachingByDefault
+import java.io.File
+import java.net.URI
+import javax.inject.Inject
 
-class FingerprintPlugin : Plugin<Project> {
+/**
+ * Apply at the root to fingerprint the whole build. With Isolated Projects, also apply
+ * com.zegreatrob.tools.fingerprint in each subproject selected by includedProjects.
+ */
+class FingerprintPlugin @Inject constructor(private val features: BuildFeatures) : Plugin<Project> {
     override fun apply(project: Project) {
+        if (!project.isRoot()) {
+            project.pluginManager.apply(FingerprintInputsPlugin::class.java)
+        } else if (!features.isolatedProjects.active.get()) {
+            project.subprojects { it.pluginManager.apply(FingerprintInputsPlugin::class.java) }
+        }
         val version = resolvePluginVersion(project)
         val extension = createExtension(project)
         registerGenerateFingerprintTask(project, version, extension)
@@ -59,27 +83,20 @@ class FingerprintPlugin : Plugin<Project> {
     }
 
     private fun addProjectSources(task: FingerprintTask, project: Project, extension: FingerprintExtension) {
-        val targets = if (project.isRoot()) project.allprojects else listOf(project)
-        targets.filter { it.isIncludedByConfig(extension.includedProjects.get(), project.rootProject) }.forEach { sub ->
-            configureProjectFingerprints(task, sub)
+        val included = extension.includedProjects.get()
+        if (project.isRoot() || included.isEmpty() || project.name in included) {
+            configureProjectFingerprints(FingerprintInputs(task.classpath, task.sources, task.publishedArtifacts), project)
         }
-    }
-
-    private fun configureProjectFingerprints(task: FingerprintTask, sub: Project) {
-        task.addNonTestCompileClasspaths(sub)
-        sub.pluginManager.withPlugin("java") { configureJavaProject(task, sub) }
-        sub.pluginManager.withPlugin("org.jetbrains.kotlin.jvm") { configureJavaProject(task, sub) }
-        sub.pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") { configureKmpProject(task, sub) }
-    }
-
-    private fun configureJavaProject(task: FingerprintTask, sub: Project) {
-        task.addJavaMainSources(sub)
-        task.addJavaJarArtifact(sub)
-    }
-
-    private fun configureKmpProject(task: FingerprintTask, sub: Project) {
-        task.addKmpMainSources(sub)
-        task.addKmpPublishedArtifacts(sub)
+        if (project.isRoot()) {
+            val paths = project.subprojects.filter { included.isEmpty() || it.name in included }.map { it.path }
+            if (paths.isEmpty()) return
+            val entries = project.resolveInputs(paths).elements.map { indexes ->
+                indexes.flatMap { it.asFile.readLines() }.groupBy({ it.substringBefore('|') }, { File(URI(it.substringAfter('|'))) })
+            }
+            task.classpath.from(entries.map { it[InputKind.CLASSPATH.name].orEmpty() })
+            task.sources.from(entries.map { it[InputKind.SOURCE.name].orEmpty() })
+            task.publishedArtifacts.from(entries.map { it[InputKind.ARTIFACT.name].orEmpty() })
+        }
     }
 
     private fun registerRootTasks(project: Project, extension: FingerprintExtension) {
@@ -134,7 +151,80 @@ class FingerprintPlugin : Plugin<Project> {
 
 private fun Project.isRoot(): Boolean = this == rootProject
 
-private fun Project.isIncludedByConfig(includedNames: Set<String>, root: Project): Boolean = includedNames.isEmpty() || name in includedNames || this == root
+private class FingerprintInputs(
+    val classpath: ConfigurableFileCollection,
+    val sources: ConfigurableFileCollection,
+    val publishedArtifacts: ConfigurableFileCollection,
+)
+
+private enum class InputKind { CLASSPATH, SOURCE, ARTIFACT }
+
+internal class FingerprintInputsPlugin : Plugin<Project> {
+    override fun apply(project: Project) {
+        val index = project.tasks.register("indexFingerprintInputs", IndexFingerprintInputs::class.java) { task ->
+            task.group = "verification"
+            task.description = "Lists local files for the root fingerprint"
+            val inputs = FingerprintInputs(project.files(), project.files(), project.files())
+            configureProjectFingerprints(inputs, project)
+            task.entries.addAll(inputs.classpath.indexEntries(InputKind.CLASSPATH))
+            task.entries.addAll(inputs.sources.indexEntries(InputKind.SOURCE))
+            task.entries.addAll(inputs.publishedArtifacts.indexEntries(InputKind.ARTIFACT))
+            task.output.set(project.layout.buildDirectory.file("fingerprint/inputs.txt"))
+        }
+        project.configurations.consumable("fingerprintInputsElements") { configuration ->
+            configuration.fingerprintVariant(project)
+            configuration.outgoing.artifact(index.flatMap { it.output })
+        }
+    }
+}
+
+@DisableCachingByDefault(because = "The index contains absolute paths in this checkout")
+internal abstract class IndexFingerprintInputs : DefaultTask() {
+    @get:Input
+    abstract val entries: ListProperty<String>
+
+    @get:OutputFile
+    abstract val output: RegularFileProperty
+
+    @TaskAction
+    fun writeIndex() {
+        output.get().asFile.writeText(entries.get().joinToString("\n"))
+    }
+}
+
+private fun ConfigurableFileCollection.indexEntries(kind: InputKind) = elements.map { files ->
+    files.map { "${kind.name}|${it.asFile.toURI()}" }
+}
+
+private fun Project.resolveInputs(paths: List<String>): Configuration {
+    val projects = paths.map { dependencies.project(mapOf("path" to it)) }
+    return configurations.detachedConfiguration(*projects.toTypedArray()).apply {
+        fingerprintVariant(this@resolveInputs)
+        isTransitive = false
+    }
+}
+
+private fun Configuration.fingerprintVariant(project: Project) {
+    attributes.attribute(Category.CATEGORY_ATTRIBUTE, project.objects.named(Category::class.java, Category.VERIFICATION))
+    attributes.attribute(VerificationType.VERIFICATION_TYPE_ATTRIBUTE, project.objects.named(VerificationType::class.java, "fingerprint-inputs"))
+}
+
+private fun configureProjectFingerprints(task: FingerprintInputs, sub: Project) {
+    task.addNonTestCompileClasspaths(sub)
+    sub.pluginManager.withPlugin("java") { configureJavaProject(task, sub) }
+    sub.pluginManager.withPlugin("org.jetbrains.kotlin.jvm") { configureJavaProject(task, sub) }
+    sub.pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") { configureKmpProject(task, sub) }
+}
+
+private fun configureJavaProject(task: FingerprintInputs, sub: Project) {
+    task.addJavaMainSources(sub)
+    task.addJavaJarArtifact(sub)
+}
+
+private fun configureKmpProject(task: FingerprintInputs, sub: Project) {
+    task.addKmpMainSources(sub)
+    task.addKmpPublishedArtifacts(sub)
+}
 
 private fun Any.invokeNoArg(methodName: String): Any? = javaClass.methods.firstOrNull { it.name == methodName && it.parameterCount == 0 }?.invoke(this)
 
@@ -159,7 +249,7 @@ private fun Any.kmpResourcesOrNull(): SourceDirectorySet? = invokeNoArg("getReso
 
 private fun Project.kmpMainSourceSets(): Sequence<Any> = kmpSourceSets().filter { it.kmpNameOrNull()?.endsWith("Main") == true }
 
-private fun FingerprintTask.addNonTestCompileClasspaths(from: Project) {
+private fun FingerprintInputs.addNonTestCompileClasspaths(from: Project) {
     from.configurations.matching { it.isCompileClasspathConfiguration() }.forEach { cfg -> classpath.from(cfg) }
 }
 
@@ -168,26 +258,25 @@ private fun org.gradle.api.artifacts.Configuration.isCompileClasspathConfigurati
     return isCanBeResolved && (name.contains("compileclasspath") || name.contains("compilationclasspath")) && !name.contains("test")
 }
 
-private fun FingerprintTask.addJavaMainSources(from: Project) {
+private fun FingerprintInputs.addJavaMainSources(from: Project) {
     val sourceSets = from.extensions.getByType(SourceSetContainer::class.java)
     val main = sourceSets.getByName("main")
     sources.from(main.allSource)
 }
 
-private fun FingerprintTask.addJavaJarArtifact(from: Project) {
+private fun FingerprintInputs.addJavaJarArtifact(from: Project) {
     val jarTask = from.tasks.named("jar", Jar::class.java)
-    dependsOn(jarTask)
     publishedArtifacts.from(jarTask.flatMap { it.archiveFile })
 }
 
-private fun FingerprintTask.addKmpMainSources(from: Project) {
+private fun FingerprintInputs.addKmpMainSources(from: Project) {
     from.kmpMainSourceSets().forEach { ss ->
         ss.kmpKotlinOrNull()?.let { sources.from(it) }
         ss.kmpResourcesOrNull()?.let { sources.from(it) }
     }
 }
 
-private fun FingerprintTask.addKmpPublishedArtifacts(from: Project) {
+private fun FingerprintInputs.addKmpPublishedArtifacts(from: Project) {
     from.configurations.matching { it.isPublishableKmpConfiguration() }.forEach { cfg ->
         publishedArtifacts.from(cfg.outgoing.artifacts.files)
     }

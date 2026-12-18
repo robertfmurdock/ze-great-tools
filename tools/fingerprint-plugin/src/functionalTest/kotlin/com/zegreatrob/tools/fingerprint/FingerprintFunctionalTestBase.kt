@@ -66,6 +66,33 @@ abstract class FingerprintFunctionalTestBase {
         .apply { if (forwardOutput) forwardOutput() }
         .let { runner -> if (expectFailure) runner.buildAndFail() else runner.build() }
 
+    protected fun cachedFingerprint(
+        isolated: Boolean,
+        dir: File = testProjectDir,
+        task: String = ":generateFingerprint",
+        output: File = fingerprintFile(dir),
+    ): CachedFingerprint {
+        val args = arrayOf(
+            task,
+            "--configuration-cache",
+            "--configuration-cache-problems=fail",
+            if (isolated) "--isolated-projects" else "--no-isolated-projects",
+        )
+        val fresh = gradle(dir, *args)
+        val hash = output.readText()
+        output.delete()
+        val reused = gradle(dir, *args)
+        return CachedFingerprint(hash, output.readText(), fresh.output, reused.output)
+    }
+
+    protected data class CachedFingerprint(val hash: String, val repeated: String, val fresh: String, val reused: String) {
+        fun assertReused() {
+            fresh.contains("Configuration cache entry stored").assertIsEqualTo(true, fresh)
+            reused.contains("Configuration cache entry reused").assertIsEqualTo(true, reused)
+            repeated.assertIsEqualTo(hash)
+        }
+    }
+
     protected fun fingerprintFile(dir: File = testProjectDir) = dir.resolve("build/fingerprint.txt")
     protected fun fingerprintManifestFile(dir: File = testProjectDir) = dir.resolve("build/fingerprint-manifest.log")
 

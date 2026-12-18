@@ -22,7 +22,7 @@ Decide whether to enable [Isolated Projects](https://docs.gradle.org/9.9.4/userg
 
 ## Outcome
 
-Defer repository adoption. Strict isolation blocks even help, multiple owners need migration and no measurable benefit can offset that cost yet. Prioritize consumer compatibility independently through [TOOL-125](../work/TOOL-125-github-checks-isolation.md), [TOOL-126](TOOL-126-dashboard-summary-isolation.md), [TOOL-127](../work/TOOL-127-fingerprint-isolation.md). Keep defaults and release wiring unchanged.
+Defer repository adoption. Strict isolation blocks even help, multiple owners need migration and no measurable benefit can offset that cost yet. Prioritize consumer compatibility independently through [TOOL-125](../work/TOOL-125-github-checks-isolation.md), [TOOL-126](TOOL-126-dashboard-summary-isolation.md), [TOOL-127](TOOL-127-fingerprint-isolation.md). Keep defaults and release wiring unchanged.
 
 ## Execution log
 

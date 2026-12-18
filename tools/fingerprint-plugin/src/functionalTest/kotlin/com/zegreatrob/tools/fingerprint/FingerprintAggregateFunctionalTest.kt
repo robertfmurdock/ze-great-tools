@@ -5,11 +5,17 @@ import com.zegreatrob.minassert.assertIsNotEqualTo
 import com.zegreatrob.testmints.setup
 import org.gradle.testkit.runner.TaskOutcome
 import org.junit.jupiter.api.Test
+import java.security.MessageDigest
 
 class FingerprintAggregateFunctionalTest : FingerprintFunctionalTestBase() {
 
     @Test
-    fun `aggregateFingerprints combines hashes from included builds`() = setup(object {
+    fun `aggregateFingerprints combines hashes from included builds`() = aggregate(false)
+
+    @Test
+    fun `aggregateFingerprints combines hashes from included builds under isolation`() = aggregate(true)
+
+    private fun aggregate(isolated: Boolean) = setup(object {
         val includedBuildName = "my-included-lib"
         val mainBuildName = "main-app"
         val includedMarkerName = "included-marker.txt"
@@ -39,7 +45,8 @@ class FingerprintAggregateFunctionalTest : FingerprintFunctionalTestBase() {
 
         mainDir.resolve("build.gradle.kts").writeText(
             """
-            plugins { id("com.zegreatrob.tools.fingerprint"); kotlin("multiplatform") version "2.3.0" apply false }
+            plugins { id("com.zegreatrob.tools.fingerprint") }
+            fingerprintConfig { includedBuilds.add("$includedBuildName") }
 
             val mainMarker = file("$mainMarkerName").apply { writeText("$mainMarkerContent") }
 
@@ -50,14 +57,12 @@ class FingerprintAggregateFunctionalTest : FingerprintFunctionalTestBase() {
             """.trimIndent(),
         )
     } exercise {
-        gradle(mainDir, ":$includedBuildName:generateFingerprint", "aggregateFingerprints")
-    } verify {
-        val localHash = fingerprintFile(mainDir).readText()
-        val includedHash = fingerprintFile(includedDir).readText()
-        val aggregateHash = mainDir.resolve("build/aggregate-fingerprint.txt").readText()
-
-        (aggregateHash != localHash).assertIsEqualTo(true, "Aggregate should not match local hash")
-        (aggregateHash != includedHash).assertIsEqualTo(true, "Aggregate should not match included hash")
+        cachedFingerprint(isolated, mainDir, ":aggregateFingerprints", aggregateFingerprintFile(mainDir))
+    } verify { result ->
+        result.assertReused()
+        val hashes = listOf(fingerprintFile(mainDir), fingerprintFile(includedDir)).map { it.readText().trim() }
+        val combined = hashes.sorted().joinToString("|")
+        result.hash.assertIsEqualTo(MessageDigest.getInstance("SHA-256").digest(combined.toByteArray()).toHexString())
     }
 
     @Test

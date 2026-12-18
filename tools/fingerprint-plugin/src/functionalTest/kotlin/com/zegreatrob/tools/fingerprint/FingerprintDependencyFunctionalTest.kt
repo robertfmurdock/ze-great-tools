@@ -126,7 +126,12 @@ class FingerprintDependencyFunctionalTest : FingerprintFunctionalTestBase() {
     }
 
     @Test
-    fun `root fingerprint reflects changes in subprojects`() = setup(object {
+    fun `root fingerprint reflects changes in subprojects`() = rootFingerprint(false)
+
+    @Test
+    fun `root fingerprint reflects changes in subprojects under isolation`() = rootFingerprint(true)
+
+    private fun rootFingerprint(isolated: Boolean) = setup(object {
         val appBuildFile = fileUnderProject("app/build.gradle.kts")
         val dependencyChange = """
             dependencies { "commonMainImplementation"("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.7.3") }
@@ -147,29 +152,31 @@ class FingerprintDependencyFunctionalTest : FingerprintFunctionalTestBase() {
 
         appBuildFile.writeText(
             """
-            plugins { kotlin("multiplatform") version "2.3.0" }
+            plugins { kotlin("multiplatform") version "2.3.0"; ${childPlugin(isolated)} }
             kotlin { jvm() }
             repositories { mavenCentral() }
             
             """.trimIndent(),
         )
     } exercise {
-        val baselineHash = runFingerprint()
-
+        val baseline = cachedFingerprint(isolated)
         appBuildFile.appendText("\n$dependencyChange")
-
-        val afterChangeHash = runFingerprint()
-
-        Pair(baselineHash, afterChangeHash)
-    } verify { (baselineHash, afterChangeHash) ->
-        (baselineHash != afterChangeHash).assertIsEqualTo(
-            true,
-            "Root fingerprint must change when subproject dependencies change!",
-        )
+        baseline to cachedFingerprint(isolated)
+    } verify { (baseline, changed) ->
+        baseline.assertReused()
+        changed.assertReused()
+        assertFingerprintChanged(baseline.hash, changed.hash, "Root must include app dependencies")
     }
 
+    private fun childPlugin(isolated: Boolean) = if (isolated) """id("com.zegreatrob.tools.fingerprint")""" else ""
+
     @Test
-    fun `fingerprint ignores unconfigured subprojects`() = setup(object {
+    fun `fingerprint ignores unconfigured subprojects`() = exclusions(false)
+
+    @Test
+    fun `fingerprint ignores unconfigured subprojects under isolation`() = exclusions(true)
+
+    private fun exclusions(isolated: Boolean) = setup(object {
         val appBuild = fileUnderProject("app/build.gradle.kts")
         val ignoredBuild = fileUnderProject("ignored-lib/build.gradle.kts")
         val dependencyChange =
@@ -192,24 +199,42 @@ class FingerprintDependencyFunctionalTest : FingerprintFunctionalTestBase() {
             """.trimIndent(),
         )
 
-        appBuild.writeText("""plugins { kotlin("jvm") version "2.3.0" } repositories { mavenCentral() }""")
+        appBuild.writeText("""plugins { kotlin("jvm") version "2.3.0"; ${childPlugin(isolated)} } repositories { mavenCentral() }""")
         ignoredBuild.writeText("""plugins { kotlin("jvm") version "2.3.0" } repositories { mavenCentral() }""")
     } exercise {
-        val baselineHash = runFingerprint()
-
+        val baseline = cachedFingerprint(isolated)
         ignoredBuild.appendText("\n$dependencyChange")
-        val ignoredChangeHash = runFingerprint()
-
+        val ignored = cachedFingerprint(isolated)
         appBuild.appendText("\n$dependencyChange")
-        val configuredChangeHash = runFingerprint()
+        listOf(baseline, ignored, cachedFingerprint(isolated))
+    } verify { runs ->
+        runs.forEach { it.assertReused() }
+        val (baseline, ignored, configured) = runs
+        assertFingerprintUnchanged(baseline.hash, ignored.hash, "Excluded dependencies must not affect the root")
+        assertFingerprintChanged(ignored.hash, configured.hash, "Root must include app dependencies")
+    }
 
-        listOf(baselineHash, ignoredChangeHash, configuredChangeHash)
-    } verify { (baselineHash, ignoredChangeHash, configuredChangeHash) ->
-        assertFingerprintUnchanged(
-            baselineHash,
-            ignoredChangeHash,
-            "Hash should remain stable when unconfigured subprojects change!",
+    @Test
+    fun `generated child sources reach the root manifest on a clean isolated build`() = setup(object {
+        val child = fileUnderProject("app/build.gradle.kts")
+    }) {
+        settingsFile.writeText("""include(":app")""")
+        writeBuild("""plugins { id("com.zegreatrob.tools.fingerprint") }""")
+        writeProjectFile("app/templates/Generated.java", "class Generated {}")
+        child.writeText(
+            """
+            plugins { java; id("com.zegreatrob.tools.fingerprint") }
+            val generate by tasks.registering(Copy::class) {
+                from("templates")
+                into(layout.buildDirectory.dir("generated"))
+            }
+            sourceSets.main { java.srcDir(generate) }
+            """.trimIndent(),
         )
-        assertFingerprintChanged(baselineHash, configuredChangeHash, "Hash should change when configured subprojects change!")
+    } exercise {
+        gradle(testProjectDir, ":generateFingerprint", "--isolated-projects")
+    } verify {
+        val manifest = fingerprintManifestFile().readText()
+        manifest.contains("source|app/build/generated/Generated.java|").assertIsEqualTo(true, manifest)
     }
 }
