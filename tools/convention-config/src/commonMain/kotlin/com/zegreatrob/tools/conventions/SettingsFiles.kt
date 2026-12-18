@@ -1,5 +1,3 @@
-@file:OptIn(com.zegreatrob.tools.InternalToolsApi::class)
-
 package com.zegreatrob.tools.conventions
 
 import com.zegreatrob.tools.InternalToolsApi
@@ -36,7 +34,6 @@ data class GeneratedSettingsFile(val fileName: String, val path: String, val con
 
 private val prettyJson = Json { prettyPrint = true }
 
-@InternalToolsApi
 fun ConventionTool.generateSettingsFile(
     file: String?,
     directory: String,
@@ -51,7 +48,6 @@ fun ConventionTool.generateSettingsFile(
     return GeneratedSettingsFile(name, path, prettyJson.encodeToString(JsonObject.serializer(), settings))
 }
 
-@InternalToolsApi
 fun ConventionTool.settingsFile(
     fileName: String,
     defaults: JsonObject,

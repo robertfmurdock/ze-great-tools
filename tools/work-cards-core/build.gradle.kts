@@ -6,7 +6,10 @@ plugins {
 kotlin {
     jvm()
     js { nodejs() }
-    compilerOptions { freeCompilerArgs.add("-Xexpect-actual-classes") }
+    compilerOptions {
+        optIn.add("com.zegreatrob.tools.InternalToolsApi")
+        freeCompilerArgs.add("-Xexpect-actual-classes")
+    }
 }
 
 dependencies {

@@ -1,5 +1,3 @@
-@file:OptIn(com.zegreatrob.tools.InternalToolsApi::class)
-
 package com.zegreatrob.tools.workcards
 
 internal class WorkCardFileName(val prefix: String, val digits: String) {

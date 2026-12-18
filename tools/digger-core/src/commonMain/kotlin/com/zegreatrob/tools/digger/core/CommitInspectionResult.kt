@@ -1,5 +1,3 @@
-@file:OptIn(com.zegreatrob.tools.InternalToolsApi::class)
-
 package com.zegreatrob.tools.digger.core
 
 internal data class CommitInspectionResult(

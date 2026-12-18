@@ -1,5 +1,3 @@
-@file:OptIn(com.zegreatrob.tools.InternalToolsApi::class)
-
 package com.zegreatrob.tools.digger.json
 
 import com.zegreatrob.tools.InternalToolsApi
@@ -36,7 +34,6 @@ data class DiggerConfig(
     val versionRegexScope: String? = null,
 )
 
-@InternalToolsApi
 val diggerDefaultConfig = DiggerConfig(
     majorRegex = MessageDigger.Defaults.majorRegex.pattern,
     minorRegex = MessageDigger.Defaults.minorRegex.pattern,
@@ -52,7 +49,6 @@ class ConventionFileException(message: String, cause: Throwable? = null) : Excep
 
 private val conventionJson = Json { ignoreUnknownKeys = true }
 
-@InternalToolsApi
 fun loadDiggerConfig(readFile: (fileName: String) -> String?): DiggerConfig = listOfNotNull(
     readConfig(".digger", readFile),
     readConfig(".tagger", readFile)?.commitConventions(),
@@ -95,7 +91,6 @@ private fun DiggerConfig.commitConventions() = DiggerConfig(
     versionRegexScope = versionRegexScope,
 )
 
-@InternalToolsApi
 fun DiggerConfig.orElse(fallback: DiggerConfig) = DiggerConfig(
     majorRegex = majorRegex ?: fallback.majorRegex,
     minorRegex = minorRegex ?: fallback.minorRegex,

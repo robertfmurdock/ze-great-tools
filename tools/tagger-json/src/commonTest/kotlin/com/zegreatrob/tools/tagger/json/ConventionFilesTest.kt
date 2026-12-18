@@ -1,5 +1,3 @@
-@file:OptIn(com.zegreatrob.tools.InternalToolsApi::class)
-
 package com.zegreatrob.tools.tagger.json
 
 import kotlin.test.Test

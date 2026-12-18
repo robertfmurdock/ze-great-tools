@@ -7,6 +7,7 @@ plugins {
 group = "com.zegreatrob.tools"
 
 kotlin {
+    compilerOptions { optIn.add("com.zegreatrob.tools.InternalToolsApi") }
     jvmToolchain(21)
     jvm()
     js { nodejs() }

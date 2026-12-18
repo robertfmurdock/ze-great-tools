@@ -7,6 +7,10 @@ plugins {
     id("org.jetbrains.kotlin.jvm")
 }
 
+kotlin {
+    compilerOptions { optIn.add("com.zegreatrob.tools.InternalToolsApi") }
+}
+
 testing {
     suites {
         register<JvmTestSuite>("functionalTest")

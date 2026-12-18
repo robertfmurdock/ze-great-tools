@@ -37,7 +37,6 @@ data class TaggerConfig(
     val versionRegexScope: String? = null,
 )
 
-@InternalToolsApi
 val runtimeDefaultConfig = TaggerConfig(
     implicitPatch = true,
     forceSnapshot = false,

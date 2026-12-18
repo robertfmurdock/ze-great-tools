@@ -1,5 +1,3 @@
-@file:OptIn(com.zegreatrob.tools.InternalToolsApi::class)
-
 package com.zegreatrob.tools.test.git
 
 import com.zegreatrob.tools.adapter.git.CommitRef

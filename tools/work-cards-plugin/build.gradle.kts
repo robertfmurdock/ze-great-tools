@@ -6,6 +6,10 @@ plugins {
     id("com.zegreatrob.tools.plugins.publish")
 }
 
+kotlin {
+    compilerOptions { optIn.add("com.zegreatrob.tools.InternalToolsApi") }
+}
+
 dependencies {
     implementation(project(":work-cards-core"))
 }

@@ -1,5 +1,3 @@
-@file:OptIn(com.zegreatrob.tools.InternalToolsApi::class)
-
 package com.zegreatrob.tools.digger.json
 
 import com.zegreatrob.minassert.assertIsEqualTo

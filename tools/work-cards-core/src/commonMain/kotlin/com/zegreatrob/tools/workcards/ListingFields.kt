@@ -1,5 +1,3 @@
-@file:OptIn(com.zegreatrob.tools.InternalToolsApi::class)
-
 package com.zegreatrob.tools.workcards
 
 internal class ListingFields(private val fields: List<WorkCardField>, private val filter: WorkCardFilter?) {

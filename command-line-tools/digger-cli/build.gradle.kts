@@ -79,6 +79,7 @@ kotlin {
     }
     @OptIn(ExperimentalKotlinGradlePluginApi::class)
     compilerOptions {
+        optIn.add("com.zegreatrob.tools.InternalToolsApi")
         allWarningsAsErrors = true
     }
 }

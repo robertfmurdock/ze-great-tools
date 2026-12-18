@@ -11,6 +11,10 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization") version embeddedKotlinVersion
 }
 
+kotlin {
+    compilerOptions { optIn.add("com.zegreatrob.tools.InternalToolsApi") }
+}
+
 dependencies {
     implementation(platform(project(":dependency-bom")))
     implementation(project(":tagger-gradle"))

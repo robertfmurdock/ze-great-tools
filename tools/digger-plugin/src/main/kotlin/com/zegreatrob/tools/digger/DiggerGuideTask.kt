@@ -1,5 +1,3 @@
-@file:OptIn(com.zegreatrob.tools.InternalToolsApi::class)
-
 package com.zegreatrob.tools.digger
 
 import com.zegreatrob.tools.digger.guide.getDiggerGuideContent

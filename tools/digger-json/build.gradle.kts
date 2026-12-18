@@ -9,6 +9,7 @@ plugins {
 group = "com.zegreatrob.tools"
 
 kotlin {
+    compilerOptions { optIn.add("com.zegreatrob.tools.InternalToolsApi") }
     jvm()
     js { nodejs() }
     sourceSets.all { languageSettings.optIn("kotlin.time.ExperimentalTime") }

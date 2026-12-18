@@ -1,5 +1,3 @@
-@file:OptIn(com.zegreatrob.tools.InternalToolsApi::class)
-
 package com.zegreatrob.tools.workcards.cli
 
 import com.github.ajalt.clikt.parameters.options.RawOption

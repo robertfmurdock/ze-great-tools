@@ -1,11 +1,6 @@
-@file:OptIn(com.zegreatrob.tools.InternalToolsApi::class)
-
 package com.zegreatrob.tools.workcards
 
-import com.zegreatrob.tools.InternalToolsApi
-
 /** Suggests an ID without reserving it. Both configured directories must be readable. */
-@InternalToolsApi
 fun WorkCardLayout.suggestNextWorkCardId(prefix: String): String {
     require(Regex("[A-Za-z]+").matches(prefix)) { "Invalid work card prefix: $prefix" }
     val numbers = listOf(activeDirectory, archivedDirectory).flatMap { directory -> cardNumbers(directory, prefix) }

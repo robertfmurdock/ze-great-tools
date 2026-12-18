@@ -10,6 +10,10 @@ plugins {
     alias(libs.plugins.com.gradle.plugin.publish)
 }
 
+kotlin {
+    compilerOptions { optIn.add("com.zegreatrob.tools.InternalToolsApi") }
+}
+
 dependencies {
     implementation(project(":digger-gradle"))
     implementation(project(":digger-guide"))

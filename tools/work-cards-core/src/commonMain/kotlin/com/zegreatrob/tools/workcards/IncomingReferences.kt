@@ -1,5 +1,3 @@
-@file:OptIn(com.zegreatrob.tools.InternalToolsApi::class)
-
 package com.zegreatrob.tools.workcards
 
 import com.zegreatrob.tools.InternalToolsApi
@@ -16,7 +14,6 @@ data class IncomingReferenceReport(val cardId: String, val references: List<Inco
     }
 }
 
-@InternalToolsApi
 fun WorkCardLayout.incomingReferences(card: WorkCard): IncomingReferenceReport {
     val root = workspace.absoluteNormalized()
     val targets = listOf(activeDirectory, archivedDirectory)

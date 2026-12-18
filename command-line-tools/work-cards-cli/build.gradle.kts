@@ -11,6 +11,7 @@ plugins {
 }
 
 kotlin {
+    compilerOptions { optIn.add("com.zegreatrob.tools.InternalToolsApi") }
     jvmToolchain(21)
     jvm {
         binaries {

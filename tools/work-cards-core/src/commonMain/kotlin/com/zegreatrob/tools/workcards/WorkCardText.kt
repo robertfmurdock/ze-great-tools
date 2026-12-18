@@ -1,11 +1,6 @@
-@file:OptIn(com.zegreatrob.tools.InternalToolsApi::class)
-
 package com.zegreatrob.tools.workcards
 
-import com.zegreatrob.tools.InternalToolsApi
-
 /** Reports the whole card or one named section. Invalid selections throw [IllegalArgumentException]. */
-@InternalToolsApi
 fun WorkCardLayout.explainWorkCard(
     cardId: String,
     section: String? = null,

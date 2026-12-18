@@ -1,5 +1,3 @@
-@file:OptIn(com.zegreatrob.tools.InternalToolsApi::class)
-
 package com.zegreatrob.tools.tagger.json
 
 import com.zegreatrob.tools.InternalToolsApi
@@ -11,13 +9,11 @@ class ConventionFileException(message: String, cause: Throwable? = null) : Excep
 
 private val conventionJson = Json { ignoreUnknownKeys = true }
 
-@InternalToolsApi
 fun loadConventionConfig(readFile: (fileName: String) -> String?): TaggerConfig = listOfNotNull(
     readConfig(".digger", readFile)?.commitConventions(),
     readSharedConfig(readFile),
 ).fold(TaggerConfig(), TaggerConfig::orElse)
 
-@InternalToolsApi
 fun TaggerConfig.orElse(fallback: TaggerConfig) = TaggerConfig(
     releaseBranch = releaseBranch ?: fallback.releaseBranch,
     implicitPatch = implicitPatch ?: fallback.implicitPatch,
