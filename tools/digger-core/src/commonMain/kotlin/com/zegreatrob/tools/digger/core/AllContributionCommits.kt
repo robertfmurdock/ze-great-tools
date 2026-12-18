@@ -13,7 +13,9 @@ internal fun GitAdapter.allContributionCommits(
     val tags = tagRefs.distinctBy { it.commitId }.filter { it.commitId in commits }
     if (tags.isEmpty()) return listOf(null to fullLog.alwaysLeftParent())
 
-    val boundaries = listOf<TagRef?>(null) + tags + null
+    val untaggedHead: TagRef? = null
+    val beginningOfHistory: TagRef? = null
+    val boundaries = listOf(untaggedHead) + tags + beginningOfHistory
     return boundaries.zipWithNext { tag, previous ->
         val includedId = tag?.commitId ?: fullLog.first().id
         val excludedId = previous?.commitId
