@@ -39,4 +39,4 @@ Let Apple silicon users download `tagger`, `digger` and `work-cards` from the or
 
 ## Execution log
 
-- 2026-12-18 — Split public distribution from TOOL-130 after local builds passed for all three CLIs at `f14d0a78`. The current Ubuntu workflow selects JVM downloads and has no native signing step. Publication remains deferred pending maintainer setup. The [subprocess performance investigation](TOOL-131-native-git-subprocess-overhead.md) is independent.
+- 2026-12-18 — Split public distribution from TOOL-130 after local builds passed for all three CLIs at `f14d0a78`. The current Ubuntu workflow selects JVM downloads and has no native signing step. Publication remains deferred pending maintainer setup. The [subprocess performance investigation](../work_completed/TOOL-131-native-git-subprocess-overhead.md) is independent.
