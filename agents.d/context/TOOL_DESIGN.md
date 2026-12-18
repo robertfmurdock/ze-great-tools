@@ -21,7 +21,8 @@ brief: Kotlin Multiplatform defaults, adapter parity, CLI configuration, outside
 ## Feature parity across adapters
 - A user-facing feature lands in every supported interface a tool ships (typically the Gradle plugin and CLI) in the same card. A shared spec in `tools-tests/<tool>-test` defines the behavior, and each adapter implements it.
 - [Minimal surface](PLAYBOOK_CODE_STYLE.md#minimal-surface) applies to the feature, not to each adapter separately. A caller of the feature through one adapter justifies the setting in all of them.
-- Put validation and other rules in the core so adapters report the same behavior and messages.
+- Keep adapters focused on translating inputs and outputs and supplying dependencies. Route shared validation and tool behavior through the same core implementation. Keep interface-specific decisions such as CLI precedence in plain functions near that adapter. Shared infrastructure such as a settings reader should remain independent of individual command policies.
+- During design, [identify the owner and result type](PLAYBOOK_CODE_STYLE.md#decisions-and-types) for each decision that crosses a boundary.
 
 ## CLI configuration
 - Accept every CLI setting both as a flag and from the tool's settings file in the target directory (`.tagger`, `.digger`). A flag overrides the file.

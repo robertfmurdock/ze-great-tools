@@ -1,7 +1,7 @@
 ---
 load_when: modifying source code (excludes testing, see TESTING.md)
 cost: ~700 tokens
-brief: function size, data flow, minimal surface, backward compatibility, API deprecation, formatting
+brief: decision ownership, type safety, data flow, minimal surface, backward compatibility, API deprecation, formatting
 ---
 
 # Code Style Playbook
@@ -26,8 +26,13 @@ See `agents.d/context/TESTING.md` for complete TDD cycle, TestMints patterns, an
 - Target <10 lines; break only when clarity demands
 - Name intent, not implementation
 
+### Decisions and types
+- **Give each decision one owner.** When several branches answer the same question, evaluate the rule once where it belongs and pass the result forward. Recheck when relevant state changes or a trust boundary requires independent validation.
+- **Name the decision separately from its effect.** If explaining why a write, request or other action happens takes a list of conditions, express the question as a side-effect-free predicate or value in the caller's vocabulary. Keep simple conditions inline.
+- **What mistakes can the compiler prevent?** Let raw inputs represent conflicts so callers get useful errors. After validation, prefer types that make invalid combinations impossible. For example, a resolved ordering can be one of ID, creation, status entry, field date or legacy completion, with direction available only on date-based choices.
+
 ### Data Flow
-- Before wiring a framework, state the caller's decision and the ordinary Kotlin values needed to make it. Keep framework callbacks responsible for translating inputs and outputs. Put shared rules in core and adapter-specific choices in plain functions near the adapter.
+- Before wiring a framework, identify the [decision](#decisions-and-types) and the ordinary Kotlin values needed to make it. Follow the [adapter boundaries](TOOL_DESIGN.md#feature-parity-across-adapters).
 - During review, ask whether the decision can be evaluated with those values alone. If it needs callback order, mutable flags or a record of which getters ran, revisit where inputs are combined. See [CLI configuration](TOOL_DESIGN.md#cli-configuration).
 - Use immutable structures and functional transforms (`map`, `filter`, `fold`)
 - Avoid loops with `break`, `continue`, or mutable accumulators

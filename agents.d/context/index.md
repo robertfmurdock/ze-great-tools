@@ -6,7 +6,7 @@ Load cost: tokens shown are approximate full file size.
 - [WORK_CHECKLIST.md](WORK_CHECKLIST.md) (~1800t) — card format, delivery slices, acceptance evidence, and closeout review. Load when creating, executing, or reviewing work cards.
 - [TESTING.md](TESTING.md) (~1000t) — TDD cycle, TestMints, assertions. Load when writing/modifying tests or adding behavior.
 - [DOCUMENTATION.md](DOCUMENTATION.md) (~400t) — user-facing docs standards, link verification, grammar/formatting. Load when modifying README, guides, or user-facing markdown.
-- [PLAYBOOK_CODE_STYLE.md](PLAYBOOK_CODE_STYLE.md) (~700t) — function size, data flow, minimal surface, deprecation, formatting. Load when modifying source code (not tests).
+- [PLAYBOOK_CODE_STYLE.md](PLAYBOOK_CODE_STYLE.md) (~1000t) — decision ownership, type safety, data flow, minimal surface, deprecation, formatting. Load when designing or modifying production code.
 - [TOOL_DESIGN.md](TOOL_DESIGN.md) (~600t) — supported API boundaries, Kotlin Multiplatform defaults, adapter parity, CLI configuration. Load when planning a tool, choosing modules or targets, or changing a tool's APIs, behavior, adapters, or shared specs.
 - [GRADLE_PLAYBOOK.md](GRADLE_PLAYBOOK.md) (~600t) — build logic, task patterns, dependency management. Load when modifying build files or version catalog.
 - [GRADLE_PLUGIN_ARCHITECTURE.md](GRADLE_PLUGIN_ARCHITECTURE.md) (~800t) — plugin types, commit-triggered stable release wiring, coordinate rules, and publication traps. Load when designing, adding, moving, or publishing a Gradle plugin.
