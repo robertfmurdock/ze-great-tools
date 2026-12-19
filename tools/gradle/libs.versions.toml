@@ -1,7 +1,7 @@
 [libraries]
-okio = "com.squareup.okio:okio:3.18.2"
 com-github-ajalt-clikt-clikt = "com.github.ajalt.clikt:clikt:5.2.1"
 com-networknt-json-schema-validator = "com.networknt:json-schema-validator:3.0.9"
+okio = "com.squareup.okio:okio:3.18.2"
 org-jetbrains-kotlinx-kotlinx-coroutines-bom = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-bom", version.ref = "org-jetbrains-kotlinx" }
 org-jetbrains-kotlinx-kotlinx-datetime = "org.jetbrains.kotlinx:kotlinx-datetime:0.9.0"
 org-jetbrains-kotlinx-kotlinx-serialization-bom = "org.jetbrains.kotlinx:kotlinx-serialization-bom:1.13.0"
