@@ -2,7 +2,7 @@
 
 These ideas are incubating. No release change or public versioning policy has been chosen.
 
-The open questions are [how much upload volume repeats](work/TOOL-137-central-publication-savings.md), [which version combinations consumers can use](work/TOOL-138-selective-release-consumers.md) and [what each registry actually published](work/TOOL-139-confirmed-publication-history.md). Each investigation can finish on its own.
+[Local upload estimates](work_completed/TOOL-137-central-publication-savings.md) cover two change patterns. The open questions are [which version combinations consumers can use](work/TOOL-138-selective-release-consumers.md) and [what each registry actually published](work/TOOL-139-confirmed-publication-history.md). Each investigation can finish on its own.
 
 ## Preview a release
 
