@@ -23,7 +23,8 @@ The 5.11.0 example test used only valid UTF-8. [exampleReplacesMalformedUtf8AndK
 
 ## Plan
 
-1. Confirm the hosted Gradle check stays open through Linux tests and the Build step emits the combined summary. The first release is verified below.
+1. Skip the partial 5.11.1 release. Resume normal patch publication once the com.zegreatrob quota resets on 2027-01-01 or capacity is restored. Repeating the release would revisit already published coordinates.
+2. Verify the published patch downloads and the malformed UTF-8 example against the tagged revision before closeout. The original 5.11.0 downloads remain available.
 
 ## Component map and test walkthrough
 
@@ -45,3 +46,6 @@ The 5.11.0 example test used only valid UTF-8. [exampleReplacesMalformedUtf8AndK
 - All ten Work Cards archive tests passed on macOS ARM64 and Linux x64 with the same malformed file fixture. The checksum test independently confirmed the public ZIP names after classifier derivation changed.
 - [Build 50511187116](https://github.com/robertfmurdock/ze-great-tools/actions/runs/50511187116) showed Linux execution on the live Gradle check. Bringing the two package types together exposed Tagger and Digger JVM checksum tasks claiming the distributions directory. Reproduced all four failures locally. The CLI build now gives each ZIP task its own checksum directory. The root selects both download pairs for every command. Work Cards uses the same jvmDistZipChecksum task name as the other CLIs.
 - Added jvmChecksumMatchesDownloadAlongsideNativePackage to [NativeArchiveSpec](../../tools-tests/native-cli-test/src/main/kotlin/com/zegreatrob/tools/cli/NativeArchiveSpec.kt). Both package types are test inputs even without dashboard or stable publication. Hiding the JVM digest failed the new case. All 31 Linux archive tests passed with both present. The combined packaging tasks and stable 17-file validation passed locally at 5.11.1.
+- [Build 50512816152](https://github.com/robertfmurdock/ze-great-tools/actions/runs/50512816152) at `2ca670630eda9da59e4900873cae22bd3fd736e2` reported Linux tests and archive tests in the live [Gradle check](https://github.com/robertfmurdock/ze-great-tools/runs/155861294753). The combined ci-evidence summary reported 2,255 passed, zero failed or skipped. All 17 assets passed validation during Build and again in Release.
+- Release stopped at releaseSonatypeStagingRepository with HTTP 400, "Publish request failed", after closing `59331990bed4c--e8b82aee-a5c7-4636-a830-48503e99fa2b`. The 5.11.1 tag resolves to the checked SHA. npm and the three CLI-related Plugin Portal markers were available. Maven Central returned 404 for work-cards-core and tagger-plugin at 5.11.1, with 5.11.0 controls returning 200. No 5.11.1 GitHub release was created. The runner retained test evidence only.
+- The maintainer confirmed in Central Portal that com.zegreatrob reached its monthly release size limit. The grace period ended 2026-12-19. The namespace limit blocks new versions too. The Linux ZIPs go to GitHub and are excluded from Maven publication.
