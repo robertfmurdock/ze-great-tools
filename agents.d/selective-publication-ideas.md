@@ -6,9 +6,15 @@ The [consumer trial](work_completed/TOOL-138-selective-release-consumers.md) res
 
 Before rollout, check that the BOM covers the dependencies consumers should declare directly and decide how users find the applicable BOM when its constraints stay unchanged. [Local upload estimates](work_completed/TOOL-137-central-publication-savings.md) and [registry history](work_completed/TOOL-139-confirmed-publication-history.md) address separate questions. Production release behavior is unchanged.
 
+## Comparison baseline
+
+Use GitHub release assets for selective publication comparisons, following the [fingerprint workflow](../.github/workflows/main.yml). It asks Tagger for the previous version and downloads that version’s assets. If the release or required asset is missing, report the comparison as unavailable. The 5.11.1 tag had no GitHub release.
+
+The remaining design question is how those assets identify the last published version of each module when a GitHub release skips Maven publication. Registry lookups can help investigate a discrepancy.
+
 ## Preview a release
 
-Could a maintainer inspect a proposed release before any writes? Show which coordinates would advance or be reused, why, the dependencies that must ship together and the estimated byte difference from a full release. Combine [project fingerprints](work_completed/TOOL-135-project-fingerprint-report.md) with publication metadata and confirmed availability. Highlight missing evidence, including a GitHub release that advanced during a Maven pause.
+Could a maintainer inspect a proposed release before any writes? Show which coordinates would advance or be reused, why, the dependencies that must ship together and the estimated byte difference from a full release. Combine [project fingerprints](work_completed/TOOL-135-project-fingerprint-report.md) with publication metadata from the same GitHub release. Highlight missing evidence, including a GitHub release that advanced during a Maven pause.
 
 Consider a separate planning card only if the preview would be useful on its own. Otherwise include the explanation in a first end-to-end trial.
 
