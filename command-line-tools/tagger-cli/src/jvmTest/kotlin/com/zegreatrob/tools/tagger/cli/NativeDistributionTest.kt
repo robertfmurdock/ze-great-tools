@@ -5,6 +5,9 @@ import com.zegreatrob.testmints.setup
 import com.zegreatrob.tools.adapter.git.runProcess
 import com.zegreatrob.tools.cli.NativeArchiveSpec
 import com.zegreatrob.tools.test.git.initializeGitRepo
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 
@@ -55,16 +58,19 @@ class NativeDistributionTest : NativeArchiveSpec("tagger") {
         val args = arrayOf("generate-settings-file", "--file", "--merge=true")
         val expected = run {
             file.writeText(initial)
-            workspace.runCommand(jvmCommand, args)
+            val baseline = workspace.runCommand(Runtime.JVM, args)
+            check(baseline.status == 0) { baseline.toString() }
             file.readText().also { file.writeText(initial) }
         }
     }) exercise {
-        workspace.runCommand(nativeCommand, args, native = true)
+        workspace.runCommand(Runtime.NATIVE, args)
     } verifyAnd { result ->
         result.status.assertIsEqualTo(0)
-        file.readText().assertIsEqualTo(expected)
-        expected.contains("café").assertIsEqualTo(true)
-        expected.contains("implicitPatch").assertIsEqualTo(true)
+        val actual = file.readText()
+        actual.assertIsEqualTo(expected)
+        val settings = Json.parseToJsonElement(actual).jsonObject
+        settings["releaseBranch"].assertIsEqualTo(JsonPrimitive("café"))
+        settings["implicitPatch"].assertIsEqualTo(JsonPrimitive(true))
     } teardown {
         workspace.deleteRecursively()
     }
@@ -80,9 +86,8 @@ class NativeDistributionTest : NativeArchiveSpec("tagger") {
         }
     }) exercise {
         workspace.runCommand(
-            nativeCommand,
+            Runtime.NATIVE,
             arrayOf("tag", "--version=1.0.0", "--release-branch=master", "--user-name=Test", "--user-email=test@example.org"),
-            native = true,
         )
     } verifyAnd { result ->
         result.status.assertIsEqualTo(0, result.toString())

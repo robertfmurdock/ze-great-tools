@@ -44,7 +44,7 @@ Follow the [agent tool dogfooding guidance](context/WORK_CHECKLIST.md#agent-tool
 
 ## Finding incoming references
 
-- **2026-12-19** — Archiving [TOOL-130](work/TOOL-130-native-cli-distributions.md), `findWorkCardReferences --card=TOOL-130` identified five links across three cards, including two links to local validation. The full card report showed which outgoing links needed a new relative path. A text search also returned historical mentions that needed no edit.
+- **2026-12-19** — Archiving [TOOL-130](work_completed/TOOL-130-native-cli-distributions.md), `findWorkCardReferences --card=TOOL-130` identified five links across three cards, including two links to local validation. The full card report showed which outgoing links needed a new relative path. A text search also returned historical mentions that needed no edit.
 
 - **2026-12-16** — Reviewing [TOOL-112](work_completed/TOOL-112-review-work-cards.md) at b3d33fd1, both installed CLIs missed a link copied directly from list output for a parenthesized filename. [TOOL-113](work_completed/TOOL-113-work-card-link-destinations.md) records the reproduction. The Gradle incoming report confirmed all five ordinary follow-up links after archiving.
 

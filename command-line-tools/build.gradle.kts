@@ -92,6 +92,12 @@ fun Project.configureNativeCli() {
             entryPoint = "com.zegreatrob.tools.${command.replace("-", "")}.cli.nativeMain"
         }
     }
+    configureNativeTests(npmCli)
+    val archive = registerNativeZip(command, target.binaries.getExecutable("RELEASE").linkTaskProvider, npmCli)
+    registerNativeDistributionTest(command, archive, kotlin)
+}
+
+fun Project.configureNativeTests(npmCli: NpmCliExtension) {
     val testHelp = tasks.register<Sync>("nativeTestHelp") {
         from("src/commonMain/resources/help")
         if (npmCli.guideResourcesDir.isPresent) from(npmCli.guideResourcesDir.dir("help"))
@@ -105,20 +111,31 @@ fun Project.configureNativeCli() {
         environment("GIT_CONFIG_COUNT", "0")
         environment("GIT_CONFIG_PARAMETERS", "")
     }
-    val binary = target.binaries.getExecutable("RELEASE")
-    val nativeZip = tasks.register<Zip>("nativeZip") {
-        group = "distribution"
-        description = "Package macOS ARM64 $command and resources"
-        archiveBaseName.set(command)
-        archiveClassifier.set("macos-arm64")
-        from(binary.linkTaskProvider) {
-            include("$command.kexe")
-            rename { command }
-            filePermissions { unix("755") }
-        }
-        from("src/commonMain/resources")
-        if (npmCli.guideResourcesDir.isPresent) from(npmCli.guideResourcesDir)
+}
+
+fun Project.registerNativeZip(
+    command: String,
+    linkTask: TaskProvider<out Task>,
+    npmCli: NpmCliExtension,
+) = tasks.register<Zip>("nativeZip") {
+    group = "distribution"
+    description = "Package macOS ARM64 $command and resources"
+    archiveBaseName.set(command)
+    archiveClassifier.set("macos-arm64")
+    from(linkTask) {
+        include("$command.kexe")
+        rename { command }
+        filePermissions { unix("755") }
     }
+    from("src/commonMain/resources")
+    if (npmCli.guideResourcesDir.isPresent) from(npmCli.guideResourcesDir)
+}
+
+fun Project.registerNativeDistributionTest(
+    command: String,
+    nativeZip: TaskProvider<Zip>,
+    kotlin: KotlinMultiplatformExtension,
+) {
     val checksum = tasks.register<Checksum>("nativeZipChecksum") {
         group = "distribution"
         description = "Generate SHA-256 for the macOS ARM64 download"

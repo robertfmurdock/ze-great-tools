@@ -16,7 +16,7 @@ Build Tagger at one revision â†’ resolve CLI dependencies and supply the host â†
 
 Stop both paths. Keep Kotlin/JS for npm. Optimized wasmJs saved 7 ms on the small calculation and lost 4 ms on the larger one. The ranges overlap. The smaller installation partly reflects different npm dependencies. It still needs Node, an ESM launcher and another set of host bindings. Revisit for a concrete deployment constraint or a repeatable whole-command advantage.
 
-For standalone commands continue [native delivery](../work/TOOL-130-native-cli-distributions.md). wasmWasi needs both usable CLI libraries and a portable process host before another trial makes sense. Digger also launches Git. Local Work Cards file operations could use preopened directories, but the shared CLI dependency issue remains. Neither tool's performance was measured.
+For standalone commands continue [native delivery](TOOL-130-native-cli-distributions.md). wasmWasi needs both usable CLI libraries and a portable process host before another trial makes sense. Digger also launches Git. Local Work Cards file operations could use preopened directories, but the shared CLI dependency issue remains. Neither tool's performance was measured.
 
 ## Execution log
 

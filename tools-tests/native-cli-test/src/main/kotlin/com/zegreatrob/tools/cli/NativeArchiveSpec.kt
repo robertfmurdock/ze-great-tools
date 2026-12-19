@@ -10,8 +10,10 @@ import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 
 abstract class NativeArchiveSpec(private val command: String) {
-    protected val jvmCommand get() = System.getProperty("jvmCommand")
-    protected val nativeCommand get() = System.getProperty("nativeCommand")
+    protected enum class Runtime(val property: String) {
+        JVM("jvmCommand"),
+        NATIVE("nativeCommand"),
+    }
 
     @Test
     fun checksumMatchesDownload() = setup(object {
@@ -36,9 +38,9 @@ abstract class NativeArchiveSpec(private val command: String) {
         verifyResult: Result.() -> Unit,
     ) = setup(object {
         val workspace = createTempDirectory("$command é ").toFile().canonicalFile.apply(arrange)
-        val expected = workspace.runCommand(jvmCommand, args)
+        val expected = workspace.runCommand(Runtime.JVM, args)
     }) exercise {
-        workspace.runCommand(nativeCommand, args, native = true)
+        workspace.runCommand(Runtime.NATIVE, args)
     } verifyAnd { result ->
         result.status.assertIsEqualTo(status, result.toString())
         result.status.assertIsEqualTo(expected.status)
@@ -51,14 +53,15 @@ abstract class NativeArchiveSpec(private val command: String) {
 
     protected data class Result(val status: Int, val output: String, val errors: String)
 
-    protected fun File.runCommand(command: String, args: Array<out String>, native: Boolean = false): Result {
+    protected fun File.runCommand(runtime: Runtime, args: Array<out String>): Result {
+        val executable = checkNotNull(System.getProperty(runtime.property)) { "Missing ${runtime.property}" }
         val stdout = File.createTempFile("stdout", ".txt")
         val stderr = File.createTempFile("stderr", ".txt")
         val bin = createTempDirectory("git only ")
         try {
-            val builder = ProcessBuilder(command, *args).directory(this).redirectOutput(stdout).redirectError(stderr)
+            val builder = ProcessBuilder(executable, *args).directory(this).redirectOutput(stdout).redirectError(stderr)
             builder.environment()["PWD"] = absolutePath
-            if (native) {
+            if (runtime == Runtime.NATIVE) {
                 Files.createSymbolicLink(bin.resolve("git"), File("/usr/bin/git").toPath())
                 builder.environment()["PATH"] = bin.toString()
                 builder.environment().remove("JAVA_HOME")
@@ -66,7 +69,7 @@ abstract class NativeArchiveSpec(private val command: String) {
             val process = builder.start()
             if (!process.waitFor(30, TimeUnit.SECONDS)) {
                 process.destroyForcibly()
-                throw AssertionError("Timed out running $command")
+                throw AssertionError("Timed out running $executable")
             }
             return Result(process.exitValue(), stdout.readText(), stderr.readText())
         } finally {

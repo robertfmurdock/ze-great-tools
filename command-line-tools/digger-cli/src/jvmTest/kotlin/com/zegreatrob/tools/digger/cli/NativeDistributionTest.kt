@@ -3,7 +3,13 @@ package com.zegreatrob.tools.digger.cli
 import com.zegreatrob.minassert.assertIsEqualTo
 import com.zegreatrob.testmints.setup
 import com.zegreatrob.tools.cli.NativeArchiveSpec
+import com.zegreatrob.tools.test.git.defaultAuthors
 import com.zegreatrob.tools.test.git.initializeGitRepo
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import java.io.File
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
@@ -17,16 +23,18 @@ class NativeDistributionTest : NativeArchiveSpec("digger") {
         "--label=override",
         arrange = { history() },
     ) {
-        output.contains("TOOL-130").assertIsEqualTo(true)
-        output.contains("ada@example.org").assertIsEqualTo(true)
-        output.contains("override").assertIsEqualTo(true)
-        output.contains("Minor").assertIsEqualTo(true)
+        val contribution = Json.parseToJsonElement(output).jsonObject.getValue("data").jsonObject
+        contribution["storyIds"].assertIsEqualTo(Json.encodeToJsonElement(listOf("TOOL-130")))
+        contribution["authors"].assertIsEqualTo(Json.encodeToJsonElement(listOf("ada@example.org") + defaultAuthors))
+        contribution["label"].assertIsEqualTo(JsonPrimitive("override"))
+        contribution["semver"].assertIsEqualTo(JsonPrimitive("Minor"))
     }
 
     @Test
     fun allContributionsIncludeTag() = compare("all-contribution-data", ".", "--format=json", arrange = { history() }) {
-        output.contains("1.0.0").assertIsEqualTo(true)
-        output.contains("TOOL-130").assertIsEqualTo(true)
+        val contributions = Json.parseToJsonElement(output).jsonObject.getValue("data").jsonArray.map { it.jsonObject }
+        contributions.map { it["tagName"] }.assertIsEqualTo(listOf(null, JsonPrimitive("1.0.0")))
+        contributions.first()["storyIds"].assertIsEqualTo(Json.encodeToJsonElement(listOf("TOOL-130")))
     }
 
     @Test
@@ -46,15 +54,16 @@ class NativeDistributionTest : NativeArchiveSpec("digger") {
         val file = workspace.resolve("output é.json")
         val args = arrayOf("current-contribution-data", ".", "--output-file=${file.name}")
         val expected = run {
-            workspace.runCommand(jvmCommand, args)
-            file.readText().also { check(file.delete()) }
+            val baseline = workspace.runCommand(Runtime.JVM, args)
+            check(baseline.status == 0) { baseline.toString() }
+            file.readBytes().also { check(file.delete()) }
         }
     }) exercise {
-        workspace.runCommand(nativeCommand, args, native = true)
+        workspace.runCommand(Runtime.NATIVE, args)
     } verifyAnd { result ->
         result.status.assertIsEqualTo(0)
         result.errors.assertIsEqualTo("")
-        file.readText().assertIsEqualTo(expected)
+        file.readBytes().asList().assertIsEqualTo(expected.asList())
     } teardown {
         workspace.deleteRecursively()
     }
