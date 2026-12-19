@@ -112,6 +112,12 @@ class FingerprintPlugin @Inject constructor(private val features: BuildFeatures)
 
     private fun registerRootTasks(project: Project, extension: FingerprintExtension) {
         project.registerPublicationFingerprints(extension)
+        project.tasks.register("comparePublicationFingerprints", ComparePublicationFingerprintsTask::class.java) { task ->
+            task.group = "verification"
+            task.description = "Compares two saved Maven publication manifests"
+            task.report.convention(project.layout.buildDirectory.file("publication-comparison.tsv"))
+            task.outputs.upToDateWhen { false }
+        }
         registerAggregateFingerprintsTask(project, extension)
         registerCompareAggregateFingerprints(project, extension)
         project.tasks.register("compareProjectFingerprints", CompareProjectFingerprintsTask::class.java) { task ->

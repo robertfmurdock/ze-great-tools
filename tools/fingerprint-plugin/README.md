@@ -61,3 +61,37 @@ A plugin marker may have only a POM. Signing outputs, repository checksums and i
 this inventory. The task fails on missing expected files, duplicate file roles or incompatible
 included manifests. Only use the report from a successful run. A failed build can leave an older
 report on disk.
+
+## Compare saved Maven publications
+
+Apply Fingerprint in a reader build and pass two saved manifests. The reader needs no publishing
+configuration, original projects or repository access.
+
+```shell
+./gradlew -q comparePublicationFingerprints --baseline=old.tsv --candidate=new.tsv
+```
+
+Use the same build version and target label for both inventories. Fingerprint matches group and
+artifact IDs across builds, even if the owning project or publication name changed. Each pair must
+have the same publication version. A version change can affect archive contents as well as descriptors.
+
+The console lists coordinates and the roles that differ. For example, `org.example:plugin:1 changed |
+changed pom` means only the POM differed. A role consists of an extension and optional classifier,
+such as `jar:sources`. A change in byte count or SHA-256 counts as a file change. The report describes
+observed differences. It makes no release or dependency propagation decisions.
+
+Read `build/publication-comparison.tsv` as UTF-8 with the same escapes as the inputs. Check the tab-separated
+header before reading any results.
+
+- `publication-comparison-v1` and `complete` indicate a successful comparison. Two complete empty
+  inventories produce just this header and print `No publications`.
+- `publication-comparison-v1`, `unavailable` and a reason indicate missing, malformed, incomplete or
+  incompatible input. The task succeeds with no result rows. Each coordinate must have one owner,
+  one version, a POM and unique file roles. The reader cannot detect omitted rows that still form a
+  valid inventory.
+
+Rows sort by group ID, artifact ID and then file role. The first four fields are group ID, artifact ID,
+version and publication status (`added`, `removed`, `changed` or `unchanged`). An unchanged publication
+has one four-field row. Otherwise each differing file adds three fields to its own copy of those four
+fields. They are extension, classifier (empty for unclassified files) and file status (`added`,
+`removed` or `changed`). Added and removed publications list every file.

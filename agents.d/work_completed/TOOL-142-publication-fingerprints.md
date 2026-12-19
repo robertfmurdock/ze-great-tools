@@ -24,7 +24,7 @@ The [public task and format](../../tools/fingerprint-plugin/README.md#inventory-
 
 ## Execution log
 
-- 2026-12-19 — [TOOL-137](../work_completed/TOOL-137-central-publication-savings.md) found publications absent from project fingerprints. Split [comparison](../work/TOOL-147-compare-publication-fingerprints.md) from inventory generation so the manifest can ship independently.
+- 2026-12-19 — [TOOL-137](../work_completed/TOOL-137-central-publication-savings.md) found publications absent from project fingerprints. Split [comparison](../work_completed/TOOL-147-compare-publication-fingerprints.md) from inventory generation so the manifest can ship independently.
 - 2026-12-19 — The packaged plugin in two clean standalone builds produced identical manifests. Independently matched byte counts and SHA-256 against 15 files from a platform, plugin implementation and POM-only marker, KMP root and JVM target (including sources and tooling metadata). A separate composite matched both included POMs. A non-publishing build produced only the header. A missing ZIP failed collection.
 - Review found a map keyed by role could hide a missing artifact behind a second ZIP. Reproduced the false success, then replaced the map with nested publication inputs and duplicate-role validation. The generated POM advertises module metadata for component publications. Assuming every registered metadata task produces a file would break markers.
 - 2026-12-19 — Reopened after reproducing a complete but empty report when tasks were realized before publications were declared. The original Java fixture also generated identical binary and sources JARs. The duplicate-role test never reached a missing file read.
