@@ -1,4 +1,6 @@
 import com.zegreatrob.tools.workcards.gradleWorkCardsSkill
+import java.time.LocalDate
+import java.time.ZoneOffset
 
 plugins {
     id("com.zegreatrob.tools.dashboard-test-summary")
@@ -128,6 +130,15 @@ fingerprintConfig {
     includedBuilds = listOf("command-line-tools", "tools", "tools-plugins")
 }
 
+// Re-evaluate the quota pause when Gradle reuses the configuration cache.
+abstract class MavenPublishingPaused : ValueSource<Boolean, ValueSourceParameters.None> {
+    companion object {
+        val resumeOn: LocalDate = LocalDate.parse("2027-01-01")
+    }
+
+    override fun obtain() = LocalDate.now(ZoneOffset.UTC).isBefore(resumeOn)
+}
+
 tasks {
     assemble {
         dependsOn(aggregateFingerprints)
@@ -138,18 +149,18 @@ tasks {
     }
     release {
         dependsOn("check")
-        // Temporarily pause snapshot publication through Sunday, November 15, 2026.
-        // Keeping the date gate here lets snapshot builds and checks continue to run.
-        val snapshotPublishingPaused = version.contains("SNAPSHOT") &&
-            java.time.LocalDate.now() < java.time.LocalDate.of(2026, 11, 16)
-        if (!snapshotPublishingPaused) {
-            dependsOn(provider { gradle.includedBuild("command-line-tools").task(":release") })
-            dependsOn(provider { gradle.includedBuild("tools").task(":release") })
+        dependsOn(provider { gradle.includedBuild("command-line-tools").task(":release") })
+        val stable = !version.contains("SNAPSHOT")
+        if (providers.of(MavenPublishingPaused::class) {}.get()) {
+            logger.lifecycle("Central quota reached. Maven and Tools plugin publishing paused until ${MavenPublishingPaused.resumeOn} UTC.")
+        } else {
+            val tools = gradle.includedBuild("tools")
+            dependsOn(tools.task(":release"))
+            if (stable) dependsOn(tools.task(":closeAndReleaseSonatypeStagingRepository"))
         }
-        if (!version.contains("SNAPSHOT")) {
+        if (stable) {
             dependsOn(provider {
                 listOf(
-                    gradle.includedBuild("tools").task(":closeAndReleaseSonatypeStagingRepository"),
                     gradle.includedBuild("command-line-tools").task(":tagger-cli:jsPublish"),
                     gradle.includedBuild("tools-plugins").task(":release"),
                 )
