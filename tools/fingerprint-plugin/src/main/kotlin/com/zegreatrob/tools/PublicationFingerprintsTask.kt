@@ -30,6 +30,13 @@ import java.io.OutputStream
 import java.security.DigestOutputStream
 import java.security.MessageDigest
 
+/** Selects the default publication manifest and its producer from one included build. */
+fun Project.includedPublicationManifest(buildName: String): FileCollection {
+    val build = gradle.includedBuild(buildName)
+    return files(build.projectDir.resolve("build/publication-fingerprints.tsv"))
+        .builtBy(build.task(":generatePublicationFingerprints"))
+}
+
 internal fun Project.registerPublicationFingerprints(extension: FingerprintExtension) {
     val local = publicationIndex()
     tasks.register("generatePublicationFingerprints", PublicationFingerprintsTask::class.java) { task ->
@@ -45,10 +52,7 @@ internal fun Project.registerPublicationFingerprints(extension: FingerprintExten
         )
         task.includedManifests.from(
             extension.includedBuilds.map { names ->
-                names.map { name ->
-                    val build = gradle.includedBuild(name)
-                    files(build.projectDir.resolve("build/publication-fingerprints.tsv")).builtBy(build.task(":generatePublicationFingerprints"))
-                }
+                names.map(::includedPublicationManifest)
             },
         )
         task.manifest.set(layout.buildDirectory.file("publication-fingerprints.tsv"))

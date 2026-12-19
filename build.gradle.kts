@@ -1,3 +1,4 @@
+import com.zegreatrob.tools.includedPublicationManifest
 import com.zegreatrob.tools.workcards.gradleWorkCardsSkill
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -75,9 +76,8 @@ if (providers.gradleProperty("nativeCli").orNull == "linuxX64") {
     linuxDownloads.builtBy(cliCommands.map { cliBuild.task(":$it-cli:nativeDistributionTest") })
 }
 
-val toolsBuild = gradle.includedBuild("tools")
-val publicationManifest = files(toolsBuild.projectDir.resolve("build/publication-fingerprints.tsv"))
-    .builtBy(toolsBuild.task(":generatePublicationFingerprints"))
+val publicationManifest = includedPublicationManifest("tools")
+val fingerprintAssets = files(tasks.aggregateFingerprints, publicationManifest)
 
 tasks.comparePublicationFingerprints {
     candidate.convention(layout.file(publicationManifest.elements.map { it.single().asFile }))
@@ -89,15 +89,9 @@ tagger {
     githubReleaseDraft.set(true)
     userName = "github-actions[bot]"
     userEmail = "6215634+robertfmurdock@users.noreply.github.com"
-    val fingerprintAssets = files(
-        layout.buildDirectory.file("aggregate-fingerprint.txt"),
-        layout.buildDirectory.file("aggregate-fingerprint-manifest.log"),
-        tasks.aggregateFingerprints.flatMap { it.projectManifest },
-    ).builtBy(tasks.aggregateFingerprints)
     if (!project.version.toString().contains("SNAPSHOT")) githubReleaseAssets.from(linuxDownloads)
     githubReleaseAssets.from(
         fingerprintAssets,
-        publicationManifest,
         publishedConventionSchemaFiles,
         jvmDownloads,
     )

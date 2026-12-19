@@ -33,6 +33,41 @@ Missing or incompatible baselines leave comparison unavailable. An older include
 project data produces an `incomplete` manifest. The separate `compareAggregateFingerprints` task
 continues to determine the repository-wide Tagger decision.
 
+## Archive fingerprints
+
+With Fingerprint applied at the root, run `./gradlew archiveFingerprints` to create
+`build/distributions/fingerprints.zip`. Gradle runs the producers of the selected files.
+
+```kotlin
+val evidence = files(
+    tasks.aggregateFingerprints,
+    tasks.generatePublicationFingerprints.flatMap { it.manifest },
+)
+
+tasks.register<Zip>("archiveFingerprints") {
+    group = "build"
+    description = "Archives project and publication fingerprints"
+    from(evidence)
+    destinationDirectory.set(layout.buildDirectory.dir("distributions"))
+    archiveFileName.set("fingerprints.zip")
+}
+```
+
+Omit the publication line for an aggregate-only archive. To select individual aggregate files,
+replace `tasks.aggregateFingerprints` with one or more of these providers.
+
+```kotlin
+tasks.aggregateFingerprints.flatMap { it.outputFile }         // Digest
+tasks.aggregateFingerprints.flatMap { it.outputManifestFile } // Diagnostic log
+tasks.aggregateFingerprints.flatMap { it.projectManifest }    // Project manifest
+```
+
+The providers follow changes to output locations. To archive only an included build's publication
+inventory alongside the aggregate files, import `com.zegreatrob.tools.includedPublicationManifest`
+at the top of the script and replace the publication line with `includedPublicationManifest("tools")`.
+Use the name from settings. This helper runs the included build's `generatePublicationFingerprints`
+task and expects its default location, `build/publication-fingerprints.tsv`.
+
 ## Inventory Maven publication files
 
 Run `./gradlew generatePublicationFingerprints -Pversion=5.11.1` to generate publication files and
