@@ -28,6 +28,12 @@ Standards for git operations: commits, history analysis.
 - Local commits for completed, validated changes within the requested scope are authorized by default. Honor any instruction to leave changes uncommitted.
 - Exclude secrets: `.env`, `credentials.json`, etc.
 
+### Codex instance name
+
+Use the agent path from the runtime role as the commit attribution instance. When the role says `You are /root, the primary agent`, the instance is `/root`. This matches the repository's signed commit history. Use it without asking the maintainer, even if no separate instance variable is set. A different explicit runtime path takes precedence.
+
+Pair the path with the exact active model identifier for both author and committer. For example, `Codex /root (gpt-6.3-astra)` applies when that model is active. The client name (`codex-tui`) identifies the application. Never infer the active model from previous commits or saved approvals.
+
 ### Commit Message Format
 **MANDATORY TEMPLATE** — Fill in, do not skip semver marker:
 ```
