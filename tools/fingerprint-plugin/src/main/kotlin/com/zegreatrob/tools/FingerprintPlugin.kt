@@ -112,10 +112,11 @@ class FingerprintPlugin @Inject constructor(private val features: BuildFeatures)
     }
 
     private fun registerRootTasks(project: Project, extension: FingerprintExtension) {
-        project.registerPublicationFingerprints(extension)
+        val publications = project.registerPublicationFingerprints(extension)
         project.tasks.register("comparePublicationFingerprints", ComparePublicationFingerprintsTask::class.java) { task ->
             task.group = "verification"
-            task.description = "Compares two saved Maven publication manifests"
+            task.description = "Compares a saved Maven publication manifest with the current build or another manifest"
+            task.candidate.convention(publications.flatMap { it.manifest })
             task.report.convention(project.layout.buildDirectory.file("publication-comparison.tsv"))
             task.outputs.upToDateWhen { false }
         }

@@ -10,13 +10,78 @@ import java.io.File
 class PublicationComparisonFunctionalTest : FingerprintFunctionalTestBase() {
     private val header = "publication-fingerprints-v1\t1\tjvm\tcomplete"
     private val report get() = fileUnderProject("build/publication-comparison.tsv")
+    private val offlineReader = """
+        plugins { id("com.zegreatrob.tools.fingerprint") }
+        tasks.generatePublicationFingerprints { doFirst { error("Saved files must bypass generation") } }
+    """.trimIndent()
+
+    @Test
+    fun `baseline alone tracks a resource edit and its reversal with configuration cache reuse`() = setup(object {
+        val resource = writeProjectFile("src/main/resources/input.txt", "original")
+        val args = arrayOf("comparePublicationFingerprints", "--baseline=old.tsv", "-Pversion=1", "--configuration-cache", "--offline")
+    }) {
+        writeProject(
+            "sample",
+            """
+            plugins { java; `maven-publish`; id("com.zegreatrob.tools.fingerprint") }
+            group = "g"
+            publishing.publications.create<MavenPublication>("library") { from(components["java"]) }
+            """,
+        )
+        gradle(testProjectDir, "generatePublicationFingerprints", "-Pversion=1", "--offline")
+        fileUnderProject("build/publication-fingerprints.tsv").copyTo(fileUnderProject("old.tsv"))
+        gradle(testProjectDir, "clean", "--offline")
+        resource.writeText("edited")
+    } exercise {
+        val changed = compareCurrent(*args)
+        resource.writeText("original")
+        changed to compareCurrent(*args)
+    } verify { (changed, restored) ->
+        changed.output.lines().contains("g:sample:1 changed | changed jar | changed module").assertIsEqualTo(true, changed.output)
+        changed.rows.assertIsEqualTo(
+            listOf("publication-comparison-v1\tcomplete", "g\tsample\t1\tchanged\tjar\t\tchanged", "g\tsample\t1\tchanged\tmodule\t\tchanged"),
+        )
+        restored.output.contains("Configuration cache entry reused").assertIsEqualTo(true, restored.output)
+        restored.output.lines().contains("g:sample:1 unchanged").assertIsEqualTo(true, restored.output)
+        restored.rows.assertIsEqualTo(listOf("publication-comparison-v1\tcomplete", "g\tsample\t1\tunchanged"))
+    }
+
+    private data class Comparison(val output: String, val rows: List<String>)
+
+    private fun compareCurrent(vararg args: String) = Comparison(gradle(testProjectDir, *args).output, report.readLines())
+
+    @Test
+    fun `DSL candidate supplies the saved publication without generation`() = setup(object {
+        val candidate = "$header\n${entry("library")}"
+    }) {
+        writeProject("reader", offlineReader + "\ntasks.comparePublicationFingerprints { candidate.set(file(\"new.tsv\")) }")
+        writeProjectFile("old.tsv", header)
+        writeProjectFile("new.tsv", candidate)
+    } exercise {
+        gradle(testProjectDir, "comparePublicationFingerprints", "--baseline=old.tsv", "--offline", "-q")
+    } verify { result ->
+        result.output.trim().assertIsEqualTo("g:library:1 added | added pom")
+        report.readLines().assertIsEqualTo(listOf("publication-comparison-v1\tcomplete", "g\tlibrary\t1\tadded\tpom\t\tadded"))
+    }
+
+    @Test
+    fun `omitted baseline remains unavailable with a saved candidate`() = setup(object {
+        val candidate = writeProjectFile("new.tsv", header)
+    }) {
+        writeProject("reader", offlineReader)
+    } exercise {
+        gradle(testProjectDir, "comparePublicationFingerprints", "--candidate=${candidate.name}", "--offline", "-q")
+    } verify { result ->
+        result.output.trim().assertIsEqualTo("Publication comparison unavailable: missing baseline")
+        report.readLines().assertIsEqualTo(listOf("publication-comparison-v1\tunavailable\tmissing baseline"))
+    }
 
     @Test
     fun `saved manifests explain POM and classifier differences independently of owner and row order`() = setup(object {
         val binary = entry("plugin", "jar")
         val marker = entry("marker")
     }) {
-        writeProject("reader", """plugins { id("com.zegreatrob.tools.fingerprint") }""")
+        writeProject("reader", offlineReader)
         writeProjectFile("old.tsv", listOf(header, binary, entry("plugin"), entry("old"), marker).joinToString("\n"))
         writeProjectFile(
             "new.tsv",
@@ -63,7 +128,7 @@ class PublicationComparisonFunctionalTest : FingerprintFunctionalTestBase() {
                 val reader = projectDir("reader-$index")
             }) {
                 writeSettings(reader, "reader")
-                reader.resolve("build.gradle.kts").writeText("""plugins { id("com.zegreatrob.tools.fingerprint") }""")
+                reader.resolve("build.gradle.kts").writeText(offlineReader)
                 reader.resolve("old.tsv").writeText("$header\n${entry("p")}")
                 candidate?.let { reader.resolve("new.tsv").writeText(it) }
                 reader.resolve("build").mkdirs()

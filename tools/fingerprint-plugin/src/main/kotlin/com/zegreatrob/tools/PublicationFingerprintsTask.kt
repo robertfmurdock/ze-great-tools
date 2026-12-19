@@ -25,6 +25,7 @@ import org.gradle.api.tasks.OutputFile
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
+import org.gradle.api.tasks.TaskProvider
 import java.io.File
 import java.io.OutputStream
 import java.security.DigestOutputStream
@@ -37,9 +38,9 @@ fun Project.includedPublicationManifest(buildName: String): FileCollection {
         .builtBy(build.task(":generatePublicationFingerprints"))
 }
 
-internal fun Project.registerPublicationFingerprints(extension: FingerprintExtension) {
+internal fun Project.registerPublicationFingerprints(extension: FingerprintExtension): TaskProvider<PublicationFingerprintsTask> {
     val local = publicationIndex()
-    tasks.register("generatePublicationFingerprints", PublicationFingerprintsTask::class.java) { task ->
+    return tasks.register("generatePublicationFingerprints", PublicationFingerprintsTask::class.java) { task ->
         task.group = "verification"
         task.description = "Records Maven publication files and their SHA-256 digests"
         task.buildVersion.set(provider { version.toString() })

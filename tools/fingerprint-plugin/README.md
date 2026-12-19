@@ -110,11 +110,23 @@ report on disk.
 
 ## Compare saved Maven publications
 
-Apply Fingerprint in a reader build and pass two saved manifests. The reader needs no publishing
-configuration, original projects or repository access.
+To compare a saved manifest with the current build, run this in the publishing build with the
+baseline's version and target selection. Keep the baseline outside the generated output path.
 
 ```shell
-./gradlew -q comparePublicationFingerprints --baseline=old.tsv --candidate=new.tsv
+./gradlew -q comparePublicationFingerprints --baseline=old.tsv -Pversion=5.11.1
+```
+
+Omitting the candidate now runs `generatePublicationFingerprints` by default. This can build
+artifacts locally. Fingerprint does not publish artifacts or download manifests.
+
+To compare two saved files offline, apply Fingerprint in a reader build and supply the candidate
+with `--candidate` or `tasks.comparePublicationFingerprints { candidate.set(file("new.tsv")) }`.
+Either setting replaces the default and skips generation. A missing explicit file produces an
+`unavailable` report. The reader needs no publishing configuration or original projects.
+
+```shell
+./gradlew -q comparePublicationFingerprints --baseline=old.tsv --candidate=new.tsv --offline
 ```
 
 Use the same build version and target label for both inventories. Fingerprint matches group and
