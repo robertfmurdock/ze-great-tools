@@ -4,13 +4,13 @@
 
 ## Goal
 
-Decide whether selective publication would save enough stable upload volume to justify changing how consumers find versions. Identify the largest sources of avoidable bytes and any simpler way to reduce them. Leave releases unchanged.
+Estimate how much stable Maven Central upload volume comes from repeated payloads. Identify the largest sources of avoidable bytes and any simpler way to reduce them. Leave releases unchanged.
 
 ## Flow
 
 1. Start with the [Tools release](../../tools/build.gradle.kts) at a known stable version. Inventory the Sonatype publications selected when publishing is enabled. Separate Maven coordinates and their files from Gradle projects and other registries.
 2. Compare two revisions at the same version and publication targets using [Fingerprint](../../tools/fingerprint-plugin/README.md) and the actual Maven outputs. Then generate the next version's metadata to expose changes caused by the version bump itself.
-3. Report file sizes and reasons by coordinate. Separate changed binaries, metadata changes, unchanged payloads and unknowns. Show the full upload total and an upper bound on avoidable bytes, including what would still have to ship together.
+3. Report file sizes and reasons by coordinate. Separate changed binaries, metadata changes, unchanged payloads and unknowns. Show the full upload total and an upper bound on avoidable bytes, grouping files by publication. State the assumptions behind that bound. Consumer compatibility and registry availability are outside this estimate.
 
 ## Constraints and acceptance evidence
 
@@ -22,7 +22,7 @@ Decide whether selective publication would save enough stable upload volume to j
 ## Plan
 
 1. Inventory and size one full stable publication set.
-2. Compare the two change patterns and recommend whether to pursue selective publication, reduce specific payloads or keep the current policy. Share the measured cases with [TOOL-138](TOOL-138-selective-release-consumers.md).
+2. Compare the two change patterns and recommend whether to pursue selective publication, reduce specific payloads or keep the current policy. Record the byte breakdown and recommendation here even if no savings are found.
 
 ## Execution log
 

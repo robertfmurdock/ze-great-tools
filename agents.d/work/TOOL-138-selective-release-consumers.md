@@ -1,4 +1,4 @@
-# TOOL-138 — Prove consumers can use a selective Maven release
+# TOOL-138 — Test consumer compatibility across Maven release versions
 
 **Work card protocol: 5**
 
@@ -9,7 +9,7 @@ Establish which coordinates can safely stay at an earlier version when Tagger ad
 ## Flow
 
 1. Publish a representative first release to a temporary local repository. Include a multiplatform library, a dependent plugin with its marker, an unrelated module and the [Tools BOM](../../tools/tools-bom/build.gradle.kts).
-2. For the next Tagger version, propose which coordinates advance and which reuse an existing release. Follow dependencies through generated POMs, Gradle module metadata, variant references, marker POMs and BOM constraints until every referenced coordinate is available.
+2. For the second version, choose a fixed example by hand. Advance the changed library and leave the unrelated module at its first version. Follow dependencies through generated POMs, Gradle module metadata, variant references, marker POMs and BOM constraints until every referenced coordinate is available.
 3. Stage only the proposed additions alongside the first release. From a separate build resolve dependencies, apply and run the plugin, and inspect the versions actually selected. Explain how users discover the correct versions.
 
 ## Constraints and acceptance evidence
@@ -21,7 +21,7 @@ Establish which coordinates can safely stay at an earlier version when Tagger ad
 
 ## Plan
 
-1. Establish the current consumer contract and build the two-release example. This can start independently of [TOOL-137](TOOL-137-central-publication-savings.md).
+1. Establish the current consumer contract and build the two-release example. Use the local repository as the complete publication history. No savings estimate, live registry lookup or publication planner is needed.
 2. Compare the smallest viable selection with a full release. Record which artifacts must advance together, any unsupported consumers and the simplest compatible recommendation. If none works, document the blocking example.
 
 ## Execution log
