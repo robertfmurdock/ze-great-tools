@@ -23,13 +23,25 @@ abstract class NativeArchiveSpec(private val command: String) {
         NATIVE("nativeCommand"),
     }
 
+    private val version = System.getenv("EXPECTED_VERSION")
+
     @Test
-    fun checksumMatchesDownload() = setup(object {
+    fun checksumMatchesDownload() {
         val platform = if (System.getProperty("os.name") == "Linux") "linux-x64" else "macos-arm64"
-        val name = "$command-${System.getenv("EXPECTED_VERSION")}-$platform.zip"
+        verifyDownload("$command-$version-$platform.zip", "nativeZip")
+    }
+
+    @Test
+    fun jvmChecksumMatchesDownloadAlongsideNativePackage() {
+        val name = if (command == "work-cards") "work-cards-$version.zip" else "$command-cli-$version-jvm.zip"
+        verifyDownload(name, "jvmDistZip")
+    }
+
+    private fun verifyDownload(name: String, task: String) = setup(object {
         val archive = File("build/distributions", name)
+        val digest = File("build/cli-checksums/$task", "$name.sha256")
     }) exercise {
-        File("build/native-checksums", "$name.sha256").readText().trim()
+        digest.readText().trim()
     } verify { checksum ->
         checksum.assertIsEqualTo(MessageDigest.getInstance("SHA-256").digest(archive.readBytes()).toHexString())
     }
@@ -39,7 +51,7 @@ abstract class NativeArchiveSpec(private val command: String) {
         runJvmAndNative("--version")
     } verify { runs ->
         runs.assertSuccessMatchingJvm()
-        runs.native.output.trim().assertIsEqualTo("$command version ${System.getenv("EXPECTED_VERSION")}")
+        runs.native.output.trim().assertIsEqualTo("$command version $version")
     }
 
     protected fun File.runJvmAndNative(vararg args: String) = Runs(

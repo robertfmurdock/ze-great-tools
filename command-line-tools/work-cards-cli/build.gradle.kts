@@ -1,7 +1,6 @@
 @file:OptIn(org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi::class)
 
 import org.apache.tools.ant.filters.ReplaceTokens
-import org.gradle.crypto.checksum.Checksum
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
 
 plugins {
@@ -75,15 +74,6 @@ tasks.withType<CreateStartScripts>().configureEach { applicationName = "work-car
 extensions.getByType<DistributionContainer>().named("jvm") {
     distributionBaseName.set("work-cards")
     distributionClassifier.set(providers.provider { null })
-}
-
-tasks.register<Checksum>("distZipChecksum") {
-    group = "distribution"
-    description = "Generates the SHA-256 checksum for the Work Cards release ZIP"
-    inputFiles.from(tasks.named("jvmDistZip"))
-    outputDirectory.set(layout.buildDirectory.dir("checksums"))
-    checksumAlgorithm.set(Checksum.Algorithm.SHA256)
-    appendFileNameToChecksum.set(false)
 }
 
 tasks.named<Test>("jvmTest") {

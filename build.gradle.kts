@@ -55,15 +55,22 @@ val generatedConventionSchemas = files(
 val publishedConventionSchemas = layout.projectDirectory.dir("schemas")
 val publishedConventionSchemaFiles = fileTree(publishedConventionSchemas) { include("*.schema.json") }
 
-val nativeCommands = listOf("tagger", "digger", "work-cards")
 val cliBuild = gradle.includedBuild("command-line-tools")
-val linuxDownloads = files(nativeCommands.flatMap { command ->
+val cliCommands = listOf("tagger", "digger", "work-cards")
+
+fun cliDownloads(archiveTask: String, filename: (String) -> String) = files(cliCommands.flatMap { command ->
     val build = cliBuild.projectDir.resolve("$command-cli/build")
-    val archive = "$command-${project.version}-linux-x64.zip"
-    listOf(build.resolve("distributions/$archive"), build.resolve("native-checksums/$archive.sha256"))
+    val archive = filename(command)
+    listOf(build.resolve("distributions/$archive"), build.resolve("cli-checksums/$archiveTask/$archive.sha256"))
 })
+
+val jvmDownloads = cliDownloads("jvmDistZip") { command ->
+    if (command == "work-cards") "$command-$version.zip" else "$command-cli-$version-jvm.zip"
+}.builtBy(cliCommands.map { cliBuild.task(":$it-cli:jvmDistZipChecksum") })
+
+val linuxDownloads = cliDownloads("nativeZip") { command -> "$command-$version-linux-x64.zip" }
 if (providers.gradleProperty("nativeCli").orNull == "linuxX64") {
-    linuxDownloads.builtBy(nativeCommands.map { cliBuild.task(":$it-cli:nativeDistributionTest") })
+    linuxDownloads.builtBy(cliCommands.map { cliBuild.task(":$it-cli:nativeDistributionTest") })
 }
 
 tagger {
@@ -72,29 +79,6 @@ tagger {
     githubReleaseDraft.set(true)
     userName = "github-actions[bot]"
     userEmail = "6215634+robertfmurdock@users.noreply.github.com"
-    val commandLineToolsDir = gradle.includedBuild("command-line-tools").projectDir
-    val taggerCliDist = commandLineToolsDir.resolve("tagger-cli/build/distributions")
-    val diggerCliDist = commandLineToolsDir.resolve("digger-cli/build/distributions")
-    val taggerCliAssets = files(
-        taggerCliDist.resolve("tagger-cli-${project.version}-jvm.zip"),
-        taggerCliDist.resolve("tagger-cli-${project.version}-jvm.zip.sha256"),
-    ).builtBy(
-        gradle.includedBuild("command-line-tools").task(":tagger-cli:jvmDistZip"),
-        gradle.includedBuild("command-line-tools").task(":tagger-cli:jvmDistZipChecksum"),
-    )
-    val diggerCliAssets = files(
-        diggerCliDist.resolve("digger-cli-${project.version}-jvm.zip"),
-        diggerCliDist.resolve("digger-cli-${project.version}-jvm.zip.sha256"),
-    ).builtBy(
-        gradle.includedBuild("command-line-tools").task(":digger-cli:jvmDistZip"),
-        gradle.includedBuild("command-line-tools").task(":digger-cli:jvmDistZipChecksum"),
-    )
-    val workCardsBuild = commandLineToolsDir.resolve("work-cards-cli/build")
-    val workCardsZip = "work-cards-${project.version}.zip"
-    val workCardsAssets = files(
-        workCardsBuild.resolve("distributions/$workCardsZip"),
-        workCardsBuild.resolve("checksums/$workCardsZip.sha256"),
-    ).builtBy(gradle.includedBuild("command-line-tools").task(":work-cards-cli:distZipChecksum"))
     val fingerprintAssets = files(
         layout.buildDirectory.file("aggregate-fingerprint.txt"),
         layout.buildDirectory.file("aggregate-fingerprint-manifest.log"),
@@ -103,9 +87,7 @@ tagger {
     githubReleaseAssets.from(
         fingerprintAssets,
         publishedConventionSchemaFiles,
-        taggerCliAssets,
-        diggerCliAssets,
-        workCardsAssets,
+        jvmDownloads,
     )
 }
 

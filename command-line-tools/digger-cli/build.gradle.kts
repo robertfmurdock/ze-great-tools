@@ -1,7 +1,6 @@
 @file:OptIn(ExperimentalKotlinGradlePluginApi::class)
 
 import org.apache.tools.ant.filters.ReplaceTokens
-import org.gradle.crypto.checksum.Checksum
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.targets.js.nodejs.NodeJsRootPlugin
 import org.jetbrains.kotlin.gradle.targets.js.nodejs.NodeJsSetupTask
@@ -15,15 +14,6 @@ plugins {
     alias(libs.plugins.io.sdkman.vendors)
     alias(libs.plugins.org.gradle.crypto.checksum)
     id("com.zegreatrob.tools.plugins.npm-cli")
-}
-
-tasks.register<Checksum>("jvmDistZipChecksum") {
-    group = "distribution"
-    description = "Generate SHA-256 checksum for JVM distribution zip"
-    inputFiles.from(tasks.named("jvmDistZip"))
-    outputDirectory.set(layout.buildDirectory.dir("distributions"))
-    checksumAlgorithm.set(Checksum.Algorithm.SHA256)
-    appendFileNameToChecksum.set(false)
 }
 
 val generatedDirectory = project.layout.buildDirectory.dir("generated-sources/templates/kotlin/main")

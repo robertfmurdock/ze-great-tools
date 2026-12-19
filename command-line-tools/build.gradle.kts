@@ -23,6 +23,7 @@ group = "com.zegreatrob.tools"
 
 subprojects {
     plugins.withId("com.zegreatrob.tools.plugins.npm-cli") {
+        registerZipChecksum("jvmDistZip")
         configureNativeCli()
     }
     plugins.withId("org.jetbrains.kotlin.multiplatform") {
@@ -137,19 +138,22 @@ fun Project.registerNativeZip(
     if (npmCli.guideResourcesDir.isPresent) from(npmCli.guideResourcesDir)
 }
 
+// Checksum owns a directory, whereas each Zip owns one file in distributions.
+fun Project.registerZipChecksum(archiveTask: String) = tasks.register<Checksum>("${archiveTask}Checksum") {
+    group = "distribution"
+    description = "Generate SHA-256 for $archiveTask"
+    inputFiles.from(tasks.named<Zip>(archiveTask))
+    outputDirectory.set(layout.buildDirectory.dir("cli-checksums/$archiveTask"))
+    checksumAlgorithm.set(Checksum.Algorithm.SHA256)
+    appendFileNameToChecksum.set(false)
+}
+
 fun Project.registerNativeDistributionTest(
     command: String,
     nativeZip: TaskProvider<Zip>,
     kotlin: KotlinMultiplatformExtension,
 ) {
-    val checksum = tasks.register<Checksum>("nativeZipChecksum") {
-        group = "distribution"
-        description = "Generate SHA-256 for the native download"
-        inputFiles.from(nativeZip)
-        outputDirectory.set(layout.buildDirectory.dir("native-checksums"))
-        checksumAlgorithm.set(Checksum.Algorithm.SHA256)
-        appendFileNameToChecksum.set(false)
-    }
+    val checksum = registerZipChecksum(nativeZip.name)
     val extracted = layout.buildDirectory.dir("installed native é")
     val extractNative = tasks.register<Sync>("extractNative") {
         from(zipTree(nativeZip.flatMap { it.archiveFile }))
@@ -170,6 +174,7 @@ fun Project.registerNativeDistributionTest(
         include("**/NativeDistributionTest.class")
         val install = tasks.named<Sync>("installJvmDist")
         inputs.files(nativeZip, checksum, extractNative, install)
+        inputs.files(tasks.named<Zip>("jvmDistZip"), tasks.named<Checksum>("jvmDistZipChecksum"))
         val jvm = install.map { it.destinationDir.resolve("bin/$command") }
         doFirst {
             systemProperty("nativeCommand", extracted.get().file(command).asFile.absolutePath)
