@@ -2,7 +2,7 @@
 
 Keep one Tagger version per release. For selective publication, consumers import the [Tools BOM](../tools/tools-bom/build.gradle.kts) and omit versions on covered dependencies. Each constraint points to the version actually published for that module. Consumers should not assume every module exists at the repository version.
 
-The [consumer trial](work_completed/TOOL-138-selective-release-consumers.md) showed that a mixed-version BOM resolved the updated Certifier implementation. Its recommendation to keep full releases assumed a shared version for explicit requests. The maintainer clarified that preserving that assumption is unnecessary. Gradle’s plugins block still needs a published version for each plugin ID because project BOM constraints do not select plugin markers.
+The [consumer trial](work_completed/TOOL-138-selective-release-consumers.md) resolved the updated Certifier implementation and the retained Fingerprint implementation together using only the BOM for their versions. Gradle’s plugins block still needs a published version for each plugin ID because project BOM constraints do not select plugin markers.
 
 Before rollout, check that the BOM covers the dependencies consumers should declare directly and decide how users find the applicable BOM when its constraints stay unchanged. [Local upload estimates](work_completed/TOOL-137-central-publication-savings.md) and [registry history](work/TOOL-139-confirmed-publication-history.md) address separate questions. Production release behavior is unchanged.
 
