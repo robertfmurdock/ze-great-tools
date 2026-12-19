@@ -59,6 +59,16 @@ class NativeDistributionTest : NativeArchiveSpec("work-cards") {
     }
 
     @Test
+    fun exampleReplacesMalformedUtf8AndKeepsSurroundingText() = setup(workspace) {
+        resolve("example.md").writeBytes("Café ".toByteArray() + 0xff.toByte() + " fin".toByteArray())
+    } exercise {
+        runJvmAndNative("example", "--example-file=example.md", "--format=markdown")
+    } verify { runs ->
+        runs.assertSuccessMatchingJvm()
+        runs.native.output.trimEnd().assertIsEqualTo("Café \uFFFD fin")
+    }
+
+    @Test
     fun skillShowsHowToExplainACardWithoutWorkspaceSettings() = setup(workspace) exercise {
         runJvmAndNative("skill")
     } verify { runs ->

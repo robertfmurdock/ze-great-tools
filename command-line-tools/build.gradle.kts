@@ -1,11 +1,12 @@
-import com.zegreatrob.tools.plugins.nativeCliTarget
 import com.zegreatrob.tools.plugins.NpmCliExtension
+import com.zegreatrob.tools.plugins.nativeCliTarget
 import nl.littlerobots.vcu.plugin.versionSelector
 import org.gradle.crypto.checksum.Checksum
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.plugin.mpp.NativeBuildType
 import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest
+import java.nio.file.Files
 
 plugins {
     id("com.zegreatrob.tools.dashboard-test-summary")
@@ -96,7 +97,7 @@ fun Project.configureNativeCli() {
         entryPoint = "com.zegreatrob.tools.${command.replace("-", "")}.cli.nativeMain"
     }
     configureNativeTests(npmCli, target.name)
-    val classifier = if (target.name == "linuxX64") "linux-x64" else "macos-arm64"
+    val classifier = target.konanTarget.name.replace('_', '-')
     val archive = registerNativeZip(command, target.binaries.getExecutable("RELEASE").linkTaskProvider, npmCli, classifier)
     registerNativeDistributionTest(command, archive, kotlin)
 }
@@ -153,6 +154,10 @@ fun Project.registerNativeDistributionTest(
     val extractNative = tasks.register<Sync>("extractNative") {
         from(zipTree(nativeZip.flatMap { it.archiveFile }))
         into(extracted)
+        // Replacing a signed executable in place can leave macOS using its previous signature.
+        doFirst {
+            Files.deleteIfExists(extracted.get().file(command).asFile.toPath())
+        }
     }
     val distributionTest = tasks.register<Test>("nativeDistributionTest") {
         group = "verification"

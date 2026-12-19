@@ -17,9 +17,13 @@ Ship Tagger, Digger and Work Cards on the existing Ubuntu x64 runner independent
 
 Use native specs and extracted JVM comparisons on Ubuntu. Cross-compilation alone cannot verify execution. Check all six assets on the first authorized stable release. Other architectures and Windows need their own consumer evidence.
 
+## Defect escape
+
+The 5.11.0 example test used only valid UTF-8. [exampleReplacesMalformedUtf8AndKeepsSurroundingText](../../command-line-tools/work-cards-cli/src/jvmTest/kotlin/com/zegreatrob/tools/workcards/cli/NativeDistributionTest.kt) inserts an invalid byte between valid text and checks the extracted command against the JVM, including the exact replacement and surrounding characters. Before the fix Linux aborted and macOS returned a read error. Both adapters now use the [shared workspace reader](../../tools/work-cards-core/src/nativeMain/kotlin/com/zegreatrob/tools/workcards/WorkspaceFile.kt).
+
 ## Plan
 
-1. Push the check correction after explicit authorization. Confirm the hosted Gradle check stays open through Linux tests and the Build step emits the combined summary. The first release is verified below.
+1. Confirm the hosted Gradle check stays open through Linux tests and the Build step emits the combined summary. The first release is verified below.
 
 ## Component map and test walkthrough
 
@@ -37,3 +41,5 @@ Use native specs and extracted JVM comparisons on Ubuntu. Cross-compilation alon
 - The first run used a separate verification step. Per maintainer direction, enable the Linux target in Build and attach each extracted distribution test to its module check. A dry run of check alone had omitted those tests, while dashboardTestSummary happened to select them. Keep the publication invocation free of native variants.
 - The [first Build](https://github.com/robertfmurdock/ze-great-tools/actions/runs/50508188082) passed native verification after the Gradle check had already concluded. Bring stable asset validation into check as well. Withholding the Digger digest failed the versioned root check at validateGithubReleaseAssets with that exact path.
 - [5.11.0](https://github.com/robertfmurdock/ze-great-tools/releases/tag/5.11.0) published from `60d68b898812389739d608f055cd935f0fd9e996`. Downloaded all three ZIPs and digests, verified SHA-256 and ran the extracted commands from /tmp in Debian x64. All reported 5.11.0. Tagger calculated a snapshot, Digger produced contribution JSON and Work Cards listed the active cards. Restoring the withheld digest passed the local versioned check with 17 assets.
+- Derive ZIP classifiers from the Kotlin/Native target and configure Work Cards tests through native compilations. Keep the public filenames independently specified in the archive tests. Rebuilding in place on macOS caused status 137 with a valid on-disk signature. A fresh extraction with identical bytes passed. Replace the old extracted binary before copying.
+- All ten Work Cards archive tests passed on macOS ARM64 and Linux x64 with the same malformed file fixture. The checksum test independently confirmed the public ZIP names after classifier derivation changed.

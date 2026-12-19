@@ -7,6 +7,9 @@ import kotlinx.cinterop.alloc
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
 import kotlinx.cinterop.toKString
+import okio.FileSystem
+import okio.IOException
+import okio.Path.Companion.toPath
 import platform.posix.ENOENT
 import platform.posix.S_IFDIR
 import platform.posix.S_IFLNK
@@ -82,5 +85,16 @@ internal actual val WorkspaceFile.canonicalFile: WorkspaceFile
 
 internal actual fun WorkspaceFile.startsWith(root: WorkspaceFile) = pathname == root.pathname || pathname.startsWith(root.pathname.trimEnd('/') + "/")
 internal actual fun WorkspaceFile.relativePathFrom(root: WorkspaceFile) = normalize().pathname.removePrefix(root.normalize().pathname.trimEnd('/') + "/")
+
+internal inline fun <T> WorkspaceFile.access(operation: () -> T): T = try {
+    operation()
+} catch (_: IOException) {
+    throw WorkspaceFailure(pathname)
+}
+
+@InternalToolsApi
+actual fun WorkspaceFile.readText(): String = access {
+    FileSystem.SYSTEM.read(pathname.toPath()) { readByteArray().decodeToString() }
+}
 
 internal actual fun fieldPattern(pattern: String) = Regex(pattern)

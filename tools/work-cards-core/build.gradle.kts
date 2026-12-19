@@ -8,7 +8,7 @@ plugins {
 kotlin {
     project.nativeCliTarget()?.let { target ->
         target.compilations.getByName("main").defaultSourceSet.dependencies {
-            if (target.name == "linuxX64") implementation(libs.okio)
+            implementation(libs.okio)
         }
     }
     jvm()

@@ -2,6 +2,7 @@
 
 import org.apache.tools.ant.filters.ReplaceTokens
 import org.gradle.crypto.checksum.Checksum
+import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
 
 plugins {
     id("org.jetbrains.kotlin.multiplatform")
@@ -128,8 +129,10 @@ kotlin.js().nodejs {
 }
 
 if (providers.gradleProperty("nativeCli").isPresent) {
-    kotlin.sourceSets.matching { it.name == "linuxX64Test" || it.name == "macosArm64Test" }.configureEach {
-        dependencies { implementation("com.zegreatrob.tools:git-adapter") }
+    kotlin.targets.withType<KotlinNativeTarget>().configureEach {
+        compilations.getByName("test").defaultSourceSet.dependencies {
+            implementation("com.zegreatrob.tools:git-adapter")
+        }
     }
     val installNative = tasks.named<Sync>("extractNative")
     val launcher = installNative.map { it.destinationDir.resolve("work-cards").absolutePath }
