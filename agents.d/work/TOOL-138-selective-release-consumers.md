@@ -9,7 +9,7 @@ Establish which coordinates can safely stay at an earlier version when Tagger ad
 ## Flow
 
 1. Publish a representative first release to a temporary local repository. Include a multiplatform library, a dependent plugin with its marker, an unrelated module and the [Tools BOM](../../tools/tools-bom/build.gradle.kts).
-2. For the second version, choose a fixed example by hand. Advance the changed library and leave the unrelated module at its first version. Follow dependencies through generated POMs, Gradle module metadata, variant references, marker POMs and BOM constraints until every referenced coordinate is available.
+2. For the second version, choose a fixed example by hand. Advance the changed library and each publication that explicitly depends on it, repeating downstream through the plugin and its marker even when JARs are identical. Leave the unrelated module at its first version. Follow dependencies through generated POMs, Gradle module metadata, variant references, marker POMs and BOM constraints until every referenced coordinate is available.
 3. Stage only the proposed additions alongside the first release. From a separate build resolve dependencies, apply and run the plugin, and inspect the versions actually selected. Explain how users discover the correct versions.
 
 ## Constraints and acceptance evidence
@@ -27,3 +27,4 @@ Establish which coordinates can safely stay at an earlier version when Tagger ad
 ## Execution log
 
 - 2026-12-19 — [TOOL-135](../work_completed/TOOL-135-project-fingerprint-report.md) explains changed inputs. The Work Cards plugin POM advanced independently of its JAR, so a consumer must exercise the resolved dependency.
+- 2026-12-19 — The maintainer wants plugin users to receive updated declared dependencies through normal resolution. [TOOL-137](../work_completed/TOOL-137-central-publication-savings.md#evidence-walkthrough) already saw Fingerprint report the unchanged Work Cards plugin JAR's project as `dependency-affected` after a core edit at a fixed version. For future automation, Fingerprint should propagate changes through declared production dependencies using their fingerprints, including runtime-only edges and chains with byte-identical intermediate JARs. A proposed repository version bump alone should leave unrelated projects unchanged. Those cases remain unverified. Keep this consumer trial independent of Fingerprint implementation.
