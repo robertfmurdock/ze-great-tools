@@ -1,3 +1,4 @@
+import com.zegreatrob.tools.plugins.nativeCliTarget
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 
 plugins {
@@ -6,9 +7,10 @@ plugins {
 }
 
 kotlin {
-    if (providers.gradleProperty("nativeCli").isPresent) {
-        macosArm64()
-        sourceSets.named("macosArm64Main") { dependencies { implementation(project(":cli-tools")) } }
+    project.nativeCliTarget()?.let { target ->
+        target.compilations.getByName("main").defaultSourceSet.dependencies {
+            implementation(project(":cli-tools"))
+        }
     }
     jvm {
         @OptIn(ExperimentalKotlinGradlePluginApi::class)

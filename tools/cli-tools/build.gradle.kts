@@ -1,5 +1,7 @@
 @file:Suppress("UnstableApiUsage")
 
+import com.zegreatrob.tools.plugins.nativeCliTarget
+
 plugins {
     id("com.zegreatrob.tools.plugins.lint")
     id("com.zegreatrob.tools.plugins.mp")
@@ -8,13 +10,11 @@ plugins {
 group = "com.zegreatrob.tools"
 
 kotlin {
-    if (providers.gradleProperty("nativeCli").isPresent) {
-        macosArm64()
-        sourceSets.named("macosArm64Main") {
-            dependencies {
-                implementation(libs.com.github.ajalt.clikt.clikt)
-                implementation(project(":git-adapter"))
-            }
+    project.nativeCliTarget()?.let { target ->
+        target.compilations.getByName("main").defaultSourceSet.dependencies {
+            if (target.name == "linuxX64") implementation(libs.okio)
+            implementation(libs.com.github.ajalt.clikt.clikt)
+            implementation(project(":git-adapter"))
         }
     }
     jvm()

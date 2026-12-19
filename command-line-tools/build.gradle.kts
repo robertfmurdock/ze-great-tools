@@ -1,3 +1,4 @@
+import com.zegreatrob.tools.plugins.nativeCliTarget
 import com.zegreatrob.tools.plugins.NpmCliExtension
 import nl.littlerobots.vcu.plugin.versionSelector
 import org.gradle.crypto.checksum.Checksum
@@ -64,6 +65,10 @@ tasks {
         }
     }
     generateFingerprint {
+        // Publication runs without the opt-in Kotlin/Native targets.
+        sources.from(fileTree(projectDir) {
+            include("*/src/nativeMain/**", "*/src/linuxX64Main/**")
+        })
         publishedArtifacts.from(project(":work-cards-cli").tasks.withType<Tar>().named { it == "jsCliTar" })
         digestInputDumpFile.set(layout.buildDirectory.file("fingerprint-dump.txt"))
     }
@@ -82,26 +87,25 @@ versionCatalogUpdate {
 fun Project.configureNativeCli() {
     tasks.withType<Test>().matching { it.name == "jvmTest" }.configureEach { exclude("**/NativeDistributionTest*") }
 
-    if (!providers.gradleProperty("nativeCli").isPresent) return
+    val target = nativeCliTarget() ?: return
     val kotlin = extensions.getByType<KotlinMultiplatformExtension>()
     val command = name.removeSuffix("-cli")
     val npmCli = extensions.getByType<NpmCliExtension>()
-    val target = kotlin.macosArm64 {
-        binaries.executable(listOf(NativeBuildType.RELEASE)) {
-            baseName = command
-            entryPoint = "com.zegreatrob.tools.${command.replace("-", "")}.cli.nativeMain"
-        }
+    target.binaries.executable(listOf(NativeBuildType.RELEASE)) {
+        baseName = command
+        entryPoint = "com.zegreatrob.tools.${command.replace("-", "")}.cli.nativeMain"
     }
-    configureNativeTests(npmCli)
-    val archive = registerNativeZip(command, target.binaries.getExecutable("RELEASE").linkTaskProvider, npmCli)
+    configureNativeTests(npmCli, target.name)
+    val classifier = if (target.name == "linuxX64") "linux-x64" else "macos-arm64"
+    val archive = registerNativeZip(command, target.binaries.getExecutable("RELEASE").linkTaskProvider, npmCli, classifier)
     registerNativeDistributionTest(command, archive, kotlin)
 }
 
-fun Project.configureNativeTests(npmCli: NpmCliExtension) {
+fun Project.configureNativeTests(npmCli: NpmCliExtension, target: String) {
     val testHelp = tasks.register<Sync>("nativeTestHelp") {
         from("src/commonMain/resources/help")
         if (npmCli.guideResourcesDir.isPresent) from(npmCli.guideResourcesDir.dir("help"))
-        into(layout.buildDirectory.dir("bin/macosArm64/debugTest/help"))
+        into(layout.buildDirectory.dir("bin/$target/debugTest/help"))
     }
     tasks.withType<KotlinNativeTest>().configureEach {
         if (npmCli.guideResourcesDir.isPresent) inputs.files(testHelp)
@@ -117,11 +121,12 @@ fun Project.registerNativeZip(
     command: String,
     linkTask: TaskProvider<out Task>,
     npmCli: NpmCliExtension,
+    classifier: String,
 ) = tasks.register<Zip>("nativeZip") {
     group = "distribution"
-    description = "Package macOS ARM64 $command and resources"
+    description = "Package native $command and resources"
     archiveBaseName.set(command)
-    archiveClassifier.set("macos-arm64")
+    archiveClassifier.set(classifier)
     from(linkTask) {
         include("$command.kexe")
         rename { command }
@@ -138,9 +143,9 @@ fun Project.registerNativeDistributionTest(
 ) {
     val checksum = tasks.register<Checksum>("nativeZipChecksum") {
         group = "distribution"
-        description = "Generate SHA-256 for the macOS ARM64 download"
+        description = "Generate SHA-256 for the native download"
         inputFiles.from(nativeZip)
-        outputDirectory.set(layout.buildDirectory.dir("checksums"))
+        outputDirectory.set(layout.buildDirectory.dir("native-checksums"))
         checksumAlgorithm.set(Checksum.Algorithm.SHA256)
         appendFileNameToChecksum.set(false)
     }

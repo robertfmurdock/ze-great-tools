@@ -455,6 +455,45 @@ class AdditionalTasksFunctionalTest {
     }
 
     @Test
+    fun failedUploadStopsBeforeTheNextAsset() = setup(object : TemporaryProject() {
+        val uploads = File(projectDir, "uploads.txt")
+    }) {
+        File(projectDir, "first.zip").writeText("first")
+        File(projectDir, "second.zip").writeText("second")
+        File(projectDir, "bin/gh").apply {
+            parentFile.mkdirs()
+            writeText(
+                """
+                #!/bin/sh
+                if [ "$2" = "view" ]; then exit 0; fi
+                echo "$4" >> "${uploads.absolutePath}"
+                test "$4" != "first.zip"
+                """.trimIndent(),
+            )
+            setExecutable(true)
+        }
+        File(projectDir, "build.gradle.kts").writeText(
+            """
+            plugins { id("com.zegreatrob.tools.tagger") }
+            tagger {
+                githubReleaseEnabled.set(true)
+                githubReleaseAssets.from("first.zip", "second.zip")
+            }
+            tasks.named<Exec>("githubReleaseUpload") {
+                environment("PATH", "$projectDir/bin:" + System.getenv("PATH"))
+            }
+            """.trimIndent(),
+        )
+    } exercise {
+        pluginRunner(projectDir)
+            .withArguments("githubReleaseUpload", "-x", "githubRelease", "-Pversion=1.2.3", "--console=plain")
+            .buildAndFail()
+    } verify { result ->
+        result.task(":githubReleaseUpload")?.outcome?.name.assertIsEqualTo("FAILED")
+        uploads.readLines().assertIsEqualTo(listOf("first.zip"))
+    }
+
+    @Test
     fun missingReleaseAssetBlocksUpload() = setup(object : TemporaryProject() {
         val missingAsset = File(projectDir, "missing.zip")
         val invocations = File(projectDir, "gh-invocations.txt")

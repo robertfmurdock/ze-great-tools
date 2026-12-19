@@ -128,7 +128,7 @@ kotlin.js().nodejs {
 }
 
 if (providers.gradleProperty("nativeCli").isPresent) {
-    kotlin.sourceSets.named("macosArm64Test") {
+    kotlin.sourceSets.matching { it.name == "linuxX64Test" || it.name == "macosArm64Test" }.configureEach {
         dependencies { implementation("com.zegreatrob.tools:git-adapter") }
     }
     val installNative = tasks.named<Sync>("extractNative")

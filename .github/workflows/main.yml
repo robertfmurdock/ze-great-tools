@@ -94,6 +94,8 @@ jobs:
         run: |
           test -n "$SMOKE_TEST_VERSION"
           test "$SMOKE_TEST_SNAPSHOT" = true
+      - name: Verify Linux x64 downloads
+        run: ./gradlew verifyLinuxCliDownloads -PnativeCli=linuxX64 -Pversion=${{ env.TAGGER_VERSION }} --no-configuration-cache
       - name: Release 🔨
         env:
           ORG_GRADLE_PROJECT_signingKey: ${{ secrets.SIGNING_KEY }}

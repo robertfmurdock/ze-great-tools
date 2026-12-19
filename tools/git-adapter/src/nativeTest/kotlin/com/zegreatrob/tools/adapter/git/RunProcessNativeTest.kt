@@ -11,7 +11,7 @@ import platform.posix.fcntl
 import platform.posix.symlink
 import kotlin.test.Test
 
-class RunProcessMacosTest {
+class RunProcessNativeTest {
 
     @Test
     fun runsGitFromOverriddenPathWithLiteralArguments() = setup(object {

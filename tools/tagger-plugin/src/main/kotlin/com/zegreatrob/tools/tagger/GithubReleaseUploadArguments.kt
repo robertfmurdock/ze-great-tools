@@ -35,7 +35,7 @@ abstract class GithubReleaseUploadArguments : CommandLineArgumentProvider {
             if gh release view "${'$'}version" --json assets --jq ".assets[].name" | grep -q "^${'$'}asset_name$"; then
                 echo "Asset ${'$'}asset_name already uploaded to release ${'$'}version, skipping"
             else
-                gh release upload "${'$'}version" "${'$'}asset_file"
+                gh release upload "${'$'}version" "${'$'}asset_file" || exit 1
             fi
         done
     """.trimIndent()

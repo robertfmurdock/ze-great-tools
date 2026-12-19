@@ -1,3 +1,5 @@
+import com.zegreatrob.tools.plugins.nativeCliTarget
+
 plugins {
     id("com.zegreatrob.tools.plugins.lint")
     id("com.zegreatrob.tools.plugins.test-suite")
@@ -9,7 +11,11 @@ group = "com.zegreatrob.tools"
 kotlin {
     compilerOptions { optIn.add("com.zegreatrob.tools.InternalToolsApi") }
     jvmToolchain(21)
-    if (providers.gradleProperty("nativeCli").isPresent) macosArm64()
+    project.nativeCliTarget()?.let { target ->
+        target.compilations.getByName("main").defaultSourceSet.dependencies {
+            if (target.name == "linuxX64") implementation(libs.okio)
+        }
+    }
     jvm()
     js { nodejs() }
 }

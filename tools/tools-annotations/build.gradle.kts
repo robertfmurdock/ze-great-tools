@@ -1,12 +1,12 @@
+import com.zegreatrob.tools.plugins.nativeCliTarget
+
 plugins {
     id("com.zegreatrob.tools.plugins.lint")
     id("com.zegreatrob.tools.plugins.library")
 }
 
 kotlin {
-    if (providers.gradleProperty("nativeCli").isPresent) {
-        macosArm64()
-    }
+    project.nativeCliTarget()
     jvm()
     js { nodejs() }
 }

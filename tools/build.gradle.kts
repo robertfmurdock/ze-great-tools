@@ -35,6 +35,20 @@ fingerprintConfig {
 }
 
 tasks {
+    val nativeDependencies = register<WriteProperties>("nativeCliDependencies") {
+        group = "build"
+        description = "Record Linux CLI dependencies absent from the publication classpath"
+        destinationFile.set(layout.buildDirectory.file("native-cli-dependencies.properties"))
+        property("okio", libs.okio.map { it.toString() })
+    }
+    generateFingerprint {
+        sources.from(nativeDependencies)
+        // Publication runs without the opt-in Kotlin/Native targets.
+        sources.from(fileTree(projectDir) {
+            include("*/src/nativeMain/**", "*/src/linuxX64Main/**", "*/src/nativeInterop/**")
+            exclude("git-test/**")
+        })
+    }
     assemble { dependsOn(provider { (getTasksByName("assemble", true) - this).toList() }) }
     check { dependsOn(provider { (getTasksByName("check", true) - this).toList() }) }
     clean { dependsOn(provider { (getTasksByName("clean", true) - this).toList() }) }

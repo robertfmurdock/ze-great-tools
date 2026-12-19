@@ -25,10 +25,11 @@ abstract class NativeArchiveSpec(private val command: String) {
 
     @Test
     fun checksumMatchesDownload() = setup(object {
-        val name = "$command-${System.getenv("EXPECTED_VERSION")}-macos-arm64.zip"
+        val platform = if (System.getProperty("os.name") == "Linux") "linux-x64" else "macos-arm64"
+        val name = "$command-${System.getenv("EXPECTED_VERSION")}-$platform.zip"
         val archive = File("build/distributions", name)
     }) exercise {
-        File("build/checksums", "$name.sha256").readText().trim()
+        File("build/native-checksums", "$name.sha256").readText().trim()
     } verify { checksum ->
         checksum.assertIsEqualTo(MessageDigest.getInstance("SHA-256").digest(archive.readBytes()).toHexString())
     }
