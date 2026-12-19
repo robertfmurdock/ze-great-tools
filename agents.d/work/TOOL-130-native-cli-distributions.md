@@ -4,7 +4,7 @@
 
 ## Goal
 
-Build and verify local macOS ARM64 archives of Tagger, Digger and Work Cards that run without Java, Node or Kotlin installed. Replace the [Tagger prototype](TOOL-106-tagger-native-proof-of-concept.md) with production modules and preserve ordinary distributions. The maintainer split signed GitHub downloads and first-release verification into [TOOL-132](../work/TOOL-132-publish-native-macos-clis.md).
+Build and verify local macOS ARM64 archives of Tagger, Digger and Work Cards that run without Java, Node or Kotlin installed. Replace the [Tagger prototype](../work_completed/TOOL-106-tagger-native-proof-of-concept.md) with production modules and preserve ordinary distributions. The maintainer split signed GitHub downloads and first-release verification into [TOOL-132](TOOL-132-publish-native-macos-clis.md).
 
 ## Flow
 
@@ -35,9 +35,18 @@ From the checkout on Apple silicon, use a local fixture version. These tasks lea
   :tools:tagger-core:macosArm64Test :tools-tests:work-cards-test:macosArm64Test
 ```
 
-## Outcome
+## Plan
 
-All three local archives passed the checks above at `d338c8be`. Version 5.8.1 was a fixture. Public release work remains in [TOOL-132](../work/TOOL-132-publish-native-macos-clis.md).
+Restart here. No implementation changes yet. The previous closeout is `4f93adf7`. The component map and walkthrough below describe that baseline. Keep public release work in TOOL-132.
+
+1. Strengthen Digger's installed JSON comparisons first. Invoke TestMints and inspect the existing contribution parsers and shared specs. In `NativeDistributionTest`, keep exact JVM parity and replace substring checks with assertions on storyIds, authors, label, semver and the tagged contribution's tagName. Distinguish the legacy storyId from storyIds. Demonstrate sensitivity with a temporary wrong-field result that preserves the text, restore it and run `:command-line-tools:digger-cli:nativeDistributionTest` with the local flags above.
+2. In `NativeArchiveSpec`, pair each executable with its launch environment so callers cannot accidentally run native with the JVM environment. Replace the independent command and native boolean at all call sites. Preserve Git-only PATH, absent JAVA_HOME, working directory, separate streams, timeout and cleanup. Review Tagger merge and Digger output-file setup for successful JVM prerequisites and direct assertions on the native effects. Run all three archive suites.
+3. Review `configureNativeCli` with the Gradle best-practices skill. Separate target and test resource setup, packaging and installed verification where that clarifies ownership. Keep provider wiring, task names, executable permissions, adjacent guides, version inputs and the opt-in boundary. Compare ordinary and opt-in task graphs and confirm ordinary builds avoid native linking.
+4. Follow the repository's slice review and commit protocol. Rerun the full local validation above, inspect native XML discovery and run `./gradlew check -q --console=plain` for code or build changes. Refresh the whole-change review, component map and test walkthrough before re-archiving and repairing links.
+
+## Previous local result
+
+All three local archives passed the checks above at `d338c8be`. Version 5.8.1 was a fixture. Public release work remains in [TOOL-132](TOOL-132-publish-native-macos-clis.md).
 
 ## Execution log
 
@@ -48,7 +57,9 @@ All three local archives passed the checks above at `d338c8be`. Version 5.8.1 wa
 - 2026-12-18: Digger landed in 8ac509e3. [Work Cards](../../command-line-tools/work-cards-cli/build.gradle.kts) now reports the build version across runtimes. Its native shared specs launch the extracted command. [WorkspaceFile](../../tools/work-cards-core/src/macosArm64Main/kotlin/com/zegreatrob/tools/workcards/WorkspaceFile.kt) uses real paths for containment, checks symlinks, creates skills exclusively and replaces atomically. The incoming reference fixture caught decomposed accents in résumé.md. Directory listings now return composed names. [Installed comparisons](../../command-line-tools/work-cards-cli/src/jvmTest/kotlin/com/zegreatrob/tools/workcards/cli/NativeDistributionTest.kt) cover all six commands on the JVM and native executables. All three tools passed together with Git alone on PATH for the native comparisons.
 - 2026-12-18: Local installed bytes and median warm `--version` from a temporary Gradle probe (three warm-ups, nine timed fresh processes from /private/tmp, including launch and reading output) were Tagger 5,419,686 / 8.3 ms, Digger 5,304,560 / 8.4 ms and Work Cards 5,285,696 / 9.2 ms. All showed `Signature=adhoc` and no team identifier. No Developer ID was needed to build or run locally. The maintainer chose to defer public release wiring. The ordinary 5.8.1 release dry run still selected JVM ZIPs and checksums only for these downloads. Generated core module metadata advertised common, JVM and JS variants only. No test release was published.
 - 2026-12-18: Moved the pending macOS publication plan to TOOL-132 at maintainer request. Local archive validation remains here.
-- 2026-12-19: Reviewed the three delivery commits through `f14d0a78` against HEAD, including subsequent [Git adapter](TOOL-131-native-git-subprocess-overhead.md) and [Digger history](TOOL-133-digger-full-history-git-calls.md) changes. Repeated local validation and confirmed native XML discovery. The cached object warnings during debug symbol generation recurred. No local parity failure or required code change emerged from the Gradle, production and TestMints reviews.
+- 2026-12-19: Reviewed the three delivery commits through `f14d0a78` against HEAD, including subsequent [Git adapter](../work_completed/TOOL-131-native-git-subprocess-overhead.md) and [Digger history](../work_completed/TOOL-133-digger-full-history-git-calls.md) changes. Repeated local validation and confirmed native XML discovery. The cached object warnings during debug symbol generation recurred. No local parity failure or required code change emerged from the Gradle, production and TestMints reviews.
+
+- 2026-12-19: Reopened after the closeout discussion identified weak JSON assertions, independent executable and environment selection, and mixed Gradle responsibilities. These are review findings, with no observed runtime failure.
 
 ## Component map
 

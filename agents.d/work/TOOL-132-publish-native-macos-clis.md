@@ -9,7 +9,7 @@ Let Apple silicon users download `tagger`, `digger` and `work-cards` from the or
 ## Flow
 
 1. The [main workflow](../../.github/workflows/main.yml) compares fingerprints at the previous version and calculates one release version. Pass that version and the exact checkout SHA to a trusted Apple silicon job for stable releases.
-2. On macOS, run the [native builds and specs](../work_completed/TOOL-130-native-cli-distributions.md#local-validation) with `-PnativeCli -Pversion=<release-version>`. Sign a staged copy of each executable before [packaging](../../command-line-tools/build.gradle.kts). Keep executable permissions and adjacent resources intact.
+2. On macOS, run the [native builds and specs](TOOL-130-native-cli-distributions.md#local-validation) with `-PnativeCli -Pversion=<release-version>`. Sign a staged copy of each executable before [packaging](../../command-line-tools/build.gradle.kts). Keep executable permissions and adjacent resources intact.
 3. Verify the Developer ID signature, submit each ZIP with `xcrun notarytool`, wait for acceptance and review the notary log. Verify the extracted signed commands, compute SHA-256 over the final ZIP bytes and transfer the verified assets with their revision, version and target to the release job.
 4. The [root release](../../build.gradle.kts) validates the complete set and adds it to the existing draft before publication. Only the existing release job creates and publishes the release. Keep `-PnativeCli` out of library publication.
 5. A user downloads the ZIP and digest, checks the hash, extracts the directory, puts it on PATH and runs the command from another directory. Git operations still need Git.
@@ -18,7 +18,7 @@ Let Apple silicon users download `tagger`, `digger` and `work-cards` from the or
 
 ### Maintainer setup
 
-- Confirm the Apple Developer Program team, signing owner, minimum supported macOS version and access to an ARM64 runner with compatible Xcode. The local ad hoc signatures in [TOOL-130](../work_completed/TOOL-130-native-cli-distributions.md) establish local execution only. A maintainer with Apple team and repository access must provision the distribution identity and authorize a protected CI run.
+- Confirm the Apple Developer Program team, signing owner, minimum supported macOS version and access to an ARM64 runner with compatible Xcode. The local ad hoc signatures in [TOOL-130](TOOL-130-native-cli-distributions.md) establish local execution only. A maintainer with Apple team and repository access must provision the distribution identity and authorize a protected CI run.
 - Arrange a Developer ID Application certificate with its private key and export password, plus separate notarization authentication such as an App Store Connect API key with the required identifiers. Record secret names, responsible owner, rotation and expiry recovery in the maintainer guide. Keep credential values out of Git, logs, caches, build scans and artifacts.
 - Restrict secrets to trusted release steps. Import the identity into a [temporary runner keychain](https://docs.github.com/en/actions/how-tos/deploy/deploy-to-third-party-platforms/sign-xcode-applications), verify the expected team and identity, and clean up key material even on failure. PRs, snapshots and ordinary development must work without these credentials.
 
