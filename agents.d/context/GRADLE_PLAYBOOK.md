@@ -86,6 +86,18 @@ tasks.withType<ProcessResources>().configureEach {
 - Install: `./gradlew :command-line-tools:<cli>:jsLink`
 - Test: `npm exec <command>`
 
+## Tools BOM maintenance
+
+When adding, renaming, moving or retiring a Tools Maven publication, review [tools-bom](../../tools/tools-bom/build.gradle.kts) in the same change. Update its project constraints for the coordinates consumers should be able to use without specifying versions. Remove stale constraints and explain intentional exclusions in the card or change summary. Keep version alignment separate from [standalone API support](TOOL_DESIGN.md#supported-api-boundaries).
+
+Check the generated POM's dependency management and Gradle module constraints against the intended artifact IDs and versions. Check plugin implementations separately from markers and multiplatform roots separately from target artifacts.
+
+```sh
+./gradlew :tools:tools-bom:generatePomFileForBomPublication :tools:tools-bom:generateMetadataFileForBomPublication -Pversion=5.11.2 -q --console=plain
+```
+
+Substitute the intended stable version. Inspect `pom-default.xml` and `module.json` in `tools/tools-bom/build/publications/bom/`.
+
 ## Markdown Link Verification
 Run `./gradlew checkMarkdownLinks` for focused feedback; root `check` also runs it. It parses tracked Markdown (`git ls-files`) with commonmark-java and fails on missing local link/image targets and missing heading anchors, matched as GitHub heading slugs. External URLs, HTML `id` anchors, and anchors on non-Markdown targets (such as `#L27`) are not checked. Stage new Markdown files before validating them. `tools-verification:markdown-links` owns the task as the `com.zegreatrob.tools.plugins.markdown-links` convention plugin; its commonmark version lives in that build's catalog, so `versionCatalogUpdate` keeps it current.
 

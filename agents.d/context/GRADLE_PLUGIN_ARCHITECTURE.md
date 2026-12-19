@@ -34,7 +34,7 @@ The root build workflow runs on repository commits and calculates a version for 
 ## Before considering a plugin release complete
 
 1. Confirm a stable commit's root release graph includes the plugin's `publishPlugins` task and any required Maven publication tasks.
-2. Generate and inspect the implementation and marker POMs at the same intended version. Check group propagation as well as version propagation.
+2. Generate and inspect the implementation and marker POMs at the same intended version. Check group propagation as well as version propagation. For Tools publication changes, review [Tools BOM coverage](GRADLE_PLAYBOOK.md#tools-bom-maintenance).
 3. Inspect the actual CI release step and its outcome.
 4. Verify the version appears in Plugin Portal metadata and that the marker POM resolves to the expected implementation coordinates. A green task or CI run alone is not proof of public availability.
 
