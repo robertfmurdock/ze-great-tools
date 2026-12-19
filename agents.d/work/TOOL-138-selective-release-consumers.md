@@ -1,0 +1,29 @@
+# TOOL-138 — Prove consumers can use a selective Maven release
+
+**Work card protocol: 5**
+
+## Goal
+
+Establish which coordinates can safely stay at an earlier version when Tagger advances the repository version. Produce a local consumer demonstration and a decision about compatibility. Keep production release behavior unchanged.
+
+## Flow
+
+1. Publish a representative first release to a temporary local repository. Include a multiplatform library, a dependent plugin with its marker, an unrelated module and the [Tools BOM](../../tools/tools-bom/build.gradle.kts).
+2. For the next Tagger version, propose which coordinates advance and which reuse an existing release. Follow dependencies through generated POMs, Gradle module metadata, variant references, marker POMs and BOM constraints until every referenced coordinate is available.
+3. Stage only the proposed additions alongside the first release. From a separate build resolve dependencies, apply and run the plugin, and inspect the versions actually selected. Explain how users discover the correct versions.
+
+## Constraints and acceptance evidence
+
+- Start with one repository version and the current full-release behavior as a control. Show explicitly what happens to a caller requesting an unchanged module or plugin at the newest repository version. A BOM cannot fix an explicit plugin version request. Record any required change to the public contract for maintainer decision before adoption.
+- Exercise a library-only change, a runtime dependency change with identical plugin bytes, and an unrelated edit. Verify the affected consumer gets the new behavior, retained coordinates still resolve and no accidental references to skipped versions remain. Account for the BOM's actual coverage.
+- Use isolated consumers without composite substitution or cached project artifacts. Check Maven POM resolution as well as Gradle metadata, JVM and JS variants and plugin marker resolution. Withhold a required artifact to demonstrate a real resolution failure.
+- Local repositories establish consumer compatibility only. No Portal or Central publication, public version scheme change or independent release counters are authorized by this investigation.
+
+## Plan
+
+1. Establish the current consumer contract and build the two-release example. This can start independently of [TOOL-137](TOOL-137-central-publication-savings.md).
+2. Compare the smallest viable selection with a full release. Record which artifacts must advance together, any unsupported consumers and the simplest compatible recommendation. If none works, document the blocking example.
+
+## Execution log
+
+- 2026-12-19 — [TOOL-135](../work_completed/TOOL-135-project-fingerprint-report.md) explains changed inputs. The Work Cards plugin POM advanced independently of its JAR, so a consumer must exercise the resolved dependency.
