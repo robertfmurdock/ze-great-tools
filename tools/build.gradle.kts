@@ -37,6 +37,21 @@ fingerprintConfig {
     )
 }
 
+// The aggregate tracks selected production inputs. Inventory Maven files from every project.
+val projectPaths = subprojects.associate { it.name to it.path }
+val additionalPublicationIndexes = fingerprintConfig.includedProjects.map { selected ->
+    val remaining = if (selected.isEmpty()) emptyMap() else projectPaths - selected
+    val indexes = remaining.values.map { path ->
+        dependencies.project(mapOf("path" to path, "configuration" to "publicationFingerprintsElements"))
+    }
+    configurations.detachedConfiguration(*indexes.toTypedArray()).apply { isTransitive = false }
+}
+
+tasks.generatePublicationFingerprints {
+    indexes.from(additionalPublicationIndexes)
+    targetSelection.set(providers.gradleProperty("nativeCli").orElse("default"))
+}
+
 tasks {
     val nativeDependencies = register<WriteProperties>("nativeCliDependencies") {
         group = "build"

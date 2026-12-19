@@ -64,6 +64,12 @@ jobs:
             || echo "FINGERPRINT_MATCHES_PREVIOUS=false" >> "$GITHUB_ENV"
           gh release download "$PREVIOUS_VERSION" -p "project-fingerprints.tsv" -O build/prev-project-fingerprints.tsv || true
           ./gradlew -q compareProjectFingerprints --baseline=build/prev-project-fingerprints.tsv -Pversion="$PREVIOUS_VERSION"
+      - name: Compare Tools publication files
+        continue-on-error: true
+        run: |
+          PREVIOUS_VERSION=$(./gradlew previousVersion -q)
+          gh release download "$PREVIOUS_VERSION" -p "publication-fingerprints.tsv" -O build/prev-publication-fingerprints.tsv || true
+          ./gradlew -q comparePublicationFingerprints --baseline=build/prev-publication-fingerprints.tsv -Pversion="$PREVIOUS_VERSION"
       - name: Diff Fingerprint Manifest 📂
         if: ${{ env.FINGERPRINT_MATCHES_PREVIOUS == 'false' }}
         continue-on-error: true

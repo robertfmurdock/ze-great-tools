@@ -75,6 +75,14 @@ if (providers.gradleProperty("nativeCli").orNull == "linuxX64") {
     linuxDownloads.builtBy(cliCommands.map { cliBuild.task(":$it-cli:nativeDistributionTest") })
 }
 
+val toolsBuild = gradle.includedBuild("tools")
+val publicationManifest = files(toolsBuild.projectDir.resolve("build/publication-fingerprints.tsv"))
+    .builtBy(toolsBuild.task(":generatePublicationFingerprints"))
+
+tasks.comparePublicationFingerprints {
+    candidate.convention(layout.file(publicationManifest.elements.map { it.single().asFile }))
+}
+
 tagger {
     releaseBranch = "main"
     githubReleaseEnabled.set(true)
@@ -89,6 +97,7 @@ tagger {
     if (!project.version.toString().contains("SNAPSHOT")) githubReleaseAssets.from(linuxDownloads)
     githubReleaseAssets.from(
         fingerprintAssets,
+        publicationManifest,
         publishedConventionSchemaFiles,
         jvmDownloads,
     )

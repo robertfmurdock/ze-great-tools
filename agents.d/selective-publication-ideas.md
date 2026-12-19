@@ -17,7 +17,7 @@ Use GitHub release assets for selective publication comparisons, following the [
 
 ## This repository’s release process
 
-- [TOOL-146](work/TOOL-146-release-fingerprint-assets.md) packages the manifest, retrieves the previous GitHub release asset and shows the comparison in CI.
+- [TOOL-146](work_completed/TOOL-146-release-fingerprint-assets.md) packages the manifest, retrieves the previous GitHub release asset and shows the comparison in CI.
 - [TOOL-143](work/TOOL-143-release-publication-versions.md) records the applicable module, BOM and plugin versions in GitHub Releases. It can start with full releases independently of the fingerprint work.
 - [TOOL-144](work/TOOL-144-preview-selective-publication.md) owns all selection decisions. It emits one plan and renders the preview from it.
 - [TOOL-148](work/TOOL-148-rehearse-selective-publication.md) applies the plan locally, generates metadata and verifies consumers.
