@@ -10,7 +10,7 @@ Before rollout, check that the BOM covers the dependencies consumers should decl
 
 Use GitHub release assets for selective publication comparisons, following the [fingerprint workflow](../.github/workflows/main.yml). It asks Tagger for the previous version and downloads that version’s assets. If the release or required asset is missing, report the comparison as unavailable. The 5.11.1 tag had no GitHub release.
 
-The remaining design question is how those assets identify the last published version of each module when a GitHub release skips Maven publication. Registry lookups can help investigate a discrepancy.
+The remaining design question is how those assets identify the last published version of each module when a GitHub release skips Maven publication. [TOOL-141](work/TOOL-141-retry-maven-publication.md) covers retaining the original publication files in GitHub Releases and retrying missing deployments during an incident.
 
 ## Preview a release
 
