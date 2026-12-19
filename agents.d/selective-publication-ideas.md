@@ -8,7 +8,9 @@ Before rollout, check that the BOM covers the dependencies consumers should decl
 
 ## Comparison baseline
 
-Use GitHub release assets for selective publication comparisons, following the [fingerprint workflow](../.github/workflows/main.yml). It asks Tagger for the previous version and downloads that version’s assets. If the release or required asset is missing, report the comparison as unavailable. The 5.11.1 tag had no GitHub release.
+Use GitHub release assets for selective publication comparisons. If the release or required asset is missing, report the affected comparison as unavailable. The 5.11.1 tag had no GitHub release.
+
+Following [TOOL-152](work_completed/TOOL-152-previous-release-assets.md), keep retrieval in the [release workflow](../.github/workflows/main.yml). Ask Tagger for the previous version once. Use a fresh directory per attempt and expose each file only after its download succeeds. Each consumer interprets its own files. [TOOL-143](work/TOOL-143-release-publication-versions.md) will consolidate retrieval alongside the version record.
 
 ## Fingerprint plugin
 
