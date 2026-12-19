@@ -10,6 +10,67 @@ import java.util.HexFormat
 
 class PublicationFingerprintFunctionalTest : FingerprintFunctionalTestBase() {
     @Test
+    fun `publication selection after task realization is independent of tracked project inputs`() = setup(object {
+        val manifest = fileUnderProject("build/publication-fingerprints.tsv")
+    }) {
+        writeProject(
+            "sample",
+            """
+            plugins { id("com.zegreatrob.tools.fingerprint") }
+            tasks.generatePublicationFingerprints.get()
+            fingerprintConfig {
+                includedProjects.set(setOf("api"))
+                providers.gradleProperty("inventory").orNull?.let {
+                    publicationProjects.set(if (it == "all") emptySet() else setOf(it))
+                }
+            }
+            """,
+        )
+        settingsFile.appendText("\ninclude(\"api\", \"other\")")
+        listOf("api", "other").forEach { name ->
+            writeProjectFile(
+                "$name/build.gradle.kts",
+                """
+                plugins { java; `maven-publish` }
+                group = "example"
+                publishing.publications.create<MavenPublication>("alias")
+                """,
+            )
+            writeProjectFile("$name/src/main/resources/input.txt", name)
+        }
+    } exercise {
+        val default = inventory()
+        val other = inventory("-Pinventory=other")
+        val all = inventory("-Pinventory=all")
+        manifest.delete()
+        val reused = inventory("-Pinventory=all")
+        listOf(default, other, all, reused)
+    } verify { (default, other, all, reused) ->
+        default.publishers.assertIsEqualTo(listOf(":api"))
+        other.publishers.assertIsEqualTo(listOf(":other"))
+        all.publishers.assertIsEqualTo(listOf(":api", ":other"))
+        reused.output.contains("Configuration cache entry reused").assertIsEqualTo(true, reused.output)
+        reused.publishers.assertIsEqualTo(all.publishers)
+        default.projects.filter { it.endsWith("\tproject") }.assertIsEqualTo(listOf("sample\t:\tproject", "sample\t:api\tproject"))
+        listOf(other, all, reused).forEach {
+            it.aggregate.assertIsEqualTo(default.aggregate)
+            it.projects.assertIsEqualTo(default.projects)
+        }
+    }
+
+    private data class Inventory(val publishers: List<String>, val aggregate: String, val projects: List<String>, val output: String)
+
+    private fun inventory(vararg selection: String): Inventory {
+        val result = gradle(testProjectDir, ":generatePublicationFingerprints", ":aggregateFingerprints", "--configuration-cache", *selection)
+        return Inventory(
+            fileUnderProject("build/publication-fingerprints.tsv").readLines().drop(1).map { it.split('\t')[1] },
+            aggregateFingerprintFile(testProjectDir).readText(),
+            fileUnderProject("build/project-fingerprints.tsv").readLines(),
+            result.output,
+        )
+    }
+
+    @Test
     fun `a missing declared artifact fails collection even when its role is unique`() = setup(object {
         val manifest = fileUnderProject("build/publication-fingerprints.tsv")
     }) {

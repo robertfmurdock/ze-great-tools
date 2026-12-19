@@ -4,7 +4,9 @@ Follow the [agent tool dogfooding guidance](context/WORK_CHECKLIST.md#agent-tool
 
 ## Covering the release graph
 
-- **2026-12-19** — During [TOOL-146](work_completed/TOOL-146-release-fingerprint-assets.md), `./gradlew :tools:generatePublicationFingerprints -Pversion=5.11.1` on cd87babf covered 32 of the 50 project/publication pairs in the default-target `:tools:release --dry-run` Sonatype graph. The inventory inherited the aggregate project selection. Adding the remaining indexes in Tools covered all 50 without changing aggregate inputs. The build now names a plugin variant directly. See [TOOL-149](work/TOOL-149-publication-project-selection.md).
+- **2026-12-19** — During [TOOL-146](work_completed/TOOL-146-release-fingerprint-assets.md), `./gradlew :tools:generatePublicationFingerprints -Pversion=5.11.1` on cd87babf covered 32 of the 50 project/publication pairs in the default-target `:tools:release --dry-run` Sonatype graph. The inventory inherited the aggregate project selection. Adding the remaining indexes in Tools covered all 50 without changing aggregate inputs. The build now names a plugin variant directly. See [TOOL-149](work_completed/TOOL-149-publication-project-selection.md).
+
+- **2026-12-19** — For TOOL-149, holding the 5.11.1 plugin constant while switching Tools wiring yielded identical inventories. The original comparison against b11238db also picked up the plugin’s own two changed JARs and module metadata.
 
 ## Explaining differences across checkouts
 

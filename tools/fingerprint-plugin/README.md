@@ -74,9 +74,20 @@ Run `./gradlew generatePublicationFingerprints -Pversion=5.11.1` to generate pub
 write `build/publication-fingerprints.tsv`. The task needs no baseline, destination or publishing
 credentials. It runs artifact and descriptor producers without uploading files.
 
-The root participates automatically. Use `fingerprintConfig.includedProjects` to select subprojects
-by name (all by default) and `fingerprintConfig.includedBuilds` to opt in named builds. Apply the
-plugin as described above. Each included build must write its manifest at the default path and
+The root participates automatically. By default, the inventory follows `fingerprintConfig.includedProjects`
+(all subprojects unless restricted). Set `publicationProjects` by name to replace that selection for
+publications only. An empty set selects all subprojects, even when you track fewer production inputs.
+
+```kotlin
+fingerprintConfig {
+    includedProjects.set(setOf("api"))
+    publicationProjects.set(emptySet())
+}
+```
+
+With Isolated Projects, apply the plugin in every subproject selected by either setting.
+Use `fingerprintConfig.includedBuilds` to opt in named builds. Each included build selects its own
+projects, must write its manifest at the default path and must
 use the same root version and target label. Set
 `tasks.generatePublicationFingerprints { targetSelection.set("jvm") }` to describe a custom target
 selection in each build. This label defaults to `default` and does not change which targets Gradle builds.

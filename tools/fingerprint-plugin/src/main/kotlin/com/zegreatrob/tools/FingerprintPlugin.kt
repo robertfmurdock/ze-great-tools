@@ -28,7 +28,7 @@ import javax.inject.Inject
 
 /**
  * Apply at the root to fingerprint the whole build. With Isolated Projects, also apply
- * com.zegreatrob.tools.fingerprint in each subproject selected by includedProjects.
+ * com.zegreatrob.tools.fingerprint in each subproject selected for production inputs or publications.
  */
 class FingerprintPlugin @Inject constructor(private val features: BuildFeatures) : Plugin<Project> {
     override fun apply(project: Project) {
@@ -55,6 +55,7 @@ class FingerprintPlugin @Inject constructor(private val features: BuildFeatures)
     private fun createExtension(project: Project): FingerprintExtension {
         val extension = project.extensions.create("fingerprintConfig", FingerprintExtension::class.java)
         extension.includedProjects.convention(emptySet())
+        extension.publicationProjects.convention(extension.includedProjects)
         extension.includedBuilds.convention(emptySet())
         extension.compareToFile.convention(project.layout.file(project.providers.gradleProperty("fingerprintCompareToFile").map { project.file(it) }))
         return extension

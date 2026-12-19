@@ -46,7 +46,7 @@ internal fun Project.registerPublicationFingerprints(extension: FingerprintExten
         task.targetSelection.convention("default")
         task.indexes.from(local.flatMap { it.output })
         task.indexes.from(
-            extension.includedProjects.map { selected ->
+            extension.publicationProjects.map { selected ->
                 resolveInputs(selectedPaths(selected), "publication-fingerprints")
             },
         )
