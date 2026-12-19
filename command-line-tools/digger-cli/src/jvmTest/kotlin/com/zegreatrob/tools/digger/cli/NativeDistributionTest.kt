@@ -11,19 +11,17 @@ import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import java.io.File
-import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 
 class NativeDistributionTest : NativeArchiveSpec("digger") {
     @Test
-    fun taggedContributionIncludesCustomStoryAndCoAuthor() = compare(
-        "current-contribution-data",
-        ".",
-        "--format=json",
-        "--label=override",
-        arrange = { history() },
-    ) {
-        val contribution = Json.parseToJsonElement(output).jsonObject.getValue("data").jsonObject
+    fun currentContributionUsesConfiguredPatternsAndLabelOverride() = setup(workspace) {
+        commitFeatureWithCoAuthorAfterRelease()
+    } exercise {
+        runJvmAndNative("current-contribution-data", ".", "--format=json", "--label=override")
+    } verify { runs ->
+        runs.assertSuccessMatchingJvm()
+        val contribution = runs.native.data.jsonObject
         contribution["storyIds"].assertIsEqualTo(Json.encodeToJsonElement(listOf("TOOL-130")))
         contribution["authors"].assertIsEqualTo(Json.encodeToJsonElement(listOf("ada@example.org") + defaultAuthors))
         contribution["label"].assertIsEqualTo(JsonPrimitive("override"))
@@ -31,44 +29,63 @@ class NativeDistributionTest : NativeArchiveSpec("digger") {
     }
 
     @Test
-    fun allContributionsIncludeTag() = compare("all-contribution-data", ".", "--format=json", arrange = { history() }) {
-        val contributions = Json.parseToJsonElement(output).jsonObject.getValue("data").jsonArray.map { it.jsonObject }
+    fun allContributionsKeepTheNewStorySeparateFromTheTaggedRelease() = setup(workspace) {
+        commitFeatureWithCoAuthorAfterRelease()
+    } exercise {
+        runJvmAndNative("all-contribution-data", ".", "--format=json")
+    } verify { runs ->
+        runs.assertSuccessMatchingJvm()
+        val contributions = runs.native.data.jsonArray.map { it.jsonObject }
         contributions.map { it["tagName"] }.assertIsEqualTo(listOf(null, JsonPrimitive("1.0.0")))
         contributions.first()["storyIds"].assertIsEqualTo(Json.encodeToJsonElement(listOf("TOOL-130")))
+        contributions.last()["storyIds"]?.jsonArray.orEmpty().assertIsEqualTo(emptyList())
     }
 
     @Test
-    fun relocatedGuide() = compare("guide") { output.isNotBlank().assertIsEqualTo(true) }
-
-    @Test
-    fun relocatedHelp() = compare("--help") { output.contains("current-contribution-data").assertIsEqualTo(true) }
-
-    @Test
-    fun gitFailureNamesFailedCommand() = compare("current-contribution-data", ".", status = 1, matchErrors = false) {
-        errors.contains("Command failed: git").assertIsEqualTo(true)
+    fun relocatedGuideShowsWhenToUseDigger() = setup(workspace) exercise {
+        runJvmAndNative("guide")
+    } verify { runs ->
+        runs.assertSuccessMatchingJvm()
+        runs.native.output.contains("Use Digger when").assertIsEqualTo(true)
     }
 
     @Test
-    fun outputFileMatchesJvm() = setup(object {
-        val workspace = createTempDirectory("digger é ").toFile().canonicalFile.apply { history() }
+    fun relocatedHelpListsCurrentContributionData() = setup(workspace) exercise {
+        runJvmAndNative("--help")
+    } verify { runs ->
+        runs.assertSuccessMatchingJvm()
+        runs.native.output.contains("current-contribution-data").assertIsEqualTo(true)
+    }
+
+    @Test
+    fun outsideARepositoryTheErrorNamesTheFailedGitCommand() = setup(workspace) exercise {
+        runJvmAndNative("current-contribution-data", ".")
+    } verify { runs ->
+        runs.assertSameFailureStatusAndStdout()
+        runs.native.errors.contains("Command failed: git").assertIsEqualTo(true)
+    }
+
+    @Test
+    fun contributionFileMatchesJvmBytesAtAUnicodePath() = setup(object {
+        init {
+            workspace.commitFeatureWithCoAuthorAfterRelease()
+        }
+
         val file = workspace.resolve("output é.json")
         val args = arrayOf("current-contribution-data", ".", "--output-file=${file.name}")
-        val expected = run {
-            val baseline = workspace.runCommand(Runtime.JVM, args)
-            check(baseline.status == 0) { baseline.toString() }
-            file.readBytes().also { check(file.delete()) }
-        }
+        val expected = file.captureJvmFileAndRestoreOriginal(args)
     }) exercise {
         workspace.runCommand(Runtime.NATIVE, args)
-    } verifyAnd { result ->
+    } verify { result ->
         result.status.assertIsEqualTo(0)
         result.errors.assertIsEqualTo("")
         file.readBytes().asList().assertIsEqualTo(expected.asList())
-    } teardown {
-        workspace.deleteRecursively()
     }
 
-    private fun File.history() {
+    // Inspect the wire fields directly. ContributionParser falls back to storyId when storyIds is missing.
+    private val Result.data get() = Json.parseToJsonElement(output).jsonObject.getValue("data")
+
+    private fun File.commitFeatureWithCoAuthorAfterRelease() {
         resolve(".digger").writeText("""{"storyIdRegex":"(?<storyId>TOOL-[0-9]+)","versionRegex":"(?<major>BREAK)|(?<minor>FEATURE)|(?<patch>FIX)|(?<none>SKIP)","label":"setting"}""")
         initializeGitRepo(
             absolutePath,

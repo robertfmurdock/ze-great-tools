@@ -63,6 +63,7 @@ data["version"]
 Use regex for help text that may wrap: `result.output.contains(Regex("\\(default:\\s*text\\)"))` handles both inline and wrapped output.
 
 ### Test Behavior, Not Structure
+- Review purpose separately from assertion strength. From the test name and body, can the next maintainer tell what regression it guards against, which starting conditions matter, and what action produces the evidence? Keep those visible when extracting helpers.
 - Verify outcomes and effects, not presence
 - Avoid symbolic tests (`assertNotNull`, type checks) without verifying actual behavior
 
