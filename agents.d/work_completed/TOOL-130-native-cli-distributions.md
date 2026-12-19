@@ -4,14 +4,14 @@
 
 ## Goal
 
-Give users prebuilt `tagger`, `digger` and `work-cards` commands that run without Java, Node or Kotlin installed. Deliver supported, versioned GitHub release downloads for all three. Start with macOS ARM64, the host measured in [TOOL-106](../work_completed/TOOL-106-tagger-native-proof-of-concept.md). Decide the initial OS and architecture matrix before promising additional platforms. Preserve existing JVM and npm distributions, Gradle plugins and GitHub Action behavior. [Wasm evaluation](../work_completed/TOOL-129-investigate-wasm-tagger.md) is independent.
+Build and verify local macOS ARM64 archives of Tagger, Digger and Work Cards that run without Java, Node or Kotlin installed. Replace the [Tagger prototype](TOOL-106-tagger-native-proof-of-concept.md) with production modules and preserve ordinary distributions. The maintainer split signed GitHub downloads and first-release verification into [TOOL-132](../work/TOOL-132-publish-native-macos-clis.md).
 
 ## Flow
 
-1. A release selects a version through the existing [workflow](../../.github/workflows/main.yml). Today the [root build](../../build.gradle.kts) collects JVM archives, checksums and other assets. All three CLIs have opt-in local macOS ARM64 archives. Public release wiring is pending by maintainer decision.
-2. A compatible runner invokes Gradle for each supported target with that same revision and version. The [three CLI modules](../../command-line-tools/settings.gradle.kts) reuse their common commands, core modules and settings. Shared native adapters supply file access, terminal output, resources and Git processes. Work Cards supplies native workspace traversal, path validation and skill installation.
-3. Gradle packages each executable with required resources, executable permissions and a SHA-256 checksum. The planned release job will collect verified artifacts from the target runners and attach them to the existing release before it becomes public.
-4. A user selects the tool and platform, verifies the digest, extracts the archive, adds its command directory to PATH and invokes the tool from another directory. Document runtime dependencies such as Git for repository operations. Show installation, upgrade and troubleshooting in each CLI guide.
+1. On Apple silicon a developer supplies `-PnativeCli` and a version to Gradle. The three CLI modules link release executables against the shared tools.
+2. Each `nativeZip` packages the executable and its resources. `nativeZipChecksum` hashes the ZIP and `extractNative` installs it for verification.
+3. The developer runs the extracted command from another directory. Tagger and Digger read adjacent help files. Repository operations use Git on PATH.
+4. `nativeDistributionTest` compares installed commands against JVM behavior. Native test tasks exercise the shared specifications.
 
 ## Constraints and acceptance evidence
 
@@ -21,9 +21,7 @@ Give users prebuilt `tagger`, `digger` and `work-cards` commands that run withou
 - **Tagger** — Calculate from annotated Git history, generate and merge settings, and verify tagging against disposable local repositories and remotes. Cover the prototype's literal %n trace, missing directory, invalid settings and large subprocess output cases.
 - **Digger** — Compare current and all contribution JSON on a tagged repository including authors, co-authors, story IDs and version markers. Verify custom named regex groups, settings, output files and Git failures.
 - **Work Cards** — Exercise list, explain, references, next, example and skill in a configured temporary workspace. Check active and archived links, field filters, history where supported, path containment, symlinks and safe skill creation and replacement.
-- Compare representative assemble, check, publication and release graphs and generated metadata with the existing paths. Account for native-only changes in release selection and fingerprints, including host differences. Verify unchanged inputs do not cause a release and a native fix can ship. Measure clean and incremental CI cost, installed size and warm startup for each tool. Keep ordinary development free of unnecessary release linking.
-- Verify archive names distinguish tool, version, OS and architecture, checksums match the exact downloads and the expected asset set is complete. Exercise missing, stale or failed target output before publication. Keep release orchestration in one place. No duplicate release creation by matrix jobs. Follow the [GitHub Actions playbook](../context/GITHUB_ACTIONS_PLAYBOOK.md).
-- Before merging release wiring, use the CI version input, representative task graph and extracted artifacts for local evidence. The normal authorized release supplies final delivery evidence. Verify downloaded assets and commands on each supported host, record the release and any pending external checks. Do not publish a test release solely for evidence.
+- Compare local sizes and warm startup, check archive names and hashes and inspect the ordinary build and publication paths. TOOL-132 owns hosted costs, release selection, asset completeness and failure handling, signing, compatibility promises, installation guides and public download checks.
 
 ## Local validation
 
@@ -37,9 +35,9 @@ From the checkout on Apple silicon, use a local fixture version. These tasks lea
   :tools:tagger-core:macosArm64Test :tools-tests:work-cards-test:macosArm64Test
 ```
 
-## Plan
+## Outcome
 
-1. Complete the local build and parity closeout review. [TOOL-132](TOOL-132-publish-native-macos-clis.md) owns the remaining public distribution work and first-release evidence.
+All three local archives passed the checks above at `d338c8be`. Version 5.8.1 was a fixture. Public release work remains in [TOOL-132](../work/TOOL-132-publish-native-macos-clis.md).
 
 ## Execution log
 
@@ -50,3 +48,19 @@ From the checkout on Apple silicon, use a local fixture version. These tasks lea
 - 2026-12-18: Digger landed in 8ac509e3. [Work Cards](../../command-line-tools/work-cards-cli/build.gradle.kts) now reports the build version across runtimes. Its native shared specs launch the extracted command. [WorkspaceFile](../../tools/work-cards-core/src/macosArm64Main/kotlin/com/zegreatrob/tools/workcards/WorkspaceFile.kt) uses real paths for containment, checks symlinks, creates skills exclusively and replaces atomically. The incoming reference fixture caught decomposed accents in résumé.md. Directory listings now return composed names. [Installed comparisons](../../command-line-tools/work-cards-cli/src/jvmTest/kotlin/com/zegreatrob/tools/workcards/cli/NativeDistributionTest.kt) cover all six commands on the JVM and native executables. All three tools passed together with Git alone on PATH for the native comparisons.
 - 2026-12-18: Local installed bytes and median warm `--version` from a temporary Gradle probe (three warm-ups, nine timed fresh processes from /private/tmp, including launch and reading output) were Tagger 5,419,686 / 8.3 ms, Digger 5,304,560 / 8.4 ms and Work Cards 5,285,696 / 9.2 ms. All showed `Signature=adhoc` and no team identifier. No Developer ID was needed to build or run locally. The maintainer chose to defer public release wiring. The ordinary 5.8.1 release dry run still selected JVM ZIPs and checksums only for these downloads. Generated core module metadata advertised common, JVM and JS variants only. No test release was published.
 - 2026-12-18: Moved the pending macOS publication plan to TOOL-132 at maintainer request. Local archive validation remains here.
+- 2026-12-19: Reviewed the three delivery commits through `f14d0a78` against HEAD, including subsequent [Git adapter](TOOL-131-native-git-subprocess-overhead.md) and [Digger history](TOOL-133-digger-full-history-git-calls.md) changes. Repeated local validation and confirmed native XML discovery. The cached object warnings during debug symbol generation recurred. No local parity failure or required code change emerged from the Gradle, production and TestMints reviews.
+
+## Component map
+
+1. **Build** — [configureNativeCli](../../command-line-tools/build.gradle.kts) registers the target for CLI projects. The property is read during configuration because it changes the target graph. The [library convention](../../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/library.gradle.kts) blocks Maven publishing in that mode. Keeping the standalone prototype would have bypassed module dependencies and shared specs.
+2. **Package** — The same function feeds the release linker output to Zip, sets mode 0755, adds resources, and passes the archive to Checksum and Sync. [Work Cards](../../command-line-tools/work-cards-cli/build.gradle.kts) generates its common version from the build input and passes the extracted launcher to native tests.
+3. **Run** — Each entry point calls the common CLI through [runNative](../../tools/cli-tools/src/macosArm64Main/kotlin/com/zegreatrob/tools/cli/Launcher.kt). It writes literal stderr while [file access](../../tools/cli-tools/src/macosArm64Main/kotlin/com/zegreatrob/tools/cli/Cli.kt) resolves help beside the executable. [Git processes](../../tools/git-adapter/src/macosArm64Main/kotlin/com/zegreatrob/tools/adapter/git/Process.kt) return separate streams and status. [Named captures](../../tools/digger-core/src/macosArm64Main/kotlin/com/zegreatrob/tools/digger/core/Ranges.kt) supply types and ranges to common version logic. Work Cards uses WorkspaceFile for directory entries, real paths and skill writes.
+4. **Verify** — The JVM harness runs both installations in temporary workspaces. Native specs also exercise the command implementations, with [Work Cards](../../command-line-tools/work-cards-cli/src/macosArm64Test/kotlin/com/zegreatrob/tools/workcards/cli/CliRun.kt) launching the extracted binary.
+
+## Test walkthrough
+
+1. **Build and package** — [NativeArchiveSpec](../../tools-tests/native-cli-test/src/main/kotlin/com/zegreatrob/tools/cli/NativeArchiveSpec.kt) checks the versioned ZIP against its SHA-256 in `checksumMatchesDownload`. `relocatedCommandReportsReleaseVersion` starts each extracted command with only Git on PATH and checks the requested version.
+2. **Run Tagger** — [annotatedHistoryWithLargeBodyAndLiteralTrace](../../command-line-tools/tagger-cli/src/jvmTest/kotlin/com/zegreatrob/tools/tagger/cli/NativeDistributionTest.kt) expects 1.1.0 on stdout and literal %n on stderr. `pushesAnnotatedTagToLocalOrigin` checks both the remote object type and its peeled commit. `invalidSettings` and `missingDirectory` require exit 1.
+3. **Run Digger** — [taggedContributionIncludesCustomStoryAndCoAuthor](../../command-line-tools/digger-cli/src/jvmTest/kotlin/com/zegreatrob/tools/digger/cli/NativeDistributionTest.kt) checks the label override, story, author and Minor in JVM-matched JSON. `allContributionsIncludeTag` checks the historical tag and `outputFileMatchesJvm` reads a newly written file. Both tools compare relocated help and guides.
+4. **Run Work Cards** — [referencesFromActiveCard](../../command-line-tools/work-cards-cli/src/jvmTest/kotlin/com/zegreatrob/tools/workcards/cli/NativeDistributionTest.kt) checks the incoming source line and `explainLinksToArchivedCard` the outgoing path. The same suite checks both IDs in list, the next ID, Unicode example text and the exported skill.
+5. **Verify shared behavior** — [sharedConventionalConfigRecognizesBreakingFooterAndKeepsMetadata](../../tools-tests/digger-test/src/commonMain/kotlin/com/zegreatrob/tools/digger/CurrentContributionTestSpec.kt) requires Major plus the story and co-author. [creationAndEntrySurviveArchiveRename](../../tools-tests/work-cards-test/src/commonMain/kotlin/com/zegreatrob/tools/workcards/ListWorkCardFieldsTestSpec.kt) checks distinct Git orderings. [forceReplacesDifferingSkill and forceCannotReplaceSkillThroughLinkedDirectory](../../tools-tests/work-cards-test/src/commonMain/kotlin/com/zegreatrob/tools/workcards/InstallWorkCardsSkillTestSpec.kt) check replacement contents and preservation of the outside file on refusal.
