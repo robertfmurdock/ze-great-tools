@@ -12,7 +12,7 @@ Use GitHub release assets for selective publication comparisons, following the [
 
 ## Fingerprint plugin
 
-- [TOOL-142](work/TOOL-142-publication-fingerprints.md) generates a portable manifest of Maven publication files.
+- [TOOL-142](work_completed/TOOL-142-publication-fingerprints.md) generates a portable manifest of Maven publication files.
 - [TOOL-147](work/TOOL-147-compare-publication-fingerprints.md) compares two saved manifests and explains file differences without rebuilding.
 
 ## This repository’s release process

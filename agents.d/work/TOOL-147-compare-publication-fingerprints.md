@@ -4,7 +4,7 @@
 
 ## Goal
 
-Let a [Fingerprint](../../tools/fingerprint-plugin/README.md) user compare two saved [publication manifests](TOOL-142-publication-fingerprints.md) locally without rebuilding either revision.
+Let a [Fingerprint](../../tools/fingerprint-plugin/README.md) user compare two saved [publication manifests](../work_completed/TOOL-142-publication-fingerprints.md) locally without rebuilding either revision.
 
 ## Flow
 

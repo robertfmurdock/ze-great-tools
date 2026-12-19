@@ -97,9 +97,9 @@ class FingerprintPlugin @Inject constructor(private val features: BuildFeatures)
             local.index(task.ownership)
         }
         if (project.isRoot()) {
-            val paths = project.subprojects.filter { included.isEmpty() || it.name in included }.map { it.path }
+            val paths = project.selectedPaths(included)
             if (paths.isEmpty()) return
-            val indexes = project.resolveInputs(paths).elements.map { files -> files.flatMap { it.asFile.readLines() } }
+            val indexes = project.resolveInputs(paths, "fingerprint-inputs").elements.map { files -> files.flatMap { it.asFile.readLines() } }
             task.ownership.addAll(indexes)
             val entries = indexes.map { lines ->
                 lines.filter { '|' in it }.groupBy({ it.substringBefore('|') }, { File(URI(it.substringAfter('|'))) })
@@ -111,6 +111,7 @@ class FingerprintPlugin @Inject constructor(private val features: BuildFeatures)
     }
 
     private fun registerRootTasks(project: Project, extension: FingerprintExtension) {
+        project.registerPublicationFingerprints(extension)
         registerAggregateFingerprintsTask(project, extension)
         registerCompareAggregateFingerprints(project, extension)
         project.tasks.register("compareProjectFingerprints", CompareProjectFingerprintsTask::class.java) { task ->
@@ -188,6 +189,7 @@ private enum class InputKind { CLASSPATH, SOURCE, ARTIFACT }
 
 internal class FingerprintInputsPlugin : Plugin<Project> {
     override fun apply(project: Project) {
+        project.exposePublicationIndex()
         val index = project.tasks.register("indexFingerprintInputs", IndexFingerprintInputs::class.java) { task ->
             task.group = "verification"
             task.description = "Lists local files for the root fingerprint"
@@ -198,7 +200,7 @@ internal class FingerprintInputsPlugin : Plugin<Project> {
             task.output.set(project.layout.buildDirectory.file("fingerprint/inputs.txt"))
         }
         project.configurations.consumable("fingerprintInputsElements") { configuration ->
-            configuration.fingerprintVariant(project)
+            configuration.fingerprintVariant(project, "fingerprint-inputs")
             configuration.outgoing.artifact(index.flatMap { it.output })
         }
     }
@@ -222,17 +224,19 @@ private fun ConfigurableFileCollection.indexEntries(kind: InputKind) = elements.
     files.map { "${kind.name}|${it.asFile.toURI()}" }
 }
 
-private fun Project.resolveInputs(paths: List<String>): Configuration {
+internal fun Project.selectedPaths(included: Set<String>) = subprojects.filter { included.isEmpty() || it.name in included }.map { it.path }
+
+internal fun Project.resolveInputs(paths: List<String>, type: String): Configuration {
     val projects = paths.map { dependencies.project(mapOf("path" to it)) }
     return configurations.detachedConfiguration(*projects.toTypedArray()).apply {
-        fingerprintVariant(this@resolveInputs)
+        fingerprintVariant(this@resolveInputs, type)
         isTransitive = false
     }
 }
 
-private fun Configuration.fingerprintVariant(project: Project) {
+internal fun Configuration.fingerprintVariant(project: Project, type: String) {
     attributes.attribute(Category.CATEGORY_ATTRIBUTE, project.objects.named(Category::class.java, Category.VERIFICATION))
-    attributes.attribute(VerificationType.VERIFICATION_TYPE_ATTRIBUTE, project.objects.named(VerificationType::class.java, "fingerprint-inputs"))
+    attributes.attribute(VerificationType.VERIFICATION_TYPE_ATTRIBUTE, project.objects.named(VerificationType::class.java, type))
 }
 
 private fun configureProjectFingerprints(task: FingerprintInputs, sub: Project) {
