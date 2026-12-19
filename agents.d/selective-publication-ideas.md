@@ -2,7 +2,7 @@
 
 These ideas are incubating. No release change or public versioning policy has been chosen.
 
-[Local upload estimates](work_completed/TOOL-137-central-publication-savings.md) cover two change patterns. The open questions are [which version combinations consumers can use](work/TOOL-138-selective-release-consumers.md) and [what each registry actually published](work/TOOL-139-confirmed-publication-history.md). Each investigation can finish on its own.
+[Local upload estimates](work_completed/TOOL-137-central-publication-savings.md) cover two change patterns. The [consumer trial](work_completed/TOOL-138-selective-release-consumers.md) found that skipping publications breaks requests at a shared version. Keep full releases unless maintainers choose a different version contract. [Registry history](work/TOOL-139-confirmed-publication-history.md) is a separate question.
 
 ## Preview a release
 

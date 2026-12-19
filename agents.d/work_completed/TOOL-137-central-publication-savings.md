@@ -21,7 +21,7 @@ Estimate how much stable Maven Central upload volume comes from repeated payload
 
 ## Outcome
 
-Keep the current release policy. Investigate smaller multiplatform documentation archives first. Selective publication merits a local Work Cards trial if [consumer compatibility](../work/TOOL-138-selective-release-consumers.md) and [published history](../work/TOOL-139-confirmed-publication-history.md) support reuse. A shared-library edit leaves much less to save. Neither fixture estimates how often each pattern occurs.
+Keep the current release policy. Investigate smaller multiplatform documentation archives first. Selective publication merits a local Work Cards trial if [consumer compatibility](TOOL-138-selective-release-consumers.md) and [published history](../work/TOOL-139-confirmed-publication-history.md) support reuse. A shared-library edit leaves much less to save. Neither fixture estimates how often each pattern occurs.
 
 | New release, bytes | Work Cards | Git adapter |
 | --- | ---: | ---: |
