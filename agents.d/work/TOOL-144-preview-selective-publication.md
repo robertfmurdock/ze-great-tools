@@ -8,8 +8,8 @@ Let a maintainer run a read-only Gradle task before deployment to see which Tool
 
 ## Flow
 
-1. Supply a candidate stable version and the previous GitHub release assets locally or through the [workflow](../../.github/workflows/main.yml). Use [publication fingerprints](TOOL-142-publication-fingerprints.md) for comparable file changes and [release versions](TOOL-143-release-publication-versions.md) for the coordinates each consumer can request.
-2. The Tools build compares candidate inputs at matching baseline versions. Separate changes caused solely by assigning the candidate version from changes requiring publication.
+1. Supply a candidate stable version and the previous GitHub release assets locally or through the [workflow](../../.github/workflows/main.yml). Use the [release fingerprint assets](TOOL-146-release-fingerprint-assets.md) for comparable file changes and [release versions](TOOL-143-release-publication-versions.md) for the coordinates each consumer can request.
+2. The Tools build consumes Fingerprint’s structured comparison at matching baseline versions. Separate changes caused solely by assigning the candidate version from changes requiring publication.
 3. Starting with changed or new publications, follow multiplatform variant links, dependency references, marker POMs and BOM constraints. Repeat until all consumers that need updated references are included. Explain each decision with the changed file or dependency chain.
 4. Report proposed versions, additions, removals, unresolved cases and projected payload bytes against a full release. Provide the same decisions to [selective publication](TOOL-145-selective-maven-release.md) without parsing console text.
 

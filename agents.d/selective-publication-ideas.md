@@ -10,9 +10,13 @@ Before rollout, check that the BOM covers the dependencies consumers should decl
 
 Use GitHub release assets for selective publication comparisons, following the [fingerprint workflow](../.github/workflows/main.yml). It asks Tagger for the previous version and downloads that version’s assets. If the release or required asset is missing, report the comparison as unavailable. The 5.11.1 tag had no GitHub release.
 
-## Implementation cards
+## Fingerprint plugin
 
-- [TOOL-142](work/TOOL-142-publication-fingerprints.md) compares the files behind each Maven publication, including metadata changes that project fingerprints miss.
+[TOOL-142](work/TOOL-142-publication-fingerprints.md) compares the files behind each Maven publication, including metadata changes that project fingerprints miss. Its public interface takes a local baseline and reports differences. Any Gradle build can use it independently.
+
+## This repository’s release process
+
+- [TOOL-146](work/TOOL-146-release-fingerprint-assets.md) packages the manifest, retrieves the previous GitHub release asset and shows the comparison in CI.
 - [TOOL-143](work/TOOL-143-release-publication-versions.md) records the applicable module, BOM and plugin versions in GitHub Releases. It can start with full releases independently of the fingerprint work.
 - [TOOL-144](work/TOOL-144-preview-selective-publication.md) combines these inputs to explain a proposed release and estimate upload savings without publishing.
 - [TOOL-145](work/TOOL-145-selective-maven-release.md) applies the plan to metadata and upload selection, verifies consumers and rehearses rollback before activation.
