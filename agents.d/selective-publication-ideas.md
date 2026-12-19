@@ -10,7 +10,7 @@ Before rollout, check that the BOM covers the dependencies consumers should decl
 
 Use GitHub release assets for selective publication comparisons. If the release or required asset is missing, report the affected comparison as unavailable. The 5.11.1 tag had no GitHub release.
 
-Following [TOOL-152](work_completed/TOOL-152-previous-release-assets.md), keep retrieval in the [release workflow](../.github/workflows/main.yml). Ask Tagger for the previous version once. Use a fresh directory per attempt and expose each file only after its download succeeds. Each consumer interprets its own files. [TOOL-143](work/TOOL-143-release-publication-versions.md) will consolidate retrieval alongside the version record.
+Following [TOOL-152](work_completed/TOOL-152-previous-release-assets.md), keep retrieval in the [release workflow](../.github/workflows/main.yml). Ask Tagger for the previous version once. Use a fresh directory per attempt and expose each file only after its download succeeds. Each consumer interprets its own files. [TOOL-143](work_completed/TOOL-143-release-publication-versions.md) consolidates retrieval alongside the version record.
 
 ## Fingerprint plugin
 
@@ -20,7 +20,7 @@ Following [TOOL-152](work_completed/TOOL-152-previous-release-assets.md), keep r
 ## This repository’s release process
 
 - [TOOL-146](work_completed/TOOL-146-release-fingerprint-assets.md) packages the manifest, retrieves the previous GitHub release asset and shows the comparison in CI.
-- [TOOL-143](work/TOOL-143-release-publication-versions.md) records the applicable module, BOM and plugin versions in GitHub Releases. It can start with full releases independently of the fingerprint work.
+- [TOOL-143](work_completed/TOOL-143-release-publication-versions.md) records the applicable module, BOM and plugin versions in GitHub Releases.
 - [TOOL-144](work/TOOL-144-preview-selective-publication.md) owns all selection decisions. It emits one plan and renders the preview from it.
 - [TOOL-148](work/TOOL-148-rehearse-selective-publication.md) applies the plan locally, generates metadata and verifies consumers.
 - [TOOL-145](work/TOOL-145-selective-maven-release.md) wires the same plan into stable deployment and verifies rollback.

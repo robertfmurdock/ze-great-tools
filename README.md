@@ -21,6 +21,20 @@
 
 Basic tools for continuous development and release.
 
+## Finding release versions
+
+Open the GitHub release for the tag you want and download **publication-versions.txt**.
+It lists the Tools BOM import for the Gradle dependencies block and the version to request
+for each plugin in the plugins block. The BOM covers the Digger JSON and model libraries,
+among other modules. It does not set plugin versions.
+
+For automation, **publication-versions.tsv** starts with `publication-versions-v1` and the release
+tag, separated by a tab. Each following row gives the destination (Central or Portal), Maven
+`group:artifact` or plugin ID, status, version and originating release. A `selected` entry uses
+this release. A `retained` entry carries forward an earlier selection. An `unknown` entry leaves
+both version fields blank. If a version or the file is missing, check the registry before
+choosing a version. The record describes publication choices and cannot confirm availability.
+
 ## Kotlin library support
 
 Use the Gradle plugins or CLIs to run the tools. For contribution data, use

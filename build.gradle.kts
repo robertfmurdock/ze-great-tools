@@ -9,6 +9,7 @@ plugins {
     id("com.zegreatrob.tools.tagger")
     id("com.zegreatrob.tools.digger")
     id("com.zegreatrob.tools.plugins.lint")
+    id("com.zegreatrob.tools.plugins.publication-versions")
     id("com.zegreatrob.tools.plugins.markdown-links")
     id("com.zegreatrob.tools.fingerprint")
     id("com.zegreatrob.tools.work-cards")
@@ -77,10 +78,19 @@ if (providers.gradleProperty("nativeCli").orNull == "linuxX64") {
 }
 
 val publicationManifest = includedPublicationManifest("tools")
+val publicationManifestFile = layout.file(publicationManifest.elements.map { it.single().asFile })
+val toolsReleasePaused = providers.of(MavenReleasesPaused::class) {}
 val fingerprintAssets = files(tasks.aggregateFingerprints, publicationManifest)
 
+tasks.generatePublicationVersions {
+    manifest.set(publicationManifestFile)
+    toolsPaused.set(toolsReleasePaused)
+    previousRelease.set(providers.environmentVariable("PREVIOUS_VERSION"))
+    previousRecord.set(layout.file(providers.environmentVariable("PREVIOUS_ASSETS").map { File(it, "publication-versions.tsv") }))
+}
+
 tasks.comparePublicationFingerprints {
-    candidate.convention(layout.file(publicationManifest.elements.map { it.single().asFile }))
+    candidate.convention(publicationManifestFile)
 }
 
 tagger {
@@ -89,7 +99,7 @@ tagger {
     githubReleaseDraft.set(true)
     userName = "github-actions[bot]"
     userEmail = "6215634+robertfmurdock@users.noreply.github.com"
-    if (!project.version.toString().contains("SNAPSHOT")) githubReleaseAssets.from(linuxDownloads)
+    if (!project.version.toString().contains("SNAPSHOT")) githubReleaseAssets.from(linuxDownloads, tasks.generatePublicationVersions)
     githubReleaseAssets.from(
         fingerprintAssets,
         publishedConventionSchemaFiles,
@@ -170,7 +180,7 @@ tasks {
         dependsOn("check")
         dependsOn(provider { gradle.includedBuild("command-line-tools").task(":release") })
         val stable = !version.contains("SNAPSHOT")
-        if (stable && providers.of(MavenReleasesPaused::class) {}.get()) {
+        if (stable && toolsReleasePaused.get()) {
             logger.lifecycle("Central quota reached. Stable Maven and Tools plugin publishing paused until ${MavenReleasesPaused.resumeOn} UTC.")
         } else {
             val tools = gradle.includedBuild("tools")

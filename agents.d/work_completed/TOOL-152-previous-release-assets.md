@@ -4,7 +4,7 @@
 
 ## Goal
 
-Should [Tagger](../../tools/tagger-plugin/README.md) offer reusable read-only retrieval of previous release assets, or should this repository keep retrieval in its workflow or build? Give the maintainer evidence to decide ownership before adding another baseline consumer in [TOOL-143](../work/TOOL-143-release-publication-versions.md). That work can proceed independently.
+Should [Tagger](../../tools/tagger-plugin/README.md) offer reusable read-only retrieval of previous release assets, or should this repository keep retrieval in its workflow or build? Give the maintainer evidence to decide ownership before adding another baseline consumer in [TOOL-143](TOOL-143-release-publication-versions.md). That work can proceed independently.
 
 ## Flow
 

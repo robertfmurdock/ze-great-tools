@@ -10,7 +10,7 @@ Let the maintainer opt into selective publication through the existing stable re
 
 1. Today the [Tools release](../../tools/build.gradle.kts) selects all Maven publish tasks. In selective mode the [root release](../../build.gradle.kts) requires the [preview plan](TOOL-144-preview-selective-publication.md) for the current inputs and Tagger version. Reject missing, stale or incompatible plans before any writes.
 2. Reuse the [rehearsed version assignment and metadata checks](TOOL-148-rehearse-selective-publication.md). Map the plan's additions to publication tasks, keeping Portal and Central distinct. Skip Central staging when there are no Central additions.
-3. Use the same plan for the [release version record](TOOL-143-release-publication-versions.md). Deployment cannot add, drop or reassign a coordinate independently. Report a mismatch and stop.
+3. Use the same plan for the [release version record](../work_completed/TOOL-143-release-publication-versions.md). Deployment cannot add, drop or reassign a coordinate independently. Report a mismatch and stop.
 
 ## Constraints and acceptance evidence
 

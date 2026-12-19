@@ -20,6 +20,7 @@ jobs:
       group: ${{ github.workflow }}-${{ github.ref }}
       cancel-in-progress: false
     env:
+      FINGERPRINT_MATCHES_PREVIOUS: 'false'
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
@@ -52,32 +53,42 @@ jobs:
         continue-on-error: true
         run: |
           ./gradlew --version
-      - name: Check Fingerprint 🔨
+      - name: Stage previous release assets and compare aggregate
         continue-on-error: true
         run: |
-          export PREVIOUS_VERSION=$(./gradlew previousVersion -q)
-          gh release download "$PREVIOUS_VERSION" -p "aggregate-fingerprint.txt" -O build/prev-aggregate-fingerprint.txt || true
-          ./gradlew -q compareAggregateFingerprints \
-            -Pversion=$PREVIOUS_VERSION \
-            -PfingerprintCompareToFile=build/prev-aggregate-fingerprint.txt \
-            && echo "FINGERPRINT_MATCHES_PREVIOUS=true" >> "$GITHUB_ENV" \
-            || echo "FINGERPRINT_MATCHES_PREVIOUS=false" >> "$GITHUB_ENV"
-          gh release download "$PREVIOUS_VERSION" -p "project-fingerprints.tsv" -O build/prev-project-fingerprints.tsv || true
-          ./gradlew -q compareProjectFingerprints --baseline=build/prev-project-fingerprints.tsv -Pversion="$PREVIOUS_VERSION"
+          previous=$(./gradlew previousVersion -q)
+          [[ "$previous" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          assets=$(mktemp -d "$RUNNER_TEMP/release.XXXXXXXX")
+          echo "PREVIOUS_VERSION=$previous" >> "$GITHUB_ENV"
+          echo "PREVIOUS_ASSETS=$assets" >> "$GITHUB_ENV"
+
+          download() {
+            if gh release download "$previous" -p "$1" -O "$assets/$1.part"; then
+              mv "$assets/$1.part" "$assets/$1"
+            fi
+          }
+          download aggregate-fingerprint.txt
+          if ./gradlew -q compareAggregateFingerprints -Pversion="$previous" \
+              -PfingerprintCompareToFile="$assets/aggregate-fingerprint.txt"; then
+            echo "FINGERPRINT_MATCHES_PREVIOUS=true" >> "$GITHUB_ENV"
+          else
+            download aggregate-fingerprint-manifest.log
+          fi
+          download project-fingerprints.tsv
+          download publication-fingerprints.tsv
+          download publication-versions.tsv
+      - name: Compare project fingerprints
+        if: ${{ env.PREVIOUS_ASSETS != '' }}
+        continue-on-error: true
+        run: ./gradlew -q compareProjectFingerprints --baseline="$PREVIOUS_ASSETS/project-fingerprints.tsv" -Pversion="$PREVIOUS_VERSION"
       - name: Compare Tools publication files
+        if: ${{ env.PREVIOUS_ASSETS != '' }}
         continue-on-error: true
-        run: |
-          PREVIOUS_VERSION=$(./gradlew previousVersion -q)
-          gh release download "$PREVIOUS_VERSION" -p "publication-fingerprints.tsv" -O build/prev-publication-fingerprints.tsv || true
-          ./gradlew -q comparePublicationFingerprints --baseline=build/prev-publication-fingerprints.tsv -Pversion="$PREVIOUS_VERSION"
+        run: ./gradlew -q comparePublicationFingerprints --baseline="$PREVIOUS_ASSETS/publication-fingerprints.tsv" -Pversion="$PREVIOUS_VERSION"
       - name: Diff Fingerprint Manifest 📂
-        if: ${{ env.FINGERPRINT_MATCHES_PREVIOUS == 'false' }}
+        if: ${{ env.PREVIOUS_ASSETS != '' && env.FINGERPRINT_MATCHES_PREVIOUS == 'false' }}
         continue-on-error: true
-        run: |
-          export PREVIOUS_VERSION=$(./gradlew previousVersion -q)
-          gh release download "$PREVIOUS_VERSION" -p "aggregate-fingerprint-manifest.log" -O build/prev-aggregate-fingerprint-manifest.log || true
-          diff -u build/prev-aggregate-fingerprint-manifest.log build/aggregate-fingerprint-manifest.log \
-            && echo "UNEXPECTED: aggregate log matches release $PREVIOUS_VERSION"
+        run: diff -u "$PREVIOUS_ASSETS/aggregate-fingerprint-manifest.log" build/aggregate-fingerprint-manifest.log
       - name: Version
         run: ./gradlew calculateVersion -PexportToGithub=true -PtaggerForceSnapshot=${{ env.FINGERPRINT_MATCHES_PREVIOUS }} --scan
       - name: Build 🔨
