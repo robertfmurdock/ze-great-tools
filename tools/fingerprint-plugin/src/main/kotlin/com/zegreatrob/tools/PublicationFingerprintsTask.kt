@@ -9,6 +9,7 @@ import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.FileCollection
 import org.gradle.api.file.RegularFile
 import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.provider.Provider
 import org.gradle.api.publish.PublishingExtension
@@ -37,12 +38,19 @@ internal fun Project.registerPublicationFingerprints(extension: FingerprintExten
         task.buildVersion.set(provider { version.toString() })
         task.targetSelection.convention("default")
         task.indexes.from(local.flatMap { it.output })
-        val paths = selectedPaths(extension.includedProjects.get())
-        if (paths.isNotEmpty()) task.indexes.from(resolveInputs(paths, "publication-fingerprints"))
-        extension.includedBuilds.get().forEach { name ->
-            val build = gradle.includedBuild(name)
-            task.includedManifests.from(files(build.projectDir.resolve("build/publication-fingerprints.tsv")).builtBy(build.task(":generatePublicationFingerprints")))
-        }
+        task.indexes.from(
+            extension.includedProjects.map { selected ->
+                resolveInputs(selectedPaths(selected), "publication-fingerprints")
+            },
+        )
+        task.includedManifests.from(
+            extension.includedBuilds.map { names ->
+                names.map { name ->
+                    val build = gradle.includedBuild(name)
+                    files(build.projectDir.resolve("build/publication-fingerprints.tsv")).builtBy(build.task(":generatePublicationFingerprints"))
+                }
+            },
+        )
         task.manifest.set(layout.buildDirectory.file("publication-fingerprints.tsv"))
     }
 }
@@ -59,11 +67,15 @@ private fun Project.publicationIndex() = tasks.register("indexPublicationFiles",
     task.group = "verification"
     task.description = "Fingerprints this project's Maven publications"
     task.output.set(layout.buildDirectory.file("fingerprint/publications.tsv"))
+    task.publications.set(provider { publicationInputs() })
+}
+
+private fun Project.publicationInputs(): List<PublicationFiles> {
     val build = rootProject.buildTreePath.takeUnless { it == ":" } ?: rootProject.name
-    val publishing = extensions.findByType(PublishingExtension::class.java)
-    publishing?.publications?.withType(MavenPublication::class.java)?.forEach { publication ->
+    val publishing = extensions.findByType(PublishingExtension::class.java) ?: return emptyList()
+    return publishing.publications.withType(MavenPublication::class.java).map { publication ->
         val owner = row(build, path, publication.name, publication.groupId, publication.artifactId, publication.version)
-        task.publications.add(publicationFiles(owner, publication))
+        publicationFiles(owner, publication)
     }
 }
 
@@ -114,14 +126,14 @@ internal class PublicationFiles(
 @CacheableTask
 internal abstract class IndexPublicationFiles : DefaultTask() {
     @get:Nested
-    val publications = mutableListOf<PublicationFiles>()
+    abstract val publications: ListProperty<PublicationFiles>
 
     @get:OutputFile
     abstract val output: RegularFileProperty
 
     @TaskAction
     fun write() {
-        output.get().asFile.writeText(publications.flatMap { it.rows() }.sorted().joinToString("\n"))
+        output.get().asFile.writeText(publications.get().flatMap { it.rows() }.sorted().joinToString("\n"))
     }
 }
 
