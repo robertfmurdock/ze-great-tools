@@ -1,7 +1,7 @@
 ---
 load_when: creating, executing, or reviewing work cards
-cost: ~1800 tokens
-brief: versioned cards, delivery slices, acceptance evidence, and closeout review
+cost: ~3200 tokens
+brief: versioned cards, investigations, delivery slices, acceptance evidence, and closeout review
 ---
 
 # Work Card Protocol
@@ -12,11 +12,11 @@ cards relate to the repository's guidance. Other repositories can use their own 
 The [work card tooling](../../tools/work-cards-plugin/README.md) helps people and agents engage
 with tracked work in Git; it does not define this process.
 
-**Current version: 5**
+**Current version: 6**
 
 Review the project's [worked example](WORK_CARD_EXAMPLE.md) when updating this protocol.
 
-Use a card for requested planning, multi-slice work, or handoffs. A small standalone change can declare its design in the conversation. New or substantively revised cards put `**Work card protocol: 5**` below the title. Apply the current closeout rules to active and reopened cards. Preserve the recorded version on archived snapshots.
+Use a card for requested planning, multi-slice work, or handoffs. A small standalone change can declare its design in the conversation. New or substantively revised cards put `**Work card protocol: 6**` below the title. Apply the current closeout rules to active and reopened cards. Preserve the recorded version on archived snapshots.
 
 ## Card numbering
 
@@ -36,7 +36,14 @@ Use a card for requested planning, multi-slice work, or handoffs. A small standa
 
 Keep Flow, Plan, and Execution Log in that order when present. Write for the next contributor deciding what to build, why, and how to verify it. Keep each requirement in one place. Omit routine commands, test-pass counts, editing commentary, and details already in linked evidence. Record exact revisions when they help reproduce evidence or explain a decision.
 
-Cards record decisions, not conventions; see [Maintaining guidance](index.md#maintaining-guidance).
+Keep conventions in their [owning guidance](index.md#maintaining-guidance).
+
+### Investigations
+
+- **Writing** — In Goal, summarize the larger intent, link any shared direction, and state the question and the decision it will inform. Keep the question open to contrary evidence. Identify which outcomes must be preserved and which cases are probes. If a recommendation or decision is requested, specify its scope, criteria and who owns the decision.
+- **Execution** — Check the stated intent and constraints before interpreting results, including on older cards. Label assumptions. If a missing criterion changes the answer, report the results under each interpretation or ask the maintainer when needed to proceed. A control describes current behavior. A failed probe needs an explanation. Neither creates a requirement.
+- **Reporting** — In the card and user handoff, answer the question with observations, supported inferences and limits. Give a recommendation only when requested, label it as advice and tie it to the stated criteria. A request to assess feasibility or recommend an option leaves adoption with the decision owner.
+- **Closeout and reuse** — The investigation can close with the question answered and the decision still open. Review the whole diff, including plans, guidance and follow-up cards. Trace each claimed decision to an explicit owner choice or delegated authority within scope. Record the source and scope. Without that evidence, carry forward findings and open questions only. Apply the same check when reading earlier cards, even if an archived outcome uses directive language.
 
 ## Delivery and evidence
 
@@ -85,7 +92,7 @@ Use the same boundary names and outside-in order in the final Flow and test walk
 | Build, packaging, release | Trigger (`check`, `release`) → build task → verification → publication → consumer |
 | CI and automation | Event → workflow job → Gradle entry point → side effect or gate result |
 | Refactor | Caller → changed boundary → collaborators |
-| Investigation | Question → evidence source → measurement → finding → decision or follow-up |
+| Investigation | Larger intent → question → evidence source → measurement → finding and limits |
 
 For refactors and investigations, walk through the evidence behind each claim. When the work changes tests or fixtures, include the affected scenarios in the test walkthrough.
 
@@ -103,6 +110,8 @@ Move any convention the work established into its owning guidance. Replace the r
 Treat an archived card as a snapshot of the work at closeout. Repair links as needed and preserve the original account. Give distinct later work its own card and link back to the snapshot. If work directly continues the same outcome or the maintainer explicitly reopens it, move the card back to `agents.d/work/`, update inbound links, and record why it reopened. On re-close, refresh the outcome, component map, and test walkthrough.
 
 ## Versions
+
+- **6** — Frames investigations around larger intent and distinguishes findings, requested advice and authorized decisions through closeout and reuse.
 
 - **5** — Adds defect escape analysis, representative local evidence, the whole-change refactor review, non-feature closeout stages, agent tool dogfooding, and moves conventions off cards into owning guidance.
 - **4** — Adds closeout component maps and test walkthroughs, snapshot and reopening rules, and more explicit delivery evidence and slice ownership.

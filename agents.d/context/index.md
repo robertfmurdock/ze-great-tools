@@ -3,7 +3,7 @@
 Load cost: tokens shown are approximate full file size.
 
 ## Task-Type Gates
-- [WORK_CHECKLIST.md](WORK_CHECKLIST.md) (~1800t) — card format, delivery slices, acceptance evidence, and closeout review. Load when creating, executing, or reviewing work cards.
+- [WORK_CHECKLIST.md](WORK_CHECKLIST.md) (~3200t) — card format, investigation scope and decision ownership, delivery slices, acceptance evidence, and closeout review. Load when creating, executing, or reviewing work cards.
 - [TESTING.md](TESTING.md) (~1000t) — TDD cycle, TestMints, assertions. Load when writing/modifying tests or adding behavior.
 - [DOCUMENTATION.md](DOCUMENTATION.md) (~400t) — user-facing docs standards, link verification, grammar/formatting. Load when modifying README, guides, or user-facing markdown.
 - [PLAYBOOK_CODE_STYLE.md](PLAYBOOK_CODE_STYLE.md) (~1000t) — decision ownership, type safety, data flow, minimal surface, deprecation, formatting. Load when designing or modifying production code.
