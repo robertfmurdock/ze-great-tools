@@ -75,7 +75,7 @@ jobs:
       - name: Build 🔨
         env:
           GRADLE_CHECKS_TOKEN: ${{ github.token }}
-        run: ./gradlew check dashboardTestSummary --continue -Pversion=${{ env.TAGGER_VERSION }} --no-configuration-cache --scan
+        run: ./gradlew check dashboardTestSummary --continue -PnativeCli=linuxX64 -Pversion=${{ env.TAGGER_VERSION }} --no-configuration-cache --scan
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: ${{ always() }}
         with:
@@ -94,8 +94,6 @@ jobs:
         run: |
           test -n "$SMOKE_TEST_VERSION"
           test "$SMOKE_TEST_SNAPSHOT" = true
-      - name: Verify Linux x64 downloads
-        run: ./gradlew verifyLinuxCliDownloads -PnativeCli=linuxX64 -Pversion=${{ env.TAGGER_VERSION }} --no-configuration-cache
       - name: Release 🔨
         env:
           ORG_GRADLE_PROJECT_signingKey: ${{ secrets.SIGNING_KEY }}

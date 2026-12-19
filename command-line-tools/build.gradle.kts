@@ -154,7 +154,7 @@ fun Project.registerNativeDistributionTest(
         from(zipTree(nativeZip.flatMap { it.archiveFile }))
         into(extracted)
     }
-    tasks.register<Test>("nativeDistributionTest") {
+    val distributionTest = tasks.register<Test>("nativeDistributionTest") {
         group = "verification"
         description = "Compare extracted native $command with the installed JVM command"
         useJUnitPlatform()
@@ -171,4 +171,5 @@ fun Project.registerNativeDistributionTest(
             systemProperty("jvmCommand", jvm.get().absolutePath)
         }
     }
+    tasks.named("check") { dependsOn(distributionTest) }
 }

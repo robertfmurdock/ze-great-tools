@@ -56,11 +56,15 @@ val publishedConventionSchemas = layout.projectDirectory.dir("schemas")
 val publishedConventionSchemaFiles = fileTree(publishedConventionSchemas) { include("*.schema.json") }
 
 val nativeCommands = listOf("tagger", "digger", "work-cards")
+val cliBuild = gradle.includedBuild("command-line-tools")
 val linuxDownloads = files(nativeCommands.flatMap { command ->
-    val build = gradle.includedBuild("command-line-tools").projectDir.resolve("$command-cli/build")
+    val build = cliBuild.projectDir.resolve("$command-cli/build")
     val archive = "$command-${project.version}-linux-x64.zip"
     listOf(build.resolve("distributions/$archive"), build.resolve("native-checksums/$archive.sha256"))
 })
+if (providers.gradleProperty("nativeCli").orNull == "linuxX64") {
+    linuxDownloads.builtBy(nativeCommands.map { cliBuild.task(":$it-cli:nativeDistributionTest") })
+}
 
 tagger {
     releaseBranch = "main"
@@ -147,19 +151,6 @@ tasks {
         dependsOn(aggregateFingerprints)
         dependsOn(provider { gradle.includedBuilds.map { it.task(":assemble") }.toList() })
     }
-    if (providers.gradleProperty("nativeCli").orNull == "linuxX64") {
-        register("verifyLinuxCliDownloads") {
-            group = "verification"
-            description = "Run Linux x64 specs and compare all three extracted commands with JVM distributions"
-            val cli = gradle.includedBuild("command-line-tools")
-            nativeCommands.forEach { command ->
-                dependsOn(cli.task(":$command-cli:linuxX64Test"), cli.task(":$command-cli:nativeDistributionTest"))
-            }
-            dependsOn(gradle.includedBuild("tools").task(":git-adapter:linuxX64Test"))
-            dependsOn(gradle.includedBuild("tools").task(":tagger-core:linuxX64Test"))
-            dependsOn(gradle.includedBuild("tools-tests").task(":work-cards-test:linuxX64Test"))
-        }
-    }
     named("tag") {
         dependsOn("validateGithubReleaseAssets")
     }
@@ -185,6 +176,9 @@ tasks {
         finalizedBy(currentContributionData)
     }
     check {
+        if (project.version != Project.DEFAULT_VERSION && !project.version.toString().contains("SNAPSHOT")) {
+            dependsOn("validateGithubReleaseAssets")
+        }
         dependsOn(checkConventionSchemas)
         dependsOn(checkWorkCardsSkill)
         dependsOn(provider { gradle.includedBuilds.map { it.task(":check") }.toList() })

@@ -54,3 +54,7 @@ Report for each workflow change:
 - What moved out of YAML and destination
 - Which Gradle tasks now own decision logic
 - Local command for dry-run verification
+
+## Release checks
+
+Put every ordinary release prerequisite in the Build step's Gradle `check` graph. This is the invocation monitored by GitHub Checks and included in test reporting. Verify that `check` selects the work even without dashboard reporting tasks. Keep publishing side effects in Release.
