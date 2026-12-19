@@ -66,7 +66,7 @@ Group entries by the outcome the agent needed. Include the date, task, command o
 ## Before committing behavior changes
 
 1. Before writing tests, state the slice's intended behavior, owning boundary, proposed design, independent release value, scenarios, and expected failure. Follow [Testing](TESTING.md). After confirming the expected failure, state the smallest implementation, its ownership, and its data flow before editing production code. These updates communicate the plan within the agreed scope.
-2. Review tests with [Testing](TESTING.md) and by invoking the `testmints` skill when installed (Claude Code: Skill tool; Codex: `$testmints`). A delegated review must be instructed to invoke it. Check that consequential assertions detect plausible regressions at the boundary that owns the behavior. Fix findings and repeat the review until no actionable test-quality issues remain.
+2. Follow the [test review procedure](TESTING.md#test-review) and invoke the `testmints` skill when installed (Claude Code: Skill tool; Codex: `$testmints`). A delegated review must be instructed to invoke it. Fix findings and repeat the review until no actionable test-quality issues remain.
 3. Review production design separately, refine the implementation, and run the validation required by [AGENTS.md](../../AGENTS.md). Apply relevant skills, including `$gradle-best-practices` for affected Gradle build logic. For visible UI changes, capture relevant baseline states and inspect the rendered result in context before handoff. Record decisions, tradeoffs, or delivery gaps.
 4. Once the slice passes validation and review, commit passing tests and implementation together under the [Git workflow](GIT_WORKFLOW.md). If a finding cannot be resolved, record it and leave the production change uncommitted until its disposition is clear.
 
@@ -87,10 +87,12 @@ Use the same boundary names and outside-in order in the final Flow and test walk
 | Refactor | Caller → changed boundary → collaborators |
 | Investigation | Question → evidence source → measurement → finding → decision or follow-up |
 
-For refactors and investigations, walk through the evidence behind each claim instead of tests.
+For refactors and investigations, walk through the evidence behind each claim. When the work changes tests or fixtures, include the affected scenarios in the test walkthrough.
 
 - **Component map** — Expand the flow with the meaningful components the card introduced, extracted, or changed in place. Identify reused components where they explain a handoff. Use delivery commits and diffs to establish provenance. Link to code and describe each component's responsibility, caller or trigger, and what it passes along. Check that supporting paths are reachable. Use a small diagram when it makes the main path easier to follow.
 - **Test walkthrough** — Start with what a caller can accomplish and the outermost available test of ordinary use. Trace that operation inward through the boundaries it uses. Link exact named tests at the points they illustrate and read their assertions to verify the claims. Include consequential empty, limited, or failure cases. Keep fixture details where they explain the contract.
+
+Before archiving test changes, use the walkthrough to show the [test review](TESTING.md#test-review) outcome. For each consequential regression, connect the condition that exposes it to the action and the failing observation. If the walkthrough supplies a rationale the test itself obscures, fix the test and repeat the review before closing.
 
 Use both to check that additions serve a supported use, decisions live at the owning boundary, and tests substantiate the card's claims. If a handoff or assertion is hard to explain, trace it in code before deciding whether the description, test, or implementation needs a focused fix. Record deliberate departures from repository conventions and remaining evidence gaps.
 

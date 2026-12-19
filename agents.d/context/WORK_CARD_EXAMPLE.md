@@ -18,7 +18,7 @@ Let a reviewer see which pull requests still need their attention without openin
 
 ## Constraints and acceptance evidence
 
-- Run the packaged command against a fixture with pending, completed, and unassigned requests. Only the pending request should appear.
+- Run the packaged command with three open requests. Assign a pending and a completed request to the reviewer and leave another pending request unassigned. Expect exactly the assigned pending request's title and URL. Each excluded request exercises one filter independently.
 - Verify that an empty result succeeds and an unavailable service produces a nonzero exit with a diagnostic.
 - Keep the existing `reviews list` output unchanged.
 

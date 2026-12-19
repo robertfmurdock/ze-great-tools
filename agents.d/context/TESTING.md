@@ -62,8 +62,18 @@ data["version"]
 ### CLI Output Testing
 Use regex for help text that may wrap: `result.output.contains(Regex("\\(default:\\s*text\\)"))` handles both inline and wrapped output.
 
+### Test review
+
+Review readability and assertion strength independently. Both must pass. For each new or changed scenario, including callers of changed test helpers, work in this order.
+
+1. **Purpose** — Read the test name in its suite before reading the body. Predict the observable behavior it protects. Read the body and state the behavior again. If the two differ or the name only identifies a command, rename or refocus the test.
+2. **Organization** — From the test body alone, identify the decisive starting conditions, the action under test and the expected result. If you need to open a helper to recover one of them, expose it through the helper's name, arguments or result, or move it into the test. Split independent behaviors when they obscure each other.
+3. **Regression intent** — Name a plausible change that would break the behavior. Can a maintainer tell why the scenario needs its distinguishing input or sequence? Make that reason visible before simplifying the fixture.
+4. **Assertion strength** — Trace the change through the implementation and helpers. At the boundary that owns the behavior, identify the observation that would differ and the assertion that would fail. If the test could still pass, strengthen the setup or assertion. Recheck all four steps after fixes.
+
+For example, in the [pending reviews scenario](WORK_CARD_EXAMPLE.md#constraints-and-acceptance-evidence), a completed request must still be assigned to the reviewer. Otherwise the assignment filter could hide a broken completion filter. Checking the exact output catches the extra request even when the pending title still appears.
+
 ### Test Behavior, Not Structure
-- Review purpose separately from assertion strength. From the test name and body, can the next maintainer tell what regression it guards against, which starting conditions matter, and what action produces the evidence? Keep those visible when extracting helpers.
 - Verify outcomes and effects, not presence
 - Avoid symbolic tests (`assertNotNull`, type checks) without verifying actual behavior
 
