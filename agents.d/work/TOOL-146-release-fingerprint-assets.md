@@ -9,7 +9,7 @@ Show maintainers which Tools publication files changed since the previous releas
 ## Flow
 
 1. The [root build](../../build.gradle.kts) consumes the public [Fingerprint publication report](TOOL-142-publication-fingerprints.md) for the [Tools build](../../tools/build.gradle.kts). Include the manifest in GitHub release asset validation and packaging alongside the existing aggregate and project fingerprints.
-2. The [workflow](../../.github/workflows/main.yml) downloads the manifest for Tagger's previous version. Pass the local file to Gradle with the same version and target selection as the baseline.
+2. The [workflow](../../.github/workflows/main.yml) downloads the manifest for Tagger's previous version. Generate a candidate manifest at the baseline version and target selection. Pass both files to the [plugin comparison task](TOOL-147-compare-publication-fingerprints.md).
 3. Display the file differences or explain why comparison is unavailable. Keep the aggregate match as the sole fingerprint input to Tagger. [TOOL-144](TOOL-144-preview-selective-publication.md) owns interpretation for upload selection.
 
 ## Constraints and acceptance evidence

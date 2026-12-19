@@ -12,12 +12,14 @@ Use GitHub release assets for selective publication comparisons, following the [
 
 ## Fingerprint plugin
 
-[TOOL-142](work/TOOL-142-publication-fingerprints.md) compares the files behind each Maven publication, including metadata changes that project fingerprints miss. Its public interface takes a local baseline and reports differences. Any Gradle build can use it independently.
+- [TOOL-142](work/TOOL-142-publication-fingerprints.md) generates a portable manifest of Maven publication files.
+- [TOOL-147](work/TOOL-147-compare-publication-fingerprints.md) compares two saved manifests and explains file differences without rebuilding.
 
 ## This repository’s release process
 
 - [TOOL-146](work/TOOL-146-release-fingerprint-assets.md) packages the manifest, retrieves the previous GitHub release asset and shows the comparison in CI.
 - [TOOL-143](work/TOOL-143-release-publication-versions.md) records the applicable module, BOM and plugin versions in GitHub Releases. It can start with full releases independently of the fingerprint work.
-- [TOOL-144](work/TOOL-144-preview-selective-publication.md) combines these inputs to explain a proposed release and estimate upload savings without publishing.
-- [TOOL-145](work/TOOL-145-selective-maven-release.md) applies the plan to metadata and upload selection, verifies consumers and rehearses rollback before activation.
+- [TOOL-144](work/TOOL-144-preview-selective-publication.md) owns all selection decisions. It emits one plan and renders the preview from it.
+- [TOOL-148](work/TOOL-148-rehearse-selective-publication.md) applies the plan locally, generates metadata and verifies consumers.
+- [TOOL-145](work/TOOL-145-selective-maven-release.md) wires the same plan into stable deployment and verifies rollback.
 - [TOOL-141](work/TOOL-141-retry-maven-publication.md) covers retaining original publication files and retrying missing deployments during an incident.
