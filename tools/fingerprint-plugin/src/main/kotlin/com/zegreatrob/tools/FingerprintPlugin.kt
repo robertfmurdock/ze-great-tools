@@ -2,6 +2,7 @@ package com.zegreatrob.tools
 
 import com.zegreatrob.tools.fingerprint.AggregateFingerprintsTask
 import com.zegreatrob.tools.fingerprint.CompareAggregateFingerprintsTask
+import com.zegreatrob.tools.fingerprint.CompareProjectFingerprintsTask
 import com.zegreatrob.tools.fingerprint.FingerprintExtension
 import com.zegreatrob.tools.fingerprint.FingerprintTask
 import org.gradle.api.DefaultTask
@@ -72,6 +73,8 @@ class FingerprintPlugin @Inject constructor(private val features: BuildFeatures)
         extension: FingerprintExtension,
     ) {
         task.pluginVersion.set(version)
+        task.buildName.set(project.rootProject.buildTreePath.takeUnless { it == ":" } ?: project.rootProject.name)
+        task.projectManifest.set(project.layout.buildDirectory.file("local-project-fingerprints.tsv"))
         task.baseDir.set(project.layout.projectDirectory)
         setTaskOutputPaths(task, project)
         addProjectSources(task, project, extension)
@@ -85,13 +88,21 @@ class FingerprintPlugin @Inject constructor(private val features: BuildFeatures)
     private fun addProjectSources(task: FingerprintTask, project: Project, extension: FingerprintExtension) {
         val included = extension.includedProjects.get()
         if (project.isRoot() || included.isEmpty() || project.name in included) {
-            configureProjectFingerprints(FingerprintInputs(task.classpath, task.sources, task.publishedArtifacts), project)
+            val local = FingerprintInputs(project.files(), project.files(), project.files())
+            configureProjectFingerprints(local, project)
+            task.classpath.from(local.classpath)
+            task.sources.from(local.sources)
+            task.publishedArtifacts.from(local.publishedArtifacts)
+            task.ownership.add(project.path)
+            local.index(task.ownership)
         }
         if (project.isRoot()) {
             val paths = project.subprojects.filter { included.isEmpty() || it.name in included }.map { it.path }
             if (paths.isEmpty()) return
-            val entries = project.resolveInputs(paths).elements.map { indexes ->
-                indexes.flatMap { it.asFile.readLines() }.groupBy({ it.substringBefore('|') }, { File(URI(it.substringAfter('|'))) })
+            val indexes = project.resolveInputs(paths).elements.map { files -> files.flatMap { it.asFile.readLines() } }
+            task.ownership.addAll(indexes)
+            val entries = indexes.map { lines ->
+                lines.filter { '|' in it }.groupBy({ it.substringBefore('|') }, { File(URI(it.substringAfter('|'))) })
             }
             task.classpath.from(entries.map { it[InputKind.CLASSPATH.name].orEmpty() })
             task.sources.from(entries.map { it[InputKind.SOURCE.name].orEmpty() })
@@ -102,6 +113,11 @@ class FingerprintPlugin @Inject constructor(private val features: BuildFeatures)
     private fun registerRootTasks(project: Project, extension: FingerprintExtension) {
         registerAggregateFingerprintsTask(project, extension)
         registerCompareAggregateFingerprints(project, extension)
+        project.tasks.register("compareProjectFingerprints", CompareProjectFingerprintsTask::class.java) { task ->
+            task.group = "verification"
+            task.description = "Explains changes to production inputs by build and project"
+            task.current.set(project.tasks.named("aggregateFingerprints", AggregateFingerprintsTask::class.java).flatMap { it.projectManifest })
+        }
     }
 
     private fun registerAggregateFingerprintsTask(project: Project, extension: FingerprintExtension) {
@@ -119,11 +135,15 @@ class FingerprintPlugin @Inject constructor(private val features: BuildFeatures)
 
     private fun setLocalTaskDependencies(task: AggregateFingerprintsTask, localTask: org.gradle.api.tasks.TaskProvider<FingerprintTask>) {
         task.localFingerprint.set(localTask.flatMap { it.outputFile })
+        task.projectManifests.from(localTask.flatMap { it.projectManifest })
         task.localManifest.set(localTask.flatMap { it.manifestFile })
     }
 
     private fun setAggregateOutputPaths(task: AggregateFingerprintsTask, project: Project) {
         task.outputFile.set(project.layout.buildDirectory.file("aggregate-fingerprint.txt"))
+        task.projectManifest.set(project.layout.buildDirectory.file("project-fingerprints.tsv"))
+        task.projectVersion.set(project.version.toString())
+        task.targetSelection.convention("default")
         task.outputManifestFile.set(project.layout.buildDirectory.file("aggregate-fingerprint-manifest.log"))
     }
 
@@ -136,6 +156,7 @@ class FingerprintPlugin @Inject constructor(private val features: BuildFeatures)
     private fun addIncludedBuild(task: AggregateFingerprintsTask, project: Project, buildName: String) {
         val includedBuild = project.gradle.includedBuild(buildName)
         val fingerprintTask = includedBuild.task(":generateFingerprint")
+        task.projectManifests.from(project.files(includedBuild.projectDir.resolve("build/local-project-fingerprints.tsv")).builtBy(fingerprintTask))
         task.includedFingerprints.from(project.files(includedBuild.projectDir.resolve("build/fingerprint.txt")).builtBy(fingerprintTask))
         task.includedManifests.from(project.files(includedBuild.projectDir.resolve("build/fingerprint-manifest.log")).builtBy(fingerprintTask))
     }
@@ -157,6 +178,12 @@ private class FingerprintInputs(
     val publishedArtifacts: ConfigurableFileCollection,
 )
 
+private fun FingerprintInputs.index(entries: ListProperty<String>) {
+    entries.addAll(classpath.indexEntries(InputKind.CLASSPATH))
+    entries.addAll(sources.indexEntries(InputKind.SOURCE))
+    entries.addAll(publishedArtifacts.indexEntries(InputKind.ARTIFACT))
+}
+
 private enum class InputKind { CLASSPATH, SOURCE, ARTIFACT }
 
 internal class FingerprintInputsPlugin : Plugin<Project> {
@@ -166,9 +193,8 @@ internal class FingerprintInputsPlugin : Plugin<Project> {
             task.description = "Lists local files for the root fingerprint"
             val inputs = FingerprintInputs(project.files(), project.files(), project.files())
             configureProjectFingerprints(inputs, project)
-            task.entries.addAll(inputs.classpath.indexEntries(InputKind.CLASSPATH))
-            task.entries.addAll(inputs.sources.indexEntries(InputKind.SOURCE))
-            task.entries.addAll(inputs.publishedArtifacts.indexEntries(InputKind.ARTIFACT))
+            task.entries.add(project.path)
+            inputs.index(task.entries)
             task.output.set(project.layout.buildDirectory.file("fingerprint/inputs.txt"))
         }
         project.configurations.consumable("fingerprintInputsElements") { configuration ->

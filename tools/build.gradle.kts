@@ -5,13 +5,16 @@ plugins {
     id("com.zegreatrob.tools.plugins.yarn-lock")
     id("com.zegreatrob.tools.plugins.lint")
     id("com.zegreatrob.tools.plugins.versioning")
-    id("com.zegreatrob.tools.fingerprint") version "1.8.74"
+    id("com.zegreatrob.tools.fingerprint-bootstrap")
     alias(libs.plugins.nl.littlerobots.version.catalog.update)
     alias(libs.plugins.io.github.gradle.nexus.publish.plugin)
     base
 }
 
 group = "com.zegreatrob.tools"
+
+// Keep the existing digest prefix when bootstrapping Fingerprint locally.
+tasks.generateFingerprint { pluginVersion.set("1.8.74") }
 
 fingerprintConfig {
     includedProjects = setOf(

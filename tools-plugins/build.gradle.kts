@@ -5,7 +5,7 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 plugins {
     `kotlin-dsl`
     id("java-gradle-plugin")
-    id("com.zegreatrob.tools.fingerprint") version "3.9.13"
+    id("com.zegreatrob.tools.fingerprint-bootstrap")
     alias(libs.plugins.nl.littlerobots.version.catalog.update)
     id("com.zegreatrob.tools.plugins.lint")
 }
@@ -14,6 +14,9 @@ group = "com.zegreatrob.tools"
 subprojects {
     group = rootProject.group
 }
+
+// Keep the existing digest prefix when bootstrapping Fingerprint locally.
+tasks.generateFingerprint { pluginVersion.set("3.9.13") }
 
 fingerprintConfig {
     includedProjects = setOf("dashboard-test-summary")

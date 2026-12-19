@@ -95,15 +95,20 @@ class FingerprintArtifactFunctionalTest : FingerprintFunctionalTestBase() {
         )
     } exercise {
         writeBuild(buildWithJvmJarManifest(initialVersion))
-        val baselineHash = runFingerprint()
-
+        gradle(testProjectDir, "aggregateFingerprints")
+        val baselineHash = fingerprintFile().readText()
+        fileUnderProject("build/project-fingerprints.tsv").copyTo(fileUnderProject("previous.tsv"))
         testProjectDir.resolve("build").deleteRecursively()
 
         writeBuild(buildWithJvmJarManifest(updatedVersion))
-        val afterChangeHash = runFingerprint()
-
-        Pair(baselineHash, afterChangeHash)
-    } verify { (baselineHash, afterChangeHash) ->
+        val comparison = gradle(testProjectDir, "compareProjectFingerprints", "--baseline=previous.tsv", "-q")
+        Triple(baselineHash, fingerprintFile().readText(), comparison.output.trim())
+    } verify { (baselineHash, afterChangeHash, report) ->
+        val artifacts = fileUnderProject("previous.tsv").readLines().filter { it.contains("\tartifact\t") }
+        artifacts.map { it.split('\t')[3] }.assertIsEqualTo(
+            listOf("kmp-published-artifact-change-test-jvm.jar", "kmp-published-artifact-change-test-metadata.jar"),
+        )
+        report.assertIsEqualTo("kmp-published-artifact-change-test : directly-changed | changed artifact kmp-published-artifact-change-test-jvm.jar")
         assertFingerprintChanged(
             baselineHash,
             afterChangeHash,

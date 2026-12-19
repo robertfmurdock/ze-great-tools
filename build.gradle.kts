@@ -84,6 +84,7 @@ tagger {
     val fingerprintAssets = files(
         layout.buildDirectory.file("aggregate-fingerprint.txt"),
         layout.buildDirectory.file("aggregate-fingerprint-manifest.log"),
+        tasks.aggregateFingerprints.flatMap { it.projectManifest },
     ).builtBy(tasks.aggregateFingerprints)
     if (!project.version.toString().contains("SNAPSHOT")) githubReleaseAssets.from(linuxDownloads)
     githubReleaseAssets.from(
@@ -124,6 +125,21 @@ abstract class CheckConventionSchemas : DefaultTask() {
             throw GradleException("Convention schemas in schemas/ are out of date: ${stale.joinToString()}. Run ./gradlew updateConventionSchemas.")
         }
     }
+}
+
+tasks.named<com.zegreatrob.tools.tagger.ValidateGithubReleaseAssets>("validateGithubReleaseAssets") {
+    val manifest = tasks.aggregateFingerprints.flatMap { it.projectManifest }
+    doLast {
+        val selected = assets.files.singleOrNull { it == manifest.get().asFile }
+            ?: error("Missing project fingerprint manifest in GitHub release assets")
+        check(selected.useLines { it.firstOrNull()?.startsWith("fingerprint-v1\t") == true }) {
+            "An included build did not supply project fingerprints"
+        }
+    }
+}
+
+tasks.aggregateFingerprints {
+    targetSelection.set(providers.gradleProperty("nativeCli").orElse("default"))
 }
 
 fingerprintConfig {

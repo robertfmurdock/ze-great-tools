@@ -10,3 +10,4 @@ dependencyResolutionManagement {
 rootProject.name = "tools-verification"
 include("lint")
 include("markdown-links")
+include("fingerprint-bootstrap")

@@ -4,6 +4,7 @@ import org.gradle.api.DefaultTask
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Classpath
@@ -22,6 +23,15 @@ abstract class FingerprintTask : DefaultTask() {
 
     @get:Input
     abstract val pluginVersion: Property<String>
+
+    @get:Input
+    abstract val buildName: Property<String>
+
+    @get:Input
+    internal abstract val ownership: ListProperty<String>
+
+    @get:OutputFile
+    abstract val projectManifest: RegularFileProperty
 
     @get:Classpath
     abstract val classpath: ConfigurableFileCollection
@@ -59,10 +69,11 @@ abstract class FingerprintTask : DefaultTask() {
     @TaskAction
     fun execute() {
         val digest = MessageDigest.getInstance("SHA-256")
-        val context = DigestContext(digestInputDumpFile.orNull?.asFile)
+        val context = DigestContext(digestInputDumpFile.orNull?.asFile, ProjectEvidence(buildName.get(), ownership.get()))
         val manifest = StringBuilder()
         processAllInputs(digest, context, manifest)
         writeOutputFiles(digest, manifest, context)
+        projectManifest.get().asFile.writeToFile(context.projects.render())
     }
 
     private fun processAllInputs(digest: MessageDigest, context: DigestContext, manifest: StringBuilder) {
@@ -98,6 +109,7 @@ abstract class FingerprintTask : DefaultTask() {
         category: String,
     ) {
         val sha256 = file.sha256Hex()
+        context.projects.record(category, file, file.name, sha256)
         manifest.append("$category|").append(file.name).append("|").append(file.length()).append("|").append(sha256).append("\n")
         addFileToDigest(digest, context, category, file, sha256)
     }
@@ -142,6 +154,7 @@ abstract class FingerprintTask : DefaultTask() {
         val relPath = file.relativeTo(baseDirFile).invariantSeparatorsPath
         val bytes = file.readBytes()
         val sha256 = MessageDigest.getInstance("SHA-256").digest(bytes).toHex()
+        context.projects.record("source", file, relPath, sha256)
         manifest.append("source|$relPath|${file.length()}|$sha256\n")
         addSourceBytesToDigest(digest, context, relPath, bytes)
     }
@@ -185,7 +198,7 @@ private fun java.io.File.updateDirectoryHash(md: MessageDigest, file: java.io.Fi
     md.update(0)
 }
 
-private class DigestContext(private val dumpFile: java.io.File?) {
+private class DigestContext(private val dumpFile: java.io.File?, val projects: ProjectEvidence) {
     private val dump = if (dumpFile != null) StringBuilder() else null
     private var step = 0
 

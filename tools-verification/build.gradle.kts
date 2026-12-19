@@ -11,9 +11,9 @@ versionCatalogUpdate {
 }
 
 tasks {
-    assemble { dependsOn(":lint:assemble", ":markdown-links:assemble") }
-    check { dependsOn(":lint:check", ":markdown-links:check") }
-    clean { dependsOn(":lint:clean", ":markdown-links:clean") }
+    assemble { dependsOn(":fingerprint-bootstrap:assemble", ":lint:assemble", ":markdown-links:assemble") }
+    check { dependsOn(":fingerprint-bootstrap:check", ":lint:check", ":markdown-links:check") }
+    clean { dependsOn(":fingerprint-bootstrap:clean", ":lint:clean", ":markdown-links:clean") }
     register("formatKotlin") {
         group = "formatting"
         description = "Formats Kotlin verification build logic"

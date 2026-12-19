@@ -3,7 +3,9 @@ package com.zegreatrob.tools.fingerprint
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.provider.Property
 import org.gradle.api.tasks.CacheableTask
+import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFile
 import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.OutputFile
@@ -37,10 +39,32 @@ abstract class AggregateFingerprintsTask : DefaultTask() {
     @get:OutputFile
     abstract val outputManifestFile: RegularFileProperty
 
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val projectManifests: ConfigurableFileCollection
+
+    @get:Input
+    abstract val projectVersion: Property<String>
+
+    @get:Input
+    abstract val targetSelection: Property<String>
+
+    @get:OutputFile
+    abstract val projectManifest: RegularFileProperty
+
     @TaskAction
     fun execute() {
         writeAggregateFingerprint()
         writeMergedManifest()
+        projectManifest.get().asFile.writeToFile(mergeProjectManifests())
+    }
+
+    private fun mergeProjectManifests(): String {
+        val files = projectManifests.files
+        if (files.any { !it.isFile }) return "incomplete\n"
+        val header = row("fingerprint-v1", projectVersion.get(), targetSelection.get())
+        val rows = files.flatMap { it.readLines() }.sorted()
+        return (listOf(header) + rows).joinToString("\n", postfix = "\n")
     }
 
     private fun writeAggregateFingerprint() {
