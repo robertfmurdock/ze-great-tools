@@ -131,7 +131,7 @@ fingerprintConfig {
 }
 
 // Re-evaluate the quota pause when Gradle reuses the configuration cache.
-abstract class MavenPublishingPaused : ValueSource<Boolean, ValueSourceParameters.None> {
+abstract class MavenReleasesPaused : ValueSource<Boolean, ValueSourceParameters.None> {
     companion object {
         val resumeOn: LocalDate = LocalDate.parse("2027-01-01")
     }
@@ -151,8 +151,8 @@ tasks {
         dependsOn("check")
         dependsOn(provider { gradle.includedBuild("command-line-tools").task(":release") })
         val stable = !version.contains("SNAPSHOT")
-        if (providers.of(MavenPublishingPaused::class) {}.get()) {
-            logger.lifecycle("Central quota reached. Maven and Tools plugin publishing paused until ${MavenPublishingPaused.resumeOn} UTC.")
+        if (stable && providers.of(MavenReleasesPaused::class) {}.get()) {
+            logger.lifecycle("Central quota reached. Stable Maven and Tools plugin publishing paused until ${MavenReleasesPaused.resumeOn} UTC.")
         } else {
             val tools = gradle.includedBuild("tools")
             dependsOn(tools.task(":release"))
