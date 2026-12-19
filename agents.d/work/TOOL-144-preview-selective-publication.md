@@ -1,0 +1,29 @@
+# TOOL-144 — Preview a fingerprint-based Maven release
+
+**Work card protocol: 6**
+
+## Goal
+
+Let a maintainer run a read-only Gradle task before deployment to see which Tools publications would advance, which versions would be reused, why, and the estimated change in Central upload bytes. Keep release behavior unchanged.
+
+## Flow
+
+1. Supply a candidate stable version and the previous GitHub release assets locally or through the [workflow](../../.github/workflows/main.yml). Use [publication fingerprints](TOOL-142-publication-fingerprints.md) for comparable file changes and [release versions](TOOL-143-release-publication-versions.md) for the coordinates each consumer can request.
+2. The Tools build compares candidate inputs at matching baseline versions. Separate changes caused solely by assigning the candidate version from changes requiring publication.
+3. Starting with changed or new publications, follow multiplatform variant links, dependency references, marker POMs and BOM constraints. Repeat until all consumers that need updated references are included. Explain each decision with the changed file or dependency chain.
+4. Report proposed versions, additions, removals, unresolved cases and projected payload bytes against a full release. Provide the same decisions to [selective publication](TOOL-145-selective-maven-release.md) without parsing console text.
+
+## Constraints and acceptance evidence
+
+- Reproduce the [focused Work Cards and shared Git adapter edits](../work_completed/TOOL-137-central-publication-savings.md). Reconcile decisions and estimated bytes against locally generated files. State exclusions. The historical percentages are estimates, not targets.
+- With identical plugin bytes and an updated runtime module, show the implementation and marker advancing. Show an unrelated module staying back. Include a BOM-only change, a no-change release and a removed dependency still referenced by a consumer.
+- Use the versions declared in GitHub release assets without reconciling past deployments. Missing or incompatible assets make the comparison unavailable. No routine registry queries, signing, uploads or Tagger changes.
+
+## Plan
+
+1. Build the preview against local release fixtures. Keep repository selection rules in the Tools build and file comparisons in Fingerprint.
+2. Connect real release assets once they identify the effective versions and comparable fingerprints. Validate from a clean checkout with the same Gradle entry point used by CI.
+
+## Execution log
+
+- 2026-12-19 — The preview gives maintainers a way to inspect dependency effects and savings before enabling any publication changes.
