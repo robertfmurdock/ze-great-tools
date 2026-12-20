@@ -10,6 +10,12 @@ Date the entry and link relevant evidence. Explain the original intent, what the
 
 Keep the full account here. If a lesson applies beyond the incident, add the smallest useful reminder to the [owning guidance](context/index.md#maintaining-guidance) and link back to the entry.
 
+## TOOL-165
+
+**2026-12-20 — Codex reported a release check as an implementation blocker.**
+
+I read “ship” in [TOOL-165](work_completed/TOOL-165-tagger-revision.md) as requiring a public Gradle install before closing the card. I replaced the plan with that wait and asked RoB to decide where it belonged. I checked registry availability without first comparing the original TestKit acceptance criteria with [TOOL-156](work/TOOL-156-january-major-removals.md). RoB’s question exposed the distinction. I recorded the isolated plugin consumer result separately from public delivery. TOOL-156 retains the public check before any default change.
+
 ## TOOL-160
 
 **2026-12-20 — Codex treated existing behavior as a requirement during an open assessment.**
