@@ -16,9 +16,9 @@ Let the stable [Build workflow](../../.github/workflows/main.yml) reach tagging 
 - Check the normal and simulated post-pause graphs, with and without selective publication. Keep the existing failure gates. Never publish, cancel a live run or retry a channel as a rehearsal.
 - Escape: earlier rehearsals replaced side effects and varied destination ordering. A dry run never finalizes execution inputs. Exercise the real manifest bindings with included builds still waiting on the root.
 
-## Plan
+## Outcome
 
-1. Check the first hosted stable run after the fix for completed root verification, tagging and distribution. Record evidence and close after review.
+[Build 50690650057](https://github.com/robertfmurdock/ze-great-tools/actions/runs/50690650057) completed the combined graph at 2d42499e and published [5.14.0](https://github.com/robertfmurdock/ze-great-tools/releases/tag/5.14.0). The annotated tag resolves to the fix. The release step took 161 seconds. The existing pause still applies to Tools Maven and plugin publication.
 
 ## Execution log
 
@@ -29,3 +29,10 @@ Let the stable [Build workflow](../../.github/workflows/main.yml) reach tagging 
 
 - 2026-12-20 — [Build 50685494791](https://github.com/robertfmurdock/ze-great-tools/actions/runs/50685494791) passed Linux checks for 5.14.0. Release printed :generatePublicationVersions, then stopped reporting tasks after :command-line-tools:check at 22:24:04 UTC. RoB authorized cancellation and a fix push if the stall recurred. Cancelled at 22:29:57 UTC. No 5.14 tag, draft or recorded delivery was found.
 - Applied the tested split in the root build. The version task keeps its separate planned input. Aggregate, comparison and preview tasks schedule the Tools producer directly. With the same delay, the guarded combined graph reached the deliberate tag stop in 20 seconds. Standalone comparison regenerated a stale inventory before reading it and matched the saved candidate byte for byte. The active pause rejected planned version generation. In the disposable clone only, simulating an expired pause allowed first-release preview preparation and planned version generation. Both full and planned combined dry runs selected the archive, publication and destination tasks. These dry runs check selection only.
+
+- Hosted verification — Release started at 23:02:08 UTC. Root version generation appeared at 23:02:21, aggregation and asset validation at 23:03:10, check and tag at 23:03:40–41, GitHub publication at 23:04:33 and distribution completion at 23:04:49. No manual channel retry.
+
+## Review
+
+- Component map — [Release and distribute](../../.github/workflows/main.yml) requests the same combined graph. [Root bindings](../../build.gradle.kts) use the producer already attached by [includedPublicationManifest](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/PublicationFingerprintsTask.kt). Version generation, comparison, preview comparison, preview and aggregation receive the file path separately. Planned version generation still requires preview verification. Downstream publication gates are unchanged.
+- Test walkthrough — The guarded rehearsal distinguished task start from completion with Tools waiting on root publication. Reverting the split stalled version generation again. Reading the path alone would miss a stale inventory on standalone invocation, which the comparison probe checked by replacing the input and verifying regeneration. The full Gradle check and live run passed. Keeping the combined graph preserves the scheduling required by TOOL-154. The one-off delay and thread probes stayed outside the repository.
