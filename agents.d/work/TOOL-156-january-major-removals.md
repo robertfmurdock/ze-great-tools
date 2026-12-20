@@ -32,6 +32,7 @@ Follow [compatibility rules](../context/PLAYBOOK_CODE_STYLE.md#backward-compatib
 2. Review readiness and decisions per item before cutting the major. If none qualify, record that outcome without breaking anything.
 3. Deliver approved changes at the boundary, verify consumers and publish upgrade guidance with the release through the normal release process.
 
-## Possible default change
+## Possible default changes
 
 - [TOOL-164](TOOL-164-tagger-action-policy.md) — Action calculation currently passes false when force-snapshot is omitted, overriding file true. Inheritance could turn stable builds into snapshots. No opt-in shipped or change approved by this assessment. Preserve the explicit values and current fallback until both paths have consumer evidence and RoB decides.
+- [TOOL-165](TOOL-165-tagger-revision.md) — Today CLI, Action and Gradle callers can tag an explicit version without calculation evidence. RoB favors default verification next major with an opt-out. Proposed migration on the current major: enable required verification, transfer the calculation file with the build across runners, or explicitly disable verification for independent versions. Before switching, verify unchanged, moved and missing-record cases, transfer diagnostics and the opt-out on shipped adapters. Only the implicit disabled default would retire. Keep explicit disabled behavior and tests. Shipping evidence and approval pending.
