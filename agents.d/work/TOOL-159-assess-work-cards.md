@@ -4,16 +4,26 @@
 
 ## Goal
 
-Before reading the walkthrough, dream up the best version of Work Cards. You can throw out every existing interface, even the tool itself, if the user still gets what they need.
+A contributor picking up someone else’s work wants to understand what happened, what’s still open and where they can help.
+Give RoB ranked advice for January 2027. Keeping current behavior is a valid finding.
 
-What if a contributor could pick up where someone left off without knowing the card ID, folder layout or even which report to run? What would they see first?
+## Pass 1 — Imagine
 
-Run with that idea or surprise us with a better one. Sketch what the user does and sees. What part, if any, could we safely ship today?
+Start a fresh subagent with no inherited conversation (`fork_turns="none"`). Send only the quoted brief below. Omit the title, card, repository context and your own suggestions.
+
+> A contributor picking up someone else’s work wants to understand what happened, what’s still open and where they can help.
+>
+> Use only this brief. No tools, research or file access. Challenge the premise if you like. Dream up a few genuinely different experiences, including one where the job disappears or no dedicated tool exists. Show what the person does and sees. Which is most exciting? Which is simplest? Feel free to invent possibilities. Label assumptions about people and avoid claims about existing products. Keep it short.
+
+Record the initial ideas in the execution log before evaluating them. Keep the original framing visible even if the investigation changes your mind.
+
+## Pass 2 — Investigate
 
 Use evidence already at hand, like repository examples, CI workflows, tests and documented commitments. No user testing needed. Where visibility ends, label your assumptions and keep going. A missing example here tells us little about outside users.
 
-Can a contributor pick up recently completed work without learning the repository’s history conventions or rewriting its Markdown?
-Give RoB ranked advice for January 2027. Keeping current behavior is a valid finding.
+Compare the sketches with today’s experience. Where does work disappear, and where does it move to another person or into the implementation? Keep promising ideas that are impractical today with a note on what would have to change. Only recommendations go to implementation cards.
+
+Treat these questions as optional leads. Can a contributor pick up recently completed work without learning the repository’s history conventions or rewriting its Markdown? What if a contributor could pick up where someone left off without knowing the card ID, folder layout or even which report to run? What would they see first?
 
 ## Flow
 
@@ -29,6 +39,6 @@ Apply all [TOOL-155 assessment criteria](../work_completed/TOOL-155-plan-january
 
 ## Plan
 
-1. Walk the flow and a mistake today. Sketch the result and recovery after removing one step. Check who loses and what evidence supports the costly requirement.
+1. Capture the independent sketches first. Then walk the flow and a mistake today. Sketch the result and recovery after removing one step. Check who loses and what evidence supports the costly requirement.
 2. Lead with uncertainties and reversal evidence. Rank by user benefit, risk reduced, complexity removed, effort and migration cost. Separate immediate gains from gains at removal.
 3. Link or create one independently releasable implementation card per recommendation, reusing cross-tool work. Specify caller outcome, interfaces, migration, proof and decisions for RoB. Test both paths before deprecation and route any breaks through [TOOL-156](TOOL-156-january-major-removals.md). This assessment grants no approval.
