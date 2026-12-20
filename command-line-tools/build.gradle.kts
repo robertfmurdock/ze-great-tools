@@ -1,4 +1,5 @@
 import com.zegreatrob.tools.plugins.NpmCliExtension
+import com.zegreatrob.tools.plugins.configureRelativeKlibPaths
 import com.zegreatrob.tools.plugins.nativeCliTarget
 import nl.littlerobots.vcu.plugin.versionSelector
 import org.gradle.crypto.checksum.Checksum
@@ -34,6 +35,7 @@ subprojects {
         configureNativeCli()
     }
     plugins.withId("org.jetbrains.kotlin.multiplatform") {
+        configureRelativeKlibPaths()
         dependencies {
             add("commonTestImplementation", platform(libs.testmints.bom))
         }

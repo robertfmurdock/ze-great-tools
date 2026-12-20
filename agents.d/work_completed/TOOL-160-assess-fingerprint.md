@@ -14,7 +14,7 @@ RoB clarified that changing a POM must change the aggregate. Whether a particula
 **January 2027 advice, in order.** Ranked under [TOOL-155](TOOL-155-plan-january-major-release-assessments.md#constraints-and-acceptance-evidence). RoB owns adoption.
 
 1. [Include Maven publications in the aggregate](../work/TOOL-171-fingerprint-maven-publications.md). High benefit and risk reduction. Prevent a false match from suppressing changed files. Removes manual reconciliation of the snapshot gate with Maven evidence. Moderate effort to share validated publication identity and test selective releases. Adds producer work for aggregate-only runs here. Existing CI already requests both. Opt in here with a possible first mismatch against an old digest.
-2. [Make CLI KLIBs reproducible](../work/TOOL-172-reproducible-cli-klibs.md). Avoid unnecessary release investigation and false mismatches on relocated builds. Moderate benefit, lower risk than missing a change. Small to moderate producer and verification effort. Removes checkout noise with no caller migration, though old archive bytes may differ once.
+2. [Make CLI KLIBs reproducible](TOOL-172-reproducible-cli-klibs.md). Avoid unnecessary release investigation and false mismatches on relocated builds. Moderate benefit, lower risk than missing a change. Small to moderate producer and verification effort. Removes checkout noise with no caller migration, though old archive bytes may differ once.
 
 Both gains are available on the current major. No January removal proposed for [TOOL-156](../work/TOOL-156-january-major-removals.md).
 

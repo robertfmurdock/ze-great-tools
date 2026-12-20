@@ -29,7 +29,7 @@ The aggregate covers production inputs and outgoing binaries. The publication in
 
 ### Reproducibility and rollout
 
-- On two clean runners with matching toolchain, revision, version and targets, disable build-cache reuse and transfer only saved evidence. Require byte-identical inventories and equal Maven contributions. Compare the full aggregate when the other inputs match. Two local fresh directories exercise relocation only. Record runner evidence separately when available. [TOOL-172](TOOL-172-reproducible-cli-klibs.md) tracks an independent difference in CLI inputs. Verify this slice with fixed non-Maven inputs even if that issue is still open.
+- On two clean runners with matching toolchain, revision, version and targets, disable build-cache reuse and transfer only saved evidence. Require byte-identical inventories and equal Maven contributions. Compare the full aggregate when the other inputs match. Two local fresh directories exercise relocation only. Record runner evidence separately when available. [TOOL-172](../work_completed/TOOL-172-reproducible-cli-klibs.md) tracks an independent difference in CLI inputs. Verify this slice with fixed non-Maven inputs even if that issue is still open.
 - With no Maven selection configured on the aggregate, verify legacy digest bytes, including under isolation, and no added publication tasks. With this repository opted in, compare the new digest with a prior-format digest and then with a regenerated baseline. Check that absence of a separately downloaded prior publication TSV cannot invalidate a matching aggregate. A current producer failure must never export a match.
 
 ### Selective release round trip
