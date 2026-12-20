@@ -9,12 +9,14 @@ Moving an unchanged checkout should leave the aggregate fingerprint equal so CI 
 ## Flow
 
 1. Build the same revision at two absolute paths using the same toolchain, version and targets.
-2. Make [CLI compilation](../../command-line-tools/build.gradle.kts) emit reproducible JS KLIBs including generated version sources. Check the [Tools convention](../../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/mp.gradle.kts#L23-L25) and [TOOL-153](../work_completed/TOOL-153-reproducible-publication-files.md) for a producer-side precedent.
+2. Make [CLI compilation](../../command-line-tools/build.gradle.kts) emit reproducible JS KLIBs including generated version sources. Look for a way to share the relative-path compiler setting across both builds without coupling CLI packaging to library conventions.
 3. Ordinary aggregate comparison matches across paths. Keep hashing actual files so a real CLI edit remains visible.
 
 ## Defect escape
 
-The Tools Maven inventory excludes these CLI archives. The relocated Java composite scenario checks project ownership without exercising CLI compilation. Compare actual release inputs across fresh builds to catch paths embedded inside the KLIBs.
+[TOOL-153](../work_completed/TOOL-153-reproducible-publication-files.md) added `-Xklib-relative-path-base` in the [Tools multiplatform convention](../../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/mp.gradle.kts#L23-L25) at `9ffc6ab7`. All 11 JS KLIBs in the Tools Maven inventory matched across checkouts. [Digger](../../command-line-tools/digger-cli/build.gradle.kts), [Tagger](../../command-line-tools/tagger-cli/build.gradle.kts) and [Work Cards](../../command-line-tools/work-cards-cli/build.gradle.kts) apply Kotlin Multiplatform directly and never received that setting. Their KLIBs contribute to the aggregate but fall outside the Maven inventory.
+
+TOOL-160 reproduced the gap with identical Maven inventories. The relocated Java composite scenario checks project ownership without exercising CLI compilation. Compare actual release inputs across fresh builds to catch paths embedded inside the KLIBs.
 
 ## Constraints and acceptance evidence
 
