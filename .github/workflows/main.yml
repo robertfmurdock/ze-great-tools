@@ -57,15 +57,24 @@ jobs:
         continue-on-error: true
         run: |
           previous=$(./gradlew previousVersion -q)
+          if [[ "$previous" == null ]]; then
+            tags=$(git tag --list)
+            [[ -z "$tags" ]] || exit 1
+            echo "PUBLICATION_ABSENCE=first-release" >> "$GITHUB_ENV"
+            exit 0
+          fi
           [[ "$previous" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
           assets=$(mktemp -d "$RUNNER_TEMP/release.XXXXXXXX")
           echo "PREVIOUS_VERSION=$previous" >> "$GITHUB_ENV"
           echo "PREVIOUS_ASSETS=$assets" >> "$GITHUB_ENV"
 
           download() {
-            if gh release download "$previous" -p "$1" -O "$assets/$1.part"; then
-              mv "$assets/$1.part" "$assets/$1"
-            fi
+            for ((attempt=1; attempt<=${2:-1}; attempt++)); do
+              if gh release download "$previous" -p "$1" -O "$assets/$1.$attempt.part"; then
+                mv "$assets/$1.$attempt.part" "$assets/$1"
+                return
+              fi
+            done
           }
           download aggregate-fingerprint.txt
           if ./gradlew -q compareAggregateFingerprints -Pversion="$previous" \
@@ -75,8 +84,8 @@ jobs:
             download aggregate-fingerprint-manifest.log
           fi
           download project-fingerprints.tsv
-          download publication-fingerprints.tsv
-          download publication-versions.tsv
+          download publication-fingerprints.tsv 2
+          download publication-versions.tsv 2
       - name: Compare project fingerprints
         if: ${{ env.PREVIOUS_ASSETS != '' }}
         continue-on-error: true
@@ -91,6 +100,21 @@ jobs:
         run: diff -u "$PREVIOUS_ASSETS/aggregate-fingerprint-manifest.log" build/aggregate-fingerprint-manifest.log
       - name: Version
         run: ./gradlew calculateVersion -PexportToGithub=true -PtaggerForceSnapshot=${{ env.FINGERPRINT_MATCHES_PREVIOUS }} --scan
+      - name: Confirm previous release and asset sizes
+        if: ${{ env.PREVIOUS_ASSETS != '' && !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
+        continue-on-error: true
+        run: |
+          releases="repos/$GITHUB_REPOSITORY/releases"
+          if ! gh api "$releases/tags/$PREVIOUS_VERSION" > "$PREVIOUS_ASSETS/release.part"; then
+            gh api --paginate "$releases?per_page=100" \
+              --jq ".[] | select(.tag_name == \"$PREVIOUS_VERSION\")" > "$PREVIOUS_ASSETS/release.part"
+          fi
+          jq -s '.' "$PREVIOUS_ASSETS/release.part" > "$PREVIOUS_ASSETS/listing.part"
+          mv "$PREVIOUS_ASSETS/listing.part" "$PREVIOUS_ASSETS/release.json"
+      - name: Preview Tools publication
+        if: ${{ !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
+        continue-on-error: true
+        run: ./gradlew -q previewPublication --candidate="$TAGGER_VERSION" --require-listing -Pversion="${PREVIOUS_VERSION:-0.0.0}"
       - name: Build 🔨
         env:
           GRADLE_CHECKS_TOKEN: ${{ github.token }}

@@ -8,7 +8,7 @@ Let a maintainer verify that a proposed release produces consistent metadata and
 
 ## Flow
 
-1. Give the [Tools build](../../tools/build.gradle.kts) a [publication plan](TOOL-144-preview-selective-publication.md) and an isolated file repository containing release A. Apply its assigned versions before project evaluation. Reject an incomplete or inconsistent assignment instead of filling gaps with the new version.
+1. Give the [Tools build](../../tools/build.gradle.kts) a [publication plan](../work_completed/TOOL-144-preview-selective-publication.md) and an isolated file repository containing release A. Apply its assigned versions before project evaluation. Reject an incomplete or inconsistent assignment instead of filling gaps with the new version.
 2. Generate POMs, Gradle module metadata, marker dependencies and [Tools BOM](../../tools/tools-bom/build.gradle.kts) constraints. Validate internal references against planned additions and retained coordinates. Stage only the planned additions for B locally.
 3. An independent consumer imports the indicated BOM, omits covered dependency versions and applies plugins at their listed versions. Check the resolved graph and behavior.
 

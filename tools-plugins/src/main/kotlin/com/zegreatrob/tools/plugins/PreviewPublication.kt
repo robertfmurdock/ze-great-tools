@@ -1,0 +1,192 @@
+package com.zegreatrob.tools.plugins
+
+import org.gradle.api.DefaultTask
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.provider.Property
+import org.gradle.api.tasks.Input
+import org.gradle.api.tasks.InputFile
+import org.gradle.api.tasks.InputFiles
+import org.gradle.api.tasks.Internal
+import org.gradle.api.tasks.Optional
+import org.gradle.api.tasks.OutputFile
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
+import org.gradle.api.tasks.TaskAction
+import org.gradle.api.tasks.options.Option
+import org.gradle.work.DisableCachingByDefault
+import java.io.File
+import java.security.MessageDigest
+
+@DisableCachingByDefault(because = "Always checks staged evidence and prints the preview")
+abstract class PreviewPublication : DefaultTask() {
+    @get:Input
+    abstract val comparisonVersion: Property<String>
+
+    @get:Input
+    @get:Option(option = "candidate", description = "Fresh stable release version")
+    abstract val candidate: Property<String>
+
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val manifest: RegularFileProperty
+
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val comparison: RegularFileProperty
+
+    @get:Internal
+    abstract val toolsDirectory: DirectoryProperty
+
+    @get:Optional
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val assets: DirectoryProperty
+
+    @get:Optional
+    @get:Input
+    @get:Option(option = "absence", description = "Confirmed first-release, unpublished, missing-manifest or missing-versions")
+    abstract val absence: Property<String>
+
+    @get:Input
+    @get:Option(option = "require-listing", description = "Require a successfully retrieved GitHub release listing")
+    val requireListing: Property<Boolean> = project.objects.property(Boolean::class.java).convention(false)
+
+    @get:OutputFile
+    abstract val plan: RegularFileProperty
+
+    @TaskAction
+    fun preview() {
+        val output = plan.get().asFile
+        java.nio.file.Files.deleteIfExists(output.toPath())
+        val version = comparisonVersion.get()
+        val next = candidate.get()
+        require(stable.matches(next) && stable.matches(version) && newer(next, version)) { "Expected a fresh stable candidate after $version" }
+        val current = manifest.get().asFile
+        val graph = inventory(current, toolsDirectory.get().asFile, version)
+        val report = comparison.get().asFile
+        val directory = assets.orNull?.asFile
+        val release = releaseEvidence(version, directory, absence.orNull, requireListing.get())
+        val baseline = if (release.absence != null) {
+            Baseline(release.identity, "full: ${release.absence}")
+        } else {
+            baseline(version, requireNotNull(directory), report, release.identity, graph.keys)
+        }
+        val result = publicationPlan(next, version, current.digest(), graph, baseline)
+        output.writeText(result.record())
+        logger.quiet(result.preview())
+    }
+}
+
+private data class PublicationPlan(
+    val candidate: String,
+    val comparisonVersion: String,
+    val inventoryDigest: String,
+    val evidence: String,
+    val mode: String,
+    val selected: Long,
+    val full: Long,
+    val decisions: List<Decision>,
+) {
+    fun record() = buildString {
+        appendLine("publication-plan-v1\t$candidate\t$comparisonVersion\t$inventoryDigest\t$evidence\t$mode\t$selected\t$full")
+        decisions.forEach { appendLine("${it.channel}\t${it.name}\t${it.version}\t${it.action}\t${it.reason}") }
+    }
+
+    fun preview() = buildString {
+        appendLine("Tools $candidate: $mode. Estimated Central bytes $selected of $full, saving ${full - selected} at $comparisonVersion")
+        decisions.forEach { appendLine("${it.channel} ${it.action} ${it.name}:${it.version} — ${it.reason}") }
+    }
+}
+
+private fun publicationPlan(
+    next: String,
+    version: String,
+    digest: String,
+    graph: Map<String, PublicationPayload>,
+    baseline: Baseline,
+): PublicationPlan {
+    val central = select(graph, next, baseline)
+    val decisions = central + central.mapNotNull { it.portal() }
+    val full = graph.values.sumOf { it.bytes }
+    val selected = central.filter { it.action == "advance" }.sumOf { graph.getValue(it.name).bytes }
+    return PublicationPlan(next, version, digest, baseline.evidence, baseline.reason, selected, full, decisions)
+}
+
+internal fun File.digest() = MessageDigest.getInstance("SHA-256").digest(readBytes()).toHexString()
+
+private val stable = Regex("""(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)""")
+
+private fun newer(a: String, b: String) = a.split('.').zip(b.split('.'))
+    .firstOrNull { it.first != it.second }?.let { it.first.toBigInteger() > it.second.toBigInteger() } == true
+
+private data class Baseline(
+    val evidence: String,
+    val reason: String,
+    val versions: Map<String, String> = emptyMap(),
+    val changes: Map<String, String> = emptyMap(),
+)
+
+private fun baseline(version: String, directory: File, report: File, identity: String, current: Set<String>): Baseline {
+    val manifest = directory.resolve("publication-fingerprints.tsv")
+    val record = directory.resolve("publication-versions.tsv")
+    require(manifest.isFile && record.isFile) { "Uncertain previous release assets" }
+    val evidence = "$identity:${manifest.digest()}:${record.digest()}:${report.digest()}"
+    val comparison = report.readLines()
+    if (comparison.first() != "publication-comparison-v1\tcomplete") {
+        val reason = comparison.first().substringAfterLast('\t')
+        require("candidate" !in reason && !reason.startsWith("missing baseline") && !reason.startsWith("unreadable")) { reason }
+        return Baseline(evidence, "full: $reason")
+    }
+    val rows = comparison.drop(1).map { it.split('\t') }.groupBy { "${it[0]}:${it[1]}" }
+    require(rows.filterValues { it.first()[3] != "removed" }.keys == current) { "Comparison does not cover current publications" }
+    val previous = rows.filterValues { it.first()[3] != "added" }.keys
+    val entries = readVersions(version, record.readText())?.entries ?: return Baseline(evidence, "full: invalid version record")
+    val versions = entries.filterKeys { it.channel == Channel.Central }.mapKeys { it.key.name }
+    for (name in previous) {
+        val plugin = markerId(name) ?: continue
+        if (entries[Publication(Channel.Portal, plugin)] != versions[name]) return Baseline(evidence, "full: incompatible Portal version for $plugin")
+    }
+    if (previous.isEmpty() || versions.keys != previous || versions.values.any {
+            it == null || !stable.matches(it.number) || newer(it.number, version) || it.number != it.origin
+        }
+    ) {
+        return Baseline(evidence, "full: incomplete or incompatible versions")
+    }
+    val changes = rows.filterValues { it.first()[3] != "unchanged" }.mapValues { (_, files) ->
+        val prefix = if (files.first()[3] == "added") "new publication: " else ""
+        prefix + files.joinToString(", ") { "${it[6]} ${it[4]}" + if (it[5].isEmpty()) "" else ":${it[5]}" }
+    }
+    return Baseline(evidence, "selective", versions.mapValues { requireNotNull(it.value).number }, changes)
+}
+
+private fun markerId(name: String) = name.substringBefore(':').takeIf { name == "$it:$it.gradle.plugin" }
+
+private data class Decision(
+    val name: String,
+    val version: String,
+    val action: String,
+    val reason: String,
+    val channel: Channel = Channel.Central,
+) {
+    fun portal() = markerId(name)?.let { Decision(it, version, action, name, Channel.Portal) }
+}
+
+private fun select(graph: Map<String, PublicationPayload>, next: String, baseline: Baseline): List<Decision> {
+    val reasons = baseline.changes.toMutableMap()
+    if (baseline.versions.isEmpty()) graph.keys.forEach { reasons[it] = baseline.reason }
+    do {
+        val before = reasons.size
+        graph.forEach { (name, payload) ->
+            val dependency = payload.references.firstOrNull { it in reasons }
+            if (dependency != null) reasons.putIfAbsent(name, "$dependency -> ${reasons[dependency]}")
+        }
+    } while (before != reasons.size)
+    return (graph.keys + baseline.versions.keys).sorted().map { name ->
+        when {
+            name !in graph -> Decision(name, baseline.versions.getValue(name), "remove", "removed from inventory")
+            name in reasons -> Decision(name, next, "advance", reasons.getValue(name))
+            else -> Decision(name, baseline.versions.getValue(name), "retain", "unchanged")
+        }
+    }
+}

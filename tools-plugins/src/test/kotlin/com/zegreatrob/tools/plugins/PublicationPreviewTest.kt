@@ -1,0 +1,191 @@
+package com.zegreatrob.tools.plugins
+
+import com.zegreatrob.testmints.setup
+import org.gradle.testkit.runner.GradleRunner
+import org.junit.jupiter.api.io.TempDir
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class PublicationPreviewTest {
+    @TempDir
+    lateinit var directory: File
+
+    @Test
+    fun confirmedAbsenceAndUnusableRecordsAdvanceEveryDestinationWithReason() = setup(object {
+        val fixture = PreviewFixture(directory)
+        val previous = directory.resolve("previous")
+        val listing = previous.resolve("release.json")
+        val versions = previous.resolve("publication-versions.tsv")
+        val original = versions.readText()
+        val published = listing.readText()
+        val scenarios = mapOf(
+            "unpublished" to { listing.writeText("[]") },
+            "missing-manifest" to { listing.writeText("""[{"tag_name":"1.0.0","draft":false,"assets":[]}]""") },
+            "invalid version record" to {
+                listing.writeText(published)
+                versions.writeText(original.replace("1.0.0", "1.0.1"))
+            },
+            "incomplete or incompatible versions" to { versions.writeText(original.replace("0.9.0", "3.0.0")) },
+        )
+    }) exercise {
+        scenarios.mapValues { (_, arrange) ->
+            arrange()
+            fixture.preview()
+            fixture.plan.readLines().drop(1)
+        }
+    } verify { plans ->
+        plans.forEach { (reason, rows) ->
+            assertEquals(5, rows.size)
+            assertTrue(rows.all { it.contains("\t2.0.0\tadvance\t") })
+            assertTrue(rows.filter { it.startsWith("Central") }.all { it.endsWith("full: $reason") })
+        }
+    }
+
+    @Test
+    fun removedRuntimeStillReferencedByPluginBlocksSelectiveAndFullPlans() = setup(object {
+        val fixture = PreviewFixture(directory)
+
+        init {
+            val current = directory.resolve("current.tsv")
+            current.writeText(current.readLines().filterNot { it.contains("\t:runtime\t") }.joinToString("\n"))
+        }
+    }) exercise {
+        listOf(fixture.runner(), fixture.runner("--absence=unpublished")).map {
+            it.buildAndFail().output to fixture.plan.exists()
+        }
+    } verify { failures ->
+        failures.forEach { (output, planExists) ->
+            assertTrue(output.contains("Unresolved Tools reference com.zegreatrob.tools:plugin -> com.zegreatrob.tools:runtime"))
+            assertFalse(planExists)
+        }
+    }
+
+    @Test
+    fun failedReleaseLookupCannotAuthorizeFullRecovery() = setup(object {
+        val fixture = PreviewFixture(directory)
+
+        init {
+            directory.resolve("previous/release.json").renameTo(directory.resolve("previous/release.part"))
+        }
+    }) exercise {
+        fixture.runner().buildAndFail()
+    } verify { failure ->
+        assertTrue(failure.output.contains("Uncertain previous release: listing unavailable"))
+        assertFalse(fixture.plan.exists())
+    }
+
+    @Test
+    fun invalidCurrentDigestBlocksEvenFirstRelease() = setup(object {
+        val fixture = PreviewFixture(directory)
+
+        init {
+            val current = directory.resolve("current.tsv")
+            current.writeText(current.readText().replace("a".repeat(64), "invalid"))
+        }
+    }) exercise {
+        fixture.runner("--absence=first-release").buildAndFail()
+    } verify { failure ->
+        assertTrue(failure.output.contains("Invalid current publication file"))
+        assertFalse(fixture.plan.exists())
+    }
+
+    @Test
+    fun interruptedTransferInvalidatesPreviousPlanUntilSuccessfulRetry() = setup(object {
+        val fixture = PreviewFixture(directory)
+        val record = directory.resolve("previous/publication-versions.tsv")
+        val original = record.readText()
+
+        init {
+            fixture.preview()
+            record.writeText(original.dropLast(5))
+        }
+    }) exercise {
+        val failure = fixture.runner().buildAndFail()
+        val stale = fixture.plan.exists()
+        record.writeText(original)
+        Triple(failure.output, stale, fixture.preview())
+    } verify { (failure, stale, recovered) ->
+        assertTrue(failure.contains("Incomplete transfer of publication-versions.tsv"))
+        assertFalse(stale)
+        assertTrue(recovered.contains("retain com.zegreatrob.tools:other:0.9.0"))
+    }
+
+    @Test
+    fun runtimeChangeAdvancesPluginAndMarkerButRetainsUnrelatedVersion() = setup(object {
+        val fixture = PreviewFixture(directory)
+        val group = "com.zegreatrob.tools"
+    }) exercise {
+        fixture.preview()
+    } verify { output ->
+        assertEquals(
+            listOf(
+                "Central\t$group.demo:$group.demo.gradle.plugin\t2.0.0\tadvance\t$group:plugin -> $group:runtime -> changed jar",
+                "Central\t$group:other\t0.9.0\tretain\tunchanged",
+                "Central\t$group:plugin\t2.0.0\tadvance\t$group:runtime -> changed jar",
+                "Central\t$group:runtime\t2.0.0\tadvance\tchanged jar",
+            ),
+            fixture.plan.readLines().filter { it.startsWith("Central\t") },
+        )
+        assertEquals("Portal\tcom.zegreatrob.tools.demo\t2.0.0\tadvance\tcom.zegreatrob.tools.demo:com.zegreatrob.tools.demo.gradle.plugin", fixture.plan.readLines().last())
+        assertTrue(output.contains("retain com.zegreatrob.tools:other:0.9.0"))
+    }
+}
+
+private class PreviewFixture(val root: File) {
+    val plan = root.resolve("build/publication-plan.tsv")
+    private val group = "com.zegreatrob.tools"
+    private val modules = mapOf("runtime" to null, "plugin" to "runtime", "$group.demo.gradle.plugin" to "plugin", "other" to null)
+
+    private fun owner(name: String) = if (name.endsWith(".gradle.plugin")) "$group.demo" else group
+
+    init {
+        root.resolve("settings.gradle.kts").writeText("rootProject.name = \"fixture\"")
+        root.resolve("build.gradle.kts").writeText(
+            """
+            plugins { id("com.zegreatrob.tools.plugins.publication-versions") }
+            tasks.previewPublication {
+                manifest.set(layout.projectDirectory.file("current.tsv"))
+                comparison.set(layout.projectDirectory.file("comparison.tsv"))
+                toolsDirectory.set(layout.projectDirectory.dir("tools"))
+                assets.set(layout.projectDirectory.dir("previous"))
+                requireListing.set(true)
+            }
+            """.trimIndent(),
+        )
+        val previous = root.resolve("previous").apply { mkdirs() }
+        val rows = modules.map { (name, dependency) ->
+            val pom = root.resolve("tools/$name/build/publications/main/pom-default.xml")
+            pom.parentFile.mkdirs()
+            val reference = dependency?.let {
+                "<dependencies><dependency><groupId>$group</groupId><artifactId>$it</artifactId><version>1.0.0</version></dependency></dependencies>"
+            }.orEmpty()
+            pom.writeText("<project><groupId>${owner(name)}</groupId><artifactId>$name</artifactId><version>1.0.0</version>$reference</project>")
+            val hash = java.security.MessageDigest.getInstance("SHA-256").digest(pom.readBytes()).toHexString()
+            ":tools\t:$name\tmain\t${owner(name)}\t$name\t1.0.0\tpom\t\t${pom.length()}\t$hash\n"
+        }
+        val manifest = "publication-fingerprints-v1\t1.0.0\tdefault\tcomplete\n" + rows.joinToString("")
+        val jar = ":tools\t:runtime\tmain\t$group\truntime\t1.0.0\tjar\t\t20\t"
+        root.resolve("current.tsv").writeText(manifest + jar + "a".repeat(64) + "\n")
+        previous.resolve("publication-fingerprints.tsv").writeText(manifest + jar + "b".repeat(64) + "\n")
+        previous.resolve("publication-versions.tsv").writeText(
+            "publication-versions-v1\t1.0.0\n" + modules.keys.joinToString("") { "Central\t${owner(it)}:$it\tretained\t0.9.0\t0.9.0\n" } +
+                "Portal\t$group.demo\tretained\t0.9.0\t0.9.0\n",
+        )
+        val assets = previous.listFiles().orEmpty().joinToString(",") { """{"name":"${it.name}","size":${it.length()}}""" }
+        previous.resolve("release.json").writeText("""[{"tag_name":"1.0.0","draft":false,"assets":[$assets]}]""")
+        root.resolve("comparison.tsv").writeText(
+            "publication-comparison-v1\tcomplete\n" + modules.keys.joinToString("") {
+                val status = if (it == "runtime") "changed\tjar\t\tchanged" else "unchanged"
+                "${owner(it)}\t$it\t1.0.0\t$status\n"
+            },
+        )
+    }
+
+    fun preview() = runner().build().output
+
+    fun runner(vararg options: String) = GradleRunner.create().withProjectDir(root).withPluginClasspath()
+        .withArguments("previewPublication", "-Pversion=1.0.0", "--candidate=2.0.0", "--configuration-cache", *options)
+}

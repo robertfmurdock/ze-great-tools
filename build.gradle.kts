@@ -1,3 +1,4 @@
+import com.zegreatrob.tools.ComparePublicationFingerprintsTask
 import com.zegreatrob.tools.includedPublicationManifest
 import com.zegreatrob.tools.workcards.gradleWorkCardsSkill
 import java.time.LocalDate
@@ -91,6 +92,23 @@ tasks.generatePublicationVersions {
 
 tasks.comparePublicationFingerprints {
     candidate.convention(publicationManifestFile)
+}
+
+val previousAssets = layout.dir(providers.environmentVariable("PREVIOUS_ASSETS").map { File(it) })
+val previewComparison = tasks.register<ComparePublicationFingerprintsTask>("comparePreviewInputs") {
+    group = "verification"
+    description = "Compare the staged release against the current Tools inventory"
+    baseline.set(previousAssets.map { it.file("publication-fingerprints.tsv") })
+    candidate.set(publicationManifestFile)
+    report.set(layout.buildDirectory.file("preview-comparison.tsv"))
+}
+
+tasks.previewPublication {
+    manifest.set(publicationManifestFile)
+    comparison.set(previewComparison.flatMap { it.report })
+    assets.set(previousAssets)
+    toolsDirectory.set(layout.projectDirectory.dir("tools"))
+    absence.convention(providers.environmentVariable("PUBLICATION_ABSENCE"))
 }
 
 tagger {
