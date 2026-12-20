@@ -1,5 +1,8 @@
 # Certifier
 
+For one Gradle test task, [scope trust to its workers](worker-trust.md) without changing the JDK.
+For persistent trust across clients, use the installation steps below.
+
 Use a dedicated, writable JDK. Confirm its location with `./gradlew javaToolchains` and authenticate the certificate
 and its SHA-256 fingerprint with the service owner before importing. A language version can match several installations.
 
