@@ -28,7 +28,7 @@ Following [TOOL-152](work_completed/TOOL-152-previous-release-assets.md), keep r
 - [TOOL-144](work_completed/TOOL-144-preview-selective-publication.md) owns all selection decisions. It emits one plan and renders the preview from it.
 - [TOOL-148](work_completed/TOOL-148-rehearse-selective-publication.md) applies the plan locally, generates metadata and verifies consumers.
 - [TOOL-145](work_completed/TOOL-145-selective-maven-release.md) wires the same plan into stable deployment and verifies rollback.
-- [TOOL-141](work/TOOL-141-retry-maven-publication.md) covers retaining original publication files and retrying missing deployments during an incident.
+- [TOOL-141](work_completed/TOOL-141-retry-maven-publication.md) covers retaining original publication files and retrying missing deployments during an incident.
 
 ## Could another Gradle build use this planner?
 

@@ -162,3 +162,80 @@ if (verifyDeployment != null) {
         }
     }
 }
+
+if (releaseCandidate.matches(Regex("""\d+\.\d+\.\d+"""))) {
+    val mirror = layout.buildDirectory.dir("maven-recovery/$releaseCandidate")
+    val cleanMirror = tasks.register<Delete>("cleanMavenMirror") { delete(mirror) }
+    subprojects {
+        pluginManager.withPlugin("maven-publish") {
+            extensions.configure<PublishingExtension> {
+                repositories.maven {
+                    name = "recovery"
+                    url = uri(mirror)
+                }
+            }
+            tasks.withType<PublishToMavenRepository>().configureEach {
+                if (name.endsWith("ToRecoveryRepository")) dependsOn(cleanMirror)
+            }
+        }
+    }
+    val sourceRevision = providers.environmentVariable("GITHUB_SHA")
+    val prepare = tasks.register<com.zegreatrob.tools.plugins.PrepareMavenArchive>("prepareMavenArchive") {
+        group = "publishing"
+        description = "Package signed candidate publications in a local recovery archive"
+        candidate.set(releaseCandidate)
+        revision.set(sourceRevision)
+        inventory.set(tasks.generatePublicationFingerprints.flatMap { it.manifest })
+        repository.set(mirror)
+        archive.set(layout.buildDirectory.file("recovery/central.zip"))
+        dependsOn(provider {
+            subprojects.flatMap { child ->
+                child.tasks.withType<PublishToMavenRepository>().filter {
+                    it.repository.name == "recovery" && it.publication.version == releaseCandidate
+                }
+            }
+        })
+    }
+    val preserve = tasks.register<com.zegreatrob.tools.plugins.PreserveMavenArchive>("preserveMavenArchive") {
+        group = "publishing"
+        description = "Save and verify a private GitHub recovery draft before Sonatype staging"
+        candidate.set(releaseCandidate)
+        revision.set(sourceRevision)
+        archive.set(prepare.flatMap { it.archive })
+    }
+    tasks.named("initializeSonatypeStagingRepository") { dependsOn(preserve) }
+}
+
+val recoverySession = gradle.sharedServices.registerIfAbsent("mavenRecovery", com.zegreatrob.tools.plugins.RecoverySession::class.java) {}
+val recoveryPreview = tasks.register<com.zegreatrob.tools.plugins.PreviewMavenRecovery>("previewMavenRecovery") {
+    group = "publishing"
+    description = "Compare a published Tools BOM and its dependency graph with verified recovery drafts"
+    stagingClear.convention(false)
+    session.set(recoverySession)
+}
+val requestedTasks = (gradle.parent ?: gradle).startParameter.taskNames.map { it.removePrefix(":") }
+if ("tools:retryMaven" in requestedTasks) {
+    require(requestedTasks.filterNot { it.startsWith("--") } == listOf("tools:previewMavenRecovery", "tools:retryMaven") &&
+        releaseCandidate == Project.DEFAULT_VERSION) { "Run :tools:previewMavenRecovery --bom=X.Y.Z --staging-clear :tools:retryMaven alone without -Pversion" }
+    nexusPublishing.useStaging.set(true)
+    val initialize = tasks.named<io.github.gradlenexus.publishplugin.InitializeNexusStagingRepository>("initializeSonatypeStagingRepository") {
+        dependsOn(recoveryPreview)
+        onlyIf { recoverySession.get().verifiedFiles().isNotEmpty() }
+    }
+    val upload = tasks.register<com.zegreatrob.tools.plugins.UploadMavenRecovery>("uploadMavenRecovery") {
+        dependsOn(initialize)
+        session.set(recoverySession)
+        destination.set(initialize.flatMap { it.registry }.map { it.registry["sonatype"].stagingRepositoryUrl })
+    }
+    listOf("closeSonatypeStagingRepository", "releaseSonatypeStagingRepository").forEach { name ->
+        tasks.named(name) {
+            dependsOn(upload)
+            onlyIf { recoverySession.get().verifiedFiles().isNotEmpty() }
+        }
+    }
+    tasks.register("retryMaven") {
+        group = "publishing"
+        description = "Retry missing Maven publications after a confirmed preview"
+        dependsOn(tasks.named("closeAndReleaseSonatypeStagingRepository"))
+    }
+}

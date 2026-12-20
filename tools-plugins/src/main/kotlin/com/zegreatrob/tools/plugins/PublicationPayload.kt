@@ -10,7 +10,7 @@ internal data class PublicationPayload(val bytes: Long, val references: Set<Stri
 private val digestPattern = Regex("[a-f0-9]{64}")
 private val identifier = Regex("[A-Za-z0-9_][A-Za-z0-9_.-]*")
 
-internal class PublicationFile(line: String) {
+internal class PublicationFile(val line: String) {
     private val fields = line.split('\t')
 
     init {
@@ -90,7 +90,7 @@ internal fun pomReferences(file: File, name: String, version: String, assigned: 
     }.toSet()
 }
 
-private fun moduleReferences(file: File, assigned: (String) -> String?) = buildSet {
+internal fun moduleReferences(file: File, assigned: (String) -> String?) = buildSet {
     val module = JsonSlurper().parse(file) as Map<*, *>
     fun reference(value: Any?) {
         val target = value as Map<*, *>

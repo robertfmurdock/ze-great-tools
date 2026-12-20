@@ -1,0 +1,179 @@
+package com.zegreatrob.tools.plugins
+
+import com.zegreatrob.testmints.setup
+import org.gradle.testkit.runner.GradleRunner
+import org.junit.jupiter.api.io.TempDir
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class MavenRecoveryTest {
+    @TempDir
+    lateinit var directory: File
+
+    @Test
+    fun interruptedReleaseRestoresOnlyMissingCurrentAndRetainedModulesOnce() = setup(object {
+        val base = publication("base", "1.0.0")
+        val app = publication("app", "2.0.0")
+        val core = publication("core", "2.0.0")
+        val bom = publication(
+            "tools-bom",
+            "2.0.0",
+            "<packaging>pom</packaging><dependencyManagement><dependencies>" +
+                dependency("base", "1.0.0") + dependency("app", "2.0.0") + dependency("core", "2.0.0") + "</dependencies></dependencyManagement>",
+        )
+        val repository = directory.resolve("central")
+        val assets = mapOf("1.0.0" to archive("1.0.0", base), "2.0.0" to archive("2.0.0", bom + app + core, base))
+        val uploads = mutableListOf<String>()
+        init {
+            (app + bom).forEach { (path, file) -> file.copyTo(repository.resolve(path)) }
+            directory.resolve("original").deleteRecursively()
+        }
+    }) exercise {
+        val before = consumer("before", repository).buildAndFail()
+        val counts = List(2) {
+            val repair = recovery("2.0.0", assets::getValue, directory.resolve("verified")) { repository.resolve(it).takeIf(File::isFile)?.digest() }
+            directory.resolve("verified").deleteRecursively()
+            val files = repair.retryFiles()
+            files.forEach { (path, file) ->
+                uploads.add(path)
+                val target = repository.resolve(path)
+                target.parentFile.mkdirs()
+                target.writeBytes(file)
+            }
+            files.size
+        }
+        Triple(before.output, counts, consumer("after", repository).build().output)
+    } verify { (before, counts, after) ->
+        assertTrue(before.contains("Could not find com.zegreatrob.tools:base:1.0.0"))
+        assertTrue(before.contains("Could not find com.zegreatrob.tools:core:2.0.0"))
+        assertEquals(listOf(base.size + core.size, 0), counts)
+        assertEquals((base + core).keys.sorted(), uploads.sorted())
+        assertEquals((base + app + bom + core).mapValues { it.value.name }, (base + app + bom + core).keys.associateWith { repository.resolve(it).digest() })
+        assertTrue(after.contains("[app-2.0.0.jar, base-1.0.0.jar, core-2.0.0.jar]"))
+    }
+
+    @Test
+    fun refusesToRetryWhenBomWasNeverDeployed() = setup(object {
+        val bom = publication("tools-bom", "2.0.0", "<packaging>pom</packaging>")
+        val asset = archive("2.0.0", bom)
+    }) exercise {
+        runCatching { recovery("2.0.0", { asset }, directory.resolve("verified")) { null }.retryFiles() }
+    } verify { result ->
+        assertEquals("Confirm the published BOM before repair", result.exceptionOrNull()?.message)
+    }
+
+    @Test
+    fun missingRetainedArchiveIdentifiesBlockedCoordinate() = setup(object {
+        val base = publication("base", "1.0.0")
+        val bom = publication(
+            "tools-bom",
+            "2.0.0",
+            "<packaging>pom</packaging><dependencyManagement><dependencies>" +
+                dependency("base", "1.0.0") + "</dependencies></dependencyManagement>",
+        )
+        val current = archive("2.0.0", bom, base)
+    }) exercise {
+        val report = recovery("2.0.0", { if (it == "2.0.0") current else directory.resolve("missing.zip") }, directory.resolve("verified")) { bom.getValue(it).digest() }
+        report.states to runCatching { report.retryFiles() }
+    } verify { (states, retry) ->
+        assertEquals(Availability.UNCERTAIN, states["com.zegreatrob.tools:base:1.0.0"])
+        assertTrue(retry.isFailure)
+    }
+
+    @Test
+    fun existingDirectoryWithNoExpectedFilesBlocksRetryAlongsideConflictAndTimeout() = setup(object {
+        val modules = listOf("partial", "conflict", "timeout", "absent")
+        val files = modules.flatMap { publication(it, "2.0.0").toList() }.toMap()
+        val bom = publication(
+            "tools-bom",
+            "2.0.0",
+            "<packaging>pom</packaging><dependencyManagement><dependencies>" +
+                modules.joinToString("") { dependency(it, "2.0.0") } + "</dependencies></dependencyManagement>",
+        )
+        val current = archive("2.0.0", bom + files)
+    }) exercise {
+        val report = recovery("2.0.0", { current }, directory.resolve("verified")) { path ->
+            when {
+                path in bom -> bom.getValue(path).digest()
+                path.endsWith("/partial/2.0.0/") -> "directory"
+                "/conflict/" in path -> "different"
+                "/timeout/" in path -> throw java.io.IOException("timeout")
+                else -> null
+            }
+        }
+        report.states to runCatching { report.retryFiles() }
+    } verify { (states, retry) ->
+        assertEquals(Availability.UNCERTAIN, states["com.zegreatrob.tools:partial:2.0.0"])
+        assertEquals(Availability.CONFLICT, states["com.zegreatrob.tools:conflict:2.0.0"])
+        assertEquals(Availability.UNCERTAIN, states["com.zegreatrob.tools:timeout:2.0.0"])
+        assertEquals(Availability.MISSING, states["com.zegreatrob.tools:absent:2.0.0"])
+        assertTrue(retry.isFailure)
+    }
+
+    @Test
+    fun corruptDownloadedDraftStopsBeforeAnyCentralRequest() = setup(object {
+        val bom = publication("tools-bom", "2.0.0", "<packaging>pom</packaging>")
+        val saved = archive("2.0.0", bom)
+        val expected = saved.digest()
+        val requests = mutableListOf<String>()
+        init {
+            saved.appendText("corrupt")
+        }
+    }) exercise {
+        runCatching {
+            recovery("2.0.0", { verifyDownload(it, saved, "sha256:$expected", "a".repeat(40)) }, directory.resolve("verified")) {
+                requests.add(it)
+                null
+            }
+        }
+    } verify { result ->
+        assertEquals("Check GitHub digest for maven-2.0.0", result.exceptionOrNull()?.cause?.message)
+        assertEquals(emptyList(), requests)
+    }
+
+    private fun dependency(name: String, version: String) = "<dependency><groupId>com.zegreatrob.tools</groupId><artifactId>$name</artifactId><version>$version</version></dependency>"
+
+    private fun publication(name: String, version: String, management: String = ""): Map<String, File> {
+        val prefix = "com/zegreatrob/tools/$name/$version/$name-$version"
+        val pom = "<project><modelVersion>4.0.0</modelVersion><groupId>com.zegreatrob.tools</groupId><artifactId>$name</artifactId><version>$version</version>$management</project>"
+        val payload = mutableMapOf("$prefix.pom" to pom)
+        if (management.isEmpty()) payload["$prefix.jar"] = name
+        return (payload + payload.keys.associate { "$it.asc" to "signature $it" }).mapValues { (_, content) ->
+            val file = directory.resolve("original/file").apply {
+                parentFile.mkdirs()
+                writeText(content)
+            }
+            file.copyTo(file.resolveSibling(file.digest()))
+        }
+    }
+
+    private fun archive(version: String, files: Map<String, File>, retained: Map<String, File> = emptyMap()): File {
+        val rows = (files + retained).keys.filterNot { it.endsWith(".asc") }.map {
+            val parts = it.split("/")
+            val file = (files + retained).getValue(it)
+            ":tools\t:${parts[3]}\tmain\tcom.zegreatrob.tools\t${parts[3]}\t${parts[4]}\t${it.substringAfterLast('.')}\t\t${file.length()}\t${file.digest()}"
+        }
+        return directory.resolve("$version.zip").also { writeArchive(it, version, "a".repeat(40), rows.map(::PublicationFile), files) }
+    }
+
+    private fun consumer(name: String, repository: File): GradleRunner {
+        val project = directory.resolve(name).apply { mkdirs() }
+        project.resolve("settings.gradle").writeText("rootProject.name = '$name'")
+        project.resolve("build.gradle").writeText(
+            """
+            plugins { id 'java' }
+            repositories { maven { url = uri('$repository') } }
+            dependencies {
+                implementation platform('com.zegreatrob.tools:tools-bom:2.0.0')
+                implementation 'com.zegreatrob.tools:base'
+                implementation 'com.zegreatrob.tools:app'
+                implementation 'com.zegreatrob.tools:core'
+            }
+            tasks.register('resolve') { doLast { println configurations.runtimeClasspath.files*.name.sort() } }
+            """.trimIndent(),
+        )
+        return GradleRunner.create().withProjectDir(project).withArguments("resolve", "--offline")
+    }
+}

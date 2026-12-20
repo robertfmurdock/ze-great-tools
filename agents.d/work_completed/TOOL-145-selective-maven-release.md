@@ -17,7 +17,7 @@ Let the maintainer opt into selective publication through the existing stable re
 - Compare the stable release task graph, staged files and version record with one plan containing both advanced and retained versions. Exercise marker and implementation selection, zero additions and a stale input. Verify no retained coordinate is uploaded again.
 - Exercise the ordinary CI inputs and release graph with isolated destinations. Verify snapshots, aggregate Tagger behavior, GitHub downloads, npm and Dashboard remain unaffected.
 - Rehearse the planner’s full recovery plan at a fresh stable version. Check the task graph, staged files and version record against every planned publication. Feed the resulting assets back to the planner and verify an unchanged module can be retained. Withhold the plan after a retrieval failure and verify zero publication writes.
-- Document activation and rollback. No live upload as a test. Local evidence cannot establish remote acceptance. [TOOL-141](../work/TOOL-141-retry-maven-publication.md) owns prior deployment repair.
+- Document activation and rollback. No live upload as a test. Local evidence cannot establish remote acceptance. [TOOL-141](TOOL-141-retry-maven-publication.md) owns prior deployment repair.
 
 ## Outcome and component map
 

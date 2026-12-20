@@ -18,7 +18,7 @@ Let a consumer find the applicable Tools BOM and plugin versions for a release. 
 - Start with today's full release selection. Stage a full A and a selective B with an unchanged BOM and one advanced plugin. Verify B identifies the BOM from A and the plugin from B.
 - Handle a first release, a missing GitHub release, an unreadable record and a retired coordinate. Never infer a retained version solely from the previous tag. A full selection can establish a new record without prior data.
 - Check [BOM](../../tools/tools-bom/build.gradle.kts) coverage against documented direct dependencies and generated constraints. Explain exclusions. Verify a reader can find the BOM and plugin versions without inferring them from the GitHub tag.
-- No routine registry lookup or claim of successful retrieval. [TOOL-139](TOOL-139-confirmed-publication-history.md) documents partial delivery. [TOOL-141](../work/TOOL-141-retry-maven-publication.md) owns recovery payloads and retries.
+- No routine registry lookup or claim of successful retrieval. [TOOL-139](TOOL-139-confirmed-publication-history.md) documents partial delivery. [TOOL-141](TOOL-141-retry-maven-publication.md) owns recovery payloads and retries.
 
 ## Outcome
 
