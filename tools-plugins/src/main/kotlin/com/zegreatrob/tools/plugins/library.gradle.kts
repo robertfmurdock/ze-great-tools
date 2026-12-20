@@ -8,10 +8,7 @@ plugins {
 tasks {
     val javadocJar = register<Jar>("javadocJar") {
         archiveClassifier.set("javadoc")
-        includeEmptyDirs = false
-        from(projectDir) {
-            include("src/**/*.kt", "src/**/*.md")
-        }
+        from(layout.settingsDirectory.file("gradle/javadoc/README.md"))
     }
     publishing.publications.withType<MavenPublication>().configureEach { artifact(javadocJar) }
 }
