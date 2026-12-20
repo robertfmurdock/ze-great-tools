@@ -4,7 +4,7 @@
 
 ## Goal
 
-Let unchanged builds skip downloading and comparing previous project and Maven inventories. Keep the same snapshot decision, mismatch diagnostics and selective release safeguards. [TOOL-160](../work_completed/TOOL-160-assess-fingerprint.md#L23) proposed this simplification and [TOOL-171](../work_completed/TOOL-171-fingerprint-maven-publications.md) brought Maven files into the aggregate.
+Let unchanged builds skip downloading and comparing previous project and Maven inventories. Keep the same snapshot decision, mismatch diagnostics and selective release safeguards. [TOOL-160](../work_completed/TOOL-160-assess-fingerprint.md#which-evidence-earns-its-place) proposed this simplification and [TOOL-171](../work_completed/TOOL-171-fingerprint-maven-publications.md) brought Maven files into the aggregate.
 
 ## Flow
 

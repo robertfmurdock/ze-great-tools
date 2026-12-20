@@ -2,17 +2,18 @@ package com.zegreatrob.tools.certifier
 
 import org.gradle.api.DefaultTask
 import org.gradle.api.model.ObjectFactory
-import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.TaskAction
+import org.gradle.api.tasks.UntrackedTask
 import org.gradle.jvm.toolchain.JavaLanguageVersion
 import org.gradle.jvm.toolchain.JavaToolchainService
 import org.gradle.process.ExecOperations
 import java.io.ByteArrayOutputStream
+import java.io.File
 import javax.inject.Inject
 
 @Suppress("unused")
-@CacheableTask
+@UntrackedTask(because = "The selected JDK trust store can change outside Gradle")
 abstract class InstallCertificate
 @Inject
 constructor(
@@ -28,26 +29,42 @@ constructor(
     @Input
     val certificatePath = objectFactory.property(String::class.java)
 
+    @Input
+    val verifyInstallation = objectFactory.property(Boolean::class.java).convention(false)
+
+    private val directory = project.layout.projectDirectory
+
     @TaskAction
     fun installCertificate() {
         val cert = certificatePath.get()
-        val keytoolPath = resolveKeytoolPath()
-        val output = executeKeytool(keytoolPath, cert)
-        validateResult(output)
+        val home = resolveHome()
+        val keytool = home.resolve("bin/keytool").absolutePath
+        if (verifyInstallation.get()) {
+            val installer = VerifiedInstallation(home, cert)
+            logger.lifecycle(
+                installer.install(directory.file(cert).asFile) { bytes ->
+                    executeKeytool(keytool, cert, bytes).exitCode
+                },
+            )
+        } else {
+            validateResult(executeKeytool(keytool, cert))
+        }
     }
 
-    private fun resolveKeytoolPath(): String {
+    private fun resolveHome(): File {
         val javaLauncher = javaToolchainService.launcherFor { spec ->
             spec.getLanguageVersion().set(JavaLanguageVersion.of(jdkSelector.get()))
         }
         val javaHome = javaLauncher.get().metadata.installationPath
-        return javaHome.file("bin/keytool").asFile.absolutePath
+        return javaHome.asFile
     }
 
-    private fun executeKeytool(keytoolPath: String, cert: String): ExecutionOutput {
+    private fun executeKeytool(keytoolPath: String, cert: String, bytes: ByteArray? = null): ExecutionOutput {
         val outStream = ByteArrayOutputStream()
         val result = execOperations.exec { spec ->
-            spec.commandLine(keytoolPath, "-importcert", "-file", cert, "-alias", cert, "-cacerts", "-storepass", "changeit", "-noprompt")
+            spec.commandLine(keytoolPath, "-importcert", "-alias", cert, "-cacerts", "-storepass:env", "CERTIFIER_STORE_PASSWORD", "-noprompt")
+            spec.environment("CERTIFIER_STORE_PASSWORD", DEFAULT_STORE_PASSWORD)
+            if (bytes == null) spec.args("-file", cert) else spec.standardInput = bytes.inputStream()
             spec.standardOutput = outStream
             spec.errorOutput = outStream
             spec.isIgnoreExitValue = true

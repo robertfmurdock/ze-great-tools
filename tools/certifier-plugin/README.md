@@ -1,0 +1,29 @@
+# Certifier
+
+Use a dedicated, writable JDK. Confirm its location with `./gradlew javaToolchains` and authenticate the certificate
+and its SHA-256 fingerprint with the service owner before importing. A language version can match several installations.
+
+With `com.zegreatrob.tools.certifier` applied, configure the task in build.gradle.kts and run `./gradlew installCert`.
+
+```kotlin
+tasks.installCert {
+    jdkSelector.set("21")
+    certificatePath.set("service.crt")
+    verifyInstallation.set(true)
+}
+```
+
+The current default retains keytool's input handling and treats an English “already exists” error as success.
+A localized repeat can fail and a successful repeat can leave an old certificate installed.
+To migrate, supply one approved X.509 certificate in PEM or DER, or a definite-length PKCS#7 container with one
+certificate, and enable verification. Split bundles with the owner first. Keep the configured path unchanged because
+it also names the alias. Relative paths resolve from the project directory.
+
+Verification checks the selected JDK's cacerts using the default password. It accepts an identical trusted entry,
+imports a missing one and reads it back. Compare the reported home, store, alias and fingerprints with your intended
+client and certificate. Serialize changes to the store. On conflict, verify ownership and provision a fresh dedicated
+JDK or coordinate removal with its owner. Changing the alias leaves old trust in place.
+
+Trust persists for other clients of that store. Restart affected clients and check for trust store overrides.
+Store membership alone cannot establish endpoint identity or certificate validity. Keep TLS hostname verification
+enabled.
