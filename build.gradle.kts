@@ -192,10 +192,11 @@ val distributeNpm = tasks.register<com.zegreatrob.tools.plugins.DistributeNpm>("
         githubOutput.orNull?.let { File(it).appendText("npm=success\n") }
     }
 }
-tasks.register("distributeArchives") {
+tasks.register("distributeRelease") {
     group = "publishing"
-    description = "Deliver the published Central and npm archives independently with --continue"
-    dependsOn(distributeNpm, gradle.includedBuild("tools").task(":distributeCentral"))
+    description = "Distribute the verified release from this checkout to all channels with --continue"
+    val tools = gradle.includedBuild("tools")
+    dependsOn(distributeNpm, tools.task(":distributeCentral"), tools.task(":distributePortal"), gradle.includedBuild("tools-plugins").task(":release"))
 }
 
 val npmDownloads = files(cliCommands.map { command ->

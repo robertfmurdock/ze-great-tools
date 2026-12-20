@@ -42,6 +42,23 @@ dependencies {
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.13.4")
 }
 
+val distributingRelease = gradle.parent?.startParameter?.taskNames?.singleOrNull()?.removePrefix(":") == "distributeRelease"
+if (distributingRelease) {
+    val candidate = version.toString()
+    val directory = rootDir.parentFile.resolve("build/distribution/$candidate/Dashboard")
+    val stage = tasks.register<JavaExec>("stageDashboard") {
+        group = "publishing"
+        description = "Verify and download Dashboard from the published GitHub release"
+        classpath = files(sourceSets.main.map { it.output }, configurations.compileClasspath)
+        mainClass.set("com.zegreatrob.tools.plugins.StageDashboard")
+        args(candidate, directory)
+        environment.keys.removeAll { it.startsWith("SONATYPE_") || it.startsWith("GRADLE_PUBLISH_") || it.startsWith("ORG_GRADLE_PROJECT_signing") }
+    }
+    project(":dashboard-test-summary").tasks.matching { it.name == "publishPlugins" }.configureEach {
+        dependsOn(stage)
+    }
+}
+
 tasks {
     test { useJUnitPlatform() }
     register("release") {
@@ -49,6 +66,10 @@ tasks {
         description = "Publishes every Gradle plugin in this build to the Gradle Plugin Portal"
         if (!project.version.toString().contains("SNAPSHOT")) {
             dependsOn(provider { getTasksByName("publishPlugins", true) })
+            if (distributingRelease) {
+                val output = providers.environmentVariable("GITHUB_OUTPUT")
+                doLast { output.orNull?.let { File(it).appendText("Dashboard=success\n") } }
+            }
         }
     }
     assemble { dependsOn(provider { (getTasksByName("assemble", true) - this).toList() }) }

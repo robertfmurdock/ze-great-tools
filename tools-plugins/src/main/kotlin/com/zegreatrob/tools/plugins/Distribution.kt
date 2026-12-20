@@ -11,6 +11,7 @@ import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
+import org.gradle.api.tasks.TaskProvider
 import org.gradle.jvm.tasks.Jar
 import org.gradle.plugin.devel.GradlePluginDevelopmentExtension
 import org.gradle.work.DisableCachingByDefault
@@ -54,7 +55,6 @@ fun Project.registerStage(target: Destination, directory: File) = tasks.register
     group = "publishing"
     description = "Verify and download $target assets from the published GitHub release"
     candidate.set(this@registerStage.version.toString())
-    checkout.set(providers.exec { commandLine("git", "rev-parse", "HEAD") }.standardOutput.asText.map(String::trim))
     channel.set(target)
     destination.set(directory.resolve(target.name))
     outputs.upToDateWhen { false }
@@ -66,25 +66,35 @@ abstract class StageDistribution : DefaultTask() {
 
     @get:Input abstract val channel: Property<Destination>
 
-    @get:Input abstract val checkout: Property<String>
-
     @get:OutputDirectory abstract val destination: DirectoryProperty
 
     @TaskAction
     fun stage() {
-        val version = candidate.get()
-        val directory = destination.get().asFile
-        directory.mkdirs()
-        val listing = directory.resolve(LISTING)
-        java.nio.file.Files.deleteIfExists(listing.toPath())
-        val release = PublishedRelease(version)
-        require(release.sha == checkout.get()) { "Check out tag $version before distributing" }
-        val record = release.download(RECORD, directory.resolve(RECORD))
-        val versions = requireNotNull(readVersions(version, record.readText()))
-        versions.assetsFor(channel.get()).forEach { release.download(it, directory.resolve(it)) }
-        listing.writeText(release.listing)
-        logger.lifecycle("Verified GitHub release $version at ${release.sha}")
+        stageRelease(candidate.get(), destination.get().asFile, channel.get())
     }
+}
+
+// Dashboard publishes from the build that compiles StageDistribution.
+internal object StageDashboard {
+    @JvmStatic
+    fun main(args: Array<String>) {
+        stageRelease(args[0], File(args[1]), Destination.Dashboard)
+    }
+}
+
+private fun stageRelease(version: String, directory: File, channel: Destination) {
+    directory.mkdirs()
+    val listing = directory.resolve(LISTING)
+    java.nio.file.Files.deleteIfExists(listing.toPath())
+    val git = ProcessBuilder("git", "rev-parse", "HEAD").directory(directory).startDistributionProcess()
+    val checkout = git.inputStream.bufferedReader().use { it.readText().trim() }
+    check(git.waitFor() == 0) { "Cannot identify checkout for $version" }
+    val release = PublishedRelease(version)
+    require(release.sha == checkout) { "Check out tag $version before distributing" }
+    val record = release.download(RECORD, directory.resolve(RECORD))
+    val versions = requireNotNull(readVersions(version, record.readText()))
+    versions.assetsFor(channel).forEach { release.download(it, directory.resolve(it)) }
+    listing.writeText(release.listing)
 }
 
 private fun PublicationVersions.hasCentral() = entries.any { (publication, version) ->
@@ -110,25 +120,71 @@ internal class StagedRelease(private val directory: File, val version: String) {
     }
 }
 
+private data class PortalSelection(
+    val versions: PublicationVersions,
+    val assignments: Map<String, String>,
+    val inventoryDigest: String,
+)
+
+private fun portalSelection(versions: PublicationVersions, inventory: File): PortalSelection {
+    val files = publicationFiles(inventory, versions.release)
+    val assignments = if (versions.hasCentral()) {
+        files.groupBy { it.project }.mapValues { (_, rows) ->
+            rows.map { requireNotNull(versions.entries[Publication(Channel.Central, it.coordinate)]).number }.distinct().single()
+        }
+    } else {
+        emptyMap()
+    }
+    return PortalSelection(versions, assignments, inventory.digest())
+}
+
 fun Project.configurePortalDistribution(directory: File) {
     val release = StagedRelease(directory, version.toString())
-    val inventory = publicationFiles(release.file(INVENTORY), release.version)
-    if (release.versions.hasCentral()) {
-        inventory.groupBy { it.project }.forEach { (path, files) ->
-            project(path).version = files.map {
-                requireNotNull(release.versions.entries[Publication(Channel.Central, it.coordinate)]).number
-            }.distinct().single()
+    configurePortalPublishers(directory, portalSelection(release.versions, release.file(INVENTORY)), null)
+}
+
+fun Project.configurePortalDistribution(directory: File, record: File, inventory: File) {
+    val candidate = version.toString()
+    // Read the release inputs before project configuration, but fail only this channel if they are unavailable.
+    val selection = runCatching {
+        portalSelection(requireNotNull(readVersions(candidate, record.readText())) { "Invalid $record" }, inventory)
+    }.getOrElse { failure ->
+        tasks.register("distributePortal") {
+            group = "publishing"
+            description = "Report unavailable Portal release inputs"
+            doLast { throw IllegalStateException("Cannot configure Portal for $candidate", failure) }
+        }
+        return
+    }
+    val stage = registerStage(Destination.Portal, directory.parentFile)
+    stage.configure {
+        doLast {
+            val published = StagedRelease(directory, candidate)
+            require(published.versions == selection.versions && published.file(INVENTORY).digest() == selection.inventoryDigest) {
+                "Published Portal inputs differ from the configured release"
+            }
         }
     }
+    configurePortalPublishers(directory, selection, stage)
+}
+
+private fun Project.configurePortalPublishers(directory: File, selection: PortalSelection, stage: TaskProvider<StageDistribution>?) {
+    val versions = selection.versions
+    selection.assignments.forEach { (path, number) -> project(path).version = number }
     tasks.register("distributePortal") {
         group = "publishing"
         description = "Publish selected Tools plugins from the tagged checkout"
+        if (stage != null) {
+            dependsOn(stage)
+            val output = providers.environmentVariable("GITHUB_OUTPUT")
+            doLast { output.orNull?.let { File(it).appendText("Portal=success\n") } }
+        }
         dependsOn(
             provider {
                 val publishers = getTasksByName("publishPlugins", true).associateBy { task ->
                     task.project.extensions.getByType(GradlePluginDevelopmentExtension::class.java).plugins.single().id
                 }
-                portalPublishers(release.versions.selectedPlugins(), publishers)
+                portalPublishers(versions.selectedPlugins(), publishers)
             },
         )
     }
@@ -136,7 +192,9 @@ fun Project.configurePortalDistribution(directory: File) {
         val jars = tasks.withType(Jar::class.java).matching { it.name == "jar" }.elements.map { it.single().archiveFile.get().asFile }
         val owner = path
         tasks.matching { it.name == "publishPlugins" }.configureEach {
+            if (stage != null) dependsOn(stage)
             doFirst {
+                val release = StagedRelease(directory, versions.release)
                 val archive = requireNotNull(release.central(temporaryDir))
                 val binary = archive.rows.single { it.project == owner && it.extension == "jar" && it.role.last().isEmpty() }
                 require(binary.version == release.version && binary.digest == jars.get().digest()) { "Portal binary differs from release for $owner" }
@@ -183,9 +241,17 @@ abstract class DistributeNpm : DefaultTask() {
     }
 }
 
+private val publisherSecrets = setOf(
+    "SONATYPE_USERNAME",
+    "SONATYPE_PASSWORD",
+    "GRADLE_PUBLISH_KEY",
+    "GRADLE_PUBLISH_SECRET",
+    "ORG_GRADLE_PROJECT_signingKey",
+    "ORG_GRADLE_PROJECT_signingPassword",
+)
+
 internal fun ProcessBuilder.startDistributionProcess(): Process {
-    environment().remove("SONATYPE_USERNAME")
-    environment().remove("SONATYPE_PASSWORD")
+    environment().keys.removeAll(publisherSecrets)
     return start()
 }
 

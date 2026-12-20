@@ -158,42 +158,28 @@ jobs:
           echo "Release is now immutable - tags and assets cannot be modified or deleted." >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           gh release view ${{ env.TAGGER_VERSION }} --json name,tagName,isDraft,assets --jq '.assets[] | "- \(.name) (\(.size) bytes)"' >> $GITHUB_STEP_SUMMARY
-      - name: Distribute Central and npm
-        id: archives
+      - name: Distribute release
+        id: distribution
         if: ${{ !cancelled() && steps.released.outcome == 'success' && !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
         env:
           SONATYPE_USERNAME: ${{ secrets.SONATYPE_USERNAME }}
           SONATYPE_PASSWORD: ${{ secrets.SONATYPE_PASSWORD }}
-        run: ./gradlew distributeArchives --parallel --continue -Pversion="$TAGGER_VERSION" --no-configuration-cache
-      - name: Record npm delivery
-        if: ${{ !cancelled() && steps.released.outcome == 'success' && !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
-        run: gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f context="distribution/$TAGGER_VERSION/npm" -f state="${{ steps.archives.outputs.npm || 'failure' }}" --silent
-      - name: Distribute Portal
-        id: deliver_Portal
-        if: ${{ !cancelled() && steps.released.outcome == 'success' && !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
-        env:
           ORG_GRADLE_PROJECT_signingKey: ${{ secrets.SIGNING_KEY }}
           ORG_GRADLE_PROJECT_signingPassword: ${{ secrets.SIGNING_PASSWORD }}
           GRADLE_PUBLISH_KEY: ${{ secrets.GRADLE_PUBLISH_KEY }}
           GRADLE_PUBLISH_SECRET: ${{ secrets.GRADLE_PUBLISH_SECRET }}
-        run: |
-          ./gradlew stagePortal -Pversion="$TAGGER_VERSION" --no-configuration-cache
-          ./gradlew :tools:distributePortal -Pversion="$TAGGER_VERSION" --no-configuration-cache -Pgradle.publish.key="$GRADLE_PUBLISH_KEY" -Pgradle.publish.secret="$GRADLE_PUBLISH_SECRET"
+        run: >-
+          ./gradlew distributeRelease --parallel --continue -Pversion="$TAGGER_VERSION" --no-configuration-cache
+          -Pgradle.publish.key="$GRADLE_PUBLISH_KEY" -Pgradle.publish.secret="$GRADLE_PUBLISH_SECRET"
       - name: Record Portal delivery
         if: ${{ !cancelled() && steps.released.outcome == 'success' && !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
-        run: gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f context="distribution/$TAGGER_VERSION/Portal" -f state="${{ steps.deliver_Portal.outcome }}" --silent
-      - name: Distribute Dashboard
-        id: deliver_Dashboard
-        if: ${{ !cancelled() && steps.released.outcome == 'success' && !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
-        env:
-          GRADLE_PUBLISH_KEY: ${{ secrets.GRADLE_PUBLISH_KEY }}
-          GRADLE_PUBLISH_SECRET: ${{ secrets.GRADLE_PUBLISH_SECRET }}
-        run: |
-          ./gradlew stageDashboard -Pversion="$TAGGER_VERSION" --no-configuration-cache
-          ./gradlew :tools-plugins:release -Pversion="$TAGGER_VERSION" --no-configuration-cache -Pgradle.publish.key="$GRADLE_PUBLISH_KEY" -Pgradle.publish.secret="$GRADLE_PUBLISH_SECRET"
+        run: gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f context="distribution/$TAGGER_VERSION/Portal" -f state="${{ steps.distribution.outputs.Portal || 'failure' }}" --silent
       - name: Record Dashboard delivery
         if: ${{ !cancelled() && steps.released.outcome == 'success' && !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
-        run: gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f context="distribution/$TAGGER_VERSION/Dashboard" -f state="${{ steps.deliver_Dashboard.outcome }}" --silent
+        run: gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f context="distribution/$TAGGER_VERSION/Dashboard" -f state="${{ steps.distribution.outputs.Dashboard || 'failure' }}" --silent
+      - name: Record npm delivery
+        if: ${{ !cancelled() && steps.released.outcome == 'success' && !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
+        run: gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f context="distribution/$TAGGER_VERSION/npm" -f state="${{ steps.distribution.outputs.npm || 'failure' }}" --silent
       - name: Update Contributions
         uses: robertfmurdock/coupling-contribution-action@c8981f90e56de0e69a4cc23808d61a168054ce7c # v4
         with:

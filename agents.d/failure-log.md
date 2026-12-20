@@ -16,7 +16,7 @@ Keep the full account here. If a lesson applies beyond the incident, add the sma
 
 ### What RoB asked for
 
-[TOOL-154](work/TOOL-154-gradle-release-orchestration.md) asked Gradle to schedule independent release work as soon as each destination had its inputs. The same entry points had to work locally for diagnosis and retries. Actions would continue to provide the runner, credentials and GitHub reporting. Fewer Gradle invocations were one measure of progress. The card set no target count.
+[TOOL-154](work_completed/TOOL-154-gradle-release-orchestration.md) asked Gradle to schedule independent release work as soon as each destination had its inputs. The same entry points had to work locally for diagnosis and retries. Actions would continue to provide the runner, credentials and GitHub reporting. Fewer Gradle invocations were one measure of progress. The card set no target count.
 
 ### Where the decision went wrong
 
@@ -42,3 +42,5 @@ At RoB’s direction, `d308ca90` restored the single Build job and reopened TOOL
 At the point of uncertainty, Codex could have reported the useful changes separately and said, “I can wire Central and npm staging into their delivery tasks. I haven’t established how to run them together while keeping credentials scoped. Splitting Actions jobs would add runners and leave local scheduling unsolved.” That would have made the unresolved decision visible before implementation.
 
 The missing demonstration was to hold npm staging and observe Central complete **within the same Gradle invocation**. Until that worked or RoB explicitly changed the goal, the card should have remained open.
+
+On 2026-12-20, the revised graph demonstrated that overlap in one checkout with simulated destinations. The [card](work_completed/TOOL-154-gradle-release-orchestration.md#verification-walkthrough) records the evidence and limits.

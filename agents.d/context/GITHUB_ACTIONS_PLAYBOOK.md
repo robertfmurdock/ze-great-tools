@@ -79,7 +79,20 @@ Keep the same checkout and inputs throughout. The first step preserves the unifo
 
 The root `release` publishes one GitHub release. Tagger checks the uploaded asset set and SHA-256 values before publishing its draft. The release includes the version record, fingerprints, CLI downloads, npm tarballs, Dashboard JAR and, when Central has additions, `central.zip` from the same signed Gradle publications. Keep signing credentials and `GITHUB_SHA` available during preparation. Snapshots retain their earlier workflow.
 
-Run distribution from a clean checkout of the exact tag with authenticated `gh`. The [workflow](../../.github/workflows/main.yml) runs distribution steps in the Build job after successful stable release. Run `./gradlew distributeArchives --parallel --continue -Pversion=X.Y.Z --no-configuration-cache` to deliver Central and npm together. The Gradle process receives Sonatype credentials and removes them from npm and gh child environments. The npm task exports its own success because the shared step can fail on Central alone. For a single-channel retry use the table below. Use `-Pversion=X.Y.Z --no-configuration-cache` on each command. Central and npm automatically stage and verify the published tag on each delivery. Their stage tasks remain callable for diagnosis. For Tools Portal and Dashboard run the stage command first and stop on failure. Tools needs the published assignments during configuration. Dashboard publishes from the build that compiles the staging task itself. A failed channel leaves the others eligible. Inspect the failed step and registry before a retry. Never rerun release or create another tag to repair delivery.
+The [commit workflow](../../.github/workflows/main.yml) runs one distribution graph in the same Build job after successful stable publication. Use the original release workspace and the same `PLANNED_PUBLICATION` setting. Append `--dry-run` for task selection without delivery.
+
+```sh
+./gradlew distributeRelease --parallel --continue -Pversion="$TAGGER_VERSION" --no-configuration-cache \
+  -Pgradle.publish.key="$GRADLE_PUBLISH_KEY" -Pgradle.publish.secret="$GRADLE_PUBLISH_SECRET"
+```
+
+Gradle uses the local version record and uniform inventory to configure Tools publishers. A fresh download must match both before Portal delivery. Each destination verifies its own assets. A failed branch fails the command while the others can finish. npm, Dashboard and Tools Portal each export their own success to Actions. Missing success counts as failure. Central keeps its own delivery history.
+
+The shared Gradle process receives the signing, Portal and Sonatype credentials. Distribution removes those variables from git, gh, npm and Dashboard staging subprocesses. Keep the distribution step separate from verification and release.
+
+### Retry one channel
+
+Check out the exact tag with authenticated `gh`. Inspect the failed step and registry first. Never rerun release or create another tag to repair delivery. Add `-Pversion=X.Y.Z --no-configuration-cache` to each command. For Tools Portal and Dashboard, run the stage command first and stop on failure. Central and npm automatically stage fresh inputs.
 
 | Destination | Stage | Deliver | Retry considerations |
 | --- | --- | --- | --- |

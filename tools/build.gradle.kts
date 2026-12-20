@@ -54,7 +54,17 @@ tasks.generatePublicationFingerprints {
 val releaseRoot = rootDir.parentFile
 val requestedTasks = (gradle.parent ?: gradle).startParameter.taskNames.map { it.removePrefix(":") }
 val stagedRelease = releaseRoot.resolve("build/distribution/$version")
-if ("tools:distributePortal" in requestedTasks) configurePortalDistribution(stagedRelease.resolve("Portal"))
+val distributingRelease = requestedTasks == listOf("distributeRelease")
+if (distributingRelease) {
+    val inventory = if (providers.environmentVariable("PLANNED_PUBLICATION").orNull == "true") {
+        releaseRoot.resolve("build/candidate/publication-fingerprints.tsv")
+    } else {
+        rootDir.resolve("build/publication-fingerprints.tsv")
+    }
+    configurePortalDistribution(stagedRelease.resolve("Portal"), releaseRoot.resolve("build/publication-versions.tsv"), inventory)
+} else if ("tools:distributePortal" in requestedTasks) {
+    configurePortalDistribution(stagedRelease.resolve("Portal"))
+}
 val deployment = plannedPublication(releaseRoot)
 val verifyDeployment = deployment?.let { planned ->
     planned.assign(project)
@@ -207,7 +217,7 @@ val recoveryPreview = tasks.register<com.zegreatrob.tools.plugins.PreviewMavenRe
     session.set(recoverySession)
 }
 val stageCentral = registerStage(Destination.Central, stagedRelease)
-val centralDistribution = requestedTasks == listOf("distributeArchives") ||
+val centralDistribution = distributingRelease ||
     requestedTasks == listOf("tools:distributeCentral") ||
     requestedTasks == listOf("tools:prepareCentralDistribution", "--staging-clear", "tools:distributeCentral")
 if ("tools:retryMaven" in requestedTasks || centralDistribution) {

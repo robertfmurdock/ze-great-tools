@@ -6,11 +6,15 @@ import kotlin.test.assertEquals
 
 class DistributionTest {
     @Test
-    fun distributionChildKeepsProvenanceAndGitHubAccessWithoutCentralCredentials() = setup(object {
+    fun distributionChildKeepsProvenanceAndGitHubAccessWithoutPublisherSecrets() = setup(object {
         val command = ProcessBuilder("env").apply {
             environment().clear()
             environment()["SONATYPE_USERNAME"] = "central-user"
             environment()["SONATYPE_PASSWORD"] = "central-password"
+            environment()["GRADLE_PUBLISH_KEY"] = "portal-key"
+            environment()["GRADLE_PUBLISH_SECRET"] = "portal-secret"
+            environment()["ORG_GRADLE_PROJECT_signingKey"] = "signing-key"
+            environment()["ORG_GRADLE_PROJECT_signingPassword"] = "signing-password"
             environment()["ACTIONS_ID_TOKEN_REQUEST_TOKEN"] = "provenance"
             environment()["GH_TOKEN"] = "release"
         }
