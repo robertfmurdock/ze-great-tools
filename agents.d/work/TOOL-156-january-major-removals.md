@@ -20,6 +20,7 @@ For each entry record affected users, interfaces and targets, old behavior, migr
 Unverified leads from the checkout, both pending release proof, cleanup scope and decision:
 
 - [Tagger](../work_completed/TOOL-157-assess-tagger.md) — [TaggerExtension.core](../../tools/tagger-plugin/src/main/kotlin/com/zegreatrob/tools/tagger/TaggerExtension.kt) exposes low-level operations. The in-tree compatibility fixture covers core.lastVersionAndTag() → lastVersionAndTag(). Configured calculateVersion() cannot replace arbitrary Git operations. External usage, shipped parity and approval remain unknown. Defer removal of the getter and its legacy test pending evidence.
+- [Digger](../work_completed/TOOL-158-assess-digger.md) — [TOOL-91](../work_completed/TOOL-91-digger-multiple-story-ids-per-commit.md) deprecated Contribution.storyId. Kotlin JVM/JS and Gradle callers can use storyIds.ifEmpty { null }?.joinToString(", ") for the old display. Defer getter and deprecatedStoryIdJoinsTheStoryIds cleanup pending shipped consumer proof and RoB’s decision. Keep the joined JSON field and older-file fallback independently.
 - [Work Cards](TOOL-159-assess-work-cards.md) — [archive ordering](../../tools/work-cards-plugin/README.md#order-by-completion) moves from `--completion=git` to `--sort=entered` and from `--completion=field:done` to `--sort=field:done`. Check CLI settings and Gradle properties as well as flags before retiring legacy selection.
 
 ## Constraints and acceptance evidence

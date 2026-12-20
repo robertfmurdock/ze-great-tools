@@ -34,3 +34,7 @@ Follow the [agent tool dogfooding guidance](context/WORK_CHECKLIST.md#agent-tool
 ## Compare release intent with a contribution
 
 - **2026-12-20** — For [TOOL-157](work_completed/TOOL-157-assess-tagger.md), local JVM `current-contribution-data --format=json .` returned count one, both endpoint IDs, TOOL-150 and Minor together. That established the same commit and bump in one read. Tagger still had to decide whether that change could ship.
+
+## Check credits at a release tag
+
+- **2026-12-20** — For [TOOL-158](work_completed/TOOL-158-assess-digger.md), local JVM b204f148 current JSON at 5.11.2 gave five commits, two IDs and three addresses. A depth-one checkout reported success with one commit, no IDs and two addresses. Git rejected the missing lower ref. [Example](work/TOOL-166-digger-release-example.md) and [diagnostic](work/TOOL-167-digger-shallow-history.md) proposals.
