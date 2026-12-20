@@ -77,14 +77,28 @@ affected assessments. Keep the end-to-end user benefit and its verification toge
   Check each candidate against what actually shipped and RoB's decisions. Remove only approved,
   ready items, verify migrated callers still succeed and document the upgrade. Defer the rest.
 
-## Plan
+## Outcome
 
-1. Inventory tools and entry points, then record the user outcome that defines each tool's scope.
-2. Create or reuse one next-major removal card. Link it from each assessment and tailor
-   the investigation to each tool's actual workflow. Give each assessment a specific
-   handoff or contrasting approach worth exploring beyond that tool.
-3. Reconcile coverage and overlaps. Verify that each card can lead from evidence to a release
-   decision and implementation work without waiting for the other assessments.
+Seven assessments can proceed independently. [TOOL-156](../work/TOOL-156-january-major-removals.md) owns the January boundary. The assessment criteria above apply to every row.
+
+## Inventory
+
+| Assessment | Caller and result | Entry point evidence |
+| --- | --- | --- |
+| [TOOL-157 — Tagger](../work/TOOL-157-assess-tagger.md) | Release owner calculates a version and tags a revision | [Gradle](../../tools/tagger-plugin/README.md), [CLI](../../command-line-tools/tagger-cli/README.md), [Action](../../action.yml) |
+| [TOOL-158 — Digger](../work/TOOL-158-assess-digger.md) | Analyst reads contribution history and story IDs | [Gradle and Kotlin formats](../../tools/digger-plugin/README.md), [CLI](../../command-line-tools/digger-cli/README.md) |
+| [TOOL-159 — Work Cards](../work/TOOL-159-assess-work-cards.md) | Contributor finds and follows tracked work | [Gradle](../../tools/work-cards-plugin/README.md), [CLI and skill](../../command-line-tools/work-cards-cli/README.md) |
+| [TOOL-160 — Fingerprint](../work/TOOL-160-assess-fingerprint.md) | Release engineer checks what changed | [Fingerprint plugin](../../tools/fingerprint-plugin/README.md) |
+| [TOOL-161 — GitHub Checks](../work/TOOL-161-assess-github-checks.md) | CI observer follows a Gradle invocation | [Checks plugin](../../tools/github-checks-plugin/README.md) |
+| [TOOL-162 — Dashboard Test Summary](../work/TOOL-162-assess-dashboard-test-summary.md) | Dashboard owner collects test totals | [Summary plugin](../../tools-plugins/dashboard-test-summary/README.md) |
+| [TOOL-163 — Certifier](../work/TOOL-163-assess-certifier.md) | Developer installs a certificate in a selected JDK | [installCert registration](../../tools/certifier-plugin/src/main/kotlin/com/zegreatrob/tools/CertifierPlugin.kt) |
+
+## Coverage review
+
+- Starting at the [root guide](../../README.md), [tools](../../tools/settings.gradle.kts) adds Certifier, Fingerprint and GitHub Checks to the named plugins. [Tools Plugins](../../tools-plugins/settings.gradle.kts) supplies Dashboard Test Summary. Each Gradle/JVM assessment includes the exposed task, extension and DSL types. Certifier has a registered task despite lacking a guide.
+- The [CLI build](../../command-line-tools/settings.gradle.kts) maps three commands to existing outcomes. Include JVM, npm/Node and [released Linux x64 archives](../work/TOOL-134-linux-native-clis.md). [macOS ARM64](../work/TOOL-132-publish-native-macos-clis.md) is locally exercisable. Tagger’s Action wraps its CLI. Digger’s supported Kotlin/JVM and JS formats serve the same contribution readers. Work Cards skill installation serves report users.
+- Follow Git, [convention schemas](../../docs/convention-file-schemas.md), guides, models, CLI settings and [JSON](../../docs/cli-json-schemas.md) through their consumers. The Tools BOM and release version records help consumers select dependencies. Check them with affected APIs. Other BOMs, annotations, packaging conventions, bootstrap, verification and [test modules](../../tools-tests/settings.gradle.kts) support delivery. They add no separate user operation here.
+- Walkthrough at `2acc8317` — matched the settings and plugin registrations to the inventory, then followed each card from an ordinary entry point through a contrasting workflow and failure probe to implementation and removal decisions. A module-by-module split would separate the same decision across adapters. This review establishes planning coverage only. No behavior or tests changed.
 
 ## Execution log
 
@@ -92,3 +106,4 @@ affected assessments. Keep the end-to-end user benefit and its verification toge
   are separate follow-up work.
 - 2026-12-20 — RoB confirmed that normal iterative delivery continues through the current
   major. A single follow-up card owns removal at the next major boundary.
+- 2026-12-20 — Reconciled the seven tools and three CLI distributions by tool family. Two source deprecations seed TOOL-156 pending evidence and RoB’s decision.

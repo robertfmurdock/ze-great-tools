@@ -1,0 +1,33 @@
+# TOOL-156 — Remove approved compatibility paths at the January 2027 major release
+
+**Work card protocol: 6**
+
+## Goal
+
+Let migrated callers upgrade safely. RoB decides each removal or breaking default change.
+Keep all current-major releases compatible. No candidate below is approved by inclusion.
+
+## Flow
+
+1. A contributor delivering a replacement from the [assessment inventory](../work_completed/TOOL-155-plan-january-major-release-assessments.md#inventory) links the implementation card here and back. Update the candidate as evidence arrives.
+2. At the major boundary, reconcile each old contract with the released replacement and RoB’s explicit decision. Defer incomplete or rejected items with reasons.
+3. For approved, ready items only, remove the obsolete path and its dedicated tests together. An upgrading caller follows the migration guide and gets the intended result on the new major.
+
+## Candidate register
+
+For each entry record affected users, interfaces and targets, old behavior, migration example, shipped versions and evidence for both paths, implementation card, removable code and tests, decision source and disposition. For defaults show how to opt into the future behavior before upgrading. Record unknowns explicitly.
+
+Unverified leads from the checkout, both pending release proof, cleanup scope and decision:
+
+- [Tagger](TOOL-157-assess-tagger.md) — [TaggerExtension.core](../../tools/tagger-plugin/src/main/kotlin/com/zegreatrob/tools/tagger/TaggerExtension.kt) exposes low-level operations. Check version queries via `lastVersionAndTag()` or `calculateVersion()` and identify uncovered consumers before proposing removal of the getter.
+- [Work Cards](TOOL-159-assess-work-cards.md) — [archive ordering](../../tools/work-cards-plugin/README.md#order-by-completion) moves from `--completion=git` to `--sort=entered` and from `--completion=field:done` to `--sort=field:done`. Check CLI settings and Gradle properties as well as flags before retiring legacy selection.
+
+## Constraints and acceptance evidence
+
+Follow [compatibility rules](../context/PLAYBOOK_CODE_STYLE.md#backward-compatibility). Link consumer evidence from actual current-major distributions for the old and migrated examples. Run the migrated examples against major candidates on affected platforms. Verify the intended break or default explicitly, preserve unrelated safeguards and exercise deferred paths. Check upgrade instructions against the same examples. Keep shared scenarios still protecting supported behavior.
+
+## Plan
+
+1. Reconcile the leads with implementation cards and shipping records as available. No assessment needs to wait for another.
+2. Review readiness and decisions per item before cutting the major. If none qualify, record that outcome without breaking anything.
+3. Deliver approved changes at the boundary, verify consumers and publish upgrade guidance with the release through the normal release process.
