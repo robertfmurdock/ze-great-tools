@@ -158,12 +158,16 @@ jobs:
           echo "Release is now immutable - tags and assets cannot be modified or deleted." >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           gh release view ${{ env.TAGGER_VERSION }} --json name,tagName,isDraft,assets --jq '.assets[] | "- \(.name) (\(.size) bytes)"' >> $GITHUB_STEP_SUMMARY
-      - name: Distribute Central
+      - name: Distribute Central and npm
+        id: archives
         if: ${{ !cancelled() && steps.released.outcome == 'success' && !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
         env:
           SONATYPE_USERNAME: ${{ secrets.SONATYPE_USERNAME }}
           SONATYPE_PASSWORD: ${{ secrets.SONATYPE_PASSWORD }}
-        run: ./gradlew :tools:distributeCentral -Pversion="$TAGGER_VERSION" --no-configuration-cache
+        run: ./gradlew distributeArchives --parallel --continue -Pversion="$TAGGER_VERSION" --no-configuration-cache
+      - name: Record npm delivery
+        if: ${{ !cancelled() && steps.released.outcome == 'success' && !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
+        run: gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f context="distribution/$TAGGER_VERSION/npm" -f state="${{ steps.archives.outputs.npm || 'failure' }}" --silent
       - name: Distribute Portal
         id: deliver_Portal
         if: ${{ !cancelled() && steps.released.outcome == 'success' && !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
@@ -190,13 +194,6 @@ jobs:
       - name: Record Dashboard delivery
         if: ${{ !cancelled() && steps.released.outcome == 'success' && !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
         run: gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f context="distribution/$TAGGER_VERSION/Dashboard" -f state="${{ steps.deliver_Dashboard.outcome }}" --silent
-      - name: Distribute npm
-        id: deliver_npm
-        if: ${{ !cancelled() && steps.released.outcome == 'success' && !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
-        run: ./gradlew distributeNpm -Pversion="$TAGGER_VERSION" --no-configuration-cache
-      - name: Record npm delivery
-        if: ${{ !cancelled() && steps.released.outcome == 'success' && !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
-        run: gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f context="distribution/$TAGGER_VERSION/npm" -f state="${{ steps.deliver_npm.outcome }}" --silent
       - name: Update Contributions
         uses: robertfmurdock/coupling-contribution-action@c8981f90e56de0e69a4cc23808d61a168054ce7c # v4
         with:

@@ -182,11 +182,20 @@ tasks.register("stageCentral") {
 registerStage(Destination.Portal, stagedRelease)
 registerStage(Destination.Dashboard, stagedRelease)
 val stageNpm = registerStage(Destination.Npm, stagedRelease)
-tasks.register<com.zegreatrob.tools.plugins.DistributeNpm>("distributeNpm") {
+val distributeNpm = tasks.register<com.zegreatrob.tools.plugins.DistributeNpm>("distributeNpm") {
     group = "publishing"
     description = "Publish missing CLI packages from the staged GitHub release"
     candidate.set(stableVersion)
     staged.set(stageNpm.flatMap { it.destination })
+    val githubOutput = providers.environmentVariable("GITHUB_OUTPUT")
+    doLast {
+        githubOutput.orNull?.let { File(it).appendText("npm=success\n") }
+    }
+}
+tasks.register("distributeArchives") {
+    group = "publishing"
+    description = "Deliver the published Central and npm archives independently with --continue"
+    dependsOn(distributeNpm, gradle.includedBuild("tools").task(":distributeCentral"))
 }
 
 val npmDownloads = files(cliCommands.map { command ->

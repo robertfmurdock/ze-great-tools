@@ -178,9 +178,15 @@ abstract class DistributeNpm : DefaultTask() {
         }
         missing.forEach { file ->
             val command = ProcessBuilder("npm", "publish", file.absolutePath, "--access", "public", "--provenance", "--registry=https://registry.npmjs.org")
-            check(command.inheritIO().start().waitFor() == 0) { "npm publication failed for ${file.name}" }
+            check(command.inheritIO().startDistributionProcess().waitFor() == 0) { "npm publication failed for ${file.name}" }
         }
     }
+}
+
+internal fun ProcessBuilder.startDistributionProcess(): Process {
+    environment().remove("SONATYPE_USERNAME")
+    environment().remove("SONATYPE_PASSWORD")
+    return start()
 }
 
 fun verifyUploadedAssets(version: String, files: Set<File>) {

@@ -6,6 +6,24 @@ import kotlin.test.assertEquals
 
 class DistributionTest {
     @Test
+    fun distributionChildKeepsProvenanceAndGitHubAccessWithoutCentralCredentials() = setup(object {
+        val command = ProcessBuilder("env").apply {
+            environment().clear()
+            environment()["SONATYPE_USERNAME"] = "central-user"
+            environment()["SONATYPE_PASSWORD"] = "central-password"
+            environment()["ACTIONS_ID_TOKEN_REQUEST_TOKEN"] = "provenance"
+            environment()["GH_TOKEN"] = "release"
+        }
+    }) exercise {
+        val process = command.startDistributionProcess()
+        val values = process.inputStream.bufferedReader().use { it.readLines() }
+        process.waitFor() to values.toSet()
+    } verify { (exit, values) ->
+        assertEquals(0, exit)
+        assertEquals(setOf("ACTIONS_ID_TOKEN_REQUEST_TOKEN=provenance", "GH_TOKEN=release"), values)
+    }
+
+    @Test
     fun selectedLibraryAndRetainedPluginDoNotRequireEachOthersArchives() = setup(object {
         val versions = PublicationVersions(
             "2.0.0",

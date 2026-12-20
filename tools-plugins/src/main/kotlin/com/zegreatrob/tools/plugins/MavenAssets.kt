@@ -102,7 +102,7 @@ internal fun verifyDownload(version: String, target: File, digest: String, sha: 
 internal fun gh(vararg arguments: String, binaryOutput: File? = null): String {
     val command = ProcessBuilder("gh", *arguments).redirectError(ProcessBuilder.Redirect.INHERIT)
     if (binaryOutput != null) command.redirectOutput(binaryOutput)
-    val process = command.start()
+    val process = command.startDistributionProcess()
     val output = process.inputStream.bufferedReader().use { it.readText() }
     check(process.waitFor() == 0) { "Check GitHub access and the tagged release before continuing" }
     return output

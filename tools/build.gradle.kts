@@ -207,7 +207,8 @@ val recoveryPreview = tasks.register<com.zegreatrob.tools.plugins.PreviewMavenRe
     session.set(recoverySession)
 }
 val stageCentral = registerStage(Destination.Central, stagedRelease)
-val centralDistribution = requestedTasks == listOf("tools:distributeCentral") ||
+val centralDistribution = requestedTasks == listOf("distributeArchives") ||
+    requestedTasks == listOf("tools:distributeCentral") ||
     requestedTasks == listOf("tools:prepareCentralDistribution", "--staging-clear", "tools:distributeCentral")
 if ("tools:retryMaven" in requestedTasks || centralDistribution) {
     require((gradle.parent ?: gradle).startParameter.excludedTaskNames.isEmpty()) { "Cannot exclude Maven distribution tasks" }

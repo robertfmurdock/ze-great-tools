@@ -11,7 +11,7 @@ Reduce sequential Gradle invocations in the [commit workflow](../../.github/work
 1. [Actions](../../.github/workflows/main.yml) looks up the previous version, stages its assets and requests all three comparisons at the previous version with `--continue`. Only a successful aggregate comparison signals Tagger to force a snapshot.
 2. Tagger calculates the candidate. [Root tasks](../../build.gradle.kts) refresh history for a listing-backed preview. The monitored candidate check still owns native verification and dashboard reporting. Selective publication saves uniform fingerprints, previews at the previous version and verifies assigned versions before release configuration.
 3. Release signs selected files and verifies the draft before publication. Successful stable publication enables distribution steps in the same Build job. Contributions follow successful delivery and result collection always runs.
-4. Today Actions sequences destination steps with scoped credentials. Move scheduling into Gradle within this job. Central and npm consume fresh stage outputs. Portal reads staged versions before configuring publishers. Dashboard checks its binary against the staged JAR. Central keeps its pending/success protocol. Actions records the other step outcomes.
+4. Gradle schedules Central and npm independently in `distributeArchives --parallel --continue`. Each consumes its own fresh stage output. Actions still sequences Tools Portal and Dashboard after this graph. Portal reads staged versions before configuring publishers. Dashboard checks its binary against the staged JAR. Central keeps its pending/success protocol. Actions records npm from its task output and the Portal channels from their step outcomes.
 
 ## Constraints and acceptance evidence
 
@@ -22,10 +22,8 @@ Reduce sequential Gradle invocations in the [commit workflow](../../.github/work
 
 ## Plan
 
-1. Keep one Build job. Give Gradle independent destination branches while preserving credential scope and channel history. Resolve how to provide credentials to each publisher without exposing them to other publishers.
-2. Hold npm staging and verify Central can complete in the same Gradle execution. Repeat the failure, retry and single-worker checks against that graph before closing.
-
-With an existing baseline, excluding the banner and counting result collection, workflow Gradle calls fell from 8 to 6 for snapshots, 18 to 13 for full releases and 20 to 15 for selective releases. These are workflow counts. No end-to-end time saving is assumed.
+1. Resolve the remaining Portal and Dashboard invocation boundaries. Keep one Build job. Portal publisher selection needs the release record at configuration time. Dashboard publishes from the build that compiles the staging type.
+2. Recheck the final workflow and document remaining boundaries. With the archive graph, existing-baseline calls are 6 for snapshots, 12 for full releases and 14 for selective releases, including result collection and excluding the banner.
 
 ## Execution log
 
@@ -35,6 +33,9 @@ With an existing baseline, excluding the banner and counting result collection, 
 - 2026-12-20 — Read-only review prompted a separate npm job for OIDC and restoring the success gate on stable contributions. Review took about half a minute, token usage unavailable. Workflow concurrency now spans distribution. Reviewed task inputs and outputs, tests with Testmints and the whole diff. Rehearsal hooks stayed outside the repository.
 
 - 2026-12-20 — Reopened at the maintainer’s direction. Removed the separate Actions jobs from 951f61a4. The two-checkout rehearsal demonstrated independent processes only. Gradle scheduling across destinations remains unverified.
+
+- 2026-12-20 — [Root](../../build.gradle.kts) selects npm and the [Tools](../../tools/build.gradle.kts) Central delivery graph in one invocation. Tools permits this exact request alongside the existing standalone commands, retaining its ban on task exclusions. The shared process receives Sonatype credentials. [DistributionTest](../../tools-plugins/src/test/kotlin/com/zegreatrob/tools/plugins/DistributionTest.kt) `distributionChildKeepsProvenanceAndGitHubAccessWithoutCentralCredentials` observed both synthetic Sonatype values before filtering. The same child now sees only the supplied GitHub and provenance values. Both gh and npm launch through that filter.
+- 2026-12-20 — Repeated the isolated Gradle rehearsal in one checkout and one invocation with network actions replaced. With two workers, Central staging waited for npm staging to enter a hold. npm then waited for Central delivery to finish before continuing. Both completed. One worker completed both without the hold. Failed npm staging with two workers and failed npm upload with one let Central finish without emitting npm success. Failed Central upload with two workers and failed Central staging with one let npm emit success and prevented Central completion. All injected failures failed the build. An npm-only retry selected no Central work. No live history writes.
 
 ## Verification walkthrough
 
