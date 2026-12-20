@@ -90,8 +90,8 @@ Seven assessments can proceed independently. [TOOL-156](../work/TOOL-156-january
 | [TOOL-159 — Work Cards](TOOL-159-assess-work-cards.md) | Contributor finds and follows tracked work | [Gradle](../../tools/work-cards-plugin/README.md), [CLI and skill](../../command-line-tools/work-cards-cli/README.md) |
 | [TOOL-160 — Fingerprint](TOOL-160-assess-fingerprint.md) | Release engineer checks what changed | [Fingerprint plugin](../../tools/fingerprint-plugin/README.md) |
 | [TOOL-161 — GitHub Checks](TOOL-161-assess-github-checks.md) | CI observer follows a Gradle invocation | [Checks plugin](../../tools/github-checks-plugin/README.md) |
-| [TOOL-162 — Dashboard Test Summary](../work/TOOL-162-assess-dashboard-test-summary.md) | Dashboard owner collects test totals | [Summary plugin](../../tools-plugins/dashboard-test-summary/README.md) |
-| [TOOL-163 — Certifier](../work/TOOL-163-assess-certifier.md) | Developer installs a certificate in a selected JDK | [installCert registration](../../tools/certifier-plugin/src/main/kotlin/com/zegreatrob/tools/CertifierPlugin.kt) |
+| [TOOL-162 — Dashboard Test Summary](TOOL-162-assess-dashboard-test-summary.md) | Dashboard owner collects test totals | [Summary plugin](../../tools-plugins/dashboard-test-summary/README.md) |
+| [TOOL-163 — Certifier](TOOL-163-assess-certifier.md) | Developer installs a certificate in a selected JDK | [installCert registration](../../tools/certifier-plugin/src/main/kotlin/com/zegreatrob/tools/CertifierPlugin.kt) |
 
 ## Coverage review
 
