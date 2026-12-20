@@ -27,7 +27,7 @@ Load this when work has higher ambiguity, architectural risk, conflicting constr
 - Build and delivery systems are part of the product capability; keep them understandable and executable.
 
 ## Collaboration Preferences
-- Confirm architecture/scope assumptions early, especially when they affect boundaries.
+- Before changing an agreed architectural boundary, explain the tradeoff and get the maintainer’s decision unless already delegated. See [TOOL-154 and the scheduling decision](../failure-log.md#tool-154).
 - Keep updates concise, concrete, and decision-oriented.
 - Surface risks early with options and impact, not just warnings.
 - When blocked, propose the best available next path immediately.
