@@ -3,9 +3,20 @@ package com.zegreatrob.tools.tagger.cli
 import com.github.ajalt.clikt.testing.test
 import com.zegreatrob.minassert.assertIsEqualTo
 import com.zegreatrob.testmints.setup
+import com.zegreatrob.tools.adapter.git.GitAdapter
+import com.zegreatrob.tools.cli.readFromFile
 import com.zegreatrob.tools.tagger.TagTestSpec
 import com.zegreatrob.tools.tagger.TestResult
+import com.zegreatrob.tools.tagger.assertIsOfType
+import com.zegreatrob.tools.tagger.core.TagResult
+import com.zegreatrob.tools.tagger.core.TaggerCore
+import com.zegreatrob.tools.tagger.core.VersionRegex
+import com.zegreatrob.tools.tagger.core.VersionResult
+import com.zegreatrob.tools.tagger.core.calculateNextVersion
+import com.zegreatrob.tools.tagger.core.tag
 import com.zegreatrob.tools.test.git.addCommitWithMessage
+import com.zegreatrob.tools.test.git.createTempDirectory
+import com.zegreatrob.tools.test.git.removeDirectory
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -13,6 +24,53 @@ import kotlin.test.Test
 import kotlin.test.fail
 
 class TagCommandTest : TagTestSpec {
+    @Test
+    fun movementDuringHistoryReadPreventsSavingACalculation() = setup(object {
+        val origin = createTempDirectory()
+        lateinit var git: GitAdapter
+        val patterns = with(VersionRegex.Defaults) { VersionRegex(none, patch, minor, major, null) }
+    }) {
+        git = trackingRelease(origin)
+    } exercise {
+        val core = TaggerCore(
+            GitAdapter(projectDir, commandLogger = { command ->
+                if (" log " in command) git.addCommitWithMessage("[patch] concurrent")
+            }),
+        )
+        core.calculateNextVersion(true, false, patterns, false, "master", provenance = "required")
+    } verifyAnd { result ->
+        (result as VersionResult.Failure).message.contains("HEAD moved").assertIsEqualTo(true)
+        readFromFile("$projectDir/.git/tagger-calculation").assertIsEqualTo(null)
+    } teardown {
+        removeDirectory(origin)
+    }
+
+    @Test
+    fun movementDuringAnnotatedTagCreationLeavesBothTagsOnVerifiedCommit() = setup(object {
+        val origin = createTempDirectory()
+        lateinit var git: GitAdapter
+    }) {
+        git = trackingRelease(origin)
+    } exercise {
+        val original = git.headCommitId()
+        val calculation = calculate()
+        val core = TaggerCore(
+            GitAdapter(projectDir, commandLogger = { command ->
+                if ("tag --annotate" in command) git.addCommitWithMessage("[patch] concurrent")
+            }),
+        )
+        val tag = core.tag("1.3.0", "master", "Test", "test@example.org", provenance = "required")
+        Triple(original, calculation, tag)
+    } verifyAnd { (original, calculation, tag) ->
+        calculation.assertIsOfType<TestResult.Success>()
+        tag.assertIsEqualTo(TagResult.Success)
+        (git.headCommitId() != original).assertIsEqualTo(true)
+        git.showTag(original)?.name.assertIsEqualTo("1.3.0")
+        GitAdapter(origin).showTag(original)?.name.assertIsEqualTo("1.3.0")
+    } teardown {
+        removeDirectory(origin)
+    }
+
     @Test
     fun helpTextEmphasizesCalculateVersionWorkflow() = setup(object {
         val command = cli()
@@ -69,6 +127,11 @@ class TagCommandTest : TagTestSpec {
                 allowDetachedHead?.let { "--allow-detached-head=$it" },
             ) +
             listOf(projectDir)
+    }
+
+    override fun calculate(): TestResult {
+        val result = cli().test(listOf("-q", "calculate-version", projectDir))
+        return if (result.statusCode == 0) TestResult.Success(result.output) else TestResult.Failure(result.output)
     }
 
     override fun execute(version: String): TestResult {

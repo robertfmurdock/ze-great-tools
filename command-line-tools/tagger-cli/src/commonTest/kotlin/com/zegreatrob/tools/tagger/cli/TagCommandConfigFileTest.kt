@@ -61,6 +61,11 @@ class TagCommandConfigFileTest : TagTestSpec {
         removeDirectory(runDirectory)
     }
 
+    override fun calculate(): TestResult {
+        val result = cli().test(listOf("-q", "calculate-version", projectDir))
+        return if (result.statusCode == 0) TestResult.Success(result.output) else TestResult.Failure(result.output)
+    }
+
     override fun execute(version: String): TestResult {
         val test = cli()
             .test(baseArguments + "--version=$version", envvars = mapOf("PWD" to projectDir))

@@ -32,6 +32,9 @@ class TagConfigFileFunctionalTest : TagTestSpec {
         )
     }
 
+    override fun calculate(): TestResult = ConfigFileFunctionalTestSupport.gradleOutput(projectDir, "calculateVersion", usePluginClasspath = true)
+        .fold({ TestResult.Success(it) }, { TestResult.Failure(it.message.orEmpty()) })
+
     override fun execute(version: String): TestResult {
         val output = ConfigFileFunctionalTestSupport.gradleOutput(projectDir, "tag", "-Pversion=$version", usePluginClasspath = true)
         return output.fold(

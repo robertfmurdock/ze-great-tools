@@ -21,6 +21,48 @@ Display the Tagger fit assessment and workflow guide.
 
 **Don't:** Skip CI prerequisites (full history, branch context) to "make it work" in your pipeline.
 
+## Verify the commit before tagging
+
+Use matching CLI, Gradle plugin and Action builds with provenance support (target 5.14.0, unavailable in 5.13.0).
+Verification defaults to `disabled`. To opt in, commit this configuration in `.tagger` before calculating.
+
+```json
+{"releaseBranch":"main","provenance":"required"}
+```
+
+```sh
+set -e
+version=$(tagger calculate-version)
+./gradlew clean build -Pversion="$version"
+case "$version" in
+  *SNAPSHOT*) exit 0 ;;
+  *) tagger tag --version="$version" ;;
+esac
+```
+
+Stable calculations report the record path on stderr and in JSON as `data.provenanceFile`.
+The default is `git rev-parse --path-format=absolute --git-path tagger-calculation` in the target checkout.
+Gradle’s `calculateVersion` task writes the same record for `tag` or `release`.
+The extension query `tagger.calculateVersion()`, snapshots and tag previews leave the file alone.
+
+For concurrent attempts, choose a separate `--provenance-file` for each build. Use an existing directory outside
+build cleanup and the tracked tree. Relative paths start at the target checkout. The file setting is `provenanceFile`.
+Gradle also accepts `tagger.provenance.set("required")` and `tagger.provenanceFile.set(path)`.
+
+Across runners, upload the record with the build artifacts. In the Action, set `provenance` to `required`,
+use the calculation step’s `provenance-file` output for upload, and pass the restored path as the tagging step’s
+`provenance-file` input. Pin a compatible npm build with `tagger-version`. Check out the tested commit and tag
+the original build version. Recalculating on the second runner loses the evidence of a changed checkout.
+
+An identical calculation can reuse the file. After an interrupted write or a mismatch, restore the original
+record and checkout. To abandon an attempt, remove its record or choose a fresh path, calculate and rebuild.
+Keep the record through push retries. If a push fails, verify the local tag’s peeled commit against the record,
+retry the push of that tag and confirm the peeled remote ref. A repeated tag command can succeed locally
+without pushing. Remove the record once delivery is confirmed.
+
+For externally supplied versions, use `--provenance=disabled` to ignore even a stale file. Verification checks
+source identity only. It cannot establish clean build inputs, artifact integrity, trusted origin or remote delivery.
+
 ## Workflow Philosophy
 
 - Version numbers live on annotated Git tags.

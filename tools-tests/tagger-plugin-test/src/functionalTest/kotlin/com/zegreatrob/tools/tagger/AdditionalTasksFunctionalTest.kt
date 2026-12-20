@@ -2,6 +2,9 @@ package com.zegreatrob.tools.tagger
 
 import com.zegreatrob.minassert.assertIsEqualTo
 import com.zegreatrob.testmints.setup
+import com.zegreatrob.tools.adapter.git.GitAdapter
+import com.zegreatrob.tools.adapter.git.runProcess
+import com.zegreatrob.tools.test.git.addCommitWithMessage
 import com.zegreatrob.tools.test.git.createTempDirectory
 import com.zegreatrob.tools.test.git.initializeGitRepo
 import com.zegreatrob.tools.test.git.removeDirectory
@@ -275,6 +278,92 @@ class AdditionalTasksFunctionalTest {
         firstArguments.assertIsEqualTo(expectedArguments)
         output.takeIf { it.exists() }?.readLines().orEmpty().drop(firstArguments.size)
             .assertIsEqualTo(expectedArguments)
+    }
+
+    @Test
+    @OptIn(com.zegreatrob.tools.InternalToolsApi::class)
+    fun requiredCalculationSurvivesCleanInLinkedWorktreeWithoutTouchingPrimaryRecord() = setup(object : TemporaryProject() {
+        val linked = File(projectDir, "linked")
+        val primary = File(projectDir, ".git/tagger-calculation")
+    }) {
+        File(projectDir, "build.gradle.kts").writeText(
+            """
+            plugins { id("com.zegreatrob.tools.tagger") }
+            tagger {
+                releaseBranch = "linked"
+                provenance.set("required")
+            }
+            """.trimIndent(),
+        )
+        writeGitIgnore(projectDir)
+        initializeGitRepo(
+            projectDir,
+            addFileNames = setOf("build.gradle.kts", "settings.gradle", ".gitignore"),
+            initialTag = "1.2.0",
+            commits = listOf("init", "[minor] feature"),
+        )
+        runProcess(listOf("git", "worktree", "add", "-b", "linked", "linked", "origin/master"), projectDir)
+        primary.writeText("other attempt")
+    } exercise {
+        pluginRunner(linked.path).withArguments("calculateVersion", "clean").build()
+    } verify { result ->
+        val record = File(GitAdapter(linked.path).calculationPath(null))
+        result.output.contains("Calculation record: ${record.path}").assertIsEqualTo(true, result.output)
+        record.readText().assertIsEqualTo("version=1.3.0\ncommit=${GitAdapter(linked.path).headCommitId()}\n")
+        primary.readText().assertIsEqualTo("other attempt")
+        runProcess(listOf("git", "status", "--porcelain"), linked.path).trim().assertIsEqualTo("")
+    }
+
+    @Test
+    fun requiredVerificationBlocksReleaseFinalizersAfterCheckoutMoves() = setup(object : TemporaryProject() {
+        val events = File(projectDir, "events")
+        lateinit var git: GitAdapter
+    }) {
+        File(projectDir, "gh").apply {
+            writeText("#!/bin/sh\necho github >> events\n")
+            setExecutable(true)
+        }
+        File(projectDir, "build.gradle.kts").writeText(
+            """
+            plugins { id("com.zegreatrob.tools.tagger") }
+            tagger {
+                releaseBranch = "master"
+                provenance.set("required")
+                githubReleaseEnabled.set(true)
+                userName = "Test"
+                userEmail = "test@example.org"
+                println("query=" + calculateVersion())
+            }
+            tasks.register("publish") {
+                doLast { file("events").appendText("published") }
+            }
+            tasks.named<Exec>("githubRelease") {
+                environment("PATH", "$projectDir:" + System.getenv("PATH"))
+            }
+            """.trimIndent(),
+        )
+        writeGitIgnore(projectDir)
+        git = initializeGitRepo(
+            projectDir,
+            addFileNames = setOf("build.gradle.kts", "settings.gradle", ".gitignore", "gh"),
+            initialTag = "1.2.0",
+            commits = listOf("init", "[minor] feature"),
+        )
+    } exercise {
+        val calculation = pluginRunner(projectDir).withArguments("calculateVersion").build()
+        val original = git.headCommitId()
+        git.addCommitWithMessage("[patch] fix")
+        git.push()
+        val release = pluginRunner(projectDir).withArguments("release", "-Pversion=1.3.0", "--continue").buildAndFail()
+        Triple(calculation, original, release)
+    } verify { (calculation, original, release) ->
+        calculation.output.contains("Calculation record:").assertIsEqualTo(true, calculation.output)
+        release.output.contains("query=Success(version=1.3.0").assertIsEqualTo(true, release.output)
+        release.output.contains("Expected 1.3.0 at $original").assertIsEqualTo(true, release.output)
+        release.task(":tag")?.outcome?.name.assertIsEqualTo("FAILED")
+        release.task(":publish").assertIsEqualTo(null)
+        release.task(":githubRelease").assertIsEqualTo(null)
+        events.exists().assertIsEqualTo(false)
     }
 
     @Test

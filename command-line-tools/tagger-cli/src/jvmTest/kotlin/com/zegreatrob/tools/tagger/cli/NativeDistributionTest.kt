@@ -100,21 +100,26 @@ class NativeDistributionTest : NativeArchiveSpec("tagger") {
     }
 
     @Test
-    fun pushesAnnotatedTagToLocalOrigin() = setup(object {
+    fun nativeTagVerifiesJvmCalculationBeforePushingAnnotatedTagToLocalOrigin() = setup(object {
         val origin = workspace.resolve("origin").apply { mkdir() }
         val repository = workspace.resolve("work").apply { mkdir() }
         val head = run {
             runProcess(listOf("git", "init", "--bare"), origin.path)
-            initializeGitRepo(repository.path, origin.path, emptySet(), listOf("initial")).headCommitId()
+            initializeGitRepo(repository.path, origin.path, emptySet(), listOf("initial", "[patch] change"), "0.9.9").headCommitId()
         }
     }) exercise {
-        repository.runCommand(
-            Runtime.NATIVE,
-            arrayOf("tag", "--version=1.0.0", "--release-branch=master", "--user-name=Test", "--user-email=test@example.org"),
+        val calculated = repository.runCommand(
+            Runtime.JVM,
+            arrayOf("calculate-version", "--provenance=required", "--release-branch=master"),
         )
-    } verify { result ->
+        calculated to repository.runCommand(
+            Runtime.NATIVE,
+            arrayOf("tag", "--version=${calculated.output.trim()}", "--provenance=required", "--release-branch=master", "--user-name=Test", "--user-email=test@example.org"),
+        )
+    } verify { (calculated, result) ->
+        calculated.output.trim().assertIsEqualTo("0.9.10", calculated.errors)
         result.status.assertIsEqualTo(0, result.toString())
-        runProcess(listOf("git", "cat-file", "-t", "1.0.0"), origin.path).trim().assertIsEqualTo("tag")
-        runProcess(listOf("git", "rev-parse", "1.0.0^{}"), origin.path).trim().assertIsEqualTo(head)
+        runProcess(listOf("git", "cat-file", "-t", "0.9.10"), origin.path).trim().assertIsEqualTo("tag")
+        runProcess(listOf("git", "rev-parse", "0.9.10^{}"), origin.path).trim().assertIsEqualTo(head)
     }
 }

@@ -9,6 +9,10 @@ import kotlinx.serialization.Serializable
 @Serializable
 @InternalToolsApi
 data class TaggerConfig(
+    @ConventionSetting("Verify the calculated version and commit before tagging (disabled or required).")
+    val provenance: String? = null,
+    @ConventionSetting("Calculation record path relative to the target repository or absolute.")
+    val provenanceFile: String? = null,
     @ConventionSetting("Branch whose builds produce release versions; other branches produce -SNAPSHOT versions.")
     val releaseBranch: String? = null,
     @ConventionSetting("Bump the patch version when no commit since the last release matches a version pattern.")

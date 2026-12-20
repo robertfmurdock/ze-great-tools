@@ -15,6 +15,7 @@ data class VersionData(
     val snapshot: Boolean,
     val snapshotReasons: List<String> = emptyList(),
     val warnings: List<String> = emptyList(),
+    val provenanceFile: String? = null,
 )
 
 @Serializable

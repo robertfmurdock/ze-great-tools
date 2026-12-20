@@ -59,6 +59,8 @@ class CalculateVersion : CliktCommand() {
         help = "Use json for structured data with version, snapshot status, and diagnostic flags.",
     ).enum<OutputFormat> { it.name.lowercase() }
         .default(OutputFormat.TEXT, defaultForHelp = "text")
+    private val provenance by option("--provenance").default("disabled")
+    private val provenanceFile by option("--provenance-file")
     private val warningsAsErrors by option().boolean().default(false)
     private val majorRegex by option().default(VersionRegex.Defaults.major.pattern)
     private val minorRegex by option().default(VersionRegex.Defaults.minor.pattern)
@@ -77,28 +79,34 @@ class CalculateVersion : CliktCommand() {
         } else {
             null
         }
+        var saved: String? = null
         val result = TaggerCore(GitAdapter(workingDirectory, commandLogger = commandLogger))
             .calculateNextVersion(
+                provenance = provenance,
+                provenanceFile = provenanceFile,
+                warningsAsErrors = warningsAsErrors,
+                reportRecord = { saved = it },
                 implicitPatch = implicitPatch,
                 allowDetachedHead = allowDetachedHead,
                 versionRegex = buildVersionRegex(),
                 forceSnapshot = forceSnapshot,
                 releaseBranch = releaseBranch ?: "",
             )
-        handleResult(result)
+        saved?.let { echo("Calculation record: $it", err = true) }
+        handleResult(result, saved)
     }
 
-    private fun handleResult(result: VersionResult) {
+    private fun handleResult(result: VersionResult, saved: String?) {
         when (result) {
-            is VersionResult.Success -> handleSuccess(result)
+            is VersionResult.Success -> handleSuccess(result, saved)
             is VersionResult.Failure -> handleFailure(result)
         }
     }
 
-    private fun handleSuccess(result: VersionResult.Success) {
+    private fun handleSuccess(result: VersionResult.Success, saved: String?) {
         val shouldEscalate = warningsAsErrors && result.warnings.isNotEmpty()
         when (format) {
-            OutputFormat.JSON -> handleSuccessJson(result, shouldEscalate)
+            OutputFormat.JSON -> handleSuccessJson(result, shouldEscalate, saved)
             OutputFormat.TEXT -> handleSuccessText(result)
         }
         if (shouldEscalate) {
@@ -106,11 +114,11 @@ class CalculateVersion : CliktCommand() {
         }
     }
 
-    private fun handleSuccessJson(result: VersionResult.Success, shouldEscalate: Boolean) {
+    private fun handleSuccessJson(result: VersionResult.Success, shouldEscalate: Boolean, saved: String?) {
         if (shouldEscalate) {
             echo(errorResponse("Warnings escalated to errors: ${result.warnings.joinToString("; ")}", "WARNINGS_AS_ERRORS"))
         } else {
-            outputJson(version = result.version, snapshotReasons = result.snapshotReasons, warnings = result.warnings)
+            outputJson(saved, version = result.version, snapshotReasons = result.snapshotReasons, warnings = result.warnings)
         }
     }
 
@@ -147,6 +155,7 @@ class CalculateVersion : CliktCommand() {
     private fun formatSnapshotReason(reason: SnapshotReason) = "${reason.name} - ${reason.message}"
 
     private fun outputJson(
+        saved: String?,
         version: String,
         snapshotReasons: List<SnapshotReason>,
         warnings: List<String>,
@@ -154,6 +163,7 @@ class CalculateVersion : CliktCommand() {
         val isSnapshot = version.endsWith("-SNAPSHOT")
         val jsonOutput = versionSuccessResponse(
             VersionData(
+                provenanceFile = saved,
                 version = version,
                 snapshot = isSnapshot,
                 snapshotReasons = snapshotReasons.map { it.toString() },

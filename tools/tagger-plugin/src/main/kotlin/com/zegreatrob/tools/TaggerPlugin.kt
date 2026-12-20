@@ -81,7 +81,7 @@ class TaggerPlugin : Plugin<Project> {
             task.group = "versioning"
             task.description = "Read-only: report the most recent tagged version"
             task.workingDirectory.set(tagger.workingDirectory)
-            task.gitDirectory.set(tagger.workingDirectory.dir(".git"))
+            task.gitDirectory.set(tagger.gitDirectory)
             task.showCommands.set(tagger.showCommands)
         }
     }
@@ -89,9 +89,9 @@ class TaggerPlugin : Plugin<Project> {
     private fun registerCalculateVersionTask(project: Project, tagger: TaggerExtension, exportToGithub: Any?) {
         project.tasks.register("calculateVersion", CalculateVersion::class.java) { task ->
             task.group = "versioning"
-            task.description = "Read-only: calculate next version from commit history without tagging. Check snapshot == false before tagging."
+            task.description = "Calculate next version from commit history without tagging. Check snapshot == false before tagging."
             task.workingDirectory.set(tagger.workingDirectory)
-            task.gitDirectory.set(tagger.workingDirectory.dir(".git"))
+            task.gitDirectory.set(tagger.gitDirectory)
             task.releaseBranch.set(tagger.releaseBranchProperty)
             task.implicitPatch.set(tagger.implicitPatch)
             tagger.allowDetachedHeadProperty.orNull?.let { task.allowDetachedHead.set(it) }
@@ -104,6 +104,8 @@ class TaggerPlugin : Plugin<Project> {
             task.majorRegex.set(tagger.majorRegex)
             task.exportToGithubEnv.set(exportToGithub != null)
             task.warningsAsErrors.set(tagger.warningsAsErrors)
+            task.provenance.set(tagger.provenance)
+            task.provenanceFile.set(tagger.provenanceFile)
             task.showCommands.set(tagger.showCommands)
         }
     }
@@ -112,11 +114,13 @@ class TaggerPlugin : Plugin<Project> {
         task.group = "versioning"
         task.description = "Side effect: create annotated Git tag at project.version. Only run after calculateVersion confirms snapshot == false."
         task.workingDirectory.set(tagger.workingDirectory)
-        task.gitDirectory.set(tagger.workingDirectory.dir(".git"))
+        task.gitDirectory.set(tagger.gitDirectory)
         task.releaseBranch.set(tagger.releaseBranchProperty)
         task.userName.set(tagger.userNameProperty)
         task.userEmail.set(tagger.userEmailProperty)
         task.warningsAsErrors.set(tagger.warningsAsErrors)
+        task.provenance.set(tagger.provenance)
+        task.provenanceFile.set(tagger.provenanceFile)
         tagger.allowDetachedHeadProperty.orNull?.let { task.allowDetachedHead.set(it) }
         task.showCommands.set(tagger.showCommands)
         task.version = "${project.version}"
@@ -129,7 +133,7 @@ class TaggerPlugin : Plugin<Project> {
             task.group = "versioning"
             task.description = "Read-only: report semver signals in recent commit messages"
             task.workingDirectory.set(tagger.workingDirectory)
-            task.gitDirectory.set(tagger.workingDirectory.dir(".git"))
+            task.gitDirectory.set(tagger.gitDirectory)
             task.showCommands.set(tagger.showCommands)
         }
     }
@@ -248,7 +252,7 @@ class TaggerPlugin : Plugin<Project> {
         isSnapshot: Boolean,
     ) {
         task.workingDirectory.set(tagger.workingDirectory)
-        task.gitDirectory.set(tagger.workingDirectory.dir(".git"))
+        task.gitDirectory.set(tagger.gitDirectory)
         task.releaseBranch.set(tagger.releaseBranchProperty)
         task.showCommands.set(tagger.showCommands)
         task.version = "${project.version}"

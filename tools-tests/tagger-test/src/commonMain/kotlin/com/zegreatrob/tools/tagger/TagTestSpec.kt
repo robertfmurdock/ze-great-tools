@@ -104,6 +104,90 @@ interface TagTestSpec {
 
     fun execute(version: String): TestResult
 
+    fun calculate(): TestResult
+
+    fun trackingRelease(origin: String): GitAdapter {
+        configureWithDefaults()
+        """{"releaseBranch":"master","provenance":"required","userName":"Test","userEmail":"test@example.org"}"""
+            .writeToFile("$projectDir/.tagger")
+        runProcess(listOf("git", "init", "--bare"), origin)
+        return initializeGitRepo(
+            directory = projectDir,
+            remoteUrl = origin,
+            addFileNames = addFileNames + ".tagger",
+            commits = listOf("init", "[minor] feature"),
+            initialTag = "1.2.0",
+        )
+    }
+
+    @Test
+    fun requiredVerificationKeepsFirstCalculationWhenAnotherCommitYieldsSameVersion() = setup(object {
+        val origin = createTempDirectory()
+        lateinit var git: GitAdapter
+    }) {
+        git = trackingRelease(origin)
+    } exercise {
+        val first = calculate()
+        val original = git.headCommitId()
+        git.addCommitWithMessage("[patch] fix")
+        git.push()
+        Triple(first, calculate(), original to execute("1.3.0"))
+    } verifyAnd { (first, repeated, tag) ->
+        first.assertIsOfType<TestResult.Success>().message.contains("1.3.0").assertIsEqualTo(true)
+        val (original, result) = tag
+        listOf(repeated, result).forEach {
+            val reason = it.assertIsOfType<TestResult.Failure>().reason
+            reason.contains(original).assertIsEqualTo(true, reason)
+            reason.contains(git.headCommitId()).assertIsEqualTo(true, reason)
+            reason.contains("1.3.0").assertIsEqualTo(true, reason)
+        }
+        git.listAllTagNames().assertIsEqualTo(listOf("1.2.0"))
+        GitAdapter(origin).listAllTagNames().contains("1.3.0").assertIsEqualTo(false)
+    } teardown {
+        removeDirectory(origin)
+    }
+
+    @Test
+    fun requiredVerificationRejectsDriftEvenWhenTheNewCommitAlreadyHasTheRequestedTag() = setup(object {
+        val origin = createTempDirectory()
+        lateinit var git: GitAdapter
+    }) {
+        git = trackingRelease(origin)
+    } exercise {
+        val original = git.headCommitId()
+        val calculation = calculate()
+        git.addCommitWithMessage("[patch] fix")
+        git.push()
+        git.newAnnotatedTag("1.3.0", "HEAD", "Test", "test@example.org")
+        Triple(original, calculation, execute("1.3.0"))
+    } verifyAnd { (original, calculation, result) ->
+        calculation.assertIsOfType<TestResult.Success>()
+        val reason = result.assertIsOfType<TestResult.Failure>().reason
+        reason.contains(original).assertIsEqualTo(true, reason)
+        reason.contains(git.headCommitId()).assertIsEqualTo(true, reason)
+        GitAdapter(origin).listAllTagNames().contains("1.3.0").assertIsEqualTo(false)
+    } teardown {
+        removeDirectory(origin)
+    }
+
+    @Test
+    fun requiredVerificationExplainsHowToTransferMissingRecordBeforeTagging() = setup(object {
+        val version = "1.0.0"
+        lateinit var git: GitAdapter
+    }) {
+        configureWithDefaults()
+        """{"releaseBranch":"master","provenance":"required"}""".writeToFile("$projectDir/.tagger")
+        git = initializeGitRepo(listOf("init", "[patch] change"))
+    } exercise {
+        execute(version)
+    } verify { result ->
+        val reason = result.assertIsOfType<TestResult.Failure>().reason
+        reason.contains("$projectDir/.git/tagger-calculation").assertIsEqualTo(true, reason)
+        reason.contains("--provenance-file").assertIsEqualTo(true, reason)
+        reason.contains("same build").assertIsEqualTo(true, reason)
+        git.listAllTagNames().assertIsEqualTo(emptyList())
+    }
+
     @Test
     fun sharedFileConfiguresTagSettings() = setup(object {
         val expectedVersion = "1.0.0"

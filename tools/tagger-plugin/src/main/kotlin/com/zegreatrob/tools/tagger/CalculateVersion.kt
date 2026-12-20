@@ -71,6 +71,14 @@ abstract class CalculateVersion : DefaultTask() {
     @get:Input
     abstract val showCommands: Property<Boolean>
 
+    @get:Input
+    @get:Optional
+    abstract val provenance: Property<String>
+
+    @get:Input
+    @get:Optional
+    abstract val provenanceFile: Property<String>
+
     @TaskAction
     fun execute() = when (val result = calculateVersion()) {
         is VersionResult.Success -> result.outputSuccess()
@@ -87,6 +95,10 @@ abstract class CalculateVersion : DefaultTask() {
         }
         val core = TaggerCore(GitAdapter(workingDirectory.get().asFile.absolutePath, commandLogger = commandLogger))
         return core.calculateNextVersion(
+            provenance = provenance.getOrElse("disabled"),
+            provenanceFile = provenanceFile.orNull,
+            warningsAsErrors = warningsAsErrors.get(),
+            reportRecord = { System.err.println("Calculation record: $it") },
             implicitPatch = implicitPatch.get(),
             versionRegex = VersionRegex(
                 none = noneRegex.get(),

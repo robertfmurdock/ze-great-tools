@@ -6,6 +6,20 @@
     "settings": {
       "type": "object",
       "properties": {
+        "provenance": {
+          "description": "Verify the calculated version and commit before tagging (disabled or required).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "provenanceFile": {
+          "description": "Calculation record path relative to the target repository or absolute.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "releaseBranch": {
           "description": "Branch whose builds produce release versions; other branches produce -SNAPSHOT versions.",
           "type": [
@@ -110,6 +124,8 @@
     "settingNames": {
       "type": "object",
       "properties": {
+        "provenance": true,
+        "provenanceFile": true,
         "releaseBranch": true,
         "implicitPatch": true,
         "allowDetachedHead": true,

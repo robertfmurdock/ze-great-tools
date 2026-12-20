@@ -13,10 +13,73 @@ class TaggerActionTest512 : TaggerActionTest("5.12.0")
 
 class TaggerActionTest513 : TaggerActionTest("5.13.0")
 
+class LocalTaggerActionTest : TaggerActionTest("file:${System.getProperty("taggerPackage")}") {
+    @Test
+    fun freshCheckoutRejectsMissingIncompleteAndWrongVersionRecordsBeforeTagging() = setup(object {
+        val head = checkout()
+        val record = root.resolve("restored")
+        val inputs = arrayOf("provenance" to "required", "provenance-file" to record.path)
+    }) exercise {
+        val missing = tag(*inputs)
+        record.writeText("version=1.0.1\ncommit=")
+        val incomplete = tag(*inputs)
+        record.writeText("version=1.0.2\ncommit=$head\n")
+        Triple(missing, incomplete, tag(*inputs))
+    } verify { (missing, incomplete, mismatch) ->
+        listOf(missing, incomplete, mismatch).forEach {
+            it.exit.assertIsEqualTo(1, it.log)
+            it.outputs.assertIsEqualTo(emptyMap())
+            it.log.contains(record.path).assertIsEqualTo(true, it.log)
+        }
+        missing.log.contains("same build").assertIsEqualTo(true, missing.log)
+        incomplete.log.contains("Invalid calculation record").assertIsEqualTo(true, incomplete.log)
+        mismatch.log.contains("Expected 1.0.2 at $head").assertIsEqualTo(true, mismatch.log)
+        mismatch.log.contains("got 1.0.1 at $head").assertIsEqualTo(true, mismatch.log)
+        repo.git("tag").assertIsEqualTo("1.0.0")
+        origin.git("tag").assertIsEqualTo("1.0.0")
+    }
+
+    @Test
+    fun disabledOverrideIgnoresStaleSettingsRecordForExternalVersion() = setup(object {
+        val head = checkout()
+        val record = root.resolve("stale")
+    }) {
+        repo.resolve(".tagger").writeText("""{"releaseBranch":"master","provenance":"required","provenanceFile":"${record.path}"}""")
+        record.writeText("version=1.0.1\ncommit=$head\n")
+    } exercise {
+        tag("version" to "2.0.0", "provenance" to "disabled")
+    } verify { result ->
+        result.exit.assertIsEqualTo(0, result.log)
+        origin.git("rev-parse", "2.0.0^{}").assertIsEqualTo(head)
+    }
+
+    @Test
+    fun requiredCalculationSurvivesForcedSnapshotAndTransfersToAnotherCheckout() = setup(object {
+        val head = checkout()
+        val mode = "provenance" to "required"
+        val restored = root.resolve("restored record")
+    }) exercise {
+        val calculation = action(mode)
+        val smoke = action(mode, "force-snapshot" to "true")
+        val record = File(checkNotNull(calculation.outputs["provenance-file"]) { calculation.log })
+        record.copyTo(restored)
+        repo.renameTo(root.resolve("first"))
+        root.git("clone", "-b", "master", origin.path, repo.path)
+        Triple(calculation, smoke, tag(mode, "provenance-file" to restored.path))
+    } verify { (calculation, smoke, tagged) ->
+        calculation.outputs["version"].assertIsEqualTo("1.0.1")
+        smoke.outputs["snapshot"].assertIsEqualTo("true", smoke.log)
+        smoke.outputs["provenance-file"].assertIsEqualTo(null)
+        tagged.exit.assertIsEqualTo(0, tagged.log)
+        repo.git("rev-parse", "1.0.1^{}").assertIsEqualTo(head)
+        origin.git("rev-parse", "1.0.1^{}").assertIsEqualTo(head)
+    }
+}
+
 abstract class TaggerActionTest(private val version: String) {
-    private val root = createTempDirectory().toFile()
-    private val repo = root.resolve("checkout").apply { mkdir() }
-    private val origin = root.resolve("origin").apply { mkdir() }
+    protected val root = createTempDirectory().toFile()
+    protected val repo = root.resolve("checkout").apply { mkdir() }
+    protected val origin = root.resolve("origin").apply { mkdir() }
 
     @AfterTest
     fun cleanup() {
@@ -139,7 +202,7 @@ abstract class TaggerActionTest(private val version: String) {
         result.outputs.assertIsEqualTo(mapOf("version" to "1.0.1", "snapshot" to "false", "outcome" to "calculated"))
     }
 
-    private fun checkout(forceSnapshot: Boolean = false): String {
+    protected fun checkout(forceSnapshot: Boolean = false): String {
         origin.git("init", "--bare")
         repo.resolve(".tagger").writeText("""{"releaseBranch":"master","forceSnapshot":$forceSnapshot}""")
         initializeGitRepo(repo.path, origin.path, setOf(".tagger"), listOf("base", "[patch] change"), "1.0.0")
@@ -147,14 +210,14 @@ abstract class TaggerActionTest(private val version: String) {
         return repo.git("rev-parse", "HEAD")
     }
 
-    private fun File.git(vararg arguments: String): String {
+    protected fun File.git(vararg arguments: String): String {
         val process = ProcessBuilder("git", *arguments).directory(this).redirectErrorStream(true).start()
         val log = process.inputStream.bufferedReader().readText()
         check(process.waitFor() == 0) { log }
         return log.trim()
     }
 
-    private fun tag(vararg inputs: Pair<String, String>) = action(
+    protected fun tag(vararg inputs: Pair<String, String>) = action(
         "command" to "tag",
         "version" to "1.0.1",
         "user-name" to "Tagger Test",
@@ -162,9 +225,9 @@ abstract class TaggerActionTest(private val version: String) {
         *inputs,
     )
 
-    private data class Result(val exit: Int, val log: String, val outputs: Map<String, String>)
+    protected data class Result(val exit: Int, val log: String, val outputs: Map<String, String>)
 
-    private fun action(vararg inputs: Pair<String, String>): Result {
+    protected fun action(vararg inputs: Pair<String, String>): Result {
         val metadata = Yaml().load<Map<String, Any>>(File("../../action.yml").readText())
         val defaults = (metadata["inputs"] as Map<*, *>).entries.associate { (name, spec) ->
             name.toString() to ((spec as Map<*, *>)["default"]?.toString() ?: "")
@@ -172,7 +235,7 @@ abstract class TaggerActionTest(private val version: String) {
         val values = defaults + ("tagger-version" to version) + inputs
         val steps = (metadata["runs"] as Map<*, *>)["steps"] as List<*>
         val step = steps.filterIsInstance<Map<*, *>>().single { it["id"] == "tagger" }
-        val output = root.resolve("output").apply { createNewFile() }
+        val output = root.resolve("output").apply { writeText("") }
         val builder = ProcessBuilder("bash", "-e", "-c", step["run"].toString()).directory(repo)
         builder.environment().apply {
             keys.retainAll(setOf("HOME", "PATH", "TMPDIR", "npm_config_cache", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM"))

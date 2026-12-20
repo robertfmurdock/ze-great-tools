@@ -16,6 +16,12 @@ inputs:
   version:
     description: Version to tag; required when command is tag.
     required: false
+  provenance:
+    description: Verify the version and commit (required or disabled). Omit to inherit settings.
+    required: false
+  provenance-file:
+    description: Path for the calculation record to save or restore.
+    required: false
   release-branch:
     description: Branch on which calculated versions are releases; other branches produce snapshots.
     required: false
@@ -61,6 +67,9 @@ inputs:
     required: false
     default: "false"
 outputs:
+  provenance-file:
+    description: Stable calculation record to transfer with this build.
+    value: ${{ steps.tagger.outputs.provenance-file }}
   version:
     description: Calculated version, or the supplied version when tagging.
     value: ${{ steps.tagger.outputs.version }}
@@ -81,6 +90,8 @@ runs:
       name: Run Tagger
       shell: bash
       env:
+        INPUT_PROVENANCE: ${{ inputs.provenance }}
+        INPUT_PROVENANCE_FILE: ${{ inputs.provenance-file }}
         INPUT_COMMAND: ${{ inputs.command }}
         INPUT_TAGGER_VERSION: ${{ inputs.tagger-version }}
         INPUT_VERSION: ${{ inputs.version }}
@@ -132,6 +143,8 @@ runs:
             ;;
           *) echo "Unsupported command: $INPUT_COMMAND (expected calculate-version or tag)" >&2; exit 1 ;;
         esac
+        add_option --provenance "$INPUT_PROVENANCE"
+        add_option --provenance-file "$INPUT_PROVENANCE_FILE"
         result=$(npx --yes --package="@continuous-excellence/tagger@$INPUT_TAGGER_VERSION" tagger "${args[@]}") || {
           status=$?
           printf '%s\n' "$result" >&2
@@ -159,6 +172,11 @@ runs:
               if (data.tag !== INPUT_VERSION) throw Error(result)
               publish(INPUT_VERSION, false, "success")
             } else {
+              if (data.provenanceFile != null) {
+                if (typeof data.provenanceFile !== "string" || /[\r\n]/.test(data.provenanceFile))
+                  throw Error("Invalid calculation path")
+                fs.appendFileSync(GITHUB_OUTPUT, `provenance-file=${data.provenanceFile}\n`)
+              }
               publish(data.version, data.snapshot, "calculated")
             }
           }

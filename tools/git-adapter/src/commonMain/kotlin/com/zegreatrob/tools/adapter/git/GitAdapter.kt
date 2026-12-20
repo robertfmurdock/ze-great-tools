@@ -9,6 +9,12 @@ class GitAdapter @InternalToolsApi constructor(
     private val commandLogger: ((String) -> Unit)? = null,
 ) {
 
+    fun calculationPath(file: String?): String = when {
+        file == null -> runProcess(listOf("git", "rev-parse", "--path-format=absolute", "--git-path", "tagger-calculation")).trimEnd()
+        file.startsWith("/") || Regex("^[A-Za-z]:[/\\\\]").containsMatchIn(file) -> file
+        else -> "$workingDirectory/$file"
+    }
+
     fun headCommitId(): String = runProcess(
         listOf(
             "git",
@@ -197,8 +203,10 @@ class GitAdapter @InternalToolsApi constructor(
 
     private fun List<String>.findByPrefix(prefix: String) = find { it.startsWith(prefix) }?.substring(prefix.length)
 
-    fun describe(abbrev: Int): String? = runCatching {
-        runProcess(listOf("git", "describe", "--abbrev=$abbrev"))
+    fun describe(abbrev: Int): String? = describe(abbrev, "HEAD")
+
+    fun describe(abbrev: Int, ref: String): String? = runCatching {
+        runProcess(listOf("git", "describe", "--abbrev=$abbrev", ref))
             .trim()
     }.getOrNull()
 

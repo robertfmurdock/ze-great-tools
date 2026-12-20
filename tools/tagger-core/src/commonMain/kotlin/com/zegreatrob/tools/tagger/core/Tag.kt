@@ -13,12 +13,19 @@ fun TaggerCore.tag(
     userName: String?,
     userEmail: String?,
     allowDetachedHead: Boolean = false,
+    provenance: String = "disabled",
+    provenanceFile: String? = null,
 ): TagResult {
-    val tagState = checkTagExistence(version)
+    val target = try {
+        calculationRecord(provenance, provenanceFile)?.verify(version, adapter.headCommitId())
+    } catch (error: Exception) {
+        return TagResult.Failure(error.message ?: "Cannot verify calculation")
+    }
+    val tagState = checkTagExistence(version, target ?: "HEAD")
     if (tagState.existsOnSameCommit) return TagResult.Success
     val branchState = checkBranchState(releaseBranch, allowDetachedHead)
     val validationErrors = buildValidationErrors(version, releaseBranch, tagState, branchState)
-    return validationErrors.toWarning() ?: createAndPushTag(version, userName, userEmail)
+    return validationErrors.toWarning() ?: createAndPushTag(version, userName, userEmail, target ?: "HEAD")
 }
 
 private fun List<String>.toWarning() = takeIf { it.isNotEmpty() }
@@ -32,9 +39,9 @@ private data class TagState(
     val headTag: com.zegreatrob.tools.adapter.git.TagRef?,
 )
 
-private fun TaggerCore.checkTagExistence(version: String): TagState {
-    val headTag = adapter.showTag("HEAD")
-    val headCommit = adapter.headCommitId()
+private fun TaggerCore.checkTagExistence(version: String, target: String): TagState {
+    val headTag = adapter.showTag(target)
+    val headCommit = if (target == "HEAD") adapter.headCommitId() else target
     val existingTag = adapter.listTags().find { it.name == version }
     return TagState(
         existsOnSameCommit = existingTag != null && existingTag.commitId == headCommit,
@@ -77,8 +84,9 @@ private fun TaggerCore.createAndPushTag(
     version: String,
     userName: String?,
     userEmail: String?,
+    target: String,
 ): TagResult = try {
-    adapter.newAnnotatedTag(version, "HEAD", userName, userEmail)
+    adapter.newAnnotatedTag(version, target, userName, userEmail)
     adapter.pushTags()
     TagResult.Success
 } catch (error: GitException) {

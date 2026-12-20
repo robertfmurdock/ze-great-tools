@@ -15,12 +15,40 @@ fun TaggerCore.calculateNextVersion(
     versionRegex: VersionRegex,
     forceSnapshot: Boolean,
     releaseBranch: String,
+    provenance: String = "disabled",
+    provenanceFile: String? = null,
+    warningsAsErrors: Boolean = false,
+    reportRecord: (String) -> Unit = {},
+): VersionResult = try {
+    val record = calculationRecord(provenance, provenanceFile)
+    val ref = if (record == null) "HEAD" else adapter.headCommitId()
+    val result = calculateAt(ref, implicitPatch, allowDetachedHead, versionRegex, forceSnapshot, releaseBranch)
+    if (record != null && result is VersionResult.Success) {
+        check(ref == adapter.headCommitId()) { "HEAD moved during calculation from $ref. Calculate again and rebuild." }
+        if (result.snapshotReasons.isEmpty() && !(warningsAsErrors && result.warnings.isNotEmpty())) {
+            record.save(result.version, ref)
+            reportRecord(record.path)
+        }
+    }
+    result
+} catch (error: Exception) {
+    if (provenance == "disabled") throw error
+    VersionResult.Failure(emptyList(), error.message ?: "Calculation failed")
+}
+
+private fun TaggerCore.calculateAt(
+    ref: String,
+    implicitPatch: Boolean,
+    allowDetachedHead: Boolean,
+    versionRegex: VersionRegex,
+    forceSnapshot: Boolean,
+    releaseBranch: String,
 ): VersionResult {
     val gitStatus = this.adapter.status()
     if (!allowDetachedHead && gitStatus.upstream.isEmpty()) {
         return VersionResult.Failure(listOf(FailureVersionReasons.NoRemote))
     }
-    val (previousVersionNumber, lastTagDescription) = lastVersionAndTag()
+    val (previousVersionNumber, lastTagDescription) = lastVersionAndTag(ref)
         ?: run {
             val allTagNames = adapter.listAllTagNames()
             return if (allTagNames.isNotEmpty()) {
@@ -32,7 +60,7 @@ fun TaggerCore.calculateNextVersion(
     val previousVersionComponents = previousVersionNumber.asSemverComponents()
         ?: return VersionResult.Failure(listOf(FailureVersionReasons.VersionMissingElements))
 
-    val commits = adapter.logWithRange("HEAD", "^$lastTagDescription")
+    val commits = adapter.logWithRange(ref, "^$lastTagDescription")
     val incrementComponent = findAppropriateIncrement(commits, implicitPatch, versionRegex)
     val currentVersionNumber = incrementComponent?.increment(previousVersionComponents) ?: previousVersionNumber
 

@@ -90,6 +90,11 @@ dependencies {
 }
 
 tasks {
+    val packageFile = project.files(withType<Tar>().named { it == "jsCliTar" })
+    named<Test>("jvmTest") {
+        inputs.files(packageFile).withPathSensitivity(PathSensitivity.NONE)
+        doFirst { systemProperty("taggerPackage", packageFile.singleFile.absolutePath) }
+    }
     withType(Test::class) {
         inputs.file(layout.projectDirectory.file("../../action.yml")).withPathSensitivity(PathSensitivity.NONE)
         useJUnitPlatform()

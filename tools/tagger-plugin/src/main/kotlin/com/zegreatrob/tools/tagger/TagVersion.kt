@@ -48,6 +48,14 @@ abstract class TagVersion : DefaultTask() {
     @get:Input
     abstract val showCommands: Property<Boolean>
 
+    @get:Input
+    @get:Optional
+    abstract val provenance: Property<String>
+
+    @get:Input
+    @get:Optional
+    abstract val provenanceFile: Property<String>
+
     @Input
     lateinit var version: String
 
@@ -74,6 +82,8 @@ abstract class TagVersion : DefaultTask() {
         userName.orNull,
         userEmail.orNull,
         allowDetachedHead.getOrElse(false),
+        provenance.getOrElse("disabled"),
+        provenanceFile.orNull,
     )
 
     private fun handle(result: TagResult) {

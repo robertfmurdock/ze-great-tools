@@ -40,6 +40,8 @@ class Tag : CliktCommand() {
     private val userName: String? by option()
     private val userEmail: String? by option()
     private val allowDetachedHead by option("--allow-detached-head").boolean().default(false)
+    private val provenance by option("--provenance").default("disabled")
+    private val provenanceFile by option("--provenance-file")
     private val dryRun by option("--dry-run").boolean().default(false)
     private val warningsAsErrors by option().boolean().default(false)
     private val format by option("--format", help = "Output format for result")
@@ -66,7 +68,7 @@ class Tag : CliktCommand() {
     }
 
     private fun tag(gitAdapter: GitAdapter) = TaggerCore(gitAdapter)
-        .tag(version, releaseBranch, userName, userEmail, allowDetachedHead)
+        .tag(version, releaseBranch, userName, userEmail, allowDetachedHead, provenance, provenanceFile)
 
     private fun handle(result: TagResult) = when (result) {
         TagResult.Success -> handleSuccess()

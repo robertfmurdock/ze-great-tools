@@ -56,6 +56,9 @@ class TagFunctionalTest : TagTestSpec {
         )
     }
 
+    override fun calculate(): TestResult = ConfigFileFunctionalTestSupport.gradleOutput(projectDir, "calculateVersion", usePluginClasspath = true)
+        .fold({ TestResult.Success(it) }, { TestResult.Failure(it.message.orEmpty()) })
+
     override fun execute(version: String): TestResult {
         val runner = GradleRunner.create().withPluginClasspath()
         runner.forwardOutput()

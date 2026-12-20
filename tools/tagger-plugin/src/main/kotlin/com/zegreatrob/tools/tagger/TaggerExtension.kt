@@ -19,6 +19,11 @@ open class TaggerExtension(
 ) {
     val workingDirectory = objectFactory.directoryProperty()
 
+    internal val gitDirectory = workingDirectory.map { directory ->
+        val git = directory.file(".git").asFile
+        if (git.isFile) directory.dir(git.readText().removePrefix("gitdir: ").trimEnd()) else directory.dir(".git")
+    }
+
     val githubReleaseAssets = objectFactory.fileCollection()
 
     private val fileConfig = workingDirectory.map { dir -> readTaggerFileFrom(dir.asFile) ?: TaggerConfig() }
@@ -55,6 +60,9 @@ open class TaggerExtension(
     val warningsAsErrors = objectFactory.property(Boolean::class.java).apply {
         convention(mergedConfig.map { it.warningsAsErrors ?: false })
     }
+
+    val provenance = objectFactory.property(String::class.java).convention(mergedConfig.map { it.provenance ?: "disabled" })
+    val provenanceFile = objectFactory.property(String::class.java).convention(mergedConfig.map { it.provenanceFile })
 
     val implicitPatch = objectFactory.property(Boolean::class.java).apply {
         convention(mergedConfig.map { it.implicitPatch ?: true })
