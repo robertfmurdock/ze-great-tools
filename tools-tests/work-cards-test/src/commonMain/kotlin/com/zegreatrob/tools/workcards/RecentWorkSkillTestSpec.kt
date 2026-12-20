@@ -15,13 +15,13 @@ interface RecentWorkSkillTestSpec : WorkCardsSkillTestSpec {
     }) {
         workspace.resolve("past/ART-1-old.md").writeText("# ART-1")
         workspace.resolve("past/ART-9-old.md").writeText("# ART-9")
-        workspace.resolve("queue/ART-7-release.md").writeText("# ART-7\n[Check](../queue/ART-4-check.md)")
+        workspace.resolve("queue/ART-6-release.md").writeText("# ART-6\n[Check](../queue/ART-4-check.md)")
         workspace.resolve("queue/ART-4-check.md").writeText("# ART-4\nCheck the package.")
-        workspace.resolve("queue/ART-8-docs.md").writeText("# ART-8\n[Release](../past/ART-7-release.md)\nUpdate the guide.")
-        workspace.resolve("notes.md").writeText("[Release](past/ART-7-release.md)")
+        workspace.resolve("queue/ART-8-docs.md").writeText("# ART-8\n[Release](../past/ART-6-release.md)\nUpdate the guide.")
+        workspace.resolve("notes.md").writeText("[Release](past/ART-6-release.md)")
         runProcess(listOf("git", "init"), workspace.path)
         workspace.snapshot("2026-01-01")
-        runProcess(listOf("git", "mv", "queue/ART-7-release.md", "past"), workspace.path)
+        runProcess(listOf("git", "mv", "queue/ART-6-release.md", "past"), workspace.path)
         workspace.snapshot("2026-01-02")
     } exercise {
         val examples = exportSkill(workspace).lines().filter { it.startsWith("    ") }.map { it.trim() }
@@ -31,9 +31,9 @@ interface RecentWorkSkillTestSpec : WorkCardsSkillTestSpec {
         val explain = examples.single { "explain" in it && "--section" !in it }
         val references = examples.single { "references" in it.lowercase() }
         object {
-            val archive = report(recent)
-            val release = report(explain)
-            val incoming = report(references)
+            val latestId = report(recent).lines().first { it.startsWith("- ") }.removePrefix("- ").substringBefore(" · ")
+            val release = report(explain.replace("ART-7", latestId))
+            val incoming = report(references.replace("ART-7", latestId))
             val check = report(explain.replace("ART-7", "ART-4"))
             val docs = report(explain.replace("ART-7", "ART-8"))
             val shallow = run {
@@ -42,16 +42,16 @@ interface RecentWorkSkillTestSpec : WorkCardsSkillTestSpec {
             }
         }
     } verifyAnd { reports ->
-        reports.archive.lines().drop(2).first().substringBefore(" · ").assertIsEqualTo("- ART-7")
+        reports.latestId.assertIsEqualTo("ART-6")
         reports.release.lines().last().assertIsEqualTo("2 → queue/ART-4-check.md")
         reports.incoming.lines().drop(1).assertIsEqualTo(
-            listOf("notes.md:1 → past/ART-7-release.md", "queue/ART-8-docs.md:2 → past/ART-7-release.md"),
+            listOf("notes.md:1 → past/ART-6-release.md", "queue/ART-8-docs.md:2 → past/ART-6-release.md"),
         )
         reports.check.assertIsEqualTo("ART-4 (active) — queue/ART-4-check.md\n1 | # ART-4\n2 | Check the package.")
         reports.docs.lines().first().assertIsEqualTo("ART-8 (active) — queue/ART-8-docs.md")
         reports.docs.lines()[3].assertIsEqualTo("3 | Update the guide.")
         reports.shallow.lines().drop(2).map { it.substringBefore(" · [") }
-            .assertIsEqualTo(listOf("- ART-1 · entered unknown", "- ART-7 · entered unknown", "- ART-9 · entered unknown"))
+            .assertIsEqualTo(listOf("- ART-1 · entered unknown", "- ART-6 · entered unknown", "- ART-9 · entered unknown"))
     } teardown {
         workspace.deleteRecursively()
     }
