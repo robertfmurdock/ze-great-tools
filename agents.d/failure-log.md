@@ -10,6 +10,16 @@ Date the entry and link relevant evidence. Explain the original intent, what the
 
 Keep the full account here. If a lesson applies beyond the incident, add the smallest useful reminder to the [owning guidance](context/index.md#maintaining-guidance) and link back to the entry.
 
+## TOOL-160
+
+**2026-12-20 — Codex treated existing behavior as a requirement during an open assessment.**
+
+[TOOL-160](work_completed/TOOL-160-assess-fingerprint.md) asked what a shipper could safely leave alone. I observed two changed Maven POMs and an identical aggregate digest. I checked that each comparison behaved as designed but never asked whether the match justified skipping those files. I treated uncertainty about whether a description deserved a release as uncertainty about whether the artifact changed.
+
+I recommended a warning. When RoB pointed out that the POM was a published artifact, I proposed changing the snapshot decision. RoB had to point out a second time that the fingerprints themselves should differ. Both proposals left the false match intact.
+
+The experiment already supplied the decisive check. Given different published bytes, should the release fingerprint still match? Asking that before tracing Tagger would have separated artifact identity from release policy. [TOOL-171](work/TOOL-171-fingerprint-maven-publications.md) now requires the digest to change and return to its original value after reverting the edit. The implementation remains open.
+
 ## TOOL-154
 
 **2026-12-20 — Codex moved release scheduling into GitHub Actions and reported the Gradle work complete.**
