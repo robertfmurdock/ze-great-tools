@@ -42,7 +42,8 @@ dependencies {
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.13.4")
 }
 
-val distributingRelease = gradle.parent?.startParameter?.taskNames?.singleOrNull()?.removePrefix(":") == "distributeRelease"
+val distributionRequest = gradle.parent?.startParameter?.taskNames?.singleOrNull()?.removePrefix(":")
+val distributingRelease = distributionRequest in setOf("releaseAndDistribute", "distributeRelease")
 if (distributingRelease) {
     val candidate = version.toString()
     val directory = rootDir.parentFile.resolve("build/distribution/$candidate/Dashboard")
@@ -52,6 +53,7 @@ if (distributingRelease) {
         classpath = files(sourceSets.main.map { it.output }, configurations.compileClasspath)
         mainClass.set("com.zegreatrob.tools.plugins.StageDashboard")
         args(candidate, directory)
+        if (distributionRequest == "releaseAndDistribute") dependsOn(gradle.parent!!.rootProject.tasks.named("githubReleasePublish"))
         environment.keys.removeAll { it.startsWith("SONATYPE_") || it.startsWith("GRADLE_PUBLISH_") || it.startsWith("ORG_GRADLE_PROJECT_signing") }
     }
     project(":dashboard-test-summary").tasks.matching { it.name == "publishPlugins" }.configureEach {

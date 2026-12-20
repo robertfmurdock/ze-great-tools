@@ -142,25 +142,17 @@ jobs:
           ./gradlew -q saveCandidateFingerprints -Pversion="$TAGGER_VERSION" --no-configuration-cache
           ./gradlew -q previewPublication --candidate="$TAGGER_VERSION" --require-listing -Pversion="${PREVIOUS_VERSION:-0.0.0}" --prepare --no-configuration-cache
           ./gradlew -q generatePublicationVersions -Pversion="$TAGGER_VERSION" -PplannedPublication=true --no-configuration-cache
-      - name: Release 🔨
-        id: released
+      - name: Release snapshot
+        if: ${{ contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
         env:
           ORG_GRADLE_PROJECT_signingKey: ${{ secrets.SIGNING_KEY }}
           ORG_GRADLE_PROJECT_signingPassword: ${{ secrets.SIGNING_PASSWORD }}
-          SONATYPE_USERNAME: ${{ contains(env.TAGGER_VERSION, 'SNAPSHOT') && secrets.SONATYPE_USERNAME || '' }}
-          SONATYPE_PASSWORD: ${{ contains(env.TAGGER_VERSION, 'SNAPSHOT') && secrets.SONATYPE_PASSWORD || '' }}
+          SONATYPE_USERNAME: ${{ secrets.SONATYPE_USERNAME }}
+          SONATYPE_PASSWORD: ${{ secrets.SONATYPE_PASSWORD }}
         run: ./gradlew release -Pversion="$TAGGER_VERSION" -PplannedPublication="$PLANNED_PUBLICATION" --no-configuration-cache --scan
-      - name: Release Summary
-        if: ${{ !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
-        run: |
-          echo "### Release ${{ env.TAGGER_VERSION }} Published :rocket:" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "Release is now immutable - tags and assets cannot be modified or deleted." >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          gh release view ${{ env.TAGGER_VERSION }} --json name,tagName,isDraft,assets --jq '.assets[] | "- \(.name) (\(.size) bytes)"' >> $GITHUB_STEP_SUMMARY
-      - name: Distribute release
+      - name: Release and distribute
         id: distribution
-        if: ${{ !cancelled() && steps.released.outcome == 'success' && !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
+        if: ${{ !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
         env:
           SONATYPE_USERNAME: ${{ secrets.SONATYPE_USERNAME }}
           SONATYPE_PASSWORD: ${{ secrets.SONATYPE_PASSWORD }}
@@ -169,16 +161,24 @@ jobs:
           GRADLE_PUBLISH_KEY: ${{ secrets.GRADLE_PUBLISH_KEY }}
           GRADLE_PUBLISH_SECRET: ${{ secrets.GRADLE_PUBLISH_SECRET }}
         run: >-
-          ./gradlew distributeRelease --parallel --continue -Pversion="$TAGGER_VERSION" --no-configuration-cache
+          ./gradlew releaseAndDistribute -I gradle/release.init.gradle.kts --parallel --continue -PplannedPublication="$PLANNED_PUBLICATION" -Pversion="$TAGGER_VERSION" --no-configuration-cache
           -Pgradle.publish.key="$GRADLE_PUBLISH_KEY" -Pgradle.publish.secret="$GRADLE_PUBLISH_SECRET"
+      - name: Release Summary
+        if: ${{ !cancelled() && steps.distribution.outputs.published == 'true' }}
+        run: |
+          echo "### Release ${{ env.TAGGER_VERSION }} Published :rocket:" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "Release is now immutable - tags and assets cannot be modified or deleted." >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          gh release view ${{ env.TAGGER_VERSION }} --json name,tagName,isDraft,assets --jq '.assets[] | "- \(.name) (\(.size) bytes)"' >> $GITHUB_STEP_SUMMARY
       - name: Record Portal delivery
-        if: ${{ !cancelled() && steps.released.outcome == 'success' && !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
+        if: ${{ !cancelled() && steps.distribution.outputs.published == 'true' }}
         run: gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f context="distribution/$TAGGER_VERSION/Portal" -f state="${{ steps.distribution.outputs.Portal || 'failure' }}" --silent
       - name: Record Dashboard delivery
-        if: ${{ !cancelled() && steps.released.outcome == 'success' && !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
+        if: ${{ !cancelled() && steps.distribution.outputs.published == 'true' }}
         run: gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f context="distribution/$TAGGER_VERSION/Dashboard" -f state="${{ steps.distribution.outputs.Dashboard || 'failure' }}" --silent
       - name: Record npm delivery
-        if: ${{ !cancelled() && steps.released.outcome == 'success' && !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
+        if: ${{ !cancelled() && steps.distribution.outputs.published == 'true' }}
         run: gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f context="distribution/$TAGGER_VERSION/npm" -f state="${{ steps.distribution.outputs.npm || 'failure' }}" --silent
       - name: Update Contributions
         uses: robertfmurdock/coupling-contribution-action@c8981f90e56de0e69a4cc23808d61a168054ce7c # v4

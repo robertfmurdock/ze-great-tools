@@ -5,6 +5,8 @@ import org.gradle.api.DefaultTask
 import org.gradle.api.Project
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.provider.Property
+import org.gradle.api.provider.ValueSource
+import org.gradle.api.provider.ValueSourceParameters
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputDirectory
 import org.gradle.api.tasks.OutputDirectory
@@ -22,7 +24,18 @@ import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.security.MessageDigest
 import java.time.Duration
+import java.time.LocalDate
+import java.time.ZoneOffset
 import java.util.Base64
+
+// Re-evaluate the quota pause when Gradle reuses the configuration cache.
+abstract class MavenReleasesPaused : ValueSource<Boolean, ValueSourceParameters.None> {
+    companion object {
+        val resumeOn: LocalDate = LocalDate.parse("2027-01-01")
+    }
+
+    override fun obtain() = LocalDate.now(ZoneOffset.UTC).isBefore(resumeOn)
+}
 
 private const val RECORD = "publication-versions.tsv"
 private const val INVENTORY = "publication-fingerprints.tsv"
@@ -41,7 +54,7 @@ internal fun PublicationVersions.assetsFor(channel: Destination) = when (channel
     Destination.Npm -> npmPackages.values.toList()
 }
 
-private fun PublicationVersions.selectedPlugins() = entries.filter { (publication, version) ->
+internal fun PublicationVersions.selectedPlugins() = entries.filter { (publication, version) ->
     publication.channel == Channel.Portal && publication != dashboard && version?.number == release
 }.keys.map { it.name }.toSet()
 
@@ -168,9 +181,43 @@ fun Project.configurePortalDistribution(directory: File, record: File, inventory
     configurePortalPublishers(directory, selection, stage)
 }
 
+fun Project.configureReleasePortal(directory: File, deployment: PlannedPublication?) {
+    val candidate = version.toString()
+    val root = rootDir.parentFile
+    val record = root.resolve("build/$RECORD")
+    val inventory = if (deployment == null) rootDir.resolve("build/$INVENTORY") else root.resolve("build/candidate/$INVENTORY")
+    val stage = registerStage(Destination.Portal, directory.parentFile)
+    val selected = if (providers.of(MavenReleasesPaused::class.java) {}.get()) emptySet() else deployment?.plugins
+    stage.configure {
+        doLast {
+            val published = StagedRelease(directory, candidate)
+            require(published.versions.record() == record.readText() && published.file(INVENTORY).digest() == inventory.digest()) {
+                "Published Portal inputs differ from the release"
+            }
+        }
+    }
+    configurePortalPublishers(directory, selected, stage)
+}
+
 private fun Project.configurePortalPublishers(directory: File, selection: PortalSelection, stage: TaskProvider<StageDistribution>?) {
-    val versions = selection.versions
     selection.assignments.forEach { (path, number) -> project(path).version = number }
+    configurePortalPublishers(directory, selection.versions.selectedPlugins(), stage)
+}
+
+private fun Project.configurePortalPublishers(directory: File, selected: Set<String>?, stage: TaskProvider<StageDistribution>?) {
+    val candidate = version.toString()
+    val publishers by lazy {
+        getTasksByName("publishPlugins", true).associateBy { task ->
+            task.project.extensions.getByType(GradlePluginDevelopmentExtension::class.java).plugins.single().id
+        }
+    }
+    val scheduled by lazy { selected ?: publishers.keys }
+    stage?.configure {
+        doLast {
+            val published = StagedRelease(directory, candidate).versions.selectedPlugins()
+            require(scheduled == published) { "Scheduled Portal publishers $scheduled differ from published selection $published" }
+        }
+    }
     tasks.register("distributePortal") {
         group = "publishing"
         description = "Publish selected Tools plugins from the tagged checkout"
@@ -179,14 +226,7 @@ private fun Project.configurePortalPublishers(directory: File, selection: Portal
             val output = providers.environmentVariable("GITHUB_OUTPUT")
             doLast { output.orNull?.let { File(it).appendText("Portal=success\n") } }
         }
-        dependsOn(
-            provider {
-                val publishers = getTasksByName("publishPlugins", true).associateBy { task ->
-                    task.project.extensions.getByType(GradlePluginDevelopmentExtension::class.java).plugins.single().id
-                }
-                portalPublishers(versions.selectedPlugins(), publishers)
-            },
-        )
+        dependsOn(provider { portalPublishers(scheduled, publishers) })
     }
     subprojects {
         val jars = tasks.withType(Jar::class.java).matching { it.name == "jar" }.elements.map { it.single().archiveFile.get().asFile }
@@ -194,7 +234,7 @@ private fun Project.configurePortalPublishers(directory: File, selection: Portal
         tasks.matching { it.name == "publishPlugins" }.configureEach {
             if (stage != null) dependsOn(stage)
             doFirst {
-                val release = StagedRelease(directory, versions.release)
+                val release = StagedRelease(directory, candidate)
                 val archive = requireNotNull(release.central(temporaryDir))
                 val binary = archive.rows.single { it.project == owner && it.extension == "jar" && it.role.last().isEmpty() }
                 require(binary.version == release.version && binary.digest == jars.get().digest()) { "Portal binary differs from release for $owner" }

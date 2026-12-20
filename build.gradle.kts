@@ -1,13 +1,12 @@
 import com.zegreatrob.tools.ComparePublicationFingerprintsTask
 import com.zegreatrob.tools.includedPublicationManifest
 import com.zegreatrob.tools.plugins.Destination
+import com.zegreatrob.tools.plugins.MavenReleasesPaused
 import com.zegreatrob.tools.plugins.candidateReceipt
 import com.zegreatrob.tools.plugins.plannedPublication
 import com.zegreatrob.tools.plugins.publicationReceipt
 import com.zegreatrob.tools.plugins.registerStage
 import com.zegreatrob.tools.workcards.gradleWorkCardsSkill
-import java.time.LocalDate
-import java.time.ZoneOffset
 
 plugins {
     id("com.zegreatrob.tools.dashboard-test-summary")
@@ -91,6 +90,7 @@ val previousVersion = providers.environmentVariable("PREVIOUS_VERSION")
 val absenceReason = providers.environmentVariable("PUBLICATION_ABSENCE")
 val candidateAssets = layout.buildDirectory.dir("candidate")
 val plannedInputs = layout.buildDirectory.dir("planned")
+val combinedRelease = gradle.startParameter.taskNames.singleOrNull()?.removePrefix(":") == "releaseAndDistribute"
 val deployment = plannedPublication(rootDir)
 val fingerprintAssets = files(tasks.aggregateFingerprints, publicationManifest)
 val releaseSources = fileTree(rootDir) {
@@ -119,7 +119,7 @@ if (deployment != null) {
     require(!toolsReleasePaused.get()) { "Planned publication unavailable during the Tools release pause" }
     val currentReceipt = publicationReceipt(checkout, previousAssets.orNull?.asFile, previousVersion.getOrElse("0.0.0"), absenceReason.orNull, releaseSources.files)
     require(receipt.get().asFile.readText() == currentReceipt) { "Stale publication preview" }
-    if (gradle.startParameter.taskNames.single().removePrefix(":") == "release") deployment.verifyPreflight(rootDir)
+    if (combinedRelease || gradle.startParameter.taskNames.single().removePrefix(":") == "release") deployment.verifyPreflight(rootDir)
 }
 
 tasks.generatePublicationVersions {
@@ -199,6 +199,22 @@ tasks.register("distributeRelease") {
     dependsOn(distributeNpm, tools.task(":distributeCentral"), tools.task(":distributePortal"), gradle.includedBuild("tools-plugins").task(":release"))
 }
 
+tasks.register("releaseAndDistribute") {
+    group = "publishing"
+    description = "Publish a verified stable GitHub release and distribute it to all registries with --continue"
+    dependsOn("distributeRelease")
+}
+
+if (combinedRelease) {
+    tasks.named("tag") { dependsOn("check", "assemble") }
+    tasks.named("githubRelease") { dependsOn("release") }
+    tasks.named("githubReleasePublish") {
+        val output = providers.environmentVariable("GITHUB_OUTPUT")
+        doLast { output.orNull?.let { File(it).appendText("published=true\n") } }
+    }
+    stageNpm.configure { dependsOn("githubReleasePublish") }
+}
+
 val npmDownloads = files(cliCommands.map { command ->
     val base = if (command == "work-cards") command else "$command-cli"
     cliBuild.projectDir.resolve("$command-cli/build/distributions/$base-js.tgz")
@@ -206,7 +222,7 @@ val npmDownloads = files(cliCommands.map { command ->
 val portalBuild = gradle.includedBuild("tools-plugins")
 val dashboardJar = files(portalBuild.projectDir.resolve("dashboard-test-summary/build/libs/dashboard-test-summary-$version.jar"))
     .builtBy(portalBuild.task(":dashboard-test-summary:jar"))
-val releasing = gradle.startParameter.taskNames.any { it.removePrefix(":") in setOf("release", "githubReleaseUpload", "githubReleasePublish") }
+val releasing = combinedRelease || gradle.startParameter.taskNames.any { it.removePrefix(":") in setOf("release", "githubReleaseUpload", "githubReleasePublish") }
 
 tagger {
     releaseBranch = "main"
@@ -279,15 +295,6 @@ tasks.aggregateFingerprints {
 
 fingerprintConfig {
     includedBuilds = listOf("command-line-tools", "tools", "tools-plugins")
-}
-
-// Re-evaluate the quota pause when Gradle reuses the configuration cache.
-abstract class MavenReleasesPaused : ValueSource<Boolean, ValueSourceParameters.None> {
-    companion object {
-        val resumeOn: LocalDate = LocalDate.parse("2027-01-01")
-    }
-
-    override fun obtain() = LocalDate.now(ZoneOffset.UTC).isBefore(resumeOn)
 }
 
 tasks {

@@ -3,6 +3,7 @@ import com.zegreatrob.tools.plugins.RehearsePublication
 import com.zegreatrob.tools.plugins.VerifyPublication
 import com.zegreatrob.tools.plugins.assignPublicationVersions
 import com.zegreatrob.tools.plugins.configurePortalDistribution
+import com.zegreatrob.tools.plugins.configureReleasePortal
 import com.zegreatrob.tools.plugins.plannedPublication
 import com.zegreatrob.tools.plugins.publicationArtifacts
 import com.zegreatrob.tools.plugins.registerStage
@@ -54,8 +55,15 @@ tasks.generatePublicationFingerprints {
 val releaseRoot = rootDir.parentFile
 val requestedTasks = (gradle.parent ?: gradle).startParameter.taskNames.map { it.removePrefix(":") }
 val stagedRelease = releaseRoot.resolve("build/distribution/$version")
-val distributingRelease = requestedTasks == listOf("distributeRelease")
-if (distributingRelease) {
+val combinedRelease = requestedTasks == listOf("releaseAndDistribute")
+val distributingRelease = combinedRelease || requestedTasks == listOf("distributeRelease")
+val deployment = plannedPublication(releaseRoot)
+if (combinedRelease) {
+    configureReleasePortal(stagedRelease.resolve("Portal"), deployment)
+    tasks.withType<com.zegreatrob.tools.plugins.StageDistribution>().configureEach {
+        dependsOn(gradle.parent!!.rootProject.tasks.named("githubReleasePublish"))
+    }
+} else if (distributingRelease) {
     val inventory = if (providers.environmentVariable("PLANNED_PUBLICATION").orNull == "true") {
         releaseRoot.resolve("build/candidate/publication-fingerprints.tsv")
     } else {
@@ -65,7 +73,6 @@ if (distributingRelease) {
 } else if ("tools:distributePortal" in requestedTasks) {
     configurePortalDistribution(stagedRelease.resolve("Portal"))
 }
-val deployment = plannedPublication(releaseRoot)
 val verifyDeployment = deployment?.let { planned ->
     planned.assign(project)
     val candidateVersion = version.toString()

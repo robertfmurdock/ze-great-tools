@@ -70,7 +70,7 @@ For local verification, use the [workflow](../../.github/workflows/main.yml) che
 ./gradlew saveCandidateFingerprints -Pversion="$TAGGER_VERSION" --no-configuration-cache
 ./gradlew previewPublication --candidate="$TAGGER_VERSION" --require-listing --prepare -Pversion="${PREVIOUS_VERSION:-0.0.0}" --no-configuration-cache
 ./gradlew generatePublicationVersions -PplannedPublication=true -Pversion="$TAGGER_VERSION" --no-configuration-cache
-./gradlew release --dry-run -PplannedPublication=true -Pversion="$TAGGER_VERSION" --no-configuration-cache
+./gradlew releaseAndDistribute -I gradle/release.init.gradle.kts --parallel --continue --dry-run -PplannedPublication=true -Pversion="$TAGGER_VERSION" --no-configuration-cache
 ```
 
 Keep the same checkout and inputs throughout. The first step preserves the uniform comparison assets. Preview owns selective and full recovery decisions. The third step verifies assigned metadata and writes the consumer record. The last step checks the plan and selects publication tasks without uploading. Retry uncertain retrieval from a clean staging directory. Never substitute an absence override or fall back to full publication on retrieval failure.
@@ -79,16 +79,18 @@ Keep the same checkout and inputs throughout. The first step preserves the unifo
 
 The root `release` publishes one GitHub release. Tagger checks the uploaded asset set and SHA-256 values before publishing its draft. The release includes the version record, fingerprints, CLI downloads, npm tarballs, Dashboard JAR and, when Central has additions, `central.zip` from the same signed Gradle publications. Keep signing credentials and `GITHUB_SHA` available during preparation. Snapshots retain their earlier workflow.
 
-The [commit workflow](../../.github/workflows/main.yml) runs one distribution graph in the same Build job after successful stable publication. Use the original release workspace and the same `PLANNED_PUBLICATION` setting. Append `--dry-run` for task selection without delivery.
+The [commit workflow](../../.github/workflows/main.yml) asks Gradle for one stable release and distribution graph. Keep the earlier monitored Linux check and the Tagger smoke test. For a fresh stable candidate in that workspace, inspect the graph without uploading:
 
 ```sh
-./gradlew distributeRelease --parallel --continue -Pversion="$TAGGER_VERSION" --no-configuration-cache \
-  -Pgradle.publish.key="$GRADLE_PUBLISH_KEY" -Pgradle.publish.secret="$GRADLE_PUBLISH_SECRET"
+./gradlew releaseAndDistribute -I gradle/release.init.gradle.kts --parallel --continue --dry-run \
+  -Pversion="$TAGGER_VERSION" -PplannedPublication="$PLANNED_PUBLICATION" --no-configuration-cache
 ```
 
-Gradle uses the local version record and uniform inventory to configure Tools publishers. A fresh download must match both before Portal delivery. Each destination verifies its own assets. A failed branch fails the command while the others can finish. npm, Dashboard and Tools Portal each export their own success to Actions. Missing success counts as failure. Central keeps its own delivery history.
+The combined command tags and publishes when run without `--dry-run`. Supply credentials as in the workflow. The [release init script](../../gradle/release.init.gradle.kts) strips registry and signing variables from Gradle fork tasks across the composite. The Gradle process itself still receives them.
 
-The shared Gradle process receives the signing, Portal and Sonatype credentials. Distribution removes those variables from git, gh, npm and Dashboard staging subprocesses. Keep the distribution step separate from verification and release.
+The tag waits for verification and assembly. Each destination stages only after `githubReleasePublish` succeeds. Portal publisher selection uses the pause policy or planned assignments during configuration, then checks the published record and uniform inventory before upload. A failure leaves unrelated branches eligible with `--continue`. The GitHub publication output gates the release summary and status writes even if a registry fails. Missing channel success then counts as failure. Central maintains its own delivery history.
+
+The standalone `release` command retains its original scope. `distributeRelease` remains available for all-channel distribution after publication in the original workspace with the same `PLANNED_PUBLICATION` setting.
 
 ### Retry one channel
 

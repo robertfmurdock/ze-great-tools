@@ -11,6 +11,7 @@ class PlannedPublication internal constructor(
     private val assignment: PublicationAssignment,
     private val candidate: String,
 ) {
+    internal val plugins = assignment.releaseVersions(candidate).selectedPlugins()
     val hasAdditions = candidate in assignment.versions.values
 
     fun assign(tools: Project) {
@@ -33,8 +34,8 @@ fun Project.plannedPublication(root: File): PlannedPublication? {
     val top = gradle.parent ?: gradle
     require(top.rootProject.rootDir == root) { "Use plannedPublication from the repository root" }
     val requested = top.startParameter.taskNames
-    require(requested.singleOrNull()?.removePrefix(":") in setOf("release", "generatePublicationVersions")) {
-        "Use plannedPublication only with root generatePublicationVersions or release"
+    require(requested.singleOrNull()?.removePrefix(":") in setOf("release", "releaseAndDistribute", "generatePublicationVersions")) {
+        "Use plannedPublication only with root generatePublicationVersions, release or releaseAndDistribute"
     }
     val inputs = root.resolve("build/planned")
     val plan = root.resolve("build/$PLAN")
