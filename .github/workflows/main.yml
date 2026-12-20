@@ -12,6 +12,7 @@ jobs:
   build-job:
     permissions:
       checks: write
+      statuses: write
       contents: write
       id-token: write
     name: "Build"
@@ -112,6 +113,10 @@ jobs:
           fi
           jq -s '.' "$PREVIOUS_ASSETS/release.part" > "$PREVIOUS_ASSETS/listing.part"
           mv "$PREVIOUS_ASSETS/listing.part" "$PREVIOUS_ASSETS/release.json"
+      - name: Read distribution history
+        if: ${{ env.PREVIOUS_ASSETS != '' && !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
+        continue-on-error: ${{ env.PLANNED_PUBLICATION != 'true' }}
+        run: ./gradlew stageDistributionHistory -q
       - name: Preview Tools publication
         if: ${{ env.PLANNED_PUBLICATION != 'true' && !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
         continue-on-error: true
@@ -145,12 +150,13 @@ jobs:
           ./gradlew -q previewPublication --candidate="$TAGGER_VERSION" --require-listing -Pversion="${PREVIOUS_VERSION:-0.0.0}" --prepare --no-configuration-cache
           ./gradlew -q generatePublicationVersions -Pversion="$TAGGER_VERSION" -PplannedPublication=true --no-configuration-cache
       - name: Release 🔨
+        id: released
         env:
           ORG_GRADLE_PROJECT_signingKey: ${{ secrets.SIGNING_KEY }}
           ORG_GRADLE_PROJECT_signingPassword: ${{ secrets.SIGNING_PASSWORD }}
-          SONATYPE_USERNAME: ${{ secrets.SONATYPE_USERNAME }}
-          SONATYPE_PASSWORD: ${{ secrets.SONATYPE_PASSWORD }}
-        run: ./gradlew release -Pversion=${{ env.TAGGER_VERSION }} -PplannedPublication="$PLANNED_PUBLICATION" -Pgradle.publish.key=${{ secrets.GRADLE_PUBLISH_KEY }} -Pgradle.publish.secret=${{ secrets.GRADLE_PUBLISH_SECRET }}  --no-configuration-cache --scan
+          SONATYPE_USERNAME: ${{ contains(env.TAGGER_VERSION, 'SNAPSHOT') && secrets.SONATYPE_USERNAME || '' }}
+          SONATYPE_PASSWORD: ${{ contains(env.TAGGER_VERSION, 'SNAPSHOT') && secrets.SONATYPE_PASSWORD || '' }}
+        run: ./gradlew release -Pversion="$TAGGER_VERSION" -PplannedPublication="$PLANNED_PUBLICATION" --no-configuration-cache --scan
       - name: Release Summary
         if: ${{ !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
         run: |
@@ -159,6 +165,49 @@ jobs:
           echo "Release is now immutable - tags and assets cannot be modified or deleted." >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           gh release view ${{ env.TAGGER_VERSION }} --json name,tagName,isDraft,assets --jq '.assets[] | "- \(.name) (\(.size) bytes)"' >> $GITHUB_STEP_SUMMARY
+      - name: Distribute Central
+        if: ${{ !cancelled() && steps.released.outcome == 'success' && !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
+        env:
+          SONATYPE_USERNAME: ${{ secrets.SONATYPE_USERNAME }}
+          SONATYPE_PASSWORD: ${{ secrets.SONATYPE_PASSWORD }}
+        run: |
+          ./gradlew stageCentral -Pversion="$TAGGER_VERSION" --no-configuration-cache
+          ./gradlew :tools:distributeCentral -Pversion="$TAGGER_VERSION" --no-configuration-cache
+      - name: Distribute Portal
+        id: deliver_Portal
+        if: ${{ !cancelled() && steps.released.outcome == 'success' && !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
+        env:
+          ORG_GRADLE_PROJECT_signingKey: ${{ secrets.SIGNING_KEY }}
+          ORG_GRADLE_PROJECT_signingPassword: ${{ secrets.SIGNING_PASSWORD }}
+          GRADLE_PUBLISH_KEY: ${{ secrets.GRADLE_PUBLISH_KEY }}
+          GRADLE_PUBLISH_SECRET: ${{ secrets.GRADLE_PUBLISH_SECRET }}
+        run: |
+          ./gradlew stagePortal -Pversion="$TAGGER_VERSION" --no-configuration-cache
+          ./gradlew :tools:distributePortal -Pversion="$TAGGER_VERSION" --no-configuration-cache -Pgradle.publish.key="$GRADLE_PUBLISH_KEY" -Pgradle.publish.secret="$GRADLE_PUBLISH_SECRET"
+      - name: Record Portal delivery
+        if: ${{ !cancelled() && steps.released.outcome == 'success' && !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
+        run: gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f context="distribution/$TAGGER_VERSION/Portal" -f state="${{ steps.deliver_Portal.outcome }}" --silent
+      - name: Distribute Dashboard
+        id: deliver_Dashboard
+        if: ${{ !cancelled() && steps.released.outcome == 'success' && !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
+        env:
+          GRADLE_PUBLISH_KEY: ${{ secrets.GRADLE_PUBLISH_KEY }}
+          GRADLE_PUBLISH_SECRET: ${{ secrets.GRADLE_PUBLISH_SECRET }}
+        run: |
+          ./gradlew stageDashboard -Pversion="$TAGGER_VERSION" --no-configuration-cache
+          ./gradlew :tools-plugins:release -Pversion="$TAGGER_VERSION" --no-configuration-cache -Pgradle.publish.key="$GRADLE_PUBLISH_KEY" -Pgradle.publish.secret="$GRADLE_PUBLISH_SECRET"
+      - name: Record Dashboard delivery
+        if: ${{ !cancelled() && steps.released.outcome == 'success' && !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
+        run: gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f context="distribution/$TAGGER_VERSION/Dashboard" -f state="${{ steps.deliver_Dashboard.outcome }}" --silent
+      - name: Distribute npm
+        id: deliver_npm
+        if: ${{ !cancelled() && steps.released.outcome == 'success' && !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
+        run: |
+          ./gradlew stageNpm -Pversion="$TAGGER_VERSION" --no-configuration-cache
+          ./gradlew distributeNpm -Pversion="$TAGGER_VERSION" --no-configuration-cache
+      - name: Record npm delivery
+        if: ${{ !cancelled() && steps.released.outcome == 'success' && !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
+        run: gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f context="distribution/$TAGGER_VERSION/npm" -f state="${{ steps.deliver_npm.outcome }}" --silent
       - name: Update Contributions
         uses: robertfmurdock/coupling-contribution-action@c8981f90e56de0e69a4cc23808d61a168054ce7c # v4
         with:

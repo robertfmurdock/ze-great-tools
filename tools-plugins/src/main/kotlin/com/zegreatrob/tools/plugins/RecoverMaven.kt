@@ -1,6 +1,7 @@
 package com.zegreatrob.tools.plugins
 
 import org.gradle.api.DefaultTask
+import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.services.BuildService
 import org.gradle.api.services.BuildServiceParameters
@@ -19,9 +20,15 @@ import java.time.Duration
 import java.util.Base64
 
 abstract class RecoverySession : BuildService<BuildServiceParameters.None> {
-    internal var plan: MavenRecovery? = null
+    internal var delivery: CentralDelivery? = null
 
-    fun verifiedFiles() = checkNotNull(plan) { "Check staging, Portal and propagation before confirming --staging-clear" }.retryFiles()
+    fun delivered() {
+        delivery?.record("success")
+    }
+
+    internal var plan: Map<String, ByteArray>? = null
+
+    fun verifiedFiles() = checkNotNull(plan) { "Check staging, Portal and propagation before confirming --staging-clear" }
 }
 
 @DisableCachingByDefault(because = "Checks the current contents of Maven Central")
@@ -48,7 +55,7 @@ abstract class PreviewMavenRecovery : DefaultTask() {
         logger.quiet("Check Central staging, Portal and propagation before retry. Partial or conflicting publications require investigation.")
         val eligible = runCatching { result.retryFiles() }
         logger.quiet(eligible.fold({ "${it.size} files eligible after staging confirmation" }, { "Blocked: ${it.message}" }))
-        if (stagingClear.get()) session.get().plan = result
+        if (stagingClear.get()) session.get().plan = eligible.getOrThrow()
     }
 }
 
@@ -88,5 +95,42 @@ abstract class UploadMavenRecovery : DefaultTask() {
             check(response.statusCode() in 200..299) { "Upload failed for $path. Inspect staging before retry." }
         }
         logger.quiet("Staged ${files.size} original files. Repeat preview after Central propagation.")
+    }
+}
+
+internal class CentralDelivery(private val sha: String, private val version: String) {
+    fun record(state: String) {
+        gh("api", "repos/$REPO/statuses/$sha", "--silent", "-f", "context=distribution/$version/Central", "-f", "state=$state")
+    }
+}
+
+@DisableCachingByDefault(because = "Preflights the published deployment against Central")
+abstract class PrepareCentralDistribution : DefaultTask() {
+    @get:Internal abstract val session: Property<RecoverySession>
+
+    @get:Input abstract val versionName: Property<String>
+
+    @get:Internal abstract val staged: DirectoryProperty
+
+    @get:Input
+    @get:Option(option = "staging-clear", description = "Retry only missing coordinates after checking staging and propagation")
+    abstract val stagingClear: Property<Boolean>
+
+    @TaskAction
+    fun prepare() {
+        val release = StagedRelease(staged.get().asFile, versionName.get())
+        val archive = release.central(temporaryDir)
+        val current = session.get()
+        if (archive == null) {
+            current.plan = emptyMap()
+            return
+        }
+        val status = distributionStatuses(archive.version)[Channel.Central]
+        current.plan = distribution(archive, status, stagingClear.get(), HttpClient.newHttpClient()::centralDigest)
+        if (status != "success" || stagingClear.get()) {
+            val delivery = CentralDelivery(archive.sha, archive.version)
+            if (current.verifiedFiles().isNotEmpty()) delivery.record("pending")
+            current.delivery = delivery
+        }
     }
 }

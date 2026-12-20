@@ -4,13 +4,13 @@ Keep one Tagger version per release. For selective publication, consumers import
 
 The [consumer trial](work_completed/TOOL-138-selective-release-consumers.md) resolved the updated Certifier implementation and the retained Fingerprint implementation together using only the BOM for their versions. Gradle’s plugins block still needs a published version for each plugin ID because project BOM constraints do not select plugin markers.
 
-Before rollout, check that the BOM covers the dependencies consumers should declare directly and decide how users find the applicable BOM when its constraints stay unchanged. [Local upload estimates](work_completed/TOOL-137-central-publication-savings.md) and [registry history](work_completed/TOOL-139-confirmed-publication-history.md) address separate questions. Production release behavior is unchanged.
+Before rollout, check that the BOM covers the dependencies consumers should declare directly and decide how users find the applicable BOM when its constraints stay unchanged. [Local upload estimates](work_completed/TOOL-137-central-publication-savings.md) and [registry history](work_completed/TOOL-139-confirmed-publication-history.md) address separate questions. Full publication remains the default.
 
 ## Comparison baseline
 
-Use the previous tag and its published GitHub release as the baseline. Selective planning requires a complete, compatible publication fingerprint manifest and version record for that tag. Registry delivery is downstream.
+Use the previous tag and its published GitHub release as the baseline. Selective planning requires a complete, compatible publication fingerprint manifest and version record for that tag. Registry delivery follows GitHub publication. The record describes intent. [Distribution history](context/GITHUB_ACTIONS_PLAYBOOK.md#stable-distribution) supplies separate evidence of channel completion.
 
-- With a valid baseline, plan selectively.
+- With a valid baseline, plan selectively. Block deployment if any retained origin lacks successful delivery evidence on its channel. Never expand the upload to compensate for uncertain delivery.
 - On the first release, or when the previous release is confirmed absent, unpublished or missing required assets, plan a full Tools publication at the next eligible fresh stable version. Do the same for malformed, incomplete or incompatible baseline data, including unknown versions. Record the reason. The resulting complete release becomes the next baseline.
 - If access, an outage or an interrupted transfer leaves the baseline uncertain, retry or stop. A failed download or ambiguous 404 alone cannot justify a full upload.
 

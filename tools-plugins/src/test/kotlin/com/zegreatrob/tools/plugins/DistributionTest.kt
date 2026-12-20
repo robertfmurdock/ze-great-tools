@@ -1,0 +1,36 @@
+package com.zegreatrob.tools.plugins
+
+import com.zegreatrob.testmints.setup
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class DistributionTest {
+    @Test
+    fun selectedLibraryAndRetainedPluginDoNotRequireEachOthersArchives() = setup(object {
+        val versions = PublicationVersions(
+            "2.0.0",
+            mapOf(
+                Publication(Channel.Central, "group:library") to Version("2.0.0", "2.0.0"),
+                Publication(Channel.Portal, "example.plugin") to Version("1.0.0", "1.0.0"),
+                dashboard to Version("2.0.0", "2.0.0"),
+            ),
+        )
+    }) exercise {
+        Destination.entries.associateWith(versions::assetsFor)
+    } verify { assets ->
+        assertEquals(listOf("central.zip"), assets[Destination.Central])
+        assertEquals(listOf("publication-fingerprints.tsv"), assets[Destination.Portal])
+        assertEquals(listOf("dashboard-test-summary-2.0.0.jar"), assets[Destination.Dashboard])
+        assertEquals(listOf("tagger-cli-js.tgz", "digger-cli-js.tgz", "work-cards-js.tgz"), assets[Destination.Npm])
+    }
+
+    @Test
+    fun missingPublisherCannotConfirmSelectedPortalVersion() = setup(object {
+        val selected = setOf("example.present", "example.missing")
+        val tasks = mapOf("example.present" to "publishPresent", "example.retained" to "publishRetained")
+    }) exercise {
+        runCatching { portalPublishers(selected, tasks) }
+    } verify { result ->
+        assertEquals("Missing Portal publishers: [example.missing]", result.exceptionOrNull()?.message)
+    }
+}

@@ -1,3 +1,5 @@
+import java.nio.file.Files
+
 plugins {
     kotlin("jvm")
     `java-gradle-plugin`
@@ -31,4 +33,14 @@ gradlePlugin {
 
 tasks.test {
     useJUnitPlatform()
+}
+
+val releasedJar = rootDir.parentFile.resolve("build/distribution/$version/Dashboard/dashboard-test-summary-$version.jar")
+val pluginJar = tasks.jar.flatMap { it.archiveFile }
+tasks.named("publishPlugins") {
+    doFirst {
+        require(Files.mismatch(releasedJar.toPath(), pluginJar.get().asFile.toPath()) == -1L) {
+            "Dashboard binary differs from staged GitHub release"
+        }
+    }
 }

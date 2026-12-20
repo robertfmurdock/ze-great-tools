@@ -20,7 +20,7 @@ Review [supported API boundaries](TOOL_DESIGN.md#supported-api-boundaries) when 
 
 The root build workflow runs on repository commits and calculates a version for each run. Every public plugin must be included in the root release when that commit produces a stable version. Snapshot commits still build and run checks, but must not attempt Plugin Portal publication because the Portal rejects `SNAPSHOT` versions.
 
-- Give each included build with public Portal plugins a build-level `release` task that discovers its `publishPlugins` tasks. Wire that aggregate into the root stable release. Do not add a one-off project task path to the root for each new plugin.
+- Keep stable registry delivery downstream of the single published GitHub release. Each build discovers its own `publishPlugins` tasks. Tools selects IDs from the published version record in `:tools:distributePortal`. Dashboard uses `:tools-plugins:release`. Verify the plugin JAR matches the release before publishing.
 - Keep Portal publication (`publishPlugins`) distinct from Maven Central publication (`publish` and Sonatype staging). Wire every required channel; success in one does not establish success in another.
 - Verify the root release task graph for both stable and snapshot versions. A dry run proves task selection only, not remote publication.
 
@@ -33,7 +33,7 @@ The root build workflow runs on repository commits and calculates a version for 
 
 ## Before considering a plugin release complete
 
-1. Confirm a stable commit's root release graph includes the plugin's `publishPlugins` task and any required Maven publication tasks.
+1. Confirm the stable release contains the intended binaries and the separate distribution graphs select the plugin and required Maven files. See [distribution steps](GITHUB_ACTIONS_PLAYBOOK.md#stable-distribution).
 2. Generate and inspect the implementation and marker POMs at the same intended version. Check group propagation as well as version propagation. For Tools publication changes, review [Tools BOM coverage](GRADLE_PLAYBOOK.md#tools-bom-maintenance).
 3. Inspect the actual CI release step and its outcome.
 4. Verify the version appears in Plugin Portal metadata and that the marker POM resolves to the expected implementation coordinates. A green task or CI run alone is not proof of public availability.

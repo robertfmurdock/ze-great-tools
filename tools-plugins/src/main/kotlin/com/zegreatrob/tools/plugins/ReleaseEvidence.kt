@@ -17,7 +17,7 @@ internal fun releaseEvidence(version: String, directory: File?, absence: String?
         return ReleaseEvidence(null, "local")
     }
     val releases = JsonSlurper().parse(listing) as List<*>
-    val identity = listing.digest()
+    val identity = listing.digest() + directory.resolve(HISTORY).takeIf { it.isFile }?.digest().orEmpty()
     if (releases.isEmpty()) return ReleaseEvidence("unpublished", identity)
     val release = releases.single() as Map<*, *>
     require(release["tag_name"] == version)

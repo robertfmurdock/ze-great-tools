@@ -154,13 +154,54 @@ tasks.previewPublication {
     configurePreparation(releaseSources, previousVersion, absenceReason)
 }
 
+val stableVersion = version.toString()
+val stagedRelease = layout.buildDirectory.dir("distribution/$stableVersion")
+tasks.register<com.zegreatrob.tools.plugins.StageDistributionHistory>("stageDistributionHistory") {
+    group = "publishing"
+    description = "Read GitHub delivery statuses for previous publication origins"
+    assets.set(previousAssets)
+    previous.set(previousVersion)
+}
+val checkoutRevision = providers.exec { commandLine("git", "rev-parse", "HEAD") }.standardOutput.asText.map { it.trim() }
+com.zegreatrob.tools.plugins.Destination.entries.forEach { target ->
+    tasks.register<com.zegreatrob.tools.plugins.StageDistribution>("stage$target") {
+        group = "publishing"
+        description = "Verify and download $target assets from the published GitHub release"
+        candidate.set(stableVersion)
+        checkout.set(checkoutRevision)
+        channel.set(target)
+        destination.set(stagedRelease.map { it.dir(target.name) })
+    }
+}
+tasks.register<com.zegreatrob.tools.plugins.DistributeNpm>("distributeNpm") {
+    group = "publishing"
+    description = "Publish missing CLI packages from the staged GitHub release"
+    candidate.set(stableVersion)
+    staged.set(stagedRelease.map { it.dir("Npm") })
+}
+
+val npmDownloads = files(cliCommands.map { command ->
+    val base = if (command == "work-cards") command else "$command-cli"
+    cliBuild.projectDir.resolve("$command-cli/build/distributions/$base-js.tgz")
+}).builtBy(cliCommands.map { cliBuild.task(":$it-cli:jsCliTar") })
+val portalBuild = gradle.includedBuild("tools-plugins")
+val dashboardJar = files(portalBuild.projectDir.resolve("dashboard-test-summary/build/libs/dashboard-test-summary-$version.jar"))
+    .builtBy(portalBuild.task(":dashboard-test-summary:jar"))
+val releasing = gradle.startParameter.taskNames.any { it.removePrefix(":") in setOf("release", "githubReleaseUpload", "githubReleasePublish") }
+
 tagger {
     releaseBranch = "main"
     githubReleaseEnabled.set(true)
     githubReleaseDraft.set(true)
     userName = "github-actions[bot]"
     userEmail = "6215634+robertfmurdock@users.noreply.github.com"
-    if (!project.version.toString().contains("SNAPSHOT")) githubReleaseAssets.from(linuxDownloads, tasks.generatePublicationVersions)
+    if (!project.version.toString().contains("SNAPSHOT")) {
+        githubReleaseAssets.from(linuxDownloads, tasks.generatePublicationVersions, npmDownloads, dashboardJar)
+        if (releasing && !toolsReleasePaused.get() && deployment?.hasAdditions != false) {
+            val tools = gradle.includedBuild("tools")
+            githubReleaseAssets.from(files(tools.projectDir.resolve("build/recovery/central.zip")).builtBy(tools.task(":prepareMavenArchive")))
+        }
+    }
     githubReleaseAssets.from(
         if (deployment == null) fingerprintAssets else fileTree(candidateAssets),
         publishedConventionSchemaFiles,
@@ -238,24 +279,15 @@ tasks {
     named("tag") {
         dependsOn("validateGithubReleaseAssets")
     }
+    named("githubReleasePublish") {
+        val assets = tagger.githubReleaseAssets
+        doFirst { com.zegreatrob.tools.plugins.verifyUploadedAssets(stableVersion, assets.files) }
+    }
     release {
         dependsOn("check")
-        dependsOn(provider { gradle.includedBuild("command-line-tools").task(":release") })
-        val stable = !version.contains("SNAPSHOT")
-        if (stable && toolsReleasePaused.get()) {
-            logger.lifecycle("Central quota reached. Stable Maven and Tools plugin publishing paused until ${MavenReleasesPaused.resumeOn} UTC.")
-        } else {
-            val tools = gradle.includedBuild("tools")
-            dependsOn(tools.task(":release"))
-            if (stable && deployment?.hasAdditions != false) dependsOn(tools.task(":closeAndReleaseSonatypeStagingRepository"))
-        }
-        if (stable) {
-            dependsOn(provider {
-                listOf(
-                    gradle.includedBuild("command-line-tools").task(":tagger-cli:jsPublish"),
-                    gradle.includedBuild("tools-plugins").task(":release"),
-                )
-            })
+        if (version.contains("SNAPSHOT")) {
+            dependsOn(gradle.includedBuild("command-line-tools").task(":release"))
+            dependsOn(gradle.includedBuild("tools").task(":release"))
         }
         finalizedBy(currentContributionData)
     }

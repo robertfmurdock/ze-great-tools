@@ -57,52 +57,41 @@ abstract class PrepareMavenArchive : DefaultTask() {
     }
 }
 
-private const val REPO = "robertfmurdock/ze-great-tools"
+internal const val REPO = "robertfmurdock/ze-great-tools"
 private const val ASSET = "central.zip"
 
-@DisableCachingByDefault(because = "Creates and verifies a remote recovery draft")
-abstract class PreserveMavenArchive : DefaultTask() {
-    @get:Input abstract val candidate: Property<String>
+internal data class ReleaseAsset(val id: Long, val digest: String)
 
-    @get:Input abstract val revision: Property<String>
+internal fun releaseAsset(listing: String, version: String, name: String): ReleaseAsset {
+    val release = JsonSlurper().parseText(listing) as Map<*, *>
+    require(release["tag_name"] == version && release["draft"] == false) { "Expected published GitHub release $version" }
+    val assets = (release["assets"] as List<*>).map { it as Map<*, *> }
+    val asset = assets.singleOrNull { it["name"] == name } ?: error("Expected one $name in GitHub release $version")
+    require(asset["state"] == "uploaded")
+    return ReleaseAsset((asset["id"] as Number).toLong(), asset["digest"] as String)
+}
 
-    @get:InputFile
-    @get:PathSensitive(PathSensitivity.NAME_ONLY)
-    abstract val archive: RegularFileProperty
+internal class PublishedRelease(val version: String) {
+    init {
+        require(stable.matches(version))
+    }
 
-    @TaskAction
-    fun preserve() {
-        val version = candidate.get()
-        val file = archive.get().asFile
-        require(stable.matches(version) && file.name == ASSET)
-        logger.lifecycle("Maven recovery $version at ${revision.get()} SHA-256 ${file.digest()}")
-        require(drafts(version).isEmpty()) { "Existing maven-$version draft. Inspect the original deployment before continuing." }
-        gh("release", "create", "maven-$version", file.absolutePath, "--repo", REPO, "--draft", "--target", revision.get(), "--title", "Maven recovery $version", "--notes", "Keep this recovery draft unpublished.")
-        val downloaded = downloadArchive(version, temporaryDir)
-        require(downloaded.digest() == file.digest()) { "GitHub recovery archive differs from local deployment" }
+    val sha = gh("api", "repos/$REPO/commits/$version", "--jq", ".sha").trim()
+    val listing = gh("api", "repos/$REPO/releases/tags/$version")
+
+    fun download(name: String, target: File): File {
+        val asset = releaseAsset(listing, version, name)
+        gh("api", "repos/$REPO/releases/assets/${asset.id}", "-H", "Accept: application/octet-stream", binaryOutput = target)
+        if (name == ASSET) return verifyDownload(version, target, asset.digest, sha)
+        require(asset.digest == "sha256:${target.digest()}") { "Wrong digest for $name at $version" }
+        return target
     }
 }
 
-private fun drafts(version: String): List<String> {
-    require(stable.matches(version))
-    val query = """.[] | select(.tag_name == "maven-$version" and .draft) | [.target_commitish, .assets] | @json"""
-    val listing = gh("api", "--paginate", "repos/$REPO/releases?per_page=100", "--jq", query)
-    return listing.lines().filter(String::isNotBlank)
-}
-
-internal fun downloadArchive(version: String, directory: File): File {
-    val line = drafts(version).singleOrNull()
-        ?: error("Expected one maven-$version recovery draft. Check GitHub write access and release history.")
-    val (sha, assets) = JsonSlurper().parseText(line) as List<*>
-    val asset = (assets as List<*>).single() as Map<*, *>
-    require(asset["name"] == ASSET && asset["state"] == "uploaded")
-    val target = directory.resolve("$version.zip")
-    gh("api", "repos/$REPO/releases/assets/${asset["id"] as Number}", "-H", "Accept: application/octet-stream", binaryOutput = target)
-    return verifyDownload(version, target, asset["digest"] as String, sha as String)
-}
+internal fun downloadArchive(version: String, directory: File) = PublishedRelease(version).download(ASSET, directory.resolve("$version.zip"))
 
 internal fun verifyDownload(version: String, target: File, digest: String, sha: String): File {
-    require(digest == "sha256:${target.digest()}") { "Check GitHub digest for maven-$version" }
+    require(digest == "sha256:${target.digest()}") { "Check GitHub digest for central.zip at $version" }
     ZipFile(target).use { zip ->
         val header = zip.getInputStream(zip.getEntry("inventory.tsv")).bufferedReader().use { it.readLine() }
         require(header == "$FORMAT\t$version\t$sha") { "Wrong source revision for $version" }
@@ -110,11 +99,11 @@ internal fun verifyDownload(version: String, target: File, digest: String, sha: 
     return target
 }
 
-private fun gh(vararg arguments: String, binaryOutput: File? = null): String {
+internal fun gh(vararg arguments: String, binaryOutput: File? = null): String {
     val command = ProcessBuilder("gh", *arguments).redirectError(ProcessBuilder.Redirect.INHERIT)
     if (binaryOutput != null) command.redirectOutput(binaryOutput)
     val process = command.start()
     val output = process.inputStream.bufferedReader().use { it.readText() }
-    check(process.waitFor() == 0) { "Check GitHub access and recovery draft before continuing" }
+    check(process.waitFor() == 0) { "Check GitHub access and the tagged release before continuing" }
     return output
 }

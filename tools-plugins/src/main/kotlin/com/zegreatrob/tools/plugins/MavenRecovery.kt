@@ -89,7 +89,7 @@ internal fun recovery(version: String, asset: (String) -> File, directory: File,
     val release = try {
         archive(version)
     } catch (failure: Exception) {
-        throw IllegalStateException("Cannot verify $BOM:$version. Check maven-$version draft, access and digest.", failure)
+        throw IllegalStateException("Cannot verify $BOM:$version. Check central.zip at $version, access and digest.", failure)
     }
     require(release.versions[BOM] == version) { "BOM omitted for $version. Select the actual published BOM version." }
     val problems = mutableMapOf<String, String>()
@@ -103,7 +103,7 @@ internal fun recovery(version: String, asset: (String) -> File, directory: File,
             archive(origin)
         } catch (failure: Exception) {
             states[gav] = Availability.UNCERTAIN
-            problems[gav] = "Check maven-$origin draft, access and digest. ${failure.message}"
+            problems[gav] = "Check central.zip at $origin, access and digest. ${failure.message}"
             return
         }
         val files = source.publication(name)
@@ -140,5 +140,25 @@ private fun availability(files: Map<String, ArchivedFile>, remote: (String) -> S
         if (remote(directory) == null && (files.keys - payload.keys).all { remote(it) == null }) Availability.MISSING else Availability.UNCERTAIN
     } catch (_: java.io.IOException) {
         Availability.UNCERTAIN
+    }
+}
+
+internal fun distribution(archive: MavenArchive, status: String?, stagingClear: Boolean, remote: (String) -> String?): Map<String, ByteArray> {
+    if (!stagingClear) {
+        if (status == "success") return emptyMap()
+        require(status == null) { "Check $status Central delivery of ${archive.version} before confirming --staging-clear" }
+        return archive.files.mapValues { it.value.bytes }
+    }
+    return missingPublications(archive, remote)
+}
+
+private fun missingPublications(archive: MavenArchive, remote: (String) -> String?): Map<String, ByteArray> = buildMap {
+    archive.versions.filterValues { it == archive.version }.keys.forEach { name ->
+        val files = archive.publication(name)
+        when (val state = availability(files, remote)) {
+            Availability.PRESENT -> Unit
+            Availability.MISSING -> putAll(files.mapValues { it.value.bytes })
+            else -> error("$state $name:${archive.version}. Inspect Central and staging before retry.")
+        }
     }
 }

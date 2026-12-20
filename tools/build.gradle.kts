@@ -1,6 +1,7 @@
 import com.zegreatrob.tools.plugins.RehearsePublication
 import com.zegreatrob.tools.plugins.VerifyPublication
 import com.zegreatrob.tools.plugins.assignPublicationVersions
+import com.zegreatrob.tools.plugins.configurePortalDistribution
 import com.zegreatrob.tools.plugins.plannedPublication
 import com.zegreatrob.tools.plugins.publicationArtifacts
 import nl.littlerobots.vcu.plugin.versionSelector
@@ -49,6 +50,9 @@ tasks.generatePublicationFingerprints {
 }
 
 val releaseRoot = rootDir.parentFile
+val requestedTasks = (gradle.parent ?: gradle).startParameter.taskNames.map { it.removePrefix(":") }
+val stagedRelease = releaseRoot.resolve("build/distribution/$version")
+if ("tools:distributePortal" in requestedTasks) configurePortalDistribution(stagedRelease.resolve("Portal"))
 val deployment = plannedPublication(releaseRoot)
 val verifyDeployment = deployment?.let { planned ->
     planned.assign(project)
@@ -96,13 +100,8 @@ tasks {
         group = "publishing"
         description = "Orchestrates publishing of all modules and plugins"
         mustRunAfter(check)
-        if (deployment == null) {
-            finalizedBy(provider { (getTasksByName("publish", true)).toList() })
-            if (!isSnapshot()) dependsOn(provider { (getTasksByName("publishPlugins", true) - this).toList() })
-        } else {
-            dependsOn(requireNotNull(verifyDeployment))
-            dependsOn(provider { deployment.uploads(project) })
-        }
+        if (isSnapshot()) finalizedBy(provider { (getTasksByName("publish", true)).toList() })
+        else doFirst { error("Run the root release and stage the selected channel before distributing stable versions") }
     }
 }
 
@@ -180,7 +179,7 @@ if (releaseCandidate.matches(Regex("""\d+\.\d+\.\d+"""))) {
         }
     }
     val sourceRevision = providers.environmentVariable("GITHUB_SHA")
-    val prepare = tasks.register<com.zegreatrob.tools.plugins.PrepareMavenArchive>("prepareMavenArchive") {
+    tasks.register<com.zegreatrob.tools.plugins.PrepareMavenArchive>("prepareMavenArchive") {
         group = "publishing"
         description = "Package signed candidate publications in a local recovery archive"
         candidate.set(releaseCandidate)
@@ -196,30 +195,35 @@ if (releaseCandidate.matches(Regex("""\d+\.\d+\.\d+"""))) {
             }
         })
     }
-    val preserve = tasks.register<com.zegreatrob.tools.plugins.PreserveMavenArchive>("preserveMavenArchive") {
-        group = "publishing"
-        description = "Save and verify a private GitHub recovery draft before Sonatype staging"
-        candidate.set(releaseCandidate)
-        revision.set(sourceRevision)
-        archive.set(prepare.flatMap { it.archive })
-    }
-    tasks.named("initializeSonatypeStagingRepository") { dependsOn(preserve) }
 }
 
 val recoverySession = gradle.sharedServices.registerIfAbsent("mavenRecovery", com.zegreatrob.tools.plugins.RecoverySession::class.java) {}
 val recoveryPreview = tasks.register<com.zegreatrob.tools.plugins.PreviewMavenRecovery>("previewMavenRecovery") {
     group = "publishing"
-    description = "Compare a published Tools BOM and its dependency graph with verified recovery drafts"
+    description = "Compare a published Tools BOM and its dependency graph with verified published releases"
     stagingClear.convention(false)
     session.set(recoverySession)
 }
-val requestedTasks = (gradle.parent ?: gradle).startParameter.taskNames.map { it.removePrefix(":") }
-if ("tools:retryMaven" in requestedTasks) {
-    require(requestedTasks.filterNot { it.startsWith("--") } == listOf("tools:previewMavenRecovery", "tools:retryMaven") &&
-        releaseCandidate == Project.DEFAULT_VERSION) { "Run :tools:previewMavenRecovery --bom=X.Y.Z --staging-clear :tools:retryMaven alone without -Pversion" }
+val centralDistribution = requestedTasks == listOf("tools:distributeCentral") ||
+    requestedTasks == listOf("tools:prepareCentralDistribution", "--staging-clear", "tools:distributeCentral")
+if ("tools:retryMaven" in requestedTasks || centralDistribution) {
+    require((gradle.parent ?: gradle).startParameter.excludedTaskNames.isEmpty()) { "Cannot exclude Maven distribution tasks" }
+    val preflight = if (centralDistribution) {
+        require(releaseCandidate.matches(Regex("""\d+\.\d+\.\d+""")))
+        tasks.register<com.zegreatrob.tools.plugins.PrepareCentralDistribution>("prepareCentralDistribution") {
+            session.set(recoverySession)
+            versionName.set(releaseCandidate)
+            stagingClear.convention(false)
+            staged.set(stagedRelease.resolve("Central"))
+        }
+    } else {
+        require(requestedTasks.filterNot { it.startsWith("--") } == listOf("tools:previewMavenRecovery", "tools:retryMaven") &&
+            releaseCandidate == Project.DEFAULT_VERSION) { "Run :tools:previewMavenRecovery --bom=X.Y.Z --staging-clear :tools:retryMaven alone without -Pversion" }
+        recoveryPreview
+    }
     nexusPublishing.useStaging.set(true)
     val initialize = tasks.named<io.github.gradlenexus.publishplugin.InitializeNexusStagingRepository>("initializeSonatypeStagingRepository") {
-        dependsOn(recoveryPreview)
+        dependsOn(preflight)
         onlyIf { recoverySession.get().verifiedFiles().isNotEmpty() }
     }
     val upload = tasks.register<com.zegreatrob.tools.plugins.UploadMavenRecovery>("uploadMavenRecovery") {
@@ -233,9 +237,10 @@ if ("tools:retryMaven" in requestedTasks) {
             onlyIf { recoverySession.get().verifiedFiles().isNotEmpty() }
         }
     }
-    tasks.register("retryMaven") {
+    tasks.register(if (centralDistribution) "distributeCentral" else "retryMaven") {
         group = "publishing"
-        description = "Retry missing Maven publications after a confirmed preview"
+        description = "Deliver verified GitHub assets to Central"
+        if (centralDistribution) doLast { recoverySession.get().delivered() }
         dependsOn(tasks.named("closeAndReleaseSonatypeStagingRepository"))
     }
 }

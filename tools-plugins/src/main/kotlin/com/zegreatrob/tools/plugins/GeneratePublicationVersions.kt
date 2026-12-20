@@ -86,7 +86,7 @@ private fun toolsPublications(release: String, lines: List<String>) = buildSet {
     require(isNotEmpty()) { "Empty Tools publication manifest" }
 }
 
-private val dashboard = Publication(Channel.Portal, "com.zegreatrob.tools.dashboard-test-summary")
+internal val dashboard = Publication(Channel.Portal, "com.zegreatrob.tools.dashboard-test-summary")
 
 internal fun PublicationAssignment.releaseVersions(current: String): PublicationVersions {
     val entries = publications + (dashboard to current)

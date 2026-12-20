@@ -23,6 +23,13 @@ group = "com.zegreatrob.tools"
 
 subprojects {
     plugins.withId("com.zegreatrob.tools.plugins.npm-cli") {
+        if (name != "work-cards-cli") {
+            tasks.withType<Tar>().matching { it.name == "jsCliTar" }.configureEach {
+                into("package")
+                include("kotlin/**", "package.json", "LICENSE", "README.md")
+                filesMatching("kotlin/bin/*") { permissions { unix("755") } }
+            }
+        }
         registerZipChecksum("jvmDistZip")
         configureNativeCli()
     }

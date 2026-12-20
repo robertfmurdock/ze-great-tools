@@ -113,7 +113,7 @@ class MavenRecoveryTest {
     }
 
     @Test
-    fun corruptDownloadedDraftStopsBeforeAnyCentralRequest() = setup(object {
+    fun corruptDownloadedReleaseStopsBeforeAnyCentralRequest() = setup(object {
         val bom = publication("tools-bom", "2.0.0", "<packaging>pom</packaging>")
         val saved = archive("2.0.0", bom)
         val expected = saved.digest()
@@ -129,8 +129,54 @@ class MavenRecoveryTest {
             }
         }
     } verify { result ->
-        assertEquals("Check GitHub digest for maven-2.0.0", result.exceptionOrNull()?.cause?.message)
+        assertEquals("Check GitHub digest for central.zip at 2.0.0", result.exceptionOrNull()?.cause?.message)
         assertEquals(emptyList(), requests)
+    }
+
+    @Test
+    fun onlyPublishedMatchingTagCanSupplyCentralAmongOtherAssets() = setup(object {
+        val listing = """{"tag_name":"2.0.0","draft":false,"assets":[{"id":4,"name":"cli.zip"},{"id":8,"name":"central.zip","state":"uploaded","digest":"sha256:${"a".repeat(64)}"}]}"""
+    }) exercise {
+        val selected = releaseAsset(listing, "2.0.0", "central.zip")
+        val draft = runCatching { releaseAsset(listing.replace("false", "true"), "2.0.0", "central.zip") }
+        val wrongTag = runCatching { releaseAsset(listing, "1.0.0", "central.zip") }
+        Triple(selected.id, draft.isFailure, wrongTag.isFailure)
+    } verify { result ->
+        assertEquals(Triple(8L, true, true), result)
+    }
+
+    @Test
+    fun clearedRetryIncludesMissingBomAndNonBomPublicationsButSkipsDeliveredFiles() = setup(object {
+        val bom = publication("tools-bom", "2.0.0", "<packaging>pom</packaging>")
+        val delivered = publication("app", "2.0.0")
+        val additional = publication("extra", "2.0.0")
+        val retained = publication("old", "1.0.0")
+        val asset = archive("2.0.0", bom + delivered + additional, retained)
+    }) exercise {
+        distribution(readArchive("2.0.0", asset, directory.resolve("verified")), "failure", stagingClear = true) { delivered[it]?.digest() }
+    } verify { files ->
+        assertEquals((bom + additional).keys, files.keys)
+        files.forEach { (path, bytes) -> assertTrue((bom + additional).getValue(path).readBytes().contentEquals(bytes)) }
+    }
+
+    @Test
+    fun freshDeliveryUsesArchiveWithoutRegistryReadsAndPendingAttemptBlocksReplay() = setup(object {
+        val files = publication("tools-bom", "2.0.0", "<packaging>pom</packaging>")
+        val asset = archive("2.0.0", files)
+        val reads = mutableListOf<String>()
+    }) exercise {
+        val archive = readArchive("2.0.0", asset, directory.resolve("verified"))
+        val remote = { path: String ->
+            reads.add(path)
+            null
+        }
+        val first = distribution(archive, null, stagingClear = false, remote)
+        val replay = runCatching { distribution(archive, "pending", stagingClear = false, remote) }
+        first.keys to replay.exceptionOrNull()?.message
+    } verify { (paths, failure) ->
+        assertEquals(files.keys, paths)
+        assertEquals("Check pending Central delivery of 2.0.0 before confirming --staging-clear", failure)
+        assertEquals(emptyList(), reads)
     }
 
     private fun dependency(name: String, version: String) = "<dependency><groupId>com.zegreatrob.tools</groupId><artifactId>$name</artifactId><version>$version</version></dependency>"

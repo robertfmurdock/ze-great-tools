@@ -97,6 +97,15 @@ abstract class PreviewPublication : DefaultTask() {
             baseline(version, requireNotNull(directory), report, release.identity, graph.keys)
         }
         val result = publicationPlan(next, version, current.digest(), graph, baseline)
+        if (result.mode == "selective" && requireListing.get()) {
+            val history = requireNotNull(directory).resolve(HISTORY)
+            require(history.isFile) { "Uncertain distribution history. Run stageDistributionHistory before planning." }
+            val delivered = history.readLines().toSet()
+            val blocked = result.decisions.filter { it.action == "retain" && "${it.version}\t${it.channel}\tsuccess" !in delivered }
+            require(blocked.isEmpty()) {
+                blocked.joinToString("\n") { "Unconfirmed ${it.channel} delivery of ${it.name}:${it.version}. Check distribution before retaining." }
+            }
+        }
         output.writeText(result.record())
         logger.quiet(result.preview())
     }

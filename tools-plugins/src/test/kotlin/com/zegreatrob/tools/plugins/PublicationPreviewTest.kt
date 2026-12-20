@@ -114,6 +114,24 @@ class PublicationPreviewTest {
     }
 
     @Test
+    fun unconfirmedRetentionBlocksPlanningWithoutRepublishingUnchangedModules() = setup(object {
+        val fixture = PreviewFixture(directory)
+        val previous = directory.resolve("previous")
+        val record = previous.resolve("publication-versions.tsv")
+        init {
+            record.writeText(record.readText().replace("other\tretained\t0.9.0\t0.9.0", "other\tselected\t1.0.0\t1.0.0"))
+            val report = directory.resolve("comparison.tsv")
+            report.writeText(report.readText().replace("changed\tjar\t\tchanged", "unchanged"))
+            previous.resolve("distribution.tsv").writeText("0.9.0\tCentral\tsuccess\n0.9.0\tPortal\tsuccess\n1.0.0\tCentral\tfailure\n")
+        }
+    }) exercise {
+        fixture.runner().buildAndFail()
+    } verify { failure ->
+        assertTrue(failure.output.contains("Unconfirmed Central delivery of com.zegreatrob.tools:other:1.0.0"))
+        assertFalse(fixture.plan.exists())
+    }
+
+    @Test
     fun runtimeChangeAdvancesPluginAndMarkerButRetainsUnrelatedVersion() = setup(object {
         val fixture = PreviewFixture(directory)
         val group = "com.zegreatrob.tools"
@@ -176,6 +194,7 @@ private class PreviewFixture(val root: File) {
         )
         val assets = previous.listFiles().orEmpty().joinToString(",") { """{"name":"${it.name}","size":${it.length()}}""" }
         previous.resolve("release.json").writeText("""[{"tag_name":"1.0.0","draft":false,"assets":[$assets]}]""")
+        previous.resolve("distribution.tsv").writeText("0.9.0\tCentral\tsuccess\n0.9.0\tPortal\tsuccess\n")
         root.resolve("comparison.tsv").writeText(
             "publication-comparison-v1\tcomplete\n" + modules.keys.joinToString("") {
                 val status = if (it == "runtime") "changed\tjar\t\tchanged" else "unchanged"

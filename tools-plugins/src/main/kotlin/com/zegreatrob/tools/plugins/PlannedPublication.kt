@@ -1,9 +1,6 @@
 package com.zegreatrob.tools.plugins
 
 import org.gradle.api.Project
-import org.gradle.api.Task
-import org.gradle.api.publish.maven.tasks.PublishToMavenRepository
-import org.gradle.plugin.devel.GradlePluginDevelopmentExtension
 import java.io.File
 import java.security.MessageDigest
 
@@ -26,36 +23,6 @@ class PlannedPublication internal constructor(
         require(root.resolve("build/publication-versions.tsv").readText() == assignment.releaseVersions(candidate).record()) {
             "Publication record differs from plan"
         }
-    }
-
-    fun uploads(tools: Project): List<Task> = centralUploads(tools) + portalUploads(tools)
-
-    private fun centralUploads(tools: Project): List<Task> {
-        val central = tools.subprojects.flatMap { project ->
-            project.tasks.withType(PublishToMavenRepository::class.java).filter { it.repository.name == "sonatype" }
-        }
-        val coordinates = central.map { task ->
-            val publication = task.publication
-            val name = "${publication.groupId}:${publication.artifactId}"
-            require(assignment.versions[name] == publication.version) { "Unexpected Sonatype publication $name:${publication.version}" }
-            name
-        }
-        require(coordinates.sorted() == assignment.versions.keys.sorted()) { "Sonatype tasks differ from plan: $coordinates" }
-        return central.filter { it.publication.version == candidate }
-    }
-
-    private fun portalUploads(tools: Project): List<Task> {
-        val portal = tools.getTasksByName("publishPlugins", true).associateWith { task ->
-            val ids = task.project.extensions.getByType(GradlePluginDevelopmentExtension::class.java).plugins.map { it.id }
-            require(ids.isNotEmpty())
-            ids.forEach { id ->
-                require(assignment.publications[Publication(Channel.Portal, id)] == task.project.version.toString()) { "Unexpected Portal plugin $id" }
-            }
-            ids
-        }
-        val expected = assignment.publications.keys.filter { it.channel == Channel.Portal }.map { it.name }
-        require(portal.values.flatten().sorted() == expected.sorted()) { "Portal tasks differ from plan: $portal" }
-        return portal.keys.filter { it.project.version.toString() == candidate }
     }
 }
 
