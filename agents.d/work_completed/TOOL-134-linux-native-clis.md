@@ -1,16 +1,16 @@
 # TOOL-134 — Release Linux x64 native CLIs
 
-**Work card protocol: 5**
+**Work card protocol: 6**
 
 ## Goal
 
-Ship Tagger, Digger and Work Cards on the existing Ubuntu x64 runner independently of [Apple signing](TOOL-132-publish-native-macos-clis.md). Preserve the JVM, npm and library publications.
+Ship Tagger, Digger and Work Cards on the existing Ubuntu x64 runner independently of [Apple signing](../work/TOOL-132-publish-native-macos-clis.md). Preserve the JVM, npm and library publications.
 
 ## Flow
 
 1. The [Ubuntu build](../../.github/workflows/main.yml) fingerprints shared native and Linux production sources, process interop and the Linux file library alongside ordinary build inputs. Tagger calculates one version.
 2. Run `./gradlew check -PnativeCli=linuxX64 -Pversion=<version> --no-configuration-cache` on Linux x64. The [target selector](../../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/NativeCli.kt) preserves bare `-PnativeCli` for Apple silicon. The [CLI build](../../command-line-tools/build.gradle.kts) links executables and packages adjacent resources, then checks the native specs, SHA-256 and extracted commands against JVM installations.
-3. The [release](../../build.gradle.kts) runs without the native property. Stable versions require all three Linux ZIPs and digests before tagging. The [upload loop](../../tools/tagger-plugin/src/main/kotlin/com/zegreatrob/tools/tagger/GithubReleaseUploadArguments.kt) stops on the first failed upload.
+3. The [release](../../build.gradle.kts) runs without the native property. Stable versions require all three Linux ZIPs and digests before tagging. The [upload loop](../../tools/tagger-plugin/src/main/kotlin/com/zegreatrob/tools/tagger/GithubReleaseUploadArguments.kt) stops on the first failed upload. The current workflow uses `releaseAndDistribute` to publish the GitHub release before registry distribution.
 4. Download `<command>-<version>-linux-x64.zip` and its `.sha256` file. Compare `sha256sum` output with the digest, extract each ZIP into its own directory and put the directory on PATH. Keep help files with the executable. Target glibc Linux x64 with /proc, GNU env and Git for repository operations.
 
 ## Constraints and acceptance evidence
@@ -21,17 +21,22 @@ Use native specs and extracted JVM comparisons on Ubuntu. Cross-compilation alon
 
 The 5.11.0 example test used only valid UTF-8. [exampleReplacesMalformedUtf8AndKeepsSurroundingText](../../command-line-tools/work-cards-cli/src/jvmTest/kotlin/com/zegreatrob/tools/workcards/cli/NativeDistributionTest.kt) inserts an invalid byte between valid text and checks the extracted command against the JVM, including the exact replacement and surrounding characters. Before the fix Linux aborted and macOS returned a read error. Both adapters now use the [shared workspace reader](../../tools/work-cards-core/src/nativeMain/kotlin/com/zegreatrob/tools/workcards/WorkspaceFile.kt).
 
-## Plan
+## Outcome
 
-1. Skip the partial 5.11.1 release. Resume normal patch publication once the com.zegreatrob quota resets on 2027-01-01 or capacity is restored. Repeating the release would revisit already published coordinates.
-2. Verify the published patch downloads and the malformed UTF-8 example against the tagged revision before closeout. The original 5.11.0 downloads remain available.
+The [5.11.2 release](https://github.com/robertfmurdock/ze-great-tools/releases/tag/5.11.2) delivered the Linux fixes during the [Tools publication pause](TOOL-136-pause-maven-publishing.md). This superseded the wait for January. The partial 5.11.1 release was skipped. Verification covers GitHub downloads on glibc Linux x64 only.
 
 ## Component map and test walkthrough
 
 - **Trigger and build** — `60d68b89` added the opt-in Linux target and publication inputs in the flow above. `1ec697ec` puts the target on the monitored Build invocation. The versioned Linux check graph without dashboard tasks selects the three nativeDistributionTest tasks. Stable checks require the complete release asset set.
 - **Verification** — [NativeArchiveSpec](../../tools-tests/native-cli-test/src/main/kotlin/com/zegreatrob/tools/cli/NativeArchiveSpec.kt) checks the host-specific digest in checksumMatchesDownload. relocatedCommandReportsReleaseVersion compares the two executables from a fresh directory with only Git on the native PATH. [RunProcessNativeTest](../../tools/git-adapter/src/nativeTest/kotlin/com/zegreatrob/tools/adapter/git/RunProcessNativeTest.kt) checks literal arguments under a PATH override and descriptor counts across repeated launches. [sharedConventionalConfigRecognizesBreakingFooterAndKeepsMetadata](../../tools-tests/digger-test/src/commonMain/kotlin/com/zegreatrob/tools/digger/CurrentContributionTestSpec.kt) exposed Patch instead of Major and also checks the ticket and co-author.
 - **Publication** — [failedUploadStopsBeforeTheNextAsset](../../tools-tests/tagger-plugin-test/src/functionalTest/kotlin/com/zegreatrob/tools/tagger/AdditionalTasksFunctionalTest.kt) makes the first upload fail and a second one succeed if attempted. It requires task failure and exactly the first attempt. The prior implementation returned success.
-- **Consumer** — See the published release evidence below. No Apple account or separately published native library was required.
+- **Consumer** — The downloaded commands report the tagged version. Work Cards reads the malformed example through the shared reader described under Defect escape. No Apple account or separately published native library was required.
+
+### Closeout review
+
+Reviewed the delivery changes through HEAD with TestMints and the Gradle task guidance. The CLI build passes both packages and their separate checksum directories to each distribution suite. Sharing one directory let a checksum task erase the other digest. NativeArchiveSpec checks both public names against independently computed hashes. Retain the check dependency because running check alone must select these tests.
+
+On Linux, [Process.kt](../../tools/git-adapter/src/linuxX64Main/kotlin/com/zegreatrob/tools/adapter/git/Process.kt) passes arguments and redirected descriptors to [posix_spawn](../../tools/git-adapter/src/nativeInterop/cinterop/launch.def). runsGitFromOverriddenPathWithLiteralArguments checks the overridden executable and exact Unicode and percent text. repeatedGitLaunchesReleaseTheirDescriptors compares open descriptors after one launch and sixteen more. The [Digger matcher](../../tools/digger-core/src/linuxX64Main/kotlin/com/zegreatrob/tools/digger/core/Ranges.kt) checks candidate positions because native findAll missed the footer in the shared scenario above. No further code changes were needed.
 
 ## Execution log
 
@@ -49,3 +54,4 @@ The 5.11.0 example test used only valid UTF-8. [exampleReplacesMalformedUtf8AndK
 - [Build 50512816152](https://github.com/robertfmurdock/ze-great-tools/actions/runs/50512816152) at `2ca670630eda9da59e4900873cae22bd3fd736e2` reported Linux tests and archive tests in the live [Gradle check](https://github.com/robertfmurdock/ze-great-tools/runs/155861294753). The combined ci-evidence summary reported 2,255 passed, zero failed or skipped. All 17 assets passed validation during Build and again in Release.
 - Release stopped at releaseSonatypeStagingRepository with HTTP 400, "Publish request failed", after closing `59331990bed4c--e8b82aee-a5c7-4636-a830-48503e99fa2b`. The 5.11.1 tag resolves to the checked SHA. npm and the three CLI-related Plugin Portal markers were available. Maven Central returned 404 for work-cards-core and tagger-plugin at 5.11.1, with 5.11.0 controls returning 200. No 5.11.1 GitHub release was created. The runner retained test evidence only.
 - The maintainer confirmed in Central Portal that com.zegreatrob reached its monthly release size limit. The grace period ended 2026-12-19. The namespace limit blocks new versions too. The Linux ZIPs go to GitHub and are excluded from Maven publication.
+- 2026-12-20 — [Build 50534315974](https://github.com/robertfmurdock/ze-great-tools/actions/runs/50534315974) succeeded at `317a81c31b68e599ab8a2cb5fdac0b900d047964`, the commit behind the matching local and GitHub 5.11.2 tag. It includes `2ca67063`. Downloaded all three Linux ZIPs and their SHA-256 files for 5.11.2 and [5.13.0](https://github.com/robertfmurdock/ze-great-tools/releases/tag/5.13.0). All six hashes matched. Extracted each separately and ran in Debian trixie linux/amd64 under Docker with networking disabled. All commands reported their respective versions. Replayed the 5.11.2 tagged example test with byte FF between `Café ` and ` fin`. Both published Work Cards commands exited successfully and stdout matched `Café � fin` plus newline byte for byte.

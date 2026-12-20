@@ -25,5 +25,5 @@ Compared `./gradlew release --dry-run --no-configuration-cache` with `-Pversion=
 
 ## Execution log
 
-- 2026-12-19 — [TOOL-134](../work/TOOL-134-linux-native-clis.md) recorded Central blocking 5.11.1. Both baseline release graphs select 50 Sonatype uploads. Used real Gradle dry runs for this temporary task selection change. A permanent fixture would duplicate the composite build to test a short-lived calendar rule.
+- 2026-12-19 — [TOOL-134](TOOL-134-linux-native-clis.md) recorded Central blocking 5.11.1. Both baseline release graphs select 50 Sonatype uploads. Used real Gradle dry runs for this temporary task selection change. A permanent fixture would duplicate the composite build to test a short-lived calendar rule.
 - 2026-12-19 — The initial pause included snapshots. Stable artifacts alone accounted for the portal usage. The maintainer chose to keep exercising the snapshot repository during the pause.

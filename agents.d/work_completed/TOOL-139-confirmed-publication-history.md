@@ -14,7 +14,7 @@ Let a maintainer investigating a release answer which versions consumers could a
 
 ## Constraints and acceptance evidence
 
-- Use [TOOL-134](../work/TOOL-134-linux-native-clis.md) as a starting point. Check work-cards-core and tagger-plugin at 5.11.0 and 5.11.1, plus a Portal marker, its implementation and an npm package from the partial release. Show why the 5.11.1 tag alone cannot establish a complete release.
+- Use [TOOL-134](TOOL-134-linux-native-clis.md) as a starting point. Check work-cards-core and tagger-plugin at 5.11.0 and 5.11.1, plus a Portal marker, its implementation and an npm package from the partial release. Show why the 5.11.1 tag alone cannot establish a complete release.
 - Distinguish confirmed available, observed missing, intentionally skipped and unknown. Record failed lookups as unknown. A marker alone cannot confirm its implementation. A historical 404 cannot establish permanent absence.
 - Examine a release under [TOOL-136](TOOL-136-pause-maven-publishing.md). If no such release is observable, use the recorded pause graph to illustrate expected omissions and label them as predictions. No waiting for another release.
 - Public records and read-only lookups suffice. Document gaps where registry access is unavailable. No publication, retries, new release automation or dependency on a project manifest.
