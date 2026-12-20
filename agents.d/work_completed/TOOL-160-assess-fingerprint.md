@@ -13,7 +13,7 @@ The least certain question is whether a descriptor-only change deserves a stable
 
 **January 2027 advice, in order.** Apply the [assessment criteria](TOOL-155-plan-january-major-release-assessments.md#constraints-and-acceptance-evidence). RoB owns adoption.
 
-1. [Show publication differences beside the forced snapshot](../work/TOOL-171-fingerprint-snapshot-warning.md). High value when changes are unexpected, moderate risk reduction through visibility alone. Removes a manual comparison across logs, adds a small reporting responsibility. Low to moderate effort to handle stale evidence and failed siblings. Immediate on the current major, zero caller migration.
+1. [Show publication differences beside the forced snapshot](../work/TOOL-171-fingerprint-maven-publications.md). High value when changes are unexpected, moderate risk reduction through visibility alone. Removes a manual comparison across logs, adds a small reporting responsibility. Low to moderate effort to handle stale evidence and failed siblings. Immediate on the current major, zero caller migration.
 2. Keep the aggregate gate, project explanations and separate Maven evidence. High protection against unsupported skips, no new work or migration. This leaves three reports to maintain. Removing one saves storage and some processing but sacrifices a distinct decision or explanation. No removal dividend worth pursuing in January. No deprecation or default change proposed for [TOOL-156](../work/TOOL-156-january-major-removals.md).
 
 ## Flow and evidence
