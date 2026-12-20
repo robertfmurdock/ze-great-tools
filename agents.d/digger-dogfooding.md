@@ -30,3 +30,7 @@ Follow the [agent tool dogfooding guidance](context/WORK_CHECKLIST.md#agent-tool
 
 - **2026-12-10** — During TOOL-91, used `git tag --contains <sha>` to find the first release carrying `d998fe39` and `fe4d54fb`. This was avoidance: Digger summarizes the contribution window for a tag, but cannot answer "which tag first contains this commit."
 - **Desired outcome** — None yet; `git tag --contains` answers this directly. Revisit only if release lookups become frequent in agent work.
+
+## Compare release intent with a contribution
+
+- **2026-12-20** — For [TOOL-157](work_completed/TOOL-157-assess-tagger.md), local JVM `current-contribution-data --format=json .` returned count one, both endpoint IDs, TOOL-150 and Minor together. That established the same commit and bump in one read. Tagger still had to decide whether that change could ship.

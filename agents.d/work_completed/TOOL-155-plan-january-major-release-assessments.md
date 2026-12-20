@@ -85,7 +85,7 @@ Seven assessments can proceed independently. [TOOL-156](../work/TOOL-156-january
 
 | Assessment | Caller and result | Entry point evidence |
 | --- | --- | --- |
-| [TOOL-157 — Tagger](../work/TOOL-157-assess-tagger.md) | Release owner calculates a version and tags a revision | [Gradle](../../tools/tagger-plugin/README.md), [CLI](../../command-line-tools/tagger-cli/README.md), [Action](../../action.yml) |
+| [TOOL-157 — Tagger](TOOL-157-assess-tagger.md) | Release owner calculates a version and tags a revision | [Gradle](../../tools/tagger-plugin/README.md), [CLI](../../command-line-tools/tagger-cli/README.md), [Action](../../action.yml) |
 | [TOOL-158 — Digger](../work/TOOL-158-assess-digger.md) | Analyst reads contribution history and story IDs | [Gradle and Kotlin formats](../../tools/digger-plugin/README.md), [CLI](../../command-line-tools/digger-cli/README.md) |
 | [TOOL-159 — Work Cards](../work/TOOL-159-assess-work-cards.md) | Contributor finds and follows tracked work | [Gradle](../../tools/work-cards-plugin/README.md), [CLI and skill](../../command-line-tools/work-cards-cli/README.md) |
 | [TOOL-160 — Fingerprint](../work/TOOL-160-assess-fingerprint.md) | Release engineer checks what changed | [Fingerprint plugin](../../tools/fingerprint-plugin/README.md) |

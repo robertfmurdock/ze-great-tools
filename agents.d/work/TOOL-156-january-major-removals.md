@@ -19,7 +19,7 @@ For each entry record affected users, interfaces and targets, old behavior, migr
 
 Unverified leads from the checkout, both pending release proof, cleanup scope and decision:
 
-- [Tagger](TOOL-157-assess-tagger.md) — [TaggerExtension.core](../../tools/tagger-plugin/src/main/kotlin/com/zegreatrob/tools/tagger/TaggerExtension.kt) exposes low-level operations. Check version queries via `lastVersionAndTag()` or `calculateVersion()` and identify uncovered consumers before proposing removal of the getter.
+- [Tagger](../work_completed/TOOL-157-assess-tagger.md) — [TaggerExtension.core](../../tools/tagger-plugin/src/main/kotlin/com/zegreatrob/tools/tagger/TaggerExtension.kt) exposes low-level operations. The in-tree compatibility fixture covers core.lastVersionAndTag() → lastVersionAndTag(). Configured calculateVersion() cannot replace arbitrary Git operations. External usage, shipped parity and approval remain unknown. Defer removal of the getter and its legacy test pending evidence.
 - [Work Cards](TOOL-159-assess-work-cards.md) — [archive ordering](../../tools/work-cards-plugin/README.md#order-by-completion) moves from `--completion=git` to `--sort=entered` and from `--completion=field:done` to `--sort=field:done`. Check CLI settings and Gradle properties as well as flags before retiring legacy selection.
 
 ## Constraints and acceptance evidence
@@ -31,3 +31,7 @@ Follow [compatibility rules](../context/PLAYBOOK_CODE_STYLE.md#backward-compatib
 1. Reconcile the leads with implementation cards and shipping records as available. No assessment needs to wait for another.
 2. Review readiness and decisions per item before cutting the major. If none qualify, record that outcome without breaking anything.
 3. Deliver approved changes at the boundary, verify consumers and publish upgrade guidance with the release through the normal release process.
+
+## Possible default change
+
+- [TOOL-164](TOOL-164-tagger-action-policy.md) — Action calculation currently passes false when force-snapshot is omitted, overriding file true. Inheritance could turn stable builds into snapshots. No opt-in shipped or change approved by this assessment. Preserve the explicit values and current fallback until both paths have consumer evidence and RoB decides.
