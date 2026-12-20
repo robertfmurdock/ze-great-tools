@@ -19,4 +19,6 @@ A successful partial report should give the analyst a chance to fetch history be
 
 ## Plan
 
+Share shallow detection with [TOOL-170](TOOL-170-work-cards-shallow-history.md). Either card can introduce the Git adapter observation first. Keep Digger’s warning and recovery guidance in Digger.
+
 1. If accepted, ship the shared observation, adapters, recovery guidance and parity evidence together on the current major.
