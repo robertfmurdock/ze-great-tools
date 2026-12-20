@@ -69,6 +69,7 @@
               <build path="$PROJECT_DIR$/tools-verification" name="tools-verification">
                 <projects>
                   <project path="$PROJECT_DIR$/tools-verification" />
+                  <project path="$PROJECT_DIR$/tools-verification/fingerprint-bootstrap" />
                   <project path="$PROJECT_DIR$/tools-verification/lint" />
                   <project path="$PROJECT_DIR$/tools-verification/markdown-links" />
                 </projects>
@@ -100,6 +101,7 @@
             <option value="$PROJECT_DIR$/tools-tests/work-cards-plugin-test" />
             <option value="$PROJECT_DIR$/tools-tests/work-cards-test" />
             <option value="$PROJECT_DIR$/tools-verification" />
+            <option value="$PROJECT_DIR$/tools-verification/fingerprint-bootstrap" />
             <option value="$PROJECT_DIR$/tools-verification/lint" />
             <option value="$PROJECT_DIR$/tools-verification/markdown-links" />
             <option value="$PROJECT_DIR$/tools/certifier-plugin" />
