@@ -1,6 +1,6 @@
 ---
 name: work-cards
-description: Look up Git-backed Markdown work cards by ID or section, find links before moving a card, list matching cards, or choose the next card ID. Use for work card requests, not general Markdown edits.
+description: Look up Git-backed Markdown work cards by ID or section, find links before moving a card, trace recent work to active cards, list matching cards, or choose the next card ID. Use for work card requests, not general Markdown edits.
 ---
 
 # Work cards
@@ -36,6 +36,24 @@ match on a configured field.
     ./gradlew listWorkCards -q --console=plain
     ./gradlew listWorkCards --card-status=archived -q --console=plain
     ./gradlew listWorkCards --filter-field=size --filter-value=S -q --console=plain
+
+## What just finished and where can I help?
+
+Use the project's launcher to list cards by when they last entered the archive.
+
+    ./gradlew listWorkCards --card-status=archived --sort=entered -q --console=plain
+
+Newest comes first by default. Check configured filters and direction.
+If the command fails, check the launcher's options and configured sort or
+completion settings before claiming recency. Leave settings unchanged.
+Report unknown dates. Use the active list for open work or a trusted project
+date field for chronology. ID order cannot establish recency.
+
+Explain a relevant card without a section. Follow its local links and run
+the incoming reference report on the same ID to find work linking back.
+Explain each candidate card to confirm active status and cite its next
+action by path and line. Links alone establish no dependency, readiness
+or permission to start.
 
 ## Prepare a new card
 

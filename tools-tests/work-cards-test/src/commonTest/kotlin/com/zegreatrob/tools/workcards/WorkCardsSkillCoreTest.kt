@@ -3,7 +3,7 @@ package com.zegreatrob.tools.workcards
 import com.zegreatrob.tools.workcards.InstallWorkCardsSkillTestSpec.Installation
 
 class WorkCardsSkillCoreTest : InstallWorkCardsSkillTestSpec {
-    override val expectedCommands = listOf("section", "read", "incoming", "active", "archive", "matching", "suggest", "sample")
+    override val expectedCommands = listOf("section", "read", "incoming", "active", "archive", "matching", "recent", "suggest", "sample")
 
     override fun exportSkill(workspace: TestWorkspace) = workCardsSkill(
         explain = "read",
@@ -11,6 +11,7 @@ class WorkCardsSkillCoreTest : InstallWorkCardsSkillTestSpec {
         references = "incoming",
         list = "active",
         archived = "archive",
+        recent = "recent",
         filter = "matching",
         next = "suggest",
         example = "sample",

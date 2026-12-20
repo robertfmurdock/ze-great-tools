@@ -18,6 +18,7 @@ fun gradleWorkCardsSkill(): String = workCardsSkill(
     references = command("findWorkCardReferences --card=ART-7"),
     list = command("listWorkCards"),
     archived = command("listWorkCards --card-status=archived"),
+    recent = command("listWorkCards --card-status=archived --sort=entered"),
     filter = command("listWorkCards --filter-field=size --filter-value=S"),
     next = command("nextWorkCardId --prefix=ART"),
     example = command("showWorkCardExample"),

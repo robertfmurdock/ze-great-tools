@@ -42,7 +42,7 @@ Treat these questions as optional leads. Can a contributor pick up recently comp
 
 | Rank | Advice for RoB | Benefit and risk reduced now | Complexity removed, effort and migration |
 | --- | --- | --- | --- |
-| 1 | [Teach the recent-work sequence](../work/TOOL-169-recent-work-skill.md) | High for an unfamiliar agent. Avoid treating ID order as chronology or overlooking a caller that links back. | Removes command discovery only. Small shared text and adapter verification change. Existing copies need deliberate refresh. |
+| 1 | [Teach the recent-work sequence](TOOL-169-recent-work-skill.md) | High for an unfamiliar agent. Avoid treating ID order as chronology or overlooking a caller that links back. | Removes command discovery only. Small shared text and adapter verification change. Existing copies need deliberate refresh. |
 | 2 | Keep active ID order and both date sources | Predictable offline lists. Avoid making every lookup pay for Git or every author maintain dates. | No change or migration. A reliable team completion field could make history unnecessary for that team. |
 | 3 | Defer legacy removal to [TOOL-156](../work/TOOL-156-january-major-removals.md) | No immediate simplification. Protect path-based and archive-only callers of [TOOL-120](TOOL-120-sort-work-cards-by-history.md). | Only removal saves a second history parser, selector precedence and compatibility cases. Modest code work, unknown migration cost. Revisit with released consumer proof and RoB’s acceptance of changed dates. |
 

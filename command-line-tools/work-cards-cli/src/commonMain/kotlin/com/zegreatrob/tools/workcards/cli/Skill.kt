@@ -41,6 +41,7 @@ class Skill : CliktCommand(name = "skill") {
         references = "work-cards references ART-7",
         list = "work-cards list",
         archived = "work-cards list --status archived",
+        recent = "work-cards list --status archived --sort entered",
         filter = "work-cards list --filter-field size --filter-value S",
         next = "work-cards next --prefix ART",
         example = "work-cards example",

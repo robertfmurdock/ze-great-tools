@@ -4,10 +4,13 @@ import com.zegreatrob.minassert.assertIsEqualTo
 import com.zegreatrob.testmints.setup
 import com.zegreatrob.tools.workcards.InstallWorkCardsSkillTestSpec
 import com.zegreatrob.tools.workcards.InstallWorkCardsSkillTestSpec.Installation
+import com.zegreatrob.tools.workcards.RecentWorkSkillTestSpec
 import com.zegreatrob.tools.workcards.TestWorkspace
 import kotlin.test.Test
 
-class WorkCardsSkillCliTest : InstallWorkCardsSkillTestSpec {
+class WorkCardsSkillCliTest :
+    InstallWorkCardsSkillTestSpec,
+    RecentWorkSkillTestSpec {
     @Test
     fun rendersSkillToStdoutWithoutInstallingFromSettings() = setup(object {
         val workspace = TestWorkspace().apply {
@@ -23,6 +26,12 @@ class WorkCardsSkillCliTest : InstallWorkCardsSkillTestSpec {
         workspace.deleteRecursively()
     }
 
+    override fun configureCards(workspace: TestWorkspace, active: String, archived: String) {
+        workspace.writeSettingsFile("activeDirectory" to active.jsonString(), "archivedDirectory" to archived.jsonString())
+    }
+
+    override fun runExample(workspace: TestWorkspace, command: String) = runPackagedCli(workspace, *command.removePrefix("work-cards ").split(" ").toTypedArray()).successfulReport()
+
     override val expectedCommands = listOf(
         "work-cards explain ART-7 --section Goal",
         "work-cards explain ART-7",
@@ -30,6 +39,7 @@ class WorkCardsSkillCliTest : InstallWorkCardsSkillTestSpec {
         "work-cards list",
         "work-cards list --status archived",
         "work-cards list --filter-field size --filter-value S",
+        "work-cards list --status archived --sort entered",
         "work-cards next --prefix ART",
         "work-cards example",
     )

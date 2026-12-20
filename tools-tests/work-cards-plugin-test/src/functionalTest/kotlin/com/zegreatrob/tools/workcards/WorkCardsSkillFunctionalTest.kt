@@ -3,7 +3,23 @@ package com.zegreatrob.tools.workcards
 import com.zegreatrob.tools.workcards.InstallWorkCardsSkillTestSpec.Installation
 import org.gradle.testkit.runner.TaskOutcome
 
-class WorkCardsSkillFunctionalTest : InstallWorkCardsSkillTestSpec {
+class WorkCardsSkillFunctionalTest :
+    InstallWorkCardsSkillTestSpec,
+    RecentWorkSkillTestSpec {
+    override fun configureCards(workspace: TestWorkspace, active: String, archived: String) {
+        val build = workspace.resolve("build.gradle.kts")
+        build.writeText(
+            build.readText() + """
+            workCards {
+                activeDirectory.set("$active")
+                archivedDirectory.set("$archived")
+            }
+        """,
+        )
+    }
+
+    override fun runExample(workspace: TestWorkspace, command: String) = workCardsRunner(workspace, *command.removePrefix("./gradlew ").split(" ").toTypedArray()).build().output.trimEnd()
+
     override val expectedCommands = listOf(
         "explainWorkCard --card=ART-7 --section=Goal",
         "explainWorkCard --card=ART-7",
@@ -11,6 +27,7 @@ class WorkCardsSkillFunctionalTest : InstallWorkCardsSkillTestSpec {
         "listWorkCards",
         "listWorkCards --card-status=archived",
         "listWorkCards --filter-field=size --filter-value=S",
+        "listWorkCards --card-status=archived --sort=entered",
         "nextWorkCardId --prefix=ART",
         "showWorkCardExample",
     ).map { "./gradlew $it -q --console=plain" }
