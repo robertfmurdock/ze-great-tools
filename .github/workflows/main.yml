@@ -8,9 +8,6 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
 jobs:
   build-job:
     permissions:
@@ -20,37 +17,33 @@ jobs:
       id-token: write
     name: "Build"
     runs-on: ubuntu-latest
-    outputs:
-      stable: ${{ steps.published.outputs.version }}
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.ref }}
+      cancel-in-progress: false
     env:
       FINGERPRINT_MATCHES_PREVIOUS: 'false'
       PLANNED_PUBLICATION: ${{ vars.PLANNED_PUBLICATION == 'true' }}
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
-      - &checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
           token: '${{ secrets.GITHUB_TOKEN }}'
-      - &jdk
-        name: Set up JDK
+      - name: Set up JDK
         uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: 'zulu'
           java-version: '21'
-      - &gradle
-        name: Setup Gradle
+      - name: Setup Gradle
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-      - &node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: 24
-      - &npm
-        name: Setup npm
+      - name: Setup npm
         run: |
           npm install -g npm@latest
           npm --version
@@ -150,16 +143,13 @@ jobs:
           ./gradlew -q previewPublication --candidate="$TAGGER_VERSION" --require-listing -Pversion="${PREVIOUS_VERSION:-0.0.0}" --prepare --no-configuration-cache
           ./gradlew -q generatePublicationVersions -Pversion="$TAGGER_VERSION" -PplannedPublication=true --no-configuration-cache
       - name: Release 🔨
+        id: released
         env:
           ORG_GRADLE_PROJECT_signingKey: ${{ secrets.SIGNING_KEY }}
           ORG_GRADLE_PROJECT_signingPassword: ${{ secrets.SIGNING_PASSWORD }}
           SONATYPE_USERNAME: ${{ contains(env.TAGGER_VERSION, 'SNAPSHOT') && secrets.SONATYPE_USERNAME || '' }}
           SONATYPE_PASSWORD: ${{ contains(env.TAGGER_VERSION, 'SNAPSHOT') && secrets.SONATYPE_PASSWORD || '' }}
         run: ./gradlew release -Pversion="$TAGGER_VERSION" -PplannedPublication="$PLANNED_PUBLICATION" --no-configuration-cache --scan
-      - name: Export published version
-        id: published
-        if: ${{ !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
-        run: echo "version=$TAGGER_VERSION" >> "$GITHUB_OUTPUT"
       - name: Release Summary
         if: ${{ !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
         run: |
@@ -168,18 +158,48 @@ jobs:
           echo "Release is now immutable - tags and assets cannot be modified or deleted." >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           gh release view ${{ env.TAGGER_VERSION }} --json name,tagName,isDraft,assets --jq '.assets[] | "- \(.name) (\(.size) bytes)"' >> $GITHUB_STEP_SUMMARY
-      - name: Save stable contribution for successful distribution
-        if: steps.published.outputs.version != ''
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: contribution
-          path: build/digger/current.json
-          if-no-files-found: error
-          overwrite: true
+      - name: Distribute Central
+        if: ${{ !cancelled() && steps.released.outcome == 'success' && !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
+        env:
+          SONATYPE_USERNAME: ${{ secrets.SONATYPE_USERNAME }}
+          SONATYPE_PASSWORD: ${{ secrets.SONATYPE_PASSWORD }}
+        run: ./gradlew :tools:distributeCentral -Pversion="$TAGGER_VERSION" --no-configuration-cache
+      - name: Distribute Portal
+        id: deliver_Portal
+        if: ${{ !cancelled() && steps.released.outcome == 'success' && !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
+        env:
+          ORG_GRADLE_PROJECT_signingKey: ${{ secrets.SIGNING_KEY }}
+          ORG_GRADLE_PROJECT_signingPassword: ${{ secrets.SIGNING_PASSWORD }}
+          GRADLE_PUBLISH_KEY: ${{ secrets.GRADLE_PUBLISH_KEY }}
+          GRADLE_PUBLISH_SECRET: ${{ secrets.GRADLE_PUBLISH_SECRET }}
+        run: |
+          ./gradlew stagePortal -Pversion="$TAGGER_VERSION" --no-configuration-cache
+          ./gradlew :tools:distributePortal -Pversion="$TAGGER_VERSION" --no-configuration-cache -Pgradle.publish.key="$GRADLE_PUBLISH_KEY" -Pgradle.publish.secret="$GRADLE_PUBLISH_SECRET"
+      - name: Record Portal delivery
+        if: ${{ !cancelled() && steps.released.outcome == 'success' && !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
+        run: gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f context="distribution/$TAGGER_VERSION/Portal" -f state="${{ steps.deliver_Portal.outcome }}" --silent
+      - name: Distribute Dashboard
+        id: deliver_Dashboard
+        if: ${{ !cancelled() && steps.released.outcome == 'success' && !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
+        env:
+          GRADLE_PUBLISH_KEY: ${{ secrets.GRADLE_PUBLISH_KEY }}
+          GRADLE_PUBLISH_SECRET: ${{ secrets.GRADLE_PUBLISH_SECRET }}
+        run: |
+          ./gradlew stageDashboard -Pversion="$TAGGER_VERSION" --no-configuration-cache
+          ./gradlew :tools-plugins:release -Pversion="$TAGGER_VERSION" --no-configuration-cache -Pgradle.publish.key="$GRADLE_PUBLISH_KEY" -Pgradle.publish.secret="$GRADLE_PUBLISH_SECRET"
+      - name: Record Dashboard delivery
+        if: ${{ !cancelled() && steps.released.outcome == 'success' && !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
+        run: gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f context="distribution/$TAGGER_VERSION/Dashboard" -f state="${{ steps.deliver_Dashboard.outcome }}" --silent
+      - name: Distribute npm
+        id: deliver_npm
+        if: ${{ !cancelled() && steps.released.outcome == 'success' && !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
+        run: ./gradlew distributeNpm -Pversion="$TAGGER_VERSION" --no-configuration-cache
+      - name: Record npm delivery
+        if: ${{ !cancelled() && steps.released.outcome == 'success' && !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
+        run: gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f context="distribution/$TAGGER_VERSION/npm" -f state="${{ steps.deliver_npm.outcome }}" --silent
       - name: Update Contributions
-        if: contains(env.TAGGER_VERSION, 'SNAPSHOT')
         uses: robertfmurdock/coupling-contribution-action@c8981f90e56de0e69a4cc23808d61a168054ce7c # v4
-        with: &contribution
+        with:
           save-contribution: ${{ github.ref == 'refs/heads/main' }}
           coupling-secret: ${{ secrets.COUPLING_API_PARTY_SECRET }}
           party-id: 9df8b8ef-f10f-4b75-bde1-d691c148378c
@@ -198,86 +218,3 @@ jobs:
         if: ${{ github.ref == 'refs/heads/master' && always()}}
         run: |
           testspace $(find . -path *test-results* -name *.xml)
-
-  distribute:
-    needs: build-job
-    if: ${{ !cancelled() && needs.build-job.outputs.stable != '' }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      statuses: write
-    strategy:
-      fail-fast: false
-      matrix:
-        destination: [Central, Portal, Dashboard]
-    env: &distribution
-      TAGGER_VERSION: ${{ needs.build-job.outputs.stable }}
-      GH_TOKEN: ${{ github.token }}
-    steps:
-      - *checkout
-      - *jdk
-      - *gradle
-      - name: Distribute Central
-        if: matrix.destination == 'Central'
-        env:
-          SONATYPE_USERNAME: ${{ secrets.SONATYPE_USERNAME }}
-          SONATYPE_PASSWORD: ${{ secrets.SONATYPE_PASSWORD }}
-        run: ./gradlew :tools:distributeCentral -Pversion="$TAGGER_VERSION" --no-configuration-cache
-      - name: Distribute Portal
-        if: matrix.destination == 'Portal'
-        env:
-          ORG_GRADLE_PROJECT_signingKey: ${{ secrets.SIGNING_KEY }}
-          ORG_GRADLE_PROJECT_signingPassword: ${{ secrets.SIGNING_PASSWORD }}
-          GRADLE_PUBLISH_KEY: ${{ secrets.GRADLE_PUBLISH_KEY }}
-          GRADLE_PUBLISH_SECRET: ${{ secrets.GRADLE_PUBLISH_SECRET }}
-        run: |
-          ./gradlew stagePortal -Pversion="$TAGGER_VERSION" --no-configuration-cache
-          ./gradlew :tools:distributePortal -Pversion="$TAGGER_VERSION" --no-configuration-cache -Pgradle.publish.key="$GRADLE_PUBLISH_KEY" -Pgradle.publish.secret="$GRADLE_PUBLISH_SECRET"
-      - name: Distribute Dashboard
-        if: matrix.destination == 'Dashboard'
-        env:
-          GRADLE_PUBLISH_KEY: ${{ secrets.GRADLE_PUBLISH_KEY }}
-          GRADLE_PUBLISH_SECRET: ${{ secrets.GRADLE_PUBLISH_SECRET }}
-        run: |
-          ./gradlew stageDashboard -Pversion="$TAGGER_VERSION" --no-configuration-cache
-          ./gradlew :tools-plugins:release -Pversion="$TAGGER_VERSION" --no-configuration-cache -Pgradle.publish.key="$GRADLE_PUBLISH_KEY" -Pgradle.publish.secret="$GRADLE_PUBLISH_SECRET"
-      - name: Record delivery
-        if: ${{ !cancelled() && matrix.destination != 'Central' }}
-        run: gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f context="distribution/$TAGGER_VERSION/${{ matrix.destination }}" -f state="${{ job.status }}" --silent
-
-  distribute-npm:
-    needs: build-job
-    if: ${{ !cancelled() && needs.build-job.outputs.stable != '' }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      statuses: write
-      id-token: write
-    env: *distribution
-    steps:
-      - *checkout
-      - *jdk
-      - *gradle
-      - *node
-      - *npm
-      - name: Distribute npm
-        run: ./gradlew distributeNpm -Pversion="$TAGGER_VERSION" --no-configuration-cache
-      - name: Record delivery
-        if: ${{ !cancelled() }}
-        run: gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f context="distribution/$TAGGER_VERSION/npm" -f state="${{ job.status }}" --silent
-
-  stable-contribution:
-    needs: [build-job, distribute, distribute-npm]
-    runs-on: ubuntu-latest
-    permissions:
-      actions: read
-      contents: read
-    steps:
-      - *checkout
-      - name: Restore contribution
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh run download "$GITHUB_RUN_ID" -n contribution -D build/digger
-      - name: Update Contributions
-        uses: robertfmurdock/coupling-contribution-action@c8981f90e56de0e69a4cc23808d61a168054ce7c # v4
-        with: *contribution
