@@ -2,6 +2,7 @@ package com.zegreatrob.tools.workcards.cli
 
 import com.zegreatrob.tools.workcards.ListWorkCardFieldsTestSpec
 import com.zegreatrob.tools.workcards.ListWorkCardFieldsTestSpec.Field
+import com.zegreatrob.tools.workcards.ListWorkCardFieldsTestSpec.Listing
 import com.zegreatrob.tools.workcards.TestWorkspace
 
 class ListWorkCardFieldsSettingsFileCliTest : ListWorkCardFieldsTestSpec {
@@ -14,24 +15,24 @@ class ListWorkCardFieldsSettingsFileCliTest : ListWorkCardFieldsTestSpec {
         workspace.writeSettingsFile("fields" to configuredFields)
     }
 
-    override fun sorted(status: String, sort: String, direction: String?): String {
+    override fun sortedListing(status: String, sort: String, direction: String?): Listing {
         workspace.writeSettingsFile(
             "fields" to configuredFields,
             "status" to "\"$status\"",
             "sort" to "\"$sort\"",
             *listOfNotNull(direction?.let { "direction" to "\"$it\"" }).toTypedArray(),
         )
-        return list()
+        return runPackagedCli(workspace, "list").listing()
     }
 
-    override fun ordered(status: String, completion: String, direction: String?): String {
+    override fun orderedListing(status: String, completion: String, direction: String?): Listing {
         workspace.writeSettingsFile(
             "fields" to configuredFields,
             "status" to "\"$status\"",
             "completion" to "\"$completion\"",
             *listOfNotNull(direction?.let { "direction" to "\"$it\"" }).toTypedArray(),
         )
-        return list()
+        return runPackagedCli(workspace, "list").listing()
     }
 
     override fun list(): String = runPackagedCli(workspace, "list").successfulReport()

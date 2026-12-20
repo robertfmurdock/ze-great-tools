@@ -1,5 +1,7 @@
 package com.zegreatrob.tools.workcards
 
+import com.zegreatrob.tools.adapter.git.RepositoryDepth
+import com.zegreatrob.tools.adapter.git.repositoryDepth
 import kotlin.time.Instant
 
 private val idOrder = compareBy(ListedWorkCard::number, ListedWorkCard::id, { it.status.ordinal })
@@ -41,18 +43,52 @@ internal fun cardOrder(sort: String?, completion: String?, direction: String?, f
     return CardOrder.ByDate(source, oldestFirst)
 }
 
-internal fun WorkCardLayout.orderCards(cards: List<ListedWorkCard>, order: CardOrder): List<ListedWorkCard> = when (order) {
+internal fun WorkCardLayout.orderCards(
+    cards: List<ListedWorkCard>,
+    order: CardOrder,
+    warn: (String) -> Unit,
+): List<ListedWorkCard> = when (order) {
     CardOrder.Id -> cards.sortedWith(idOrder)
-    is CardOrder.ByDate -> cards.byDate(order, dates(cards, order.source))
+    is CardOrder.ByDate -> cards.byDate(order, dates(cards, order.source, warn))
 }
 
-private fun WorkCardLayout.dates(cards: List<ListedWorkCard>, source: CardDate): Map<String, Long?> = when (source) {
-    is HistoryEvent -> historyTimes(cards, source)
+private fun WorkCardLayout.dates(
+    cards: List<ListedWorkCard>,
+    source: CardDate,
+    warn: (String) -> Unit,
+): Map<String, Long?> = when (source) {
+    is HistoryEvent -> gitDates(cards, source.description(cards), warn) { historyTimes(it, source) }
 
-    CardDate.ArchivePath -> archiveTimes(cards.archived())
+    CardDate.ArchivePath -> gitDates(cards.archived(), "Archive completion", warn) { archiveTimes(it) }
 
     is CardDate.Field -> (if (source.archivedOnly) cards.archived() else cards)
         .associate { it.path to it.fields[source.name]?.dateTime() }
+}
+
+private fun HistoryEvent.description(cards: List<ListedWorkCard>) = when {
+    this == HistoryEvent.CREATED -> "Card creation"
+    cards.all { it.status == WorkCardStatus.ARCHIVED } -> "Archive entry"
+    cards.all { it.status == WorkCardStatus.ACTIVE } -> "Active status entry"
+    else -> "Status entry"
+}
+
+private fun WorkCardLayout.gitDates(
+    cards: List<ListedWorkCard>,
+    event: String,
+    warn: (String) -> Unit,
+    read: (List<ListedWorkCard>) -> Map<String, Long?>,
+): Map<String, Long?> {
+    if (cards.isEmpty()) return emptyMap()
+    return when (repositoryDepth(workspace.absoluteNormalized().absolutePathString)) {
+        RepositoryDepth.FULL -> read(cards)
+
+        RepositoryDepth.INDETERMINATE -> emptyMap()
+
+        RepositoryDepth.SHALLOW -> {
+            warn("This checkout is shallow. $event dates are unknown. Fetch full history and rerun, or sort by a recorded date field if your project has one.")
+            emptyMap()
+        }
+    }
 }
 
 private fun List<ListedWorkCard>.archived() = filter { it.status == WorkCardStatus.ARCHIVED }

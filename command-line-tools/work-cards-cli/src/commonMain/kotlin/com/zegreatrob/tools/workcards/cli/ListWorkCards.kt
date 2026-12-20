@@ -52,6 +52,7 @@ class ListWorkCards : CliktCommand(name = "list") {
                 workCardFilter(filterField, filterValue, filterOperator),
                 options.direction,
                 options.completion,
+                warn = { echo(it, err = true) },
             )
             val render = markdownRenderer(format)
             val source = cards.toText(selection, linkPaths = render == null || terminal.terminalInfo.ansiHyperLinks)

@@ -71,6 +71,7 @@ abstract class ListWorkCardsTask : DefaultTask() {
             filter,
             direction.orNull,
             completion.orNull,
+            warn = { logger.quiet("WARNING: $it") },
         )
         logger.quiet(cards.toText(selection))
     }

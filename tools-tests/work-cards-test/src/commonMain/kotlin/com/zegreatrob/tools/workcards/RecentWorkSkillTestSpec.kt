@@ -50,7 +50,7 @@ interface RecentWorkSkillTestSpec : WorkCardsSkillTestSpec {
         reports.check.assertIsEqualTo("ART-4 (active) — queue/ART-4-check.md\n1 | # ART-4\n2 | Check the package.")
         reports.docs.lines().first().assertIsEqualTo("ART-8 (active) — queue/ART-8-docs.md")
         reports.docs.lines()[3].assertIsEqualTo("3 | Update the guide.")
-        reports.shallow.lines().drop(2).map { it.substringBefore(" · [") }
+        reports.shallow.lines().filter { it.startsWith("- ") }.map { it.substringBefore(" · [") }
             .assertIsEqualTo(listOf("- ART-1 · entered unknown", "- ART-6 · entered unknown", "- ART-9 · entered unknown"))
     } teardown {
         workspace.deleteRecursively()

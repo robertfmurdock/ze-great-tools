@@ -4,6 +4,7 @@ import com.zegreatrob.minassert.assertIsEqualTo
 import com.zegreatrob.testmints.setup
 import com.zegreatrob.tools.workcards.ListWorkCardFieldsTestSpec
 import com.zegreatrob.tools.workcards.ListWorkCardFieldsTestSpec.Field
+import com.zegreatrob.tools.workcards.ListWorkCardFieldsTestSpec.Listing
 import com.zegreatrob.tools.workcards.TestWorkspace
 import com.zegreatrob.tools.workcards.mkdirs
 import com.zegreatrob.tools.workcards.writeText
@@ -17,7 +18,7 @@ class ListWorkCardFieldsCliTest : ListWorkCardFieldsTestSpec {
         fieldOptions = fields.flatMap { listOf("--field", it.toJson()) }
     }
 
-    override fun sorted(status: String, sort: String, direction: String?): String = runPackagedCli(
+    override fun sortedListing(status: String, sort: String, direction: String?): Listing = runPackagedCli(
         workspace,
         "list",
         *fieldOptions.toTypedArray(),
@@ -26,9 +27,9 @@ class ListWorkCardFieldsCliTest : ListWorkCardFieldsTestSpec {
         "--sort",
         sort,
         *listOfNotNull(direction?.let { "--direction=$it" }).toTypedArray(),
-    ).successfulReport()
+    ).listing()
 
-    override fun ordered(status: String, completion: String, direction: String?): String = runPackagedCli(
+    override fun orderedListing(status: String, completion: String, direction: String?): Listing = runPackagedCli(
         workspace,
         "list",
         *fieldOptions.toTypedArray(),
@@ -37,7 +38,7 @@ class ListWorkCardFieldsCliTest : ListWorkCardFieldsTestSpec {
         "--completion",
         completion,
         *listOfNotNull(direction?.let { "--direction=$it" }).toTypedArray(),
-    ).successfulReport()
+    ).listing()
 
     override fun list(): String = runPackagedCli(workspace, "list", *fieldOptions.toTypedArray()).successfulReport()
 

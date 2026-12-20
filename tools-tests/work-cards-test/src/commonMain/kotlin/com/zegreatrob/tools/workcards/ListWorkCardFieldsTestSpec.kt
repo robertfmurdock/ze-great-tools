@@ -11,8 +11,12 @@ interface ListWorkCardFieldsTestSpec {
     var workspace: TestWorkspace
     fun configure(fields: List<Field>)
     fun list(): String
-    fun sorted(status: String, sort: String, direction: String? = null): String
-    fun ordered(status: String, completion: String, direction: String? = null): String
+    data class Listing(val report: String, val warnings: List<String>)
+
+    fun sortedListing(status: String, sort: String, direction: String? = null): Listing
+    fun orderedListing(status: String, completion: String, direction: String? = null): Listing
+    fun sorted(status: String, sort: String, direction: String? = null) = sortedListing(status, sort, direction).report
+    fun ordered(status: String, completion: String, direction: String? = null) = orderedListing(status, completion, direction).report
 
     fun listFiltered(field: String, value: String, operator: String? = null): String
     fun filterFailure(field: String, value: String, operator: String? = null): String
@@ -38,18 +42,29 @@ interface ListWorkCardFieldsTestSpec {
     }
 
     @Test
-    fun shallowRootDoesNotSupplyAnArchiveDate() = setup(object {}) {
+    fun shallowHistoryWarnsOncePerGitListingUntilFullHistoryReturns() = setup(object {}) {
         configure(emptyList())
         git("init")
-        writeCard("agents.d/work_completed/CPL-2-old.md", "# Existing")
+        writeCard("agents.d/work_completed/CPL-1-old.md", "# Older")
         commit(1)
+        writeCard("agents.d/work_completed/CPL-2-new.md", "# Newer")
+        commit(2)
         writeCard(".git/shallow", git("rev-parse", "HEAD"))
     } exercise {
-        listOf(ordered("archived", "git"), sorted("archived", "created"), sorted("archived", "entered"))
-    } verify { reports ->
-        reports.flatMap { it.rows() }.assertIsEqualTo(
-            listOf("- Existing · completion unknown", "- Existing · created unknown", "- Existing · entered unknown"),
+        val shallow = listOf(orderedListing("archived", "git"), sortedListing("archived", "created"), sortedListing("archived", "entered"))
+        workspace.resolve(".git/shallow").deleteRecursively()
+        shallow to sortedListing("archived", "entered")
+    } verify { (shallow, restored) ->
+        shallow.map { it.report.rows() }.assertIsEqualTo(
+            listOf("completion", "created", "entered").map { listOf("- Older · $it unknown", "- Newer · $it unknown") },
         )
+        shallow.map { it.warnings }.assertIsEqualTo(
+            listOf("Archive completion", "Card creation", "Archive entry").map {
+                listOf("This checkout is shallow. $it dates are unknown. Fetch full history and rerun, or sort by a recorded date field if your project has one.")
+            },
+        )
+        restored.report.rows().assertIsEqualTo(listOf("- Newer", "- Older"))
+        restored.warnings.assertIsEqualTo(emptyList())
     }
 
     @Test

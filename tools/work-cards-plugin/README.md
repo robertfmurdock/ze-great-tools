@@ -310,6 +310,12 @@ unknown dates. An uncommitted new ID has neither date. An uncommitted status
 change retains known creation but has no entry date until committed. Uncommitted
 edits and same-status renames preserve known dates.
 
+In a shallow checkout, a listing that needs Git dates warns once
+even with `-q`. The affected dates stay
+unknown and cards appear in ID order. Run `git fetch --unshallow` against
+a complete remote and repeat the listing, or use `--sort=field:done` if
+your project records a date in a configured `done` field.
+
 ### Order by completion
 
 The archive-only `--completion` selector is deprecated

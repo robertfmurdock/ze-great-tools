@@ -200,6 +200,12 @@ UTC date. Date sorts default to newest first. Unknown dates come last.
 See [sorting rules](../../tools/work-cards-plugin/README.md#sort-work-cards)
 for Git history, missing dates and ties.
 
+In a shallow checkout, a listing that needs Git dates warns once
+on stderr, keeping the report on stdout. The affected dates stay
+unknown and cards appear in ID order. Run `git fetch --unshallow` against
+a complete remote and repeat the listing, or use `--sort=field:done` if
+your project records a date in a configured `done` field.
+
 Save defaults in `.work-cards` with `{"status":"archived","sort":"entered","direction":"newest"}`.
 An explicit `--sort` or `--completion` overrides either selector in settings.
 Use only one selector at a time.

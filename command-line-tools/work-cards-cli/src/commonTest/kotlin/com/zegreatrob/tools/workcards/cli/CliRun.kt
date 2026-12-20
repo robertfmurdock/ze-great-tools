@@ -11,3 +11,8 @@ fun CliRun.successfulReport(): String {
     exitCode.assertIsEqualTo(0, stderr)
     return stdout.trimEnd()
 }
+
+fun CliRun.listing() = com.zegreatrob.tools.workcards.ListWorkCardFieldsTestSpec.Listing(
+    successfulReport(),
+    stderr.lines().filter { it.isNotBlank() },
+)

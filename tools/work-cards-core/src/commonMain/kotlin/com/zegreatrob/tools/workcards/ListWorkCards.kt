@@ -84,7 +84,8 @@ fun WorkCardLayout.listWorkCards(
     filter: WorkCardFilter? = null,
     completion: String?,
     direction: String? = null,
-): List<ListedWorkCard> = sortedWorkCards(selection, null, fields, filter, direction, completion)
+    warn: (String) -> Unit = {},
+): List<ListedWorkCard> = sortedWorkCards(selection, null, fields, filter, direction, completion, warn)
 
 fun WorkCardLayout.sortedWorkCards(
     selection: WorkCardListStatus,
@@ -93,11 +94,12 @@ fun WorkCardLayout.sortedWorkCards(
     filter: WorkCardFilter? = null,
     direction: String? = null,
     completion: String? = null,
+    warn: (String) -> Unit = {},
 ): List<ListedWorkCard> {
     val order = cardOrder(sort, completion, direction, fields)
     val listing = ListingFields(fields, filter)
     val cards = selectedLocations(selection).flatMap { (status, directory) -> cardsAt(status, directory, listing) }
-    return orderCards(cards, order).withDisplayValues(fields)
+    return orderCards(cards, order, warn).withDisplayValues(fields)
 }
 
 private fun WorkCardLayout.selectedLocations(selection: WorkCardListStatus) = when (selection) {

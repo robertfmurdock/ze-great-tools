@@ -6,7 +6,6 @@ internal enum class HistoryEvent(override val label: String) : CardDate {
 }
 
 internal fun WorkCardLayout.historyTimes(cards: List<ListedWorkCard>, event: HistoryEvent): Map<String, Long?> {
-    if (cards.isEmpty()) return emptyMap()
     val directories = mapOf(
         workspace.resolve(activeDirectory).relativePathFrom(workspace) to WorkCardStatus.ACTIVE,
         workspace.resolve(archivedDirectory).relativePathFrom(workspace) to WorkCardStatus.ARCHIVED,
@@ -15,7 +14,6 @@ internal fun WorkCardLayout.historyTimes(cards: List<ListedWorkCard>, event: His
     val counts = directories.keys.flatMap { workspace.resolve(it).listFiles().orEmpty().toList() }
         .mapNotNull { it.cardFileName()?.id }.groupingBy { it }.eachCount()
     return runCatching {
-        if (git("rev-parse", "--is-shallow-repository").trim() != "false") return emptyMap()
         val log = git(
             "log", "--reverse", "--relative", "--first-parent", "--diff-merges=first-parent", "--no-renames", "--diff-filter=AD",
             "--format=%ct", "--name-status", "-z", "HEAD", "--", activeDirectory, archivedDirectory,
