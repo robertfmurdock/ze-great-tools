@@ -29,3 +29,16 @@ Following [TOOL-152](work_completed/TOOL-152-previous-release-assets.md), keep r
 - [TOOL-148](work_completed/TOOL-148-rehearse-selective-publication.md) applies the plan locally, generates metadata and verifies consumers.
 - [TOOL-145](work_completed/TOOL-145-selective-maven-release.md) wires the same plan into stable deployment and verifies rollback.
 - [TOOL-141](work/TOOL-141-retry-maven-publication.md) covers retaining original publication files and retrying missing deployments during an incident.
+
+## Could another Gradle build use this planner?
+
+The pitch is a Gradle plugin that lets a monorepo publish only the modules needed to deliver a change to consumers. In the [Work Cards trial](work_completed/TOOL-148-rehearse-selective-publication.md), a core change needed a new plugin publication and marker even though the implementation JAR was identical. A planner could explain that chain and assign versions consistently across plugin markers, BOM constraints and multiplatform variants.
+
+One option is a standalone planner with optional integrations. The main coupling risk is requiring consumers to adopt our entire release process to use it.
+
+- Accept a candidate version from Tagger or the build’s own versioning system.
+- Accept publication comparisons through a documented format that Fingerprint or another producer can supply. Decide which format to support before exposing it as a public API.
+- Combine those comparisons with the dependency graph and previous version record. Produce one plan showing which coordinates advance or retain their versions and why. Check generated metadata against that plan.
+- Leave previous-release retrieval, CI orchestration and registry uploads to the consuming build.
+
+Revisit extraction after observing real selective releases here and finding a second interested repository. Can that repository reproduce the Work Cards scenario with its own versioning, CI and artifact storage, without applying Tagger or Fingerprint? Use that trial to decide whether a standalone plugin, a Fingerprint feature or continued internal use makes sense. The choice remains open.
