@@ -1,5 +1,15 @@
 # Agent failure log
 
+## When to add an entry
+
+Log mistakes that materially changed the intended outcome, bypassed a decision the maintainer owned, or gave the maintainer a misleading picture of what was delivered or verified. Include misses the agent discovers itself, with or without a work card. Skip routine debugging, ordinary review fixes and changes of preference.
+
+## What to record
+
+Date the entry and link relevant evidence. Explain the original intent, what the agent did, the impact, how the miss surfaced and why earlier checks or communication failed to expose it. Describe the correction, what remains unresolved and the decision or observation that could have caught it sooner. Update the entry as the facts change.
+
+Keep the full account here. If a lesson applies beyond the incident, add the smallest useful reminder to the [owning guidance](context/index.md#maintaining-guidance) and link back to the entry.
+
 ## TOOL-154
 
 **2026-12-20 — Codex moved release scheduling into GitHub Actions and reported the Gradle work complete.**

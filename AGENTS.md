@@ -13,6 +13,7 @@ override: all default behaviors
 - **Build tool**: Use `./gradlew` for build and test tasks — no ad hoc shell scripts
 - **Automation**: Express repository automation as Gradle tasks. Before adding, retaining, or removing tooling, apply [tooling lifetime](agents.d/context/TOOLING_LIFETIME.md)
 - **Scope**: Start module-scoped, expand only if needed
+- **Significant misses** — Surface consequential agent mistakes promptly and document them in the [failure log](agents.d/failure-log.md) before handoff, even if already corrected. Do this without waiting for the maintainer to ask.
 - **Validation**: Run `./gradlew check -q --console=plain` before completing changes that can affect tool behavior or the build. Skip the Gradle check for read-only research and documentation-only changes unless requested.
 - **Test review**: When writing or reviewing tests, invoke the `testmints` skill (Claude Code: Skill tool `testmints`; Codex: `$testmints`). A delegated review (subagent) must be told to invoke it; reading `TESTING.md` alone does not satisfy this. If not installed, install the [upstream Testmints skill](https://github.com/robertfmurdock/testmints/tree/master/skills/testmints) (Codex: `$skill-installer`)
 - **Agent flags**: `-q --console=plain` minimize output tokens (errors only, no ANSI); omit if diagnostics needed
