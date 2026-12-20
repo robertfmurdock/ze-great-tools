@@ -24,7 +24,7 @@ I read “ship” in [TOOL-165](work_completed/TOOL-165-tagger-revision.md) as r
 
 I recommended a warning. When RoB pointed out that the POM was a published artifact, I proposed changing the snapshot decision. RoB had to point out a second time that the fingerprints themselves should differ. Both proposals left the false match intact.
 
-The experiment already supplied the decisive check. Given different published bytes, should the release fingerprint still match? Asking that before tracing Tagger would have separated artifact identity from release policy. [TOOL-171](work/TOOL-171-fingerprint-maven-publications.md) now requires the digest to change and return to its original value after reverting the edit. The implementation remains open.
+The experiment already supplied the decisive check. Given different published bytes, should the release fingerprint still match? Asking that before tracing Tagger would have separated artifact identity from release policy. [TOOL-171](work_completed/TOOL-171-fingerprint-maven-publications.md) now requires the digest to change and return to its original value after reverting the edit. The implementation now covers both cases.
 
 ## TOOL-154
 

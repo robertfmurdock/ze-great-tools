@@ -4,7 +4,7 @@
 
 ## Goal
 
-Moving an unchanged checkout should leave the aggregate fingerprint equal so CI can recognize a repeat build. [TOOL-160](../work_completed/TOOL-160-assess-fingerprint.md) isolated differences to the Digger, Tagger and Work Cards JS KLIBs. This affects the existing aggregate independently of [Maven coverage](../work/TOOL-171-fingerprint-maven-publications.md).
+Moving an unchanged checkout should leave the aggregate fingerprint equal so CI can recognize a repeat build. [TOOL-160](../work_completed/TOOL-160-assess-fingerprint.md) isolated differences to the Digger, Tagger and Work Cards JS KLIBs. This affects the existing aggregate independently of [Maven coverage](../work_completed/TOOL-171-fingerprint-maven-publications.md).
 
 ## Flow
 
