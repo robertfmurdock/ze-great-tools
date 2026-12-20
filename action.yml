@@ -67,6 +67,9 @@ outputs:
   snapshot:
     description: Whether the calculated version is a snapshot (true or false).
     value: ${{ steps.tagger.outputs.snapshot }}
+  outcome:
+    description: Calculated version (calculated), tag preview (preview), policy skip (skipped), or successful tag command (success). Success does not verify remote delivery.
+    value: ${{ steps.tagger.outputs.outcome }}
 runs:
   using: composite
   steps:
@@ -101,7 +104,7 @@ runs:
           if [[ -n "$2" ]]; then args+=("$1=$2"); fi
         }
         add_boolean() {
-          if [[ "$2" == true ]]; then args+=("$1"); fi
+          if [[ "$2" == true ]]; then args+=("$1=true"); fi
         }
         case "$INPUT_COMMAND" in
           calculate-version)
@@ -129,14 +132,34 @@ runs:
             ;;
           *) echo "Unsupported command: $INPUT_COMMAND (expected calculate-version or tag)" >&2; exit 1 ;;
         esac
-        if [[ "$INPUT_COMMAND" == tag ]]; then
-          npx --yes --package="@continuous-excellence/tagger@$INPUT_TAGGER_VERSION" tagger "${args[@]}"
-          version="$INPUT_VERSION"
-          snapshot=false
-        else
-          result=$(npx --yes --package="@continuous-excellence/tagger@$INPUT_TAGGER_VERSION" tagger "${args[@]}")
-          version=$(node -e 'const data=JSON.parse(process.argv[1]).data; if (!data || typeof data.version !== "string" || typeof data.snapshot !== "boolean") process.exit(1); process.stdout.write(data.version)' "$result")
-          snapshot=$(node -e 'const data=JSON.parse(process.argv[1]).data; if (!data || typeof data.snapshot !== "boolean") process.exit(1); process.stdout.write(String(data.snapshot))' "$result")
-        fi
-        echo "version=$version" >> "$GITHUB_OUTPUT"
-        echo "snapshot=$snapshot" >> "$GITHUB_OUTPUT"
+        result=$(npx --yes --package="@continuous-excellence/tagger@$INPUT_TAGGER_VERSION" tagger "${args[@]}") || {
+          status=$?
+          printf '%s\n' "$result" >&2
+          exit "$status"
+        }
+        node -e '
+          const fs = require("node:fs")
+          const {INPUT_COMMAND, INPUT_VERSION, GITHUB_OUTPUT} = process.env
+          const result = fs.readFileSync(0, "utf8").trim()
+          console.log(result)
+          function publish(version, snapshot, outcome) {
+            if (typeof version !== "string" || !version || /[\r\n]/.test(version) || typeof snapshot !== "boolean")
+              throw Error("Invalid Tagger outputs")
+            fs.appendFileSync(GITHUB_OUTPUT, `version=${version}\nsnapshot=${snapshot}\noutcome=${outcome}\n`)
+          }
+          if (INPUT_COMMAND === "tag" && result.startsWith("Would create annotated tag ")) {
+            publish(INPUT_VERSION, false, "preview")
+          } else {
+            const {status, data, code} = JSON.parse(result)
+            if (INPUT_COMMAND === "tag" && status === "error" && code === "TAG_ERROR") {
+              publish(INPUT_VERSION, false, "skipped")
+            } else if (status !== "success") {
+              throw Error(result)
+            } else if (INPUT_COMMAND === "tag") {
+              if (data.tag !== INPUT_VERSION) throw Error(result)
+              publish(INPUT_VERSION, false, "success")
+            } else {
+              publish(data.version, data.snapshot, "calculated")
+            }
+          }
+        ' <<< "$result"

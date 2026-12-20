@@ -31,7 +31,7 @@ Least certain is how often release workspaces move and who uses the deprecated G
 
 | Rank | Immediate caller benefit and risk | Complexity, effort and migration | Only at removal |
 | --- | --- | --- | --- |
-| 1 [Action policy](../work/TOOL-164-tagger-action-policy.md) | Restore preview and strictness, expose skipped tags and warnings. Stop guessing whether exit zero means tagged. | Small argument repair, moderate result handling. Existing workflows keep outputs. Opt-in file inheritance could eliminate a repeated switch. | Changing the omitted force default could retire a fallback but strand workflows relying on file overrides. |
+| 1 [Action policy](TOOL-164-tagger-action-policy.md) | Restore preview and strictness, expose skipped tags and warnings. Stop guessing whether exit zero means tagged. | Small argument repair, moderate result handling. Existing workflows keep outputs. Opt-in file inheritance could eliminate a repeated switch. | Changing the omitted force default could retire a fallback but strand workflows relying on file overrides. |
 | 2 [Revision guard](../work/TOOL-165-tagger-revision.md) | Prevent a valid version landing on unbuilt source. Highest consequence. | Replaces caller checks with one shared identity check. Higher effort across adapters, opt-in build wiring and result compatibility. | None needed. Keep manual versions for external authorities. |
 
 Keep the existing classification, separate build gate and Gradle publishing controls. The [CLI guide](../../command-line-tools/tagger-cli/README.md) and [Gradle guide](../../tools/tagger-plugin/README.md) describe the supported entry points. Defer `core` removal and any default change to [TOOL-156](../work/TOOL-156-january-major-removals.md). No implementation or break approved.

@@ -133,10 +133,11 @@ For complete option documentation and automation guidance, run `tagger calculate
 
 The repository root provides a composite action wrapping the published NPM
 package. Check out the repository with `fetch-depth: 0`, then use `uses:
-robertfmurdock/ze-great-tools/action.yml@main` with `command: calculate-version` (the
+robertfmurdock/ze-great-tools@main` with `command: calculate-version` (the
 default) or `command: tag`. The action exposes `version` and `snapshot`
-outputs. See the [GitHub Actions example](../../examples/github-actions-action/README.md)
-for a complete workflow and the action's input list.
+outputs plus `outcome` for calculation, preview, skip or CLI success. See
+the [GitHub Actions example](../../examples/github-actions-action/README.md)
+for a build and tag preview.
 
 ## Configuration File
 

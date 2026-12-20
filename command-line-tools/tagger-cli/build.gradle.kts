@@ -82,6 +82,7 @@ dependencies {
     commonMainImplementation(libs.com.github.ajalt.clikt.clikt.markdown)
     commonMainImplementation("org.jetbrains.kotlinx:kotlinx-serialization-json")
     "jvmTestImplementation"("com.zegreatrob.tools:native-cli-test")
+    "jvmTestImplementation"(libs.org.yaml.snakeyaml)
     commonTestImplementation("com.zegreatrob.tools:tagger-test")
     commonTestImplementation(kotlin("test"))
     commonTestImplementation(libs.testmints.minassert)
@@ -90,6 +91,7 @@ dependencies {
 
 tasks {
     withType(Test::class) {
+        inputs.file(layout.projectDirectory.file("../../action.yml")).withPathSensitivity(PathSensitivity.NONE)
         useJUnitPlatform()
         environment("EXPECTED_VERSION", project.version)
         environment("GIT_CONFIG_GLOBAL", "/dev/null")

@@ -133,9 +133,11 @@ jobs:
         env:
           SMOKE_TEST_VERSION: ${{ steps.tagger-smoke-test.outputs.version }}
           SMOKE_TEST_SNAPSHOT: ${{ steps.tagger-smoke-test.outputs.snapshot }}
+          SMOKE_TEST_OUTCOME: ${{ steps.tagger-smoke-test.outputs.outcome }}
         run: |
           test -n "$SMOKE_TEST_VERSION"
           test "$SMOKE_TEST_SNAPSHOT" = true
+          test "$SMOKE_TEST_OUTCOME" = calculated
       - name: Prepare planned Tools publication
         if: ${{ env.PLANNED_PUBLICATION == 'true' && !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
         run: |
