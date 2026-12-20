@@ -115,9 +115,9 @@ private fun publicationPlan(
 
 internal fun File.digest() = MessageDigest.getInstance("SHA-256").digest(readBytes()).toHexString()
 
-private val stable = Regex("""(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)""")
+internal val stable = Regex("""(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)""")
 
-private fun newer(a: String, b: String) = a.split('.').zip(b.split('.'))
+internal fun newer(a: String, b: String) = a.split('.').zip(b.split('.'))
     .firstOrNull { it.first != it.second }?.let { it.first.toBigInteger() > it.second.toBigInteger() } == true
 
 private data class Baseline(
@@ -160,7 +160,7 @@ private fun baseline(version: String, directory: File, report: File, identity: S
     return Baseline(evidence, "selective", versions.mapValues { requireNotNull(it.value).number }, changes)
 }
 
-private fun markerId(name: String) = name.substringBefore(':').takeIf { name == "$it:$it.gradle.plugin" }
+internal fun markerId(name: String) = name.substringBefore(':').takeIf { name == "$it:$it.gradle.plugin" }
 
 private data class Decision(
     val name: String,

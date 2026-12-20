@@ -1,3 +1,6 @@
+import com.zegreatrob.tools.plugins.RehearsePublication
+import com.zegreatrob.tools.plugins.assignPublicationVersions
+import com.zegreatrob.tools.plugins.publicationArtifacts
 import nl.littlerobots.vcu.plugin.versionSelector
 
 plugins {
@@ -100,4 +103,30 @@ versionCatalogUpdate {
     versionSelector { versionCandidate ->
         !rejectRegex.matches(versionCandidate.candidate.version)
     }
+}
+
+val rehearsalInputs = providers.gradleProperty("rehearsalInputs").map { file(it) }
+rehearsalInputs.orNull?.let { inputs ->
+    val requested = (gradle.parent ?: gradle).startParameter.taskNames
+    require(requested.firstOrNull() in setOf(":tools:rehearsePublication", "tools:rehearsePublication") &&
+        requested.drop(1).all { it.startsWith("--repository=") }) {
+        "Use -PrehearsalInputs only with :tools:rehearsePublication --repository=<path>, got $requested"
+    }
+    assignPublicationVersions(inputs)
+    tasks.generatePublicationFingerprints {
+        manifest.set(layout.buildDirectory.file("rehearsal-fingerprints.tsv"))
+    }
+}
+
+val rehearsalArtifacts = provider { publicationArtifacts() }
+val releaseCandidate = version.toString()
+tasks.register<RehearsePublication>("rehearsePublication") {
+    group = "verification"
+    description = "Validate and stage the saved -PrehearsalInputs preview in an isolated file repository"
+    candidate.set(releaseCandidate)
+    plan.set(layout.file(rehearsalInputs.map { it.resolve("publication-plan.tsv") }))
+    preview.set(layout.file(rehearsalInputs.map { it.resolve("publication-fingerprints.tsv") }))
+    generated.set(tasks.generatePublicationFingerprints.flatMap { it.manifest })
+    toolsDirectory.set(layout.projectDirectory)
+    artifacts.from(rehearsalArtifacts)
 }
