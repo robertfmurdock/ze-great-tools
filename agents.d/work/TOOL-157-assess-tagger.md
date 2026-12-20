@@ -4,6 +4,14 @@
 
 ## Goal
 
+Before reading the walkthrough, dream up the best version of Tagger. You can throw out every existing interface, even the tool itself, if the user still gets what they need.
+
+What if the release owner never had to pass a version between steps? How would they know exactly which commit was about to ship?
+
+Run with that idea or surprise us with a better one. Sketch what the user does and sees. What part, if any, could we safely ship today?
+
+Use evidence already at hand, like repository examples, CI workflows, tests and documented commitments. No user testing needed. Where visibility ends, label your assumptions and keep going. A missing example here tells us little about outside users.
+
 Can a release owner calculate once and tag the intended commit without copying branch policy or losing a warning?
 Give RoB ranked advice for January 2027. Keeping current behavior is a valid finding.
 

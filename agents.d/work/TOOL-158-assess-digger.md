@@ -4,6 +4,14 @@
 
 ## Goal
 
+Before reading the walkthrough, dream up the best version of Digger. You can throw out every existing interface, even the tool itself, if the user still gets what they need.
+
+What if a release analyst could ask “Which stories shipped, and who helped?” without ever opening a contribution file? How would they check a surprising answer?
+
+Run with that idea or surprise us with a better one. Sketch what the user does and sees. What part, if any, could we safely ship today?
+
+Use evidence already at hand, like repository examples, CI workflows, tests and documented commitments. No user testing needed. Where visibility ends, label your assumptions and keep going. A missing example here tells us little about outside users.
+
 Can a release analyst recover the right stories and contributors without learning several data shapes?
 Give RoB ranked advice for January 2027. Keeping current behavior is a valid finding.
 

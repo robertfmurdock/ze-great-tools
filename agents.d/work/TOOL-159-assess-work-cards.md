@@ -4,6 +4,14 @@
 
 ## Goal
 
+Before reading the walkthrough, dream up the best version of Work Cards. You can throw out every existing interface, even the tool itself, if the user still gets what they need.
+
+What if a contributor could pick up where someone left off without knowing the card ID, folder layout or even which report to run? What would they see first?
+
+Run with that idea or surprise us with a better one. Sketch what the user does and sees. What part, if any, could we safely ship today?
+
+Use evidence already at hand, like repository examples, CI workflows, tests and documented commitments. No user testing needed. Where visibility ends, label your assumptions and keep going. A missing example here tells us little about outside users.
+
 Can a contributor pick up recently completed work without learning the repository’s history conventions or rewriting its Markdown?
 Give RoB ranked advice for January 2027. Keeping current behavior is a valid finding.
 
