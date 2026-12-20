@@ -35,11 +35,19 @@ tasks.test {
     useJUnitPlatform()
 }
 
-val releasedJar = rootDir.parentFile.resolve("build/distribution/$version/Dashboard/dashboard-test-summary-$version.jar")
+val dashboardJarName = "dashboard-test-summary-$version.jar"
+val releasedJar = if ("stageDashboard" in rootProject.tasks.names) {
+    rootProject.tasks.named("stageDashboard").map { it.outputs.files.singleFile.resolve(dashboardJarName) }
+} else {
+    val staged = rootDir.parentFile.resolve("build/distribution/$version/Dashboard")
+    providers.provider { staged.resolve(dashboardJarName) }
+}
 val pluginJar = tasks.jar.flatMap { it.archiveFile }
 tasks.named("publishPlugins") {
+    inputs.file(releasedJar).withPathSensitivity(PathSensitivity.NONE)
+    inputs.file(pluginJar).withPathSensitivity(PathSensitivity.NONE)
     doFirst {
-        require(Files.mismatch(releasedJar.toPath(), pluginJar.get().asFile.toPath()) == -1L) {
+        require(Files.mismatch(releasedJar.get().toPath(), pluginJar.get().asFile.toPath()) == -1L) {
             "Dashboard binary differs from staged GitHub release"
         }
     }

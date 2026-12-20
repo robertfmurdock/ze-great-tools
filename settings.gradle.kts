@@ -1,4 +1,10 @@
 pluginManagement {
+    // Dashboard is part of the plugin build and configures before the root project.
+    val requested = gradle.startParameter.taskNames.singleOrNull()?.removePrefix(":")
+    if (requested == "releaseAndDistribute" || requested == "distributeRelease") {
+        gradle.extensions.add("publishBeforeDistribution", requested == "releaseAndDistribute")
+    }
+
     includeBuild("tools-plugins")
     includeBuild("tools-verification")
     repositories {
@@ -33,6 +39,7 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "ze-great-tools"
+
 includeBuild("tools-plugins")
 includeBuild("tools")
 includeBuild("tools-tests")

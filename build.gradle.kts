@@ -90,7 +90,7 @@ val previousVersion = providers.environmentVariable("PREVIOUS_VERSION")
 val absenceReason = providers.environmentVariable("PUBLICATION_ABSENCE")
 val candidateAssets = layout.buildDirectory.dir("candidate")
 val plannedInputs = layout.buildDirectory.dir("planned")
-val combinedRelease = gradle.startParameter.taskNames.singleOrNull()?.removePrefix(":") == "releaseAndDistribute"
+val combinedRelease = gradle.extensions.findByName("publishBeforeDistribution") == true
 val deployment = plannedPublication(rootDir)
 val fingerprintAssets = files(tasks.aggregateFingerprints, publicationManifest)
 val releaseSources = fileTree(rootDir) {
@@ -115,17 +115,38 @@ tasks.register<Sync>("saveCandidateFingerprints") {
 val receipt = plannedInputs.map { it.file("preview.sha256") }
 val previewInventory = plannedInputs.map { it.file("publication-fingerprints.tsv") }
 val planFile = layout.buildDirectory.file("publication-plan.tsv")
-if (deployment != null) {
-    require(!toolsReleasePaused.get()) { "Planned publication unavailable during the Tools release pause" }
-    val currentReceipt = publicationReceipt(checkout, previousAssets.orNull?.asFile, previousVersion.getOrElse("0.0.0"), absenceReason.orNull, releaseSources.files)
-    require(receipt.get().asFile.readText() == currentReceipt) { "Stale publication preview" }
-    if (combinedRelease || gradle.startParameter.taskNames.single().removePrefix(":") == "release") deployment.verifyPreflight(rootDir)
+val verifyPreview = deployment?.let { planned ->
+    // Check the previous invocation's metadata before this graph can regenerate it.
+    if (combinedRelease || gradle.startParameter.taskNames.single().removePrefix(":") == "release") planned.verifyPreflight(rootDir)
+    tasks.register("verifyPublicationPreview") {
+        group = "verification"
+        description = "Reject stale publication evidence before generating versions or tagging"
+        val sources = releaseSources
+        val root = checkout
+        val assets = previousAssets
+        val previous = previousVersion.orElse("0.0.0")
+        val absence = absenceReason
+        val expected = receipt
+        val paused = toolsReleasePaused
+        inputs.files(sources, candidateAssets, candidateDigest, planFile, previewInventory, expected)
+            .withPathSensitivity(PathSensitivity.RELATIVE)
+        inputs.files(assets.map { listOf(it) }.orElse(emptyList())).withPathSensitivity(PathSensitivity.RELATIVE)
+        inputs.property("previous", previous)
+        inputs.property("absence", absence).optional(true)
+        inputs.property("paused", paused)
+        doLast {
+            require(!paused.get()) { "Planned publication unavailable during the Tools release pause" }
+            val current = publicationReceipt(root, assets.orNull?.asFile, previous.get(), absence.orNull, sources.files)
+            require(expected.get().asFile.readText() == current) { "Stale publication preview" }
+        }
+    }
 }
 
 tasks.generatePublicationVersions {
     if (deployment == null) {
         manifest.set(publicationManifestFile)
     } else {
+        dependsOn(requireNotNull(verifyPreview))
         manifest.set(previewInventory)
         plan.set(planFile)
         dependsOn(gradle.includedBuild("tools").task(":verifyPlannedPublication"))
@@ -212,7 +233,10 @@ if (combinedRelease) {
         val output = providers.environmentVariable("GITHUB_OUTPUT")
         doLast { output.orNull?.let { File(it).appendText("published=true\n") } }
     }
-    stageNpm.configure { dependsOn("githubReleasePublish") }
+    // Export the verified record with its producer so each build can stage independently.
+    val record = files(tasks.generatePublicationVersions.flatMap { it.record }).builtBy(tasks.named("githubReleasePublish"))
+    gradle.extensions.add("publishedReleaseRecord", record)
+    stageNpm.configure { published.from(record) }
 }
 
 val npmDownloads = files(cliCommands.map { command ->
@@ -232,9 +256,11 @@ tagger {
     userEmail = "6215634+robertfmurdock@users.noreply.github.com"
     if (!project.version.toString().contains("SNAPSHOT")) {
         githubReleaseAssets.from(linuxDownloads, tasks.generatePublicationVersions, npmDownloads, dashboardJar)
-        if (releasing && !toolsReleasePaused.get() && deployment?.hasAdditions != false) {
+        if (releasing && deployment?.hasAdditions != false) {
             val tools = gradle.includedBuild("tools")
-            githubReleaseAssets.from(files(tools.projectDir.resolve("build/recovery/central.zip")).builtBy(tools.task(":prepareMavenArchive")))
+            val archive = files(tools.projectDir.resolve("build/recovery/central.zip")).builtBy(tools.task(":prepareMavenArchive"))
+            // A mapped ValueSource loses the nested archive collection’s builtBy dependency.
+            githubReleaseAssets.from(provider { if (toolsReleasePaused.get()) emptyList<File>() else archive })
         }
     }
     githubReleaseAssets.from(
@@ -303,6 +329,7 @@ tasks {
         dependsOn(provider { gradle.includedBuilds.map { it.task(":assemble") }.toList() })
     }
     named("tag") {
+        verifyPreview?.let { dependsOn(it) }
         dependsOn("validateGithubReleaseAssets")
     }
     named("githubReleasePublish") {

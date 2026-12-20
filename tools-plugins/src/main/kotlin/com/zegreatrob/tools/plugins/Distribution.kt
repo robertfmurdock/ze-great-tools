@@ -3,12 +3,15 @@ package com.zegreatrob.tools.plugins
 import groovy.json.JsonSlurper
 import org.gradle.api.DefaultTask
 import org.gradle.api.Project
+import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.provider.Property
+import org.gradle.api.provider.Provider
 import org.gradle.api.provider.ValueSource
 import org.gradle.api.provider.ValueSourceParameters
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputDirectory
+import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
@@ -79,11 +82,15 @@ abstract class StageDistribution : DefaultTask() {
 
     @get:Input abstract val channel: Property<Destination>
 
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val published: ConfigurableFileCollection
+
     @get:OutputDirectory abstract val destination: DirectoryProperty
 
     @TaskAction
     fun stage() {
-        stageRelease(candidate.get(), destination.get().asFile, channel.get())
+        stageRelease(candidate.get(), destination.get().asFile, channel.get(), if (published.isEmpty) null else published.singleFile)
     }
 }
 
@@ -91,11 +98,11 @@ abstract class StageDistribution : DefaultTask() {
 internal object StageDashboard {
     @JvmStatic
     fun main(args: Array<String>) {
-        stageRelease(args[0], File(args[1]), Destination.Dashboard)
+        stageRelease(args[0], File(args[1]), Destination.Dashboard, args.getOrNull(2)?.let(::File))
     }
 }
 
-private fun stageRelease(version: String, directory: File, channel: Destination) {
+private fun stageRelease(version: String, directory: File, channel: Destination, published: File?) {
     directory.mkdirs()
     val listing = directory.resolve(LISTING)
     java.nio.file.Files.deleteIfExists(listing.toPath())
@@ -105,6 +112,7 @@ private fun stageRelease(version: String, directory: File, channel: Destination)
     val release = PublishedRelease(version)
     require(release.sha == checkout) { "Check out tag $version before distributing" }
     val record = release.download(RECORD, directory.resolve(RECORD))
+    if (published != null) require(record.digest() == published.digest()) { "Published versions differ from the release for $channel" }
     val versions = requireNotNull(readVersions(version, record.readText()))
     versions.assetsFor(channel).forEach { release.download(it, directory.resolve(it)) }
     listing.writeText(release.listing)
@@ -184,19 +192,18 @@ fun Project.configurePortalDistribution(directory: File, record: File, inventory
 fun Project.configureReleasePortal(directory: File, deployment: PlannedPublication?) {
     val candidate = version.toString()
     val root = rootDir.parentFile
-    val record = root.resolve("build/$RECORD")
     val inventory = if (deployment == null) rootDir.resolve("build/$INVENTORY") else root.resolve("build/candidate/$INVENTORY")
     val stage = registerStage(Destination.Portal, directory.parentFile)
-    val selected = if (providers.of(MavenReleasesPaused::class.java) {}.get()) emptySet() else deployment?.plugins
+    val paused = providers.of(MavenReleasesPaused::class.java) {}
     stage.configure {
         doLast {
-            val published = StagedRelease(directory, candidate)
-            require(published.versions.record() == record.readText() && published.file(INVENTORY).digest() == inventory.digest()) {
+            val release = StagedRelease(directory, candidate)
+            require(release.file(INVENTORY).digest() == inventory.digest()) {
                 "Published Portal inputs differ from the release"
             }
         }
     }
-    configurePortalPublishers(directory, selected, stage)
+    configurePortalPublishers(directory, deployment?.plugins, stage, paused)
 }
 
 private fun Project.configurePortalPublishers(directory: File, selection: PortalSelection, stage: TaskProvider<StageDistribution>?) {
@@ -204,18 +211,26 @@ private fun Project.configurePortalPublishers(directory: File, selection: Portal
     configurePortalPublishers(directory, selection.versions.selectedPlugins(), stage)
 }
 
-private fun Project.configurePortalPublishers(directory: File, selected: Set<String>?, stage: TaskProvider<StageDistribution>?) {
+private fun Project.configurePortalPublishers(
+    directory: File,
+    selected: Set<String>?,
+    stage: TaskProvider<StageDistribution>?,
+    paused: Provider<Boolean> = provider { false },
+) {
     val candidate = version.toString()
     val publishers by lazy {
         getTasksByName("publishPlugins", true).associateBy { task ->
             task.project.extensions.getByType(GradlePluginDevelopmentExtension::class.java).plugins.single().id
         }
     }
-    val scheduled by lazy { selected ?: publishers.keys }
+    val scheduled = paused.map { if (it) emptySet() else selected ?: publishers.keys }
+    val staged = stage?.flatMap { it.destination }?.map { it.asFile } ?: provider { directory }
     stage?.configure {
+        inputs.property("scheduledPlugins", scheduled)
         doLast {
-            val published = StagedRelease(directory, candidate).versions.selectedPlugins()
-            require(scheduled == published) { "Scheduled Portal publishers $scheduled differ from published selection $published" }
+            val expected = scheduled.get()
+            val published = StagedRelease(destination.get().asFile, candidate).versions.selectedPlugins()
+            require(expected == published) { "Scheduled Portal publishers $expected differ from published selection $published" }
         }
     }
     tasks.register("distributePortal") {
@@ -226,18 +241,20 @@ private fun Project.configurePortalPublishers(directory: File, selected: Set<Str
             val output = providers.environmentVariable("GITHUB_OUTPUT")
             doLast { output.orNull?.let { File(it).appendText("Portal=success\n") } }
         }
-        dependsOn(provider { portalPublishers(scheduled, publishers) })
+        // Gradle must visit the returned tasks. Mapping the pause ValueSource directly loses those dependencies.
+        dependsOn(provider { portalPublishers(scheduled.get(), publishers) })
     }
     subprojects {
-        val jars = tasks.withType(Jar::class.java).matching { it.name == "jar" }.elements.map { it.single().archiveFile.get().asFile }
         val owner = path
         tasks.matching { it.name == "publishPlugins" }.configureEach {
-            if (stage != null) dependsOn(stage)
+            val jar = tasks.named("jar", Jar::class.java).flatMap { it.archiveFile }
+            inputs.file(jar).withPathSensitivity(PathSensitivity.NONE)
+            inputs.dir(staged).withPathSensitivity(PathSensitivity.RELATIVE)
             doFirst {
-                val release = StagedRelease(directory, candidate)
+                val release = StagedRelease(staged.get(), candidate)
                 val archive = requireNotNull(release.central(temporaryDir))
                 val binary = archive.rows.single { it.project == owner && it.extension == "jar" && it.role.last().isEmpty() }
-                require(binary.version == release.version && binary.digest == jars.get().digest()) { "Portal binary differs from release for $owner" }
+                require(binary.version == release.version && binary.digest == jar.get().asFile.digest()) { "Portal binary differs from release for $owner" }
             }
         }
     }

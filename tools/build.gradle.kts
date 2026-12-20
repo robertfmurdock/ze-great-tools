@@ -55,13 +55,16 @@ tasks.generatePublicationFingerprints {
 val releaseRoot = rootDir.parentFile
 val requestedTasks = (gradle.parent ?: gradle).startParameter.taskNames.map { it.removePrefix(":") }
 val stagedRelease = releaseRoot.resolve("build/distribution/$version")
-val combinedRelease = requestedTasks == listOf("releaseAndDistribute")
-val distributingRelease = combinedRelease || requestedTasks == listOf("distributeRelease")
+val releaseBuild = gradle.parent?.extensions
+val publishBeforeDistribution = releaseBuild?.findByName("publishBeforeDistribution") as Boolean?
+val distributingRelease = publishBeforeDistribution != null
 val deployment = plannedPublication(releaseRoot)
-if (combinedRelease) {
+if (publishBeforeDistribution == true) {
+    val publishedRecord = files(provider { requireNotNull(releaseBuild).getByName("publishedReleaseRecord") })
+
     configureReleasePortal(stagedRelease.resolve("Portal"), deployment)
     tasks.withType<com.zegreatrob.tools.plugins.StageDistribution>().configureEach {
-        dependsOn(gradle.parent!!.rootProject.tasks.named("githubReleasePublish"))
+        published.from(publishedRecord)
     }
 } else if (distributingRelease) {
     val inventory = if (providers.environmentVariable("PLANNED_PUBLICATION").orNull == "true") {
@@ -232,6 +235,8 @@ if ("tools:retryMaven" in requestedTasks || centralDistribution) {
     val preflight = if (centralDistribution) {
         require(releaseCandidate.matches(Regex("""\d+\.\d+\.\d+""")))
         tasks.register<com.zegreatrob.tools.plugins.PrepareCentralDistribution>("prepareCentralDistribution") {
+            group = "publishing"
+            description = "Verify staged Central artifacts and identify missing coordinates"
             session.set(recoverySession)
             versionName.set(releaseCandidate)
             stagingClear.convention(false)
@@ -248,6 +253,8 @@ if ("tools:retryMaven" in requestedTasks || centralDistribution) {
         onlyIf { recoverySession.get().verifiedFiles().isNotEmpty() }
     }
     val upload = tasks.register<com.zegreatrob.tools.plugins.UploadMavenRecovery>("uploadMavenRecovery") {
+        group = "publishing"
+        description = "Upload missing Maven artifacts to the verified staging repository"
         dependsOn(initialize)
         session.set(recoverySession)
         destination.set(initialize.flatMap { it.registry }.map { it.registry["sonatype"].stagingRepositoryUrl })

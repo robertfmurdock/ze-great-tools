@@ -42,22 +42,26 @@ dependencies {
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.13.4")
 }
 
-val distributionRequest = gradle.parent?.startParameter?.taskNames?.singleOrNull()?.removePrefix(":")
-val distributingRelease = distributionRequest in setOf("releaseAndDistribute", "distributeRelease")
+val releaseBuild = gradle.parent?.extensions
+val publishBeforeDistribution = releaseBuild?.findByName("publishBeforeDistribution") as Boolean?
+val distributingRelease = publishBeforeDistribution != null
 if (distributingRelease) {
+    val publishedRecord = files(provider { requireNotNull(releaseBuild).getByName("publishedReleaseRecord") })
     val candidate = version.toString()
     val directory = rootDir.parentFile.resolve("build/distribution/$candidate/Dashboard")
-    val stage = tasks.register<JavaExec>("stageDashboard") {
+    tasks.register<JavaExec>("stageDashboard") {
         group = "publishing"
         description = "Verify and download Dashboard from the published GitHub release"
         classpath = files(sourceSets.main.map { it.output }, configurations.compileClasspath)
         mainClass.set("com.zegreatrob.tools.plugins.StageDashboard")
         args(candidate, directory)
-        if (distributionRequest == "releaseAndDistribute") dependsOn(gradle.parent!!.rootProject.tasks.named("githubReleasePublish"))
+        outputs.dir(directory)
+        outputs.upToDateWhen { false }
+        if (publishBeforeDistribution == true) {
+            inputs.files(publishedRecord).withPathSensitivity(PathSensitivity.NONE)
+            argumentProviders.add(CommandLineArgumentProvider { listOf(publishedRecord.singleFile.absolutePath) })
+        }
         environment.keys.removeAll { it.startsWith("SONATYPE_") || it.startsWith("GRADLE_PUBLISH_") || it.startsWith("ORG_GRADLE_PROJECT_signing") }
-    }
-    project(":dashboard-test-summary").tasks.matching { it.name == "publishPlugins" }.configureEach {
-        dependsOn(stage)
     }
 }
 
