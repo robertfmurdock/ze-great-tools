@@ -8,9 +8,9 @@ Load cost: tokens shown are approximate full file size.
 - [DOCUMENTATION.md](DOCUMENTATION.md) (~400t) — user-facing docs standards, link verification, grammar/formatting. Load when modifying README, guides, or user-facing markdown.
 - [PLAYBOOK_CODE_STYLE.md](PLAYBOOK_CODE_STYLE.md) (~1000t) — decision ownership, type safety, data flow, minimal surface, deprecation, formatting. Load when designing or modifying production code.
 - [TOOL_DESIGN.md](TOOL_DESIGN.md) (~600t) — supported API boundaries, Kotlin Multiplatform defaults, adapter parity, CLI configuration. Load when planning a tool, choosing modules or targets, or changing a tool's APIs, behavior, adapters, or shared specs.
-- [GRADLE_PLAYBOOK.md](GRADLE_PLAYBOOK.md) (~800t) — build logic, task patterns, dependency management and Tools BOM maintenance. Load when modifying build files, the version catalog or Maven publications.
+- [GRADLE_PLAYBOOK.md](GRADLE_PLAYBOOK.md) (~2000t) — task graph ownership, invocation boundaries, build logic and Tools BOM maintenance. Load when designing automation, changing CI steps or modifying build files, the version catalog or Maven publications.
 - [GRADLE_PLUGIN_ARCHITECTURE.md](GRADLE_PLUGIN_ARCHITECTURE.md) (~800t) — plugin types, commit-triggered stable release wiring, coordinate rules, and publication traps. Load when designing, adding, moving, or publishing a Gradle plugin.
-- [GITHUB_ACTIONS_PLAYBOOK.md](GITHUB_ACTIONS_PLAYBOOK.md) (~500t) — CI/CD orchestration. Load when adding/changing workflows.
+- [GITHUB_ACTIONS_PLAYBOOK.md](GITHUB_ACTIONS_PLAYBOOK.md) (~1800t) — GitHub integration and release operations. Load alongside the Gradle playbook when adding or changing workflows.
 - [GIT_WORKFLOW.md](GIT_WORKFLOW.md) (~350t) — commit standards. Load when creating commits, or analyzing git history.
 - [REFACTOR_AGENT.md](REFACTOR_AGENT.md) (~400t) — before repeating mechanical edits or archiving a card.
 - [TOOLING_LIFETIME.md](TOOLING_LIFETIME.md) (~250t) — when tooling earns a permanent home; remove it with its last use. Load when adding, retaining, or removing tooling or dependencies.

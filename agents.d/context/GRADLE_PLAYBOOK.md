@@ -1,7 +1,7 @@
 ---
-load_when: modifying build.gradle.kts, settings.gradle.kts, gradle.properties, convention plugins, version catalog, or Gradle tasks
-cost: ~500 tokens
-brief: build scope rules, lazy task APIs, property exposure, plugin patterns, validation steps, CLI testing
+load_when: designing repository automation, changing CI build steps, or modifying Gradle build logic
+cost: ~2000 tokens
+brief: task graph ownership, invocation boundaries, build scope, lazy APIs, validation
 ---
 
 # Gradle Playbook
@@ -10,10 +10,21 @@ brief: build scope rules, lazy task APIs, property exposure, plugin patterns, va
 Guide for Gradle build logic, dependencies, tasks, and repository automation.
 
 ## When To Use
+- Designing automation or changing how CI invokes Gradle
 - Modifying `build.gradle.kts`, `settings.gradle.kts`, `gradle.properties`
 - Updating convention plugins (`build-logic/`)
 - Managing `gradle/libs.versions.toml`
 - Adding/modifying Gradle tasks
+
+## Let Gradle schedule the work
+
+CI requests an outcome. Gradle owns the steps, their prerequisites and their order. A sequence of one-line `./gradlew` calls still puts build knowledge in the pipeline when CI has to know which task prepares inputs for another.
+
+- Extend the existing lifecycle task first. Keep related work in one invocation wherever possible. Keep individual tasks callable for local diagnosis and retries.
+- Wire producer outputs to consumer inputs through providers. Declare only real dependencies and ordering constraints. Leave independent branches free to run as soon as their inputs and workers are available.
+- For example, if staging feeds publication, let the publish task consume the staged files. An aggregate can select multiple destinations without making each wait for every other destination to finish staging.
+- Before adding a step or another Gradle invocation, ask **what prevents this work from joining the existing graph?** A value needed before configuration, a different runner or isolated credentials can justify a split. Name the constraint and what crosses the boundary. Separate log headings, retry entry points and task names alone do not require separate builds.
+- Review the whole caller path. Count actual Gradle invocations, including any hidden in scripts or tasks. Check that independent work can progress and a failed prerequisite blocks its consumers. Preserve failure reporting and credential isolation when consolidating.
 
 ## Critical Facts
 
@@ -54,14 +65,11 @@ kotlin.sourceSets {
     }
 }
 
-tasks.withType<ProcessResources>().configureEach {
-    dependsOn(copyResources)  // Explicit task ordering
-}
 ```
 - Generated resources go in `build/generated/resources/<sourceSetName>/`
 - Add to source set via `resources.srcDir(task.map { it.destinationDir })`
 - Use `.map { it.destinationDir }` for lazy Provider-based configuration
-- ProcessResources auto-discovers but explicit `dependsOn` ensures ordering
+- Verify the consuming resource task selects `copyResources` through the provider before adding any explicit dependency
 - Pattern works for both JVM and JS/Native targets in KMP
 
 **Plugin Implementation (preference order)**

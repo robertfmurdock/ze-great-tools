@@ -1,13 +1,13 @@
 ---
 load_when: adding or modifying GitHub Actions workflows
-cost: ~500 tokens
+cost: ~1800 tokens
 brief: thin YAML (GitHub-specific only), logic in Gradle tasks, local equivalence required
 ---
 
 # GitHub Actions Playbook
 
 ## Purpose
-Orchestrate CI/CD via GitHub Actions while keeping logic in Gradle tasks.
+Use GitHub Actions to provide the execution environment and report results. Follow [Let Gradle schedule the work](GRADLE_PLAYBOOK.md#let-gradle-schedule-the-work) when choosing workflow steps and Gradle entry points.
 
 ## When To Use
 - Adding or modifying GitHub Actions workflows
@@ -35,7 +35,7 @@ Orchestrate CI/CD via GitHub Actions while keeping logic in Gradle tasks.
 - Gradle task definitions — actual automation logic
 
 ## Decisions
-- GitHub Actions = orchestrator, not implementation surface
+- Actions owns runner selection, permissions and GitHub integration. Gradle owns build orchestration.
 - Repository policy independent of GitHub event payload shape where possible
 
 ## Common Mistakes
@@ -47,12 +47,13 @@ Orchestrate CI/CD via GitHub Actions while keeping logic in Gradle tasks.
 ## Validation
 - Test workflow syntax with `workflow_dispatch`
 - Test automation logic locally via Gradle first
-- Verify local command sequence produces equivalent results
+- Verify the same Gradle entry points produce equivalent results locally
 
 ## Change Reporting
 Report for each workflow change:
 - What moved out of YAML and destination
 - Which Gradle tasks now own decision logic
+- Which Gradle invocations were added or removed and why any new boundary is necessary
 - Local command for dry-run verification
 
 ## Release checks
@@ -78,7 +79,7 @@ Keep the same checkout and inputs throughout. The first step preserves the unifo
 
 The root `release` publishes one GitHub release. Tagger checks the uploaded asset set and SHA-256 values before publishing its draft. The release includes the version record, fingerprints, CLI downloads, npm tarballs, Dashboard JAR and, when Central has additions, `central.zip` from the same signed Gradle publications. Keep signing credentials and `GITHUB_SHA` available during preparation. Snapshots retain their earlier workflow.
 
-Run distribution from a clean checkout of the exact tag with authenticated `gh`. Use the two Gradle invocations shown in the [workflow](../../.github/workflows/main.yml), each with `-Pversion=X.Y.Z --no-configuration-cache`. The first verifies the published tag and downloads only that destination's inputs. The second uses those inputs. A failed channel leaves the others eligible. Inspect the failed step and registry before a retry. Never rerun release or create another tag to repair delivery.
+Run distribution from a clean checkout of the exact tag with authenticated `gh`. The current [workflow](../../.github/workflows/main.yml) uses two Gradle invocations per destination, each with `-Pversion=X.Y.Z --no-configuration-cache`. The first verifies the published tag and downloads only that destination's inputs. The second uses those inputs. A failed channel leaves the others eligible. Inspect the failed step and registry before a retry. Never rerun release or create another tag to repair delivery.
 
 | Destination | Stage | Deliver | Retry considerations |
 | --- | --- | --- | --- |
