@@ -4,8 +4,6 @@ import java.io.File
 import java.security.KeyStore
 import java.security.MessageDigest
 import java.security.cert.Certificate
-import java.security.cert.CertificateFactory
-import java.util.Base64
 
 internal const val DEFAULT_STORE_PASSWORD = "changeit"
 
@@ -15,7 +13,7 @@ internal class VerifiedInstallation(home: File, private val alias: String) {
 
     fun install(input: File, importCertificate: (ByteArray) -> Int): String {
         val expected = try {
-            CertificateFactory.getInstance("X.509").generateCertificates(input.readCertificateObject().inputStream()).single()
+            parseCertificate(input.readBytes())
         } catch (cause: Exception) {
             throw IllegalArgumentException("Expected one X.509 certificate at $input. $target", cause)
         }
@@ -51,23 +49,3 @@ internal class VerifiedInstallation(home: File, private val alias: String) {
 }
 
 private fun Certificate.fingerprint() = MessageDigest.getInstance("SHA-256").digest(encoded).joinToString("") { "%02x".format(it) }
-
-private val pem = Regex("""\s*-----BEGIN (CERTIFICATE|PKCS7)-----\s+([A-Za-z0-9+/=\s]+)-----END \1-----\s*""")
-
-private fun File.readCertificateObject(): ByteArray {
-    val input = readBytes()
-    val der = if (input.first() == 0x30.toByte()) {
-        input
-    } else {
-        val body = requireNotNull(pem.matchEntire(input.decodeToString())).groupValues[2]
-        Base64.getDecoder().decode(body.filterNot(Char::isWhitespace))
-    }
-    // CertificateFactory can skip trailing garbage. Require a single definite-length ASN.1 sequence.
-    require(der.first() == 0x30.toByte())
-    val length = der[1].toInt() and 0xff
-    val count = if (length < 128) 0 else length - 128
-    require(length != 128 && count <= 4)
-    val size = if (count == 0) length.toLong() else (2 until 2 + count).fold(0L) { n, i -> n * 256 + (der[i].toInt() and 0xff) }
-    require(size + count + 2 == der.size.toLong())
-    return der
-}
