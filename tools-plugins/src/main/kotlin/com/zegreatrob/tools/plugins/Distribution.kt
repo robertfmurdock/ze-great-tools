@@ -6,7 +6,10 @@ import org.gradle.api.Project
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Input
-import org.gradle.api.tasks.Internal
+import org.gradle.api.tasks.InputDirectory
+import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
 import org.gradle.jvm.tasks.Jar
 import org.gradle.plugin.devel.GradlePluginDevelopmentExtension
@@ -47,6 +50,16 @@ internal fun <T> portalPublishers(selected: Set<String>, tasks: Map<String, T>):
     return selected.map(tasks::getValue)
 }
 
+fun Project.registerStage(target: Destination, directory: File) = tasks.register("stage$target", StageDistribution::class.java) {
+    group = "publishing"
+    description = "Verify and download $target assets from the published GitHub release"
+    candidate.set(this@registerStage.version.toString())
+    checkout.set(providers.exec { commandLine("git", "rev-parse", "HEAD") }.standardOutput.asText.map(String::trim))
+    channel.set(target)
+    destination.set(directory.resolve(target.name))
+    outputs.upToDateWhen { false }
+}
+
 @DisableCachingByDefault(because = "Retrieves the tagged release for distribution")
 abstract class StageDistribution : DefaultTask() {
     @get:Input abstract val candidate: Property<String>
@@ -55,7 +68,7 @@ abstract class StageDistribution : DefaultTask() {
 
     @get:Input abstract val checkout: Property<String>
 
-    @get:Internal abstract val destination: DirectoryProperty
+    @get:OutputDirectory abstract val destination: DirectoryProperty
 
     @TaskAction
     fun stage() {
@@ -136,7 +149,9 @@ fun Project.configurePortalDistribution(directory: File) {
 abstract class DistributeNpm : DefaultTask() {
     @get:Input abstract val candidate: Property<String>
 
-    @get:Internal abstract val staged: DirectoryProperty
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val staged: DirectoryProperty
 
     @TaskAction
     fun distribute() {

@@ -1,9 +1,11 @@
+import com.zegreatrob.tools.plugins.Destination
 import com.zegreatrob.tools.plugins.RehearsePublication
 import com.zegreatrob.tools.plugins.VerifyPublication
 import com.zegreatrob.tools.plugins.assignPublicationVersions
 import com.zegreatrob.tools.plugins.configurePortalDistribution
 import com.zegreatrob.tools.plugins.plannedPublication
 import com.zegreatrob.tools.plugins.publicationArtifacts
+import com.zegreatrob.tools.plugins.registerStage
 import nl.littlerobots.vcu.plugin.versionSelector
 import org.gradle.api.publish.maven.tasks.PublishToMavenRepository
 
@@ -204,6 +206,7 @@ val recoveryPreview = tasks.register<com.zegreatrob.tools.plugins.PreviewMavenRe
     stagingClear.convention(false)
     session.set(recoverySession)
 }
+val stageCentral = registerStage(Destination.Central, stagedRelease)
 val centralDistribution = requestedTasks == listOf("tools:distributeCentral") ||
     requestedTasks == listOf("tools:prepareCentralDistribution", "--staging-clear", "tools:distributeCentral")
 if ("tools:retryMaven" in requestedTasks || centralDistribution) {
@@ -214,7 +217,7 @@ if ("tools:retryMaven" in requestedTasks || centralDistribution) {
             session.set(recoverySession)
             versionName.set(releaseCandidate)
             stagingClear.convention(false)
-            staged.set(stagedRelease.resolve("Central"))
+            staged.set(stageCentral.flatMap { it.destination })
         }
     } else {
         require(requestedTasks.filterNot { it.startsWith("--") } == listOf("tools:previewMavenRecovery", "tools:retryMaven") &&

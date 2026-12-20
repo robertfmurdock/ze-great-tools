@@ -1,8 +1,10 @@
 import com.zegreatrob.tools.ComparePublicationFingerprintsTask
 import com.zegreatrob.tools.includedPublicationManifest
+import com.zegreatrob.tools.plugins.Destination
 import com.zegreatrob.tools.plugins.candidateReceipt
 import com.zegreatrob.tools.plugins.plannedPublication
 import com.zegreatrob.tools.plugins.publicationReceipt
+import com.zegreatrob.tools.plugins.registerStage
 import com.zegreatrob.tools.workcards.gradleWorkCardsSkill
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -133,6 +135,13 @@ tasks.generatePublicationVersions {
     previousRecord.set(previousAssets.map { it.file("publication-versions.tsv") })
 }
 
+tasks.compareAggregateFingerprints {
+    val githubEnv = providers.environmentVariable("GITHUB_ENV")
+    doLast {
+        githubEnv.orNull?.let { File(it).appendText("FINGERPRINT_MATCHES_PREVIOUS=true\n") }
+    }
+}
+
 tasks.comparePublicationFingerprints {
     candidate.convention(publicationManifestFile)
 }
@@ -146,6 +155,9 @@ val previewComparison = tasks.register<ComparePublicationFingerprintsTask>("comp
 }
 
 tasks.previewPublication {
+    if (previousAssets.isPresent) {
+        dependsOn(requireListing.map { required -> if (required) listOf("stageDistributionHistory") else emptyList() })
+    }
     manifest.set(publicationManifestFile)
     comparison.set(previewComparison.flatMap { it.report })
     assets.set(previousAssets)
@@ -155,29 +167,26 @@ tasks.previewPublication {
 }
 
 val stableVersion = version.toString()
-val stagedRelease = layout.buildDirectory.dir("distribution/$stableVersion")
+val stagedRelease = rootDir.resolve("build/distribution/$stableVersion")
 tasks.register<com.zegreatrob.tools.plugins.StageDistributionHistory>("stageDistributionHistory") {
     group = "publishing"
     description = "Read GitHub delivery statuses for previous publication origins"
     assets.set(previousAssets)
     previous.set(previousVersion)
 }
-val checkoutRevision = providers.exec { commandLine("git", "rev-parse", "HEAD") }.standardOutput.asText.map { it.trim() }
-com.zegreatrob.tools.plugins.Destination.entries.forEach { target ->
-    tasks.register<com.zegreatrob.tools.plugins.StageDistribution>("stage$target") {
-        group = "publishing"
-        description = "Verify and download $target assets from the published GitHub release"
-        candidate.set(stableVersion)
-        checkout.set(checkoutRevision)
-        channel.set(target)
-        destination.set(stagedRelease.map { it.dir(target.name) })
-    }
+tasks.register("stageCentral") {
+    group = "publishing"
+    description = "Verify and download Central assets from the published GitHub release"
+    dependsOn(gradle.includedBuild("tools").task(":stageCentral"))
 }
+registerStage(Destination.Portal, stagedRelease)
+registerStage(Destination.Dashboard, stagedRelease)
+val stageNpm = registerStage(Destination.Npm, stagedRelease)
 tasks.register<com.zegreatrob.tools.plugins.DistributeNpm>("distributeNpm") {
     group = "publishing"
     description = "Publish missing CLI packages from the staged GitHub release"
     candidate.set(stableVersion)
-    staged.set(stagedRelease.map { it.dir("Npm") })
+    staged.set(stageNpm.flatMap { it.destination })
 }
 
 val npmDownloads = files(cliCommands.map { command ->
