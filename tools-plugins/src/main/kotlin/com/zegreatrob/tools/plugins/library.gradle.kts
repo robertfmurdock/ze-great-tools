@@ -8,6 +8,7 @@ plugins {
 tasks {
     val javadocJar = register<Jar>("javadocJar") {
         archiveClassifier.set("javadoc")
+        includeEmptyDirs = false
         from(projectDir) {
             include("src/**/*.kt", "src/**/*.md")
         }

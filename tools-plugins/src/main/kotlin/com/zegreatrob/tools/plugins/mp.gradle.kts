@@ -1,6 +1,7 @@
 package com.zegreatrob.tools.plugins
 
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
+import org.jetbrains.kotlin.gradle.tasks.Kotlin2JsCompile
 
 plugins {
     base
@@ -17,4 +18,8 @@ kotlin {
     compilerOptions {
         allWarningsAsErrors = true
     }
+}
+
+tasks.withType<Kotlin2JsCompile>().configureEach {
+    compilerOptions.freeCompilerArgs.add("-Xklib-relative-path-base=${layout.projectDirectory.asFile}")
 }

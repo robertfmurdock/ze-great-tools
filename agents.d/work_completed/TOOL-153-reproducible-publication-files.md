@@ -24,11 +24,18 @@ Build the same Tools revision in different directories without triggering public
 
 A rebuild in one workspace holds the absolute path and empty directories constant. The two-checkout comparison above varies both at the publication boundary and catches unwanted changes even when downstream metadata also changes.
 
-## Plan
+## Outcome
 
-1. Reproduce the [empty-directory difference](../fingerprint-dogfooding.md#explaining-differences-across-checkouts), exclude empty directories in the shared Javadoc task and verify file preservation.
-2. Isolate the JS path difference, configure the compiler path base, then repeat the full comparison and source-edit control.
+All 50 default publications reproduced across checkouts. Fingerprint, preview and deployment are unchanged.
+
+## Component map and verification
+
+1. The existing [manifest task](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/PublicationFingerprintsTask.kt) collected 228 files from fresh clones of b815ee83 with the same convention changes, version 5.11.1 and build cache disabled.
+2. The library convention's shared Javadoc JAR now omits empty directories. Before the fix, the extra macosArm64Test path added seven directory entries and 1,100 bytes. Afterward the two Git adapter JARs matched byte for byte and all 20 non-directory entries matched the original paths and contents, including the manifest.
+3. The multiplatform convention configures Kotlin2JsCompile lazily using each module directory. Before the fix, substituting one checkout name for the other explained every difference in Git adapter's two string tables (10 IR paths and one inlinable path). The KLIB manifest also differed. Afterward all 11 KLIBs matched along with their JS module descriptors. Scanning every decompressed entry found no checkout roots. Git adapter paths start at src/.
+4. The [comparison task](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/ComparePublicationFingerprintsTask.kt) reported complete with 50 unchanged against the saved first manifest. The manifests were byte-identical. Shortening the invalid-prefix message in [NextWorkCard.kt](../../tools/work-cards-core/src/commonMain/kotlin/com/zegreatrob/tools/workcards/NextWorkCard.kt) changed only work-cards-core, work-cards-core-js and work-cards-core-jvm, including both target binaries.
 
 ## Execution log
 
 - 2026-12-19 — TOOL-144 trials saw nine Javadoc differences across checkouts. Local inspection found absolute source paths in all 11 JS KLIBs. Their contribution to cross-checkout differences still needs isolation. The maintainer requested both producer fixes as a separate follow-up.
+- 2026-12-19 — Reproduced both failures and verified the producer fixes above. Gradle and Testmints review retained the existing publication tasks as the regression exercise. The two controls expose archive noise and missed source changes without adding a second build harness. No uploads.

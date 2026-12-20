@@ -10,6 +10,8 @@ Follow the [agent tool dogfooding guidance](context/WORK_CHECKLIST.md#agent-tool
 
 ## Explaining differences across checkouts
 
+- **2026-12-19** — For [TOOL-153](work_completed/TOOL-153-reproducible-publication-files.md), comparing fresh 5.11.1 default-target builds with the build cache disabled confirmed all 50 coordinates unchanged after the producer fixes. The same baseline isolated the Work Cards edit to three core coordinates. Inspecting decompressed KLIB entries separately established that the checkout paths were gone.
+
 - **2026-12-19** — With the [TOOL-146 wiring](work_completed/TOOL-146-release-fingerprint-assets.md) at 5.11.1 and default targets, `comparePublicationFingerprints --baseline=/tmp/146release.tsv` narrowed an unexpected difference to nine Javadoc JARs. Inspecting archive entries revealed empty source directories absent from the clone. Matching the directory layout gave 50 unchanged publications. Shortening the invalid-prefix message in Work Cards core then changed only its three publications. The report identified the file roles, while archive inspection explained the initial difference. [TOOL-150](work_completed/TOOL-150-current-publication-candidate.md) covers making the baseline-only command available outside this build.
 
 - **2026-12-19** — For TOOL-150, repeating the root comparison against `/tmp/146release.tsv` at 5.11.1 with default targets isolated the Fingerprint binary, sources and module metadata. Comparing the first eight manifest columns separately confirmed the same owners and roles across all 228 files. The comparison itself ignores owner changes.
