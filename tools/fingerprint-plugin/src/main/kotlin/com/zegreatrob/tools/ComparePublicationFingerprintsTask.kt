@@ -1,5 +1,6 @@
 package com.zegreatrob.tools
 
+import com.zegreatrob.tools.fingerprint.row
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.tasks.InputFiles
@@ -106,9 +107,32 @@ private fun List<Entry>.publication(side: String, key: Coordinate): Publication 
     return Publication(first.version, files)
 }
 
+internal fun RegularFileProperty.publicationContribution(version: String, target: String): String {
+    val current = readManifest("current")
+    current.requireCompatible(row(version), row(target))
+    val files = current.publications.flatMap { (coordinate, publication) ->
+        publication.files.map { (role, evidence) ->
+            listOf(
+                coordinate.group,
+                coordinate.artifact,
+                publication.version,
+                role.extension,
+                role.classifier,
+                evidence.bytes,
+                evidence.digest,
+            ).joinToString("\t")
+        }
+    }
+    return files.sorted().joinToString("\n", prefix = "publication-fingerprints-v1\t${current.version}\t${current.target}\n")
+}
+
+private fun Manifest.requireCompatible(expectedVersion: String, expectedTarget: String) {
+    require(expectedVersion == version) { "build version mismatch ($expectedVersion vs $version)" }
+    require(expectedTarget == target) { "target mismatch ($expectedTarget vs $target)" }
+}
+
 private fun compareManifests(before: Manifest, after: Manifest): List<Finding> {
-    require(before.version == after.version) { "build version mismatch (${before.version} vs ${after.version})" }
-    require(before.target == after.target) { "target mismatch (${before.target} vs ${after.target})" }
+    after.requireCompatible(before.version, before.target)
     return (before.publications.keys + after.publications.keys).sortedWith(compareBy(Coordinate::group, Coordinate::artifact)).map { key ->
         compareFiles(key, before.publications[key], after.publications[key])
     }

@@ -33,6 +33,24 @@ Missing or incompatible baselines leave comparison unavailable. An older include
 project data produces an `incomplete` manifest. The separate `compareAggregateFingerprints` task
 continues to determine the repository-wide Tagger decision.
 
+## Include Maven files in the aggregate digest
+
+This repository includes the Tools publication inventory in `aggregateFingerprints`. A POM-only
+change can therefore change the digest while the project report stays unchanged. Other builds
+can opt in with their own inventory producer.
+
+```kotlin
+tasks.aggregateFingerprints {
+    publicationManifest.set(tasks.generatePublicationFingerprints.flatMap { it.manifest })
+}
+```
+
+Use the same build version and target label for both tasks. The digest covers Maven coordinates,
+file extensions, classifiers, sizes and content hashes. Row order and owner names have no effect.
+Gradle generates the current inventory even without a previous release inventory. Expect a mismatch
+on the first comparison against a digest saved before opting in. Regenerate the baseline with the
+same selection for a like-for-like comparison. Leaving the property unset preserves the original digest.
+
 ## Archive fingerprints
 
 With Fingerprint applied at the root, run `./gradlew archiveFingerprints` to create

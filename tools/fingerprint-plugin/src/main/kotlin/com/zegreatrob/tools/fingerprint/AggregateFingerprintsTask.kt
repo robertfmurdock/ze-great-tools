@@ -1,5 +1,6 @@
 package com.zegreatrob.tools.fingerprint
 
+import com.zegreatrob.tools.publicationContribution
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.RegularFileProperty
@@ -8,6 +9,7 @@ import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFile
 import org.gradle.api.tasks.InputFiles
+import org.gradle.api.tasks.Optional
 import org.gradle.api.tasks.OutputFile
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
@@ -16,6 +18,11 @@ import java.security.MessageDigest
 
 @CacheableTask
 abstract class AggregateFingerprintsTask : DefaultTask() {
+
+    @get:Optional
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val publicationManifest: RegularFileProperty
 
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.RELATIVE)
@@ -75,7 +82,13 @@ abstract class AggregateFingerprintsTask : DefaultTask() {
     private fun computeAggregateHash(): String {
         val allFingerprintFiles = includedFingerprints.files + localFingerprint.get().asFile
         val combinedContent = allFingerprintFiles.filter { it.exists() }.map { it.readText().trim() }.sorted().joinToString("|")
-        return MessageDigest.getInstance("SHA-256").digest(combinedContent.toByteArray()).toHex()
+        val digest = MessageDigest.getInstance("SHA-256")
+        digest.update(combinedContent.toByteArray())
+        if (publicationManifest.isPresent) {
+            val contribution = publicationManifest.publicationContribution(projectVersion.get(), targetSelection.get())
+            digest.update("\n$contribution".toByteArray())
+        }
+        return digest.digest().toHex()
     }
 
     private fun writeMergedManifest() {

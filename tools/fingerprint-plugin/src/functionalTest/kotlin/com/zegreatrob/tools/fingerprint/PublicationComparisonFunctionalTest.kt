@@ -1,6 +1,7 @@
 package com.zegreatrob.tools.fingerprint
 
 import com.zegreatrob.minassert.assertIsEqualTo
+import com.zegreatrob.minassert.assertIsNotEqualTo
 import com.zegreatrob.testmints.setup
 import org.junit.jupiter.api.DynamicTest.dynamicTest
 import org.junit.jupiter.api.Test
@@ -14,6 +15,90 @@ class PublicationComparisonFunctionalTest : FingerprintFunctionalTestBase() {
         plugins { id("com.zegreatrob.tools.fingerprint") }
         tasks.generatePublicationFingerprints { doFirst { error("Saved files must bypass generation") } }
     """.trimIndent()
+
+    private val aggregateReader = """
+        plugins { id("com.zegreatrob.tools.fingerprint") }
+        tasks.aggregateFingerprints {
+            targetSelection.set("jvm")
+            publicationManifest.set(layout.projectDirectory.file("current.tsv"))
+        }
+    """.trimIndent()
+
+    @Test
+    fun `aggregate and saved comparison ignore consistent owner changes and row order`() = setup(object {
+        val original = listOf(entry("marker"), entry("library"), entry("library", "jar"))
+        val renamed = original.reversed().map { it.replace("original\t:\t", "other\t:app\trenamed-") }
+    }) {
+        writeProject("reader", aggregateReader)
+        writeProjectFile("old.tsv", inventory(original))
+        writeProjectFile("new.tsv", inventory(renamed))
+    } exercise {
+        Triple(aggregateDigest(original), aggregateDigest(renamed), compare().output)
+    } verify { (before, after, comparison) ->
+        after.assertIsEqualTo(before)
+        comparison.trim().lines().assertIsEqualTo(listOf("g:library:1 unchanged", "g:marker:1 unchanged"))
+    }
+
+    @TestFactory
+    fun `aggregate tracks Maven files`() = listOf(
+        "marker POM content" to listOf(entry("marker", hash = 'b')),
+        "coordinate" to listOf(entry("marker").replace("\tg\t", "\tother\t")),
+        "added file" to listOf(entry("marker"), entry("marker", "jar")),
+    ).map { (change, candidate) ->
+        dynamicTest(change) {
+            setup(object {
+                val marker = listOf(entry("marker"))
+            }) {
+                writeProject("reader", aggregateReader)
+            } exercise {
+                aggregateDigest(marker) to aggregateDigest(candidate)
+            } verify { (before, after) ->
+                after.assertIsNotEqualTo(before)
+            }
+        }
+    }
+
+    @Test
+    fun `aggregate distinguishes classifiers with identical file contents`() = setup(object {
+        val pom = entry("library")
+    }) {
+        writeProject("reader", aggregateReader)
+    } exercise {
+        aggregateDigest(listOf(pom, entry("library", "jar", "sources"))) to
+            aggregateDigest(listOf(pom, entry("library", "jar", "javadoc")))
+    } verify { (sources, javadoc) ->
+        javadoc.assertIsNotEqualTo(sources)
+    }
+
+    @TestFactory
+    fun `aggregate rejects incompatible or ambiguous current publications`() = listOf(
+        header.replace("jvm", "js") to "target mismatch (jvm vs js)",
+        header.replace("\t1\t", "\t2\t") to "build version mismatch (1 vs 2)",
+        inventory(listOf(entry("p"), entry("p", "jar").replace("original", "other"))) to "ambiguous current coordinate g:p",
+        inventory(listOf(entry("p"), entry("p"))) to "duplicate current role for g:p",
+        inventory(listOf(entry("p", "jar"))) to "missing current POM for g:p",
+    ).map { (candidate, reason) ->
+        dynamicTest(reason) {
+            setup(object {
+                val args = arrayOf("aggregateFingerprints", "-Pversion=1", "--offline")
+            }) {
+                writeProject("reader", aggregateReader)
+                writeProjectFile("current.tsv", candidate)
+            } exercise {
+                gradle(testProjectDir, *args, expectFailure = true)
+            } verify { result ->
+                result.output.contains(reason).assertIsEqualTo(true, result.output)
+            }
+        }
+    }
+
+    private fun inventory(rows: List<String>) = (listOf(header) + rows).joinToString("\n")
+
+    private fun aggregateDigest(rows: List<String>): String {
+        writeProjectFile("current.tsv", inventory(rows))
+        gradle(testProjectDir, "aggregateFingerprints", "-Pversion=1", "--isolated-projects", "--offline")
+        return aggregateFingerprintFile(testProjectDir).readText()
+    }
 
     @Test
     fun `baseline alone tracks a resource edit and its reversal with configuration cache reuse`() = setup(object {

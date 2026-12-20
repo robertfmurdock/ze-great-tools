@@ -316,6 +316,7 @@ tasks.named<com.zegreatrob.tools.tagger.ValidateGithubReleaseAssets>("validateGi
 }
 
 tasks.aggregateFingerprints {
+    publicationManifest.set(publicationManifestFile)
     targetSelection.set(providers.gradleProperty("nativeCli").orElse("default"))
 }
 
