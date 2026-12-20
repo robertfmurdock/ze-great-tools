@@ -8,7 +8,7 @@ Let the stable [Build workflow](../../.github/workflows/main.yml) reach tagging 
 
 ## Flow
 
-[Root](../../build.gradle.kts) requests releaseAndDistribute. The Tools build generates publication-fingerprints.tsv. Root uses it for version assignments and aggregate fingerprints before validating assets. Tagging gates GitHub publication. [Tools](../../tools/build.gradle.kts) and [Dashboard](../../tools-plugins/build.gradle.kts) consume the published record before distribution. During combined execution, included builds can still be waiting for that root publication when a root input provider asks Gradle to resolve the Tools task again.
+[Root](../../build.gradle.kts) requests releaseAndDistribute. The Tools build generates publication-fingerprints.tsv. Root uses it for version assignments and aggregate fingerprints before validating assets. Tagging gates GitHub publication. [Tools](../../tools/build.gradle.kts) and [Dashboard](../../tools-plugins/build.gradle.kts) consume the published record before distribution. Each root consumer schedules the Tools producer through the file collection’s build dependencies. Its file provider reads only the path, avoiding a second task lookup while Tools waits for root publication.
 
 ## Constraints and acceptance evidence
 
@@ -18,7 +18,7 @@ Let the stable [Build workflow](../../.github/workflows/main.yml) reach tagging 
 
 ## Plan
 
-1. Evaluate separating producer scheduling from file lookup in every consumer of publicationManifestFile. Keep the Tools producer attached when a consumer runs alone. Check configuration cache reuse and bound the combined rehearsal. Review the first hosted release afterwards.
+1. Check the first hosted stable run after the fix for completed root verification, tagging and distribution. Record evidence and close after review.
 
 ## Execution log
 
@@ -26,3 +26,6 @@ Let the stable [Build workflow](../../.github/workflows/main.yml) reach tagging 
 - 2026-12-20 — Reproduced at 2dacdf1a in a disposable clone on Gradle 9.9.4. Ran releaseAndDistribute with the workflow init script, --parallel --continue --no-configuration-cache --offline --max-workers=4 -PplannedPublication=false -Pversion=5.14.0 and a temporary init script. It guarded external actions, skipped test execution and asset validation, and delayed CLI fingerprinting by 12 seconds. The Tools producer finished. Root :generatePublicationVersions began without ending, even after CLI check finished. Interrupting the local run was necessary. Omitting the later aggregate manifest binding as in 4ce48fff also stalled. Both thread dumps show DefaultSynchronizer.takeOwnership via ensureProjectsConfigured, BuildScopedTaskResolver.resolveTask, BuildableBackedProvider and TransformBackedProvider during input finalization. This supports a cross-build wait locally. Hosted cause remains inferential.
 - In the clone, replacing publicationManifest.elements.map with layout.file(providers.provider { toolsManifest.singleFile }) and declaring dependsOn(toolsManifest.buildDependencies) on consumers let the combined graph reach the deliberate tag guard with two and four workers. toolsManifest is the existing includedPublicationManifest("tools") collection renamed to avoid shadowing. With the inventory removed, standalone generatePublicationVersions restored a byte-identical file from cache. Reverting the experiment stalled again. Reapplying it completed version generation and aggregation and hit the guard in 15 seconds. This checks scheduling only. No change to release code, no real tagging, and no destination exercised.
 - Control: unchanged 2dacdf1a with the same guard, delay and four workers reached the tag guard in 14 seconds when requesting standalone release. The candidate also stored and reused a configuration cache entry for generatePublicationVersions aggregateFingerprints in the clone.
+
+- 2026-12-20 — [Build 50685494791](https://github.com/robertfmurdock/ze-great-tools/actions/runs/50685494791) passed Linux checks for 5.14.0. Release printed :generatePublicationVersions, then stopped reporting tasks after :command-line-tools:check at 22:24:04 UTC. RoB authorized cancellation and a fix push if the stall recurred. Cancelled at 22:29:57 UTC. No 5.14 tag, draft or recorded delivery was found.
+- Applied the tested split in the root build. The version task keeps its separate planned input. Aggregate, comparison and preview tasks schedule the Tools producer directly. With the same delay, the guarded combined graph reached the deliberate tag stop in 20 seconds. Standalone comparison regenerated a stale inventory before reading it and matched the saved candidate byte for byte. The active pause rejected planned version generation. In the disposable clone only, simulating an expired pause allowed first-release preview preparation and planned version generation. Both full and planned combined dry runs selected the archive, publication and destination tasks. These dry runs check selection only.

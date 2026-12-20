@@ -82,8 +82,10 @@ if (providers.gradleProperty("nativeCli").orNull == "linuxX64") {
     linuxDownloads.builtBy(cliCommands.map { cliBuild.task(":$it-cli:nativeDistributionTest") })
 }
 
-val publicationManifest = includedPublicationManifest("tools")
-val publicationManifestFile = layout.file(publicationManifest.elements.map { it.single().asFile })
+val toolsManifest = includedPublicationManifest("tools")
+// Mapping elements resolves included-build tasks again during input finalization, while Tools waits for publication.
+// Schedule the producer through buildDependencies and read only its file here.
+val publicationManifestFile = layout.file(providers.provider { toolsManifest.singleFile })
 val toolsReleasePaused = providers.of(MavenReleasesPaused::class) {}
 val previousAssets = layout.dir(providers.environmentVariable("PREVIOUS_ASSETS").map { File(it) })
 val previousVersion = providers.environmentVariable("PREVIOUS_VERSION")
@@ -92,7 +94,7 @@ val candidateAssets = layout.buildDirectory.dir("candidate")
 val plannedInputs = layout.buildDirectory.dir("planned")
 val combinedRelease = gradle.extensions.findByName("publishBeforeDistribution") == true
 val deployment = plannedPublication(rootDir)
-val fingerprintAssets = files(tasks.aggregateFingerprints, publicationManifest)
+val fingerprintAssets = files(tasks.aggregateFingerprints, toolsManifest)
 val releaseSources = fileTree(rootDir) {
     include("tools/javadocs/**", "**/src/**", "**/*.gradle.kts", "**/gradle.properties", "**/gradle/**", "**/kotlin-js-store/**")
     exclude("**/build/**", "**/.gradle/**", "**/node_modules/**", "**/.kotlin/**", ".git/**")
@@ -144,6 +146,7 @@ val verifyPreview = deployment?.let { planned ->
 
 tasks.generatePublicationVersions {
     if (deployment == null) {
+        dependsOn(toolsManifest.buildDependencies)
         manifest.set(publicationManifestFile)
     } else {
         dependsOn(requireNotNull(verifyPreview))
@@ -164,6 +167,7 @@ tasks.compareAggregateFingerprints {
 }
 
 tasks.comparePublicationFingerprints {
+    dependsOn(toolsManifest.buildDependencies)
     candidate.convention(publicationManifestFile)
 }
 
@@ -171,6 +175,7 @@ val previewComparison = tasks.register<ComparePublicationFingerprintsTask>("comp
     group = "verification"
     description = "Compare the staged release against the current Tools inventory"
     baseline.set(previousAssets.map { it.file("publication-fingerprints.tsv") })
+    dependsOn(toolsManifest.buildDependencies)
     candidate.set(publicationManifestFile)
     report.set(layout.buildDirectory.file("preview-comparison.tsv"))
 }
@@ -179,6 +184,7 @@ tasks.previewPublication {
     if (previousAssets.isPresent) {
         dependsOn(requireListing.map { required -> if (required) listOf("stageDistributionHistory") else emptyList() })
     }
+    dependsOn(toolsManifest.buildDependencies)
     manifest.set(publicationManifestFile)
     comparison.set(previewComparison.flatMap { it.report })
     assets.set(previousAssets)
@@ -316,6 +322,7 @@ tasks.named<com.zegreatrob.tools.tagger.ValidateGithubReleaseAssets>("validateGi
 }
 
 tasks.aggregateFingerprints {
+    dependsOn(toolsManifest.buildDependencies)
     publicationManifest.set(publicationManifestFile)
     targetSelection.set(providers.gradleProperty("nativeCli").orElse("default"))
 }
