@@ -4,12 +4,12 @@ kotlin = "2.5.0"
 testmints = "12.8.0"
 
 [libraries]
-org-yaml-snakeyaml = "org.yaml:snakeyaml:2.5"
 com-github-ajalt-clikt-clikt = { module = "com.github.ajalt.clikt:clikt", version.ref = "com-github-ajalt-clikt" }
 com-github-ajalt-clikt-clikt-markdown = { module = "com.github.ajalt.clikt:clikt-markdown", version.ref = "com-github-ajalt-clikt" }
 org-jetbrains-kotlin-kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
 org-jetbrains-kotlin-kotlin-test-junit5 = { module = "org.jetbrains.kotlin:kotlin-test-junit5", version.ref = "kotlin" }
 org-jetbrains-kotlinx-kotlinx-serialization-bom = "org.jetbrains.kotlinx:kotlinx-serialization-bom:1.13.0"
+org-yaml-snakeyaml = "org.yaml:snakeyaml:2.7"
 testmints-bom = { module = "com.zegreatrob.testmints:testmints-bom", version.ref = "testmints" }
 testmints-minassert = { module = "com.zegreatrob.testmints:minassert" }
 testmints-standard = { module = "com.zegreatrob.testmints:standard" }
