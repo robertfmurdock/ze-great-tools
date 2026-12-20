@@ -22,7 +22,7 @@ Let a consumer find the applicable Tools BOM and plugin versions for a release. 
 
 ## Outcome
 
-Stable GitHub releases include [consumer instructions](../../README.md#finding-release-versions) and two version assets. The existing full selection and temporary pause remain in force. [TOOL-144](TOOL-144-preview-selective-publication.md) and [TOOL-145](../work/TOOL-145-selective-maven-release.md) own future selective planning and deployment.
+Stable GitHub releases include [consumer instructions](../../README.md#finding-release-versions) and two version assets. The existing full selection and temporary pause remain in force. [TOOL-144](TOOL-144-preview-selective-publication.md) and [TOOL-145](TOOL-145-selective-maven-release.md) own future selective planning and deployment.
 
 ## Execution log
 

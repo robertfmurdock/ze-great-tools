@@ -92,4 +92,47 @@ class PublicationVersionsTest {
             output.readText(),
         )
     }
+
+    @Test
+    fun plannedReleaseRetainsPluginAndMarkerWhileAdvancingCoreAndDashboard() = setup(object {
+        val preview = directory.resolve("preview.tsv").apply {
+            writeText("publication-fingerprints-v1\t1.0.0\tdefault\tcomplete\n")
+            for ((module, name) in listOf("plugin" to "example:plugin", "plugin" to "demo:demo.gradle.plugin", "core" to "example:core")) {
+                appendText(":tools\t:$module\tmain\t${name.replace(':', '\t')}\t1.0.0\tpom\t\t42\t${"a".repeat(64)}\n")
+            }
+        }
+        init {
+            directory.resolve("plan.tsv").writeText(
+                "publication-plan-v1\t2.0.0\t1.0.0\t${preview.digest()}\tevidence\tselective\t42\t126\n" +
+                    "Central\texample:plugin\t0.9.0\tretain\tunchanged\n" +
+                    "Central\tdemo:demo.gradle.plugin\t0.9.0\tretain\tunchanged\n" +
+                    "Portal\tdemo\t0.9.0\tretain\tmarker\n" +
+                    "Central\texample:core\t2.0.0\tadvance\tchanged\n",
+            )
+            directory.resolve("settings.gradle.kts").writeText("rootProject.name = \"fixture\"")
+            directory.resolve("build.gradle.kts").writeText(
+                """
+                plugins { id("com.zegreatrob.tools.plugins.publication-versions") }
+                tasks.generatePublicationVersions {
+                    toolsPaused.set(false)
+                    manifest.set(layout.projectDirectory.file("preview.tsv"))
+                    plan.set(layout.projectDirectory.file("plan.tsv"))
+                }
+                """.trimIndent(),
+            )
+        }
+    }) exercise {
+        GradleRunner.create().withProjectDir(directory).withPluginClasspath()
+            .withArguments("generatePublicationVersions", "-Pversion=2.0.0", "--configuration-cache").build()
+    } verify {
+        assertEquals(
+            "publication-versions-v1\t2.0.0\n" +
+                "Central\tdemo:demo.gradle.plugin\tretained\t0.9.0\t0.9.0\n" +
+                "Central\texample:core\tselected\t2.0.0\t2.0.0\n" +
+                "Central\texample:plugin\tretained\t0.9.0\t0.9.0\n" +
+                "Portal\tcom.zegreatrob.tools.dashboard-test-summary\tselected\t2.0.0\t2.0.0\n" +
+                "Portal\tdemo\tretained\t0.9.0\t0.9.0\n",
+            directory.resolve("build/publication-versions.tsv").readText(),
+        )
+    }
 }

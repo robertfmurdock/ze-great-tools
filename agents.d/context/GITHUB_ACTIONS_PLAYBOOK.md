@@ -58,3 +58,18 @@ Report for each workflow change:
 ## Release checks
 
 Put every ordinary release prerequisite in the Build step's Gradle `check` graph. This is the invocation monitored by GitHub Checks and included in test reporting. Verify that `check` selects the work even without dashboard reporting tasks. Keep publishing side effects in Release.
+
+## Planned Tools publication
+
+Full publication remains the default. After the Tools pause expires, the maintainer can set the repository Actions variable `PLANNED_PUBLICATION` to `true` for stable releases. Clear it to resume full publication at the next fresh stable version. Never reuse a partially deployed version. Keep the existing aggregate comparison, Tagger decision, native checks, downloads, npm and Dashboard steps.
+
+For local verification, use the [workflow](../../.github/workflows/main.yml) checkout and staged inputs. Set `TAGGER_VERSION` to the fresh candidate, `PREVIOUS_VERSION` to the previous tag and `PREVIOUS_ASSETS` to the absolute directory containing the successful release listing and downloaded files. Only a confirmed first release uses `PUBLICATION_ABSENCE=first-release` with both previous variables unset. From the repository root run:
+
+```sh
+./gradlew saveCandidateFingerprints -Pversion="$TAGGER_VERSION" --no-configuration-cache
+./gradlew previewPublication --candidate="$TAGGER_VERSION" --require-listing --prepare -Pversion="${PREVIOUS_VERSION:-0.0.0}" --no-configuration-cache
+./gradlew generatePublicationVersions -PplannedPublication=true -Pversion="$TAGGER_VERSION" --no-configuration-cache
+./gradlew release --dry-run -PplannedPublication=true -Pversion="$TAGGER_VERSION" --no-configuration-cache
+```
+
+Keep the same checkout and inputs throughout. The first step preserves the uniform comparison assets. Preview owns selective and full recovery decisions. The third step verifies assigned metadata and writes the consumer record. The last step checks the plan and selects publication tasks without uploading. Retry uncertain retrieval from a clean staging directory. Never substitute an absence override or fall back to full publication on retrieval failure.

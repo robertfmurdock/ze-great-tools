@@ -21,7 +21,11 @@ import java.io.File
 
 fun Project.assignPublicationVersions(inputs: File) {
     val assignment = publicationAssignment(inputs.resolve("publication-plan.tsv"), inputs.resolve("publication-fingerprints.tsv"), version.toString())
-    assignment.projects.forEach { (path, assigned) -> project(path).version = assigned }
+    assignment.assign(this)
+}
+
+internal fun PublicationAssignment.assign(tools: Project) {
+    projects.forEach { (path, assigned) -> tools.project(path).version = assigned }
 }
 
 fun Project.publicationArtifacts() = subprojects.flatMap { child ->
@@ -29,8 +33,8 @@ fun Project.publicationArtifacts() = subprojects.flatMap { child ->
     publishing?.publications?.withType(MavenPublication::class.java)?.flatMap { it.artifacts.map { artifact -> artifact.file } } ?: emptyList()
 }
 
-@DisableCachingByDefault(because = "Checks and adds files to an existing isolated Maven repository")
-abstract class RehearsePublication : DefaultTask() {
+@DisableCachingByDefault(because = "Verifies generated descriptors before publication")
+abstract class VerifyPublication : DefaultTask() {
     @get:Input
     abstract val candidate: Property<String>
 
@@ -46,27 +50,45 @@ abstract class RehearsePublication : DefaultTask() {
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val generated: RegularFileProperty
 
+    @get:Internal
+    abstract val toolsDirectory: DirectoryProperty
+
+    @TaskAction
+    open fun verify() {
+        validatedFiles()
+    }
+
+    internal fun validatedFiles(): Pair<PublicationAssignment, List<PublicationFile>> {
+        val version = candidate.get()
+        val assignment = publicationAssignment(plan.get().asFile, preview.get().asFile, version)
+        val manifest = generated.get().asFile
+        val tools = toolsDirectory.get().asFile
+        return assignment to assignment.validateMetadata(manifest, version, tools)
+    }
+}
+
+internal fun PublicationAssignment.validateMetadata(manifest: File, version: String, tools: File): List<PublicationFile> {
+    val rows = publicationFiles(manifest, version, versions::get)
+    val graph = inventory(rows, tools, versions::get)
+    require(graph.keys == versions.keys)
+    require(rows.map { it.role } == files.map { it.role }) { "Publication files changed since preview" }
+    return rows
+}
+
+@DisableCachingByDefault(because = "Adds files to an existing isolated Maven repository")
+abstract class RehearsePublication : VerifyPublication() {
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val artifacts: ConfigurableFileCollection
 
     @get:Internal
-    abstract val toolsDirectory: DirectoryProperty
-
-    @get:Internal
     @get:Option(option = "repository", description = "Absolute path to an isolated file repository containing the retained release")
     abstract val repository: Property<String>
 
-    @TaskAction
-    fun rehearse() {
+    override fun verify() {
+        val (assignment, rows) = validatedFiles()
         val version = candidate.get()
-        val assignment = publicationAssignment(plan.get().asFile, preview.get().asFile, version)
-        val manifest = generated.get().asFile
         val tools = toolsDirectory.get().asFile
-        val rows = publicationFiles(manifest, version, assignment.versions::get)
-        val graph = inventory(rows, tools, assignment.versions::get)
-        require(graph.keys == assignment.versions.keys)
-        require(rows.map { it.role } == assignment.files.map { it.role }) { "Publication files changed since preview" }
         val repository = File(repository.get())
         require(repository.isAbsolute && repository.isDirectory)
         val sources = artifacts.files.associateBy { it.digest() }

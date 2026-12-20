@@ -1,5 +1,8 @@
 import com.zegreatrob.tools.ComparePublicationFingerprintsTask
 import com.zegreatrob.tools.includedPublicationManifest
+import com.zegreatrob.tools.plugins.candidateReceipt
+import com.zegreatrob.tools.plugins.plannedPublication
+import com.zegreatrob.tools.plugins.publicationReceipt
 import com.zegreatrob.tools.workcards.gradleWorkCardsSkill
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -81,20 +84,59 @@ if (providers.gradleProperty("nativeCli").orNull == "linuxX64") {
 val publicationManifest = includedPublicationManifest("tools")
 val publicationManifestFile = layout.file(publicationManifest.elements.map { it.single().asFile })
 val toolsReleasePaused = providers.of(MavenReleasesPaused::class) {}
+val previousAssets = layout.dir(providers.environmentVariable("PREVIOUS_ASSETS").map { File(it) })
+val previousVersion = providers.environmentVariable("PREVIOUS_VERSION")
+val absenceReason = providers.environmentVariable("PUBLICATION_ABSENCE")
+val candidateAssets = layout.buildDirectory.dir("candidate")
+val plannedInputs = layout.buildDirectory.dir("planned")
+val deployment = plannedPublication(rootDir)
 val fingerprintAssets = files(tasks.aggregateFingerprints, publicationManifest)
+val releaseSources = fileTree(rootDir) {
+    include("tools/javadocs/**", "**/src/**", "**/*.gradle.kts", "**/gradle.properties", "**/gradle/**", "**/kotlin-js-store/**")
+    exclude("**/build/**", "**/.gradle/**", "**/node_modules/**", "**/.kotlin/**", ".git/**")
+}
+val checkout = rootDir
+val candidateDigest = layout.buildDirectory.file("candidate.sha256")
+tasks.register<Sync>("saveCandidateFingerprints") {
+    group = "publishing"
+    description = "Preserve the uniform candidate fingerprints for subsequent release comparisons"
+    from(fingerprintAssets)
+    into(candidateAssets)
+    inputs.files(releaseSources).withPathSensitivity(PathSensitivity.RELATIVE)
+    outputs.file(candidateDigest)
+    val root = checkout
+    val sources = releaseSources
+    val digest = candidateDigest
+    doLast { digest.get().asFile.writeText(candidateReceipt(root, sources.files)) }
+}
+
+val receipt = plannedInputs.map { it.file("preview.sha256") }
+val previewInventory = plannedInputs.map { it.file("publication-fingerprints.tsv") }
+val planFile = layout.buildDirectory.file("publication-plan.tsv")
+if (deployment != null) {
+    require(!toolsReleasePaused.get()) { "Planned publication unavailable during the Tools release pause" }
+    val currentReceipt = publicationReceipt(checkout, previousAssets.orNull?.asFile, previousVersion.getOrElse("0.0.0"), absenceReason.orNull, releaseSources.files)
+    require(receipt.get().asFile.readText() == currentReceipt) { "Stale publication preview" }
+    if (gradle.startParameter.taskNames.single().removePrefix(":") == "release") deployment.verifyPreflight(rootDir)
+}
 
 tasks.generatePublicationVersions {
-    manifest.set(publicationManifestFile)
+    if (deployment == null) {
+        manifest.set(publicationManifestFile)
+    } else {
+        manifest.set(previewInventory)
+        plan.set(planFile)
+        dependsOn(gradle.includedBuild("tools").task(":verifyPlannedPublication"))
+    }
     toolsPaused.set(toolsReleasePaused)
-    previousRelease.set(providers.environmentVariable("PREVIOUS_VERSION"))
-    previousRecord.set(layout.file(providers.environmentVariable("PREVIOUS_ASSETS").map { File(it, "publication-versions.tsv") }))
+    previousRelease.set(previousVersion)
+    previousRecord.set(previousAssets.map { it.file("publication-versions.tsv") })
 }
 
 tasks.comparePublicationFingerprints {
     candidate.convention(publicationManifestFile)
 }
 
-val previousAssets = layout.dir(providers.environmentVariable("PREVIOUS_ASSETS").map { File(it) })
 val previewComparison = tasks.register<ComparePublicationFingerprintsTask>("comparePreviewInputs") {
     group = "verification"
     description = "Compare the staged release against the current Tools inventory"
@@ -108,7 +150,8 @@ tasks.previewPublication {
     comparison.set(previewComparison.flatMap { it.report })
     assets.set(previousAssets)
     toolsDirectory.set(layout.projectDirectory.dir("tools"))
-    absence.convention(providers.environmentVariable("PUBLICATION_ABSENCE"))
+    absence.convention(absenceReason)
+    configurePreparation(releaseSources, previousVersion, absenceReason)
 }
 
 tagger {
@@ -119,7 +162,7 @@ tagger {
     userEmail = "6215634+robertfmurdock@users.noreply.github.com"
     if (!project.version.toString().contains("SNAPSHOT")) githubReleaseAssets.from(linuxDownloads, tasks.generatePublicationVersions)
     githubReleaseAssets.from(
-        fingerprintAssets,
+        if (deployment == null) fingerprintAssets else fileTree(candidateAssets),
         publishedConventionSchemaFiles,
         jvmDownloads,
     )
@@ -159,7 +202,8 @@ abstract class CheckConventionSchemas : DefaultTask() {
 }
 
 tasks.named<com.zegreatrob.tools.tagger.ValidateGithubReleaseAssets>("validateGithubReleaseAssets") {
-    val manifest = tasks.aggregateFingerprints.flatMap { it.projectManifest }
+    val manifest = if (deployment == null) tasks.aggregateFingerprints.flatMap { it.projectManifest }
+    else candidateAssets.map { it.file("project-fingerprints.tsv") }
     doLast {
         val selected = assets.files.singleOrNull { it == manifest.get().asFile }
             ?: error("Missing project fingerprint manifest in GitHub release assets")
@@ -203,7 +247,7 @@ tasks {
         } else {
             val tools = gradle.includedBuild("tools")
             dependsOn(tools.task(":release"))
-            if (stable) dependsOn(tools.task(":closeAndReleaseSonatypeStagingRepository"))
+            if (stable && deployment?.hasAdditions != false) dependsOn(tools.task(":closeAndReleaseSonatypeStagingRepository"))
         }
         if (stable) {
             dependsOn(provider {

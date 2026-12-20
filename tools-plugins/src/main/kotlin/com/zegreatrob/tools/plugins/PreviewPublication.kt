@@ -2,8 +2,10 @@ package com.zegreatrob.tools.plugins
 
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.file.FileCollection
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.provider.Property
+import org.gradle.api.provider.Provider
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFile
 import org.gradle.api.tasks.InputFiles
@@ -52,8 +54,30 @@ abstract class PreviewPublication : DefaultTask() {
     @get:Option(option = "require-listing", description = "Require a successfully retrieved GitHub release listing")
     val requireListing: Property<Boolean> = project.objects.property(Boolean::class.java).convention(false)
 
+    @get:Input
+    @get:Option(option = "prepare", description = "Bind this preview to the saved stable candidate and staged release evidence")
+    val prepare: Property<Boolean> = project.objects.property(Boolean::class.java).convention(false)
+
     @get:OutputFile
     abstract val plan: RegularFileProperty
+
+    fun configurePreparation(sources: FileCollection, previousVersion: Provider<String>, expectedAbsence: Provider<String>) {
+        val root = project.rootDir
+        val build = root.resolve("build")
+        val inventory = build.resolve("planned/publication-fingerprints.tsv")
+        val receipt = build.resolve("planned/preview.sha256")
+        val files = project.files(sources, build.resolve("candidate"), build.resolve("candidate.sha256"))
+        inputs.files(prepare.map { if (it) files else emptyList<File>() }).withPathSensitivity(PathSensitivity.RELATIVE)
+        outputs.files(prepare.map { if (it) listOf(inventory, receipt) else emptyList() })
+        doLast {
+            if (prepare.get()) {
+                require(requireListing.get() && absence.orNull == expectedAbsence.orNull) { "Preview must use the staged release evidence" }
+                manifest.get().asFile.copyTo(inventory, overwrite = true)
+                val hash = publicationReceipt(root, assets.orNull?.asFile, previousVersion.getOrElse("0.0.0"), expectedAbsence.orNull, sources.files)
+                receipt.writeText(hash)
+            }
+        }
+    }
 
     @TaskAction
     fun preview() {

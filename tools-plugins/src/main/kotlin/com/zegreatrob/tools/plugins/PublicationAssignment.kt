@@ -5,6 +5,7 @@ import java.io.File
 internal data class PublicationAssignment(
     val projects: Map<String, String>,
     val versions: Map<String, String>,
+    val publications: Map<Publication, String>,
     val selectedBytes: Long,
     val files: List<PublicationFile>,
 )
@@ -43,5 +44,6 @@ internal fun publicationAssignment(plan: File, manifest: File, candidate: String
     require(versions.keys == files.map { it.coordinate }.toSet())
     val selected = files.filter { versions[it.coordinate] == candidate }.sumOf { it.bytes }
     require(selected == header[6].toLong() && files.sumOf { it.bytes } == header[7].toLong())
-    return PublicationAssignment(projects, versions, selected, files)
+    val publications = decisions.filter { it[3] != "remove" }.associate { Publication(Channel.valueOf(it[0]), it[1]) to it[2] }
+    return PublicationAssignment(projects, versions, publications, selected, files)
 }

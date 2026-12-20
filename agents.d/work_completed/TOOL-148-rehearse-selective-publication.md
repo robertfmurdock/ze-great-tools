@@ -16,13 +16,13 @@ Let a maintainer verify that a proposed release produces consistent metadata and
 
 - Reproduce [TOOL-138](../work_completed/TOOL-138-selective-release-consumers.md) without hand-selecting tasks. A Work Cards core change reaches a plugin user despite an identical implementation JAR. Resolve advanced and retained BOM constraints together. Exercise JVM and JS variants, POM-only and Gradle metadata resolution without composite substitution or cached project artifacts.
 - Compare staged coordinates and bytes with the plan. Reject metadata naming a skipped version. Withhold a required artifact to show the consumer check detects it.
-- Keep the default release graph unchanged. Use the same version assignment and metadata validation for [deployment](../work/TOOL-145-selective-maven-release.md). No remote writes or independent selection rules.
+- Keep the default release graph unchanged. Use the same version assignment and metadata validation for [deployment](TOOL-145-selective-maven-release.md). No remote writes or independent selection rules.
 
 ## Outcome and component map
 
 1. Save the [preview](TOOL-144-preview-selective-publication.md) outputs `build/publication-plan.tsv` and `tools/build/publication-fingerprints.tsv` together in a separate directory. From the repository root run `./gradlew :tools:rehearsePublication -Pversion=88.138.2 -PrehearsalInputs=/absolute/preview --repository=/absolute/repository` with the candidate and existing isolated repository. The [Tools build](../../tools/build.gradle.kts) accepts this property only for the rehearsal. [PublicationAssignment](../../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/PublicationAssignment.kt) binds the plan to the manifest digest, checks Central and Portal decisions, project consistency and byte estimates. The root sets subproject versions before their build scripts run.
 2. Fingerprint writes `tools/build/rehearsal-fingerprints.tsv`. [PublicationPayload](../../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/PublicationPayload.kt) uses one metadata reader for preview and rehearsal with either the comparison version or the assigned coordinate versions. [RehearsePublication](../../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/RehearsePublication.kt) checks the file set, retained bytes and candidate absence before copying additions into Maven layout and checking SHA-256. Use a fresh copy of A for each trial. No publishing repository or signing task is added.
-3. Run independent consumers against that directory with Tools excluded from other repositories. Consumer probes remain temporary as in [TOOL-138](TOOL-138-selective-release-consumers.md). [TOOL-145](../work/TOOL-145-selective-maven-release.md) owns fresh-input preflight, remote task mapping and activation.
+3. Run independent consumers against that directory with Tools excluded from other repositories. Consumer probes remain temporary as in [TOOL-138](TOOL-138-selective-release-consumers.md). [TOOL-145](TOOL-145-selective-maven-release.md) owns fresh-input preflight, remote task mapping and activation.
 
 ## Test walkthrough
 

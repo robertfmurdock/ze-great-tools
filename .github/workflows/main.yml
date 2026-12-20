@@ -21,6 +21,7 @@ jobs:
       cancel-in-progress: false
     env:
       FINGERPRINT_MATCHES_PREVIOUS: 'false'
+      PLANNED_PUBLICATION: ${{ vars.PLANNED_PUBLICATION == 'true' }}
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
@@ -112,7 +113,7 @@ jobs:
           jq -s '.' "$PREVIOUS_ASSETS/release.part" > "$PREVIOUS_ASSETS/listing.part"
           mv "$PREVIOUS_ASSETS/listing.part" "$PREVIOUS_ASSETS/release.json"
       - name: Preview Tools publication
-        if: ${{ !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
+        if: ${{ env.PLANNED_PUBLICATION != 'true' && !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
         continue-on-error: true
         run: ./gradlew -q previewPublication --candidate="$TAGGER_VERSION" --require-listing -Pversion="${PREVIOUS_VERSION:-0.0.0}"
       - name: Build 🔨
@@ -137,13 +138,19 @@ jobs:
         run: |
           test -n "$SMOKE_TEST_VERSION"
           test "$SMOKE_TEST_SNAPSHOT" = true
+      - name: Prepare planned Tools publication
+        if: ${{ env.PLANNED_PUBLICATION == 'true' && !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
+        run: |
+          ./gradlew -q saveCandidateFingerprints -Pversion="$TAGGER_VERSION" --no-configuration-cache
+          ./gradlew -q previewPublication --candidate="$TAGGER_VERSION" --require-listing -Pversion="${PREVIOUS_VERSION:-0.0.0}" --prepare --no-configuration-cache
+          ./gradlew -q generatePublicationVersions -Pversion="$TAGGER_VERSION" -PplannedPublication=true --no-configuration-cache
       - name: Release 🔨
         env:
           ORG_GRADLE_PROJECT_signingKey: ${{ secrets.SIGNING_KEY }}
           ORG_GRADLE_PROJECT_signingPassword: ${{ secrets.SIGNING_PASSWORD }}
           SONATYPE_USERNAME: ${{ secrets.SONATYPE_USERNAME }}
           SONATYPE_PASSWORD: ${{ secrets.SONATYPE_PASSWORD }}
-        run: ./gradlew release -Pversion=${{ env.TAGGER_VERSION }} -Pgradle.publish.key=${{ secrets.GRADLE_PUBLISH_KEY }} -Pgradle.publish.secret=${{ secrets.GRADLE_PUBLISH_SECRET }}  --no-configuration-cache --scan
+        run: ./gradlew release -Pversion=${{ env.TAGGER_VERSION }} -PplannedPublication="$PLANNED_PUBLICATION" -Pgradle.publish.key=${{ secrets.GRADLE_PUBLISH_KEY }} -Pgradle.publish.secret=${{ secrets.GRADLE_PUBLISH_SECRET }}  --no-configuration-cache --scan
       - name: Release Summary
         if: ${{ !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
         run: |

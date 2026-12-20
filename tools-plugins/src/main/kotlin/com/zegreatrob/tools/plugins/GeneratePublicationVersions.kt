@@ -27,6 +27,11 @@ abstract class GeneratePublicationVersions : DefaultTask() {
     abstract val manifest: RegularFileProperty
 
     @get:Optional
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val plan: RegularFileProperty
+
+    @get:Optional
     @get:Input
     abstract val previousRelease: Property<String>
 
@@ -44,10 +49,12 @@ abstract class GeneratePublicationVersions : DefaultTask() {
     @TaskAction
     fun generate() {
         val current = release.get()
-        val tools = toolsPublications(current, manifest.get().asFile.readLines())
-        val dashboard = Publication(Channel.Portal, "com.zegreatrob.tools.dashboard-test-summary")
+        val inventory = manifest.get().asFile
         val paused = toolsPaused.get()
-        val versions = publicationVersions(current, tools + dashboard, previous()) { !paused || it == dashboard }
+        val versions = plan.orNull?.let {
+            require(!paused)
+            publicationAssignment(it.asFile, inventory, current).releaseVersions(current)
+        } ?: publicationVersions(current, toolsPublications(current, inventory.readLines()) + dashboard, previous()) { !paused || it == dashboard }
         record.get().asFile.writeText(versions.record())
         summary.get().asFile.writeText(versions.summary())
     }
@@ -77,4 +84,12 @@ private fun toolsPublications(release: String, lines: List<String>) = buildSet {
         if (artifact == "$group.gradle.plugin") add(Publication(Channel.Portal, group))
     }
     require(isNotEmpty()) { "Empty Tools publication manifest" }
+}
+
+private val dashboard = Publication(Channel.Portal, "com.zegreatrob.tools.dashboard-test-summary")
+
+internal fun PublicationAssignment.releaseVersions(current: String): PublicationVersions {
+    val entries = publications + (dashboard to current)
+    val sorted = entries.toSortedMap(compareBy(Publication::channel, Publication::name))
+    return PublicationVersions(current, sorted.mapValues { (_, number) -> Version(number, number) })
 }

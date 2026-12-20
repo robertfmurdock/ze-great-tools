@@ -1,7 +1,10 @@
 import com.zegreatrob.tools.plugins.RehearsePublication
+import com.zegreatrob.tools.plugins.VerifyPublication
 import com.zegreatrob.tools.plugins.assignPublicationVersions
+import com.zegreatrob.tools.plugins.plannedPublication
 import com.zegreatrob.tools.plugins.publicationArtifacts
 import nl.littlerobots.vcu.plugin.versionSelector
+import org.gradle.api.publish.maven.tasks.PublishToMavenRepository
 
 plugins {
     id("com.zegreatrob.tools.dashboard-test-summary")
@@ -45,6 +48,22 @@ tasks.generatePublicationFingerprints {
     targetSelection.set(providers.gradleProperty("nativeCli").orElse("default"))
 }
 
+val releaseRoot = rootDir.parentFile
+val deployment = plannedPublication(releaseRoot)
+val verifyDeployment = deployment?.let { planned ->
+    planned.assign(project)
+    val candidateVersion = version.toString()
+    tasks.register<VerifyPublication>("verifyPlannedPublication") {
+        group = "verification"
+        description = "Check the generated publication graph against the stable release plan"
+        candidate.set(candidateVersion)
+        plan.set(releaseRoot.resolve("build/publication-plan.tsv"))
+        preview.set(releaseRoot.resolve("build/planned/publication-fingerprints.tsv"))
+        generated.set(tasks.generatePublicationFingerprints.flatMap { it.manifest })
+        toolsDirectory.set(layout.projectDirectory)
+    }
+}
+
 tasks {
     val nativeDependencies = register<WriteProperties>("nativeCliDependencies") {
         group = "build"
@@ -77,9 +96,12 @@ tasks {
         group = "publishing"
         description = "Orchestrates publishing of all modules and plugins"
         mustRunAfter(check)
-        finalizedBy(provider { (getTasksByName("publish", true)).toList() })
-        if (!isSnapshot()) {
-            dependsOn(provider { (getTasksByName("publishPlugins", true) - this).toList() })
+        if (deployment == null) {
+            finalizedBy(provider { (getTasksByName("publish", true)).toList() })
+            if (!isSnapshot()) dependsOn(provider { (getTasksByName("publishPlugins", true) - this).toList() })
+        } else {
+            dependsOn(requireNotNull(verifyDeployment))
+            dependsOn(provider { deployment.uploads(project) })
         }
     }
 }
@@ -129,4 +151,14 @@ tasks.register<RehearsePublication>("rehearsePublication") {
     generated.set(tasks.generatePublicationFingerprints.flatMap { it.manifest })
     toolsDirectory.set(layout.projectDirectory)
     artifacts.from(rehearsalArtifacts)
+}
+
+if (verifyDeployment != null) {
+    tasks.named("initializeSonatypeStagingRepository") { dependsOn(verifyDeployment) }
+    tasks.named("closeAndReleaseSonatypeStagingRepository") { dependsOn(verifyDeployment) }
+    subprojects {
+        tasks.matching { it.name == "publishPlugins" || it is PublishToMavenRepository }.configureEach {
+            dependsOn(verifyDeployment)
+        }
+    }
 }
