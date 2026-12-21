@@ -23,6 +23,7 @@ import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFile
 import org.gradle.api.tasks.InputFiles
+import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.Nested
 import org.gradle.api.tasks.OutputFile
 import org.gradle.api.tasks.PathSensitive
@@ -80,10 +81,7 @@ private fun Project.publicationIndex() = tasks.register("indexPublicationFiles",
 
 private fun Project.publicationInputs(): List<PublicationFiles> {
     val build = rootProject.buildTreePath.takeUnless { it == ":" } ?: rootProject.name
-    return selectedPublications().map { publication ->
-        val owner = row(build, path, publication.name, publication.groupId, publication.artifactId, publication.version)
-        publicationFiles(owner, publication)
-    }
+    return selectedPublications().map { publicationFiles(build, it) }
 }
 
 private fun Project.selectedPublications(): Collection<MavenPublication> {
@@ -95,7 +93,8 @@ private fun Project.selectedPublications(): Collection<MavenPublication> {
     }
 }
 
-private fun Project.publicationFiles(owner: String, publication: MavenPublication): PublicationFiles {
+private fun Project.publicationFiles(build: String, publication: MavenPublication): PublicationFiles {
+    val owner = row(build, path, publication.name, publication.groupId, publication.artifactId, publication.version)
     val suffix = publication.name.replaceFirstChar { it.uppercaseChar() } + "Publication"
     val pom = tasks.named("generatePomFileFor$suffix", GenerateMavenPom::class.java).flatMap { it.destinationFile }
     val metadata = tasks.named("generateMetadataFileFor$suffix", GenerateModuleMetadata::class.java).flatMap { it.outputFile }
@@ -105,7 +104,7 @@ private fun Project.publicationFiles(owner: String, publication: MavenPublicatio
     }
     val roles = artifacts.map { it.role } + listOf(pomRole, moduleRole)
     require(roles.distinct().size == roles.size) { "Duplicate publication file role for $owner: $roles" }
-    return PublicationFiles(owner, pom, metadata, artifacts)
+    return PublicationFiles(owner, "$build $path", pom, metadata, artifacts)
 }
 
 private val pomRole = row("pom", "")
@@ -118,6 +117,7 @@ internal class PublicationArtifact(
 
 internal class PublicationFiles(
     @get:Input val owner: String,
+    @get:Internal val warningOwner: String,
     @get:InputFile @get:PathSensitive(PathSensitivity.NONE) val pom: Provider<RegularFile>,
     @get:InputFiles @get:PathSensitive(PathSensitivity.NONE) val metadata: Provider<RegularFile>,
     @get:Nested val artifacts: List<PublicationArtifact>,
@@ -131,7 +131,7 @@ internal class PublicationFiles(
         }
         artifacts.forEach {
             val file = it.file.singleFile
-            warnings.inspect(file) { owner.split('\t', limit = 3).take(2).joinToString(" ") }
+            warnings.inspect(file) { warningOwner }
             add(fingerprint(it.role, file))
         }
     }
