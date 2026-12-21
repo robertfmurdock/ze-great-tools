@@ -235,7 +235,7 @@ class AdditionalTasksFunctionalTest {
             writeText(
                 """
                 #!/bin/sh
-                if [ "$2" = "view" ]; then exit 1; fi
+                if [ "$2" = "view" ]; then exit 0; fi
                 printf '%s\n' "$@" >> "${output.absolutePath}"
                 """.trimIndent(),
             )

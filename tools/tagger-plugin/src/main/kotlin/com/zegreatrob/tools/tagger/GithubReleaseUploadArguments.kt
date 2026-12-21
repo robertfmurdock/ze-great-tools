@@ -23,16 +23,17 @@ abstract class GithubReleaseUploadArguments : CommandLineArgumentProvider {
 
     override fun asArguments(): Iterable<String> {
         val directory = projectDirectory.get().asFile
-        val paths = assets.files.map { it.relativeTo(directory).path }
+        val paths = assets.files.distinctBy { it.name }.map { it.relativeTo(directory).path }
         return listOf("-c", uploadScript, "sh", version.get()) + paths
     }
 
     private val uploadScript = """
         version="$1"
         shift
+        uploaded=$(gh release view "${'$'}version" --json assets --jq ".assets[].name") || exit 1
         for asset_file in "$@"; do
-            asset_name=$(basename "${'$'}asset_file")
-            if gh release view "${'$'}version" --json assets --jq ".assets[].name" | grep -q "^${'$'}asset_name$"; then
+            asset_name="${'$'}{asset_file##*/}"
+            if printf '%s\n' "${'$'}uploaded" | grep -Fxq -e "${'$'}asset_name"; then
                 echo "Asset ${'$'}asset_name already uploaded to release ${'$'}version, skipping"
             else
                 gh release upload "${'$'}version" "${'$'}asset_file" || exit 1
