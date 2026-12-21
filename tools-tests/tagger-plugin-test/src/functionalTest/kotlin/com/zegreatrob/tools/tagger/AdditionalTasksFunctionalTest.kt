@@ -491,7 +491,8 @@ class AdditionalTasksFunctionalTest {
     } exercise {
         GradleRunner.create()
             .withProjectDir(File(projectDir))
-            .withArguments("release", "--dry-run", "--warning-mode=all", "--console=plain")
+            // Only the fixture releases 1.2.3. Its included Tools build supplies development plugins.
+            .withArguments("release", "-Pversion=1.2.3-SNAPSHOT", "--dry-run", "--warning-mode=all", "--console=plain")
             .build()
             .output
     } verify { output ->

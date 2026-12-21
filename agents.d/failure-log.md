@@ -10,6 +10,12 @@ Date the entry and link relevant evidence. Explain the original intent, what the
 
 Keep the full account here. If a lesson applies beyond the incident, add the smallest useful reminder to the [owning guidance](context/index.md#maintaining-guidance) and link back to the entry.
 
+## CI repair for [run 50734601237](https://github.com/robertfmurdock/ze-great-tools/actions/runs/50734601237)
+
+**2026-12-21 — Overlapping retries invalidated Tagger plugin results.**
+
+I retried the full check with npm cache access after seeing Tagger CLI failures, before the original process exited. Both runs wrote Tagger plugin functional results in the same worktree. EOF and a missing in-progress file exposed the collision. I discarded both runs and switched to sequential validation. The CLI failure count did not signal build completion. Check the process exit before retrying, even in a dedicated worktree.
+
 ## TOOL-186
 
 **2026-12-20 — Overlapping Gradle retries invalidated test results.**

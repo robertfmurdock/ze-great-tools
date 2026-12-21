@@ -212,6 +212,7 @@ if (providers.gradleProperty("nativeCli").orNull == "linuxX64") {
         val command = module.name.removeSuffix("-cli")
         val suffix = module.name.split("-").joinToString("") { it.replaceFirstChar(Char::uppercase) }
         val fingerprint = tasks.register<FingerprintTask>("fingerprint$suffix") {
+            mustRunAfter("kotlinStoreYarnLock")
             buildName.set(command)
             pluginVersion.set(CLI_INPUT_SCHEMA)
             baseDir.set(repo)

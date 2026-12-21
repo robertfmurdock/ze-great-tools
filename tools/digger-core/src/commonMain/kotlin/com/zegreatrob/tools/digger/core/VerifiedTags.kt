@@ -17,7 +17,8 @@ internal fun GitAdapter.matchingTags(
     requested: String?,
 ): List<ReleaseTag> {
     fun eligible(ref: TagObject) = pattern.matches(ref.name) && (!annotatedOnly || ref.annotated)
-    val local = readInventory { releaseTags() }.filter { eligible(it.ref) }
+    val tags = if (verify) readInventory { releaseTags() } else releaseTags()
+    val local = tags.filter { eligible(it.ref) }
     if (verify) {
         val remote = publisher(requested)
         val published = publisherInventory(remote).filter(::eligible).associate { it.name to it.id }
