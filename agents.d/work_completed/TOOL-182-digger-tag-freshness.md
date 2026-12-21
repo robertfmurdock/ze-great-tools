@@ -14,7 +14,7 @@ Protect release credit in current and all reports. [TOOL-181](TOOL-181-digger-mi
 
 ## Outcome
 
-Opt-in implementation ecf7968b followed by bounded publisher queries and diagnostics. Omission and false preserve local reports. One advertisement per verified report keeps separate calls independent. Changing the default and deciding future opt-out behavior remain with RoB. Tag object differences can reflect reannotation alone. Agreement cannot establish completeness of history, hidden refs or stability during concurrent changes.
+Opt-in implementation ecf7968b followed by bounded publisher queries and diagnostics. Omission and false preserve local reports. One advertisement per verified report keeps separate calls independent. Changing the default and deciding future opt-out behavior remain with RoB. See the [January register](../work/TOOL-156-january-major-removals.md#digger-release-tag-verification). Tag object differences can reflect reannotation alone. Agreement cannot establish completeness of history, hidden refs or stability during concurrent changes.
 
 ## Component map and test walkthrough
 

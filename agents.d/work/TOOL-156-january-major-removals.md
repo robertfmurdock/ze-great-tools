@@ -44,6 +44,32 @@ Follow [compatibility rules](../context/PLAYBOOK_CODE_STYLE.md#backward-compatib
 
 - [TOOL-195](../work_completed/TOOL-195-tagger-publication-scope.md) — Tagger publication scope. RoB approved switching the unconfigured default from all tags to only the requested tag in the next major on 2026-12-21. Keep Git’s configured destination in both modes. Opt in with `tagger tag --version 1.2.1 --push-scope=requested`, Action `push-scope: requested`, Gradle `tagger { pushScope.set("requested") }` or `.tagger` `"pushScope": "requested"`. Local JVM CLI, packaged Action and Gradle TestKit checks cover the opt-in. On 2026-12-21 GitHub main was at 33cd16f2, before dd261392 and 0eb3407c. Minimum shipped versions remain unverified. Callers relying on publication of unrelated tags must account for those separately. Record the first verified releases here after publication. Repeat the empty alternate receiver check with unrelated tags and omitted scope on the major candidate. Only the implicit all-tags default is approved to retire. Explicit all-tags support remains undecided.
 
+### Digger release tag verification
+
+[TOOL-182 implementation](../work_completed/TOOL-182-digger-tag-freshness.md) · [TOOL-190 consumer trial](../work_completed/TOOL-190-digger-rollout-evidence.md) · [Recovery guide](../../tools/digger-guide/src/commonMain/resources/help/digger-guide.md)
+
+**Decision pending.** On 2026-12-20 RoB prioritized accurate release credit and proposed opt-in now and verification by default next major. Preserve omission and explicit false this major. RoB still decides when to switch the implicit local default and, separately, whether callers may continue to disable verification. No concrete offline caller was identified. No change or removal is approved. Keep explicit settings and their coverage separate from omission checks.
+
+**Earliest verified consumers (2026-12-21).** Ran `@continuous-excellence/digger@5.16.0` from npm on Node 26 and the [5.16.0 JVM and Linux x64 downloads](https://github.com/robertfmurdock/ze-great-tools/releases/tag/5.16.0) (Linux under Docker). The Gradle consumer loaded local plugin classes at 5a8c7d53. The [Plugin Portal](https://plugins.gradle.org/plugin/com.zegreatrob.tools.digger) lists 5.11.1, predating verification. After the [publishing pause](../work_completed/TOOL-136-pause-maven-publishing.md), install the first public plugin supporting verification and record its version. Skipped releases will not be backfilled. Repeat the comparison on that plugin and all major candidates before switching.
+
+**Try both reports** in a full checkout. Confirm that origin publishes releases with `git remote -v`. Only a sole remote can be inferred. Start without file overrides.
+
+- Run `digger current-contribution-data . --format=json` and `digger all-contribution-data . --format=json`. Repeat with `--no-require-fresh-tags`, then with `--require-fresh-tags --tag-remote=origin`.
+- With the Gradle plugin applied, run `./gradlew currentContributionData allContributionData --continue` unconfigured, then with `digger { requireFreshTags.set(false) }`, then with `digger { requireFreshTags.set(true); tagRemote.set("origin") }`. Read fresh successes in `build/digger/current.json` and `all.json`. Discard stale files on failure.
+- Both adapters accept `{"requireFreshTags":true,"tagRemote":"origin"}` in the target repository’s `.digger`. Flags and extension values override the file. Naming a remote alone leaves verification off by default.
+
+**Observed at fixed v2 HEAD** across all four consumers. The publisher had v0, v1 and v2. Each of the last two releases added one commit.
+
+| Checkout | Omitted and explicit false, each run separately | Required |
+| --- | --- | --- |
+| Only v1 missing | Current and all assigned TOOL-198 and TOOL-191 to v2. All omitted v1. | Both blocked credit and identified v1. CLI returned `TAG_MISMATCH`. |
+| After `git fetch --no-tags origin tag v1` | Current showed only TOOL-191 for v2. All also showed TOOL-198 for v1. | Same split. |
+| Tags restored, origin points to absent directory | Same split using local tags. | Both blocked credit. CLI returned `TAG_PUBLISHER_UNAVAILABLE`. |
+
+CLI failures exited 1 with no data. Both Gradle tasks failed with the corresponding diagnostic. A [live recovery](../digger-dogfooding.md#release-boundary-verification) also separated nine released commits from eight pending ones.
+
+**Connectivity cost.** Each verified report adds one read-only publisher query with a 30-second deadline. In one npm current report against GitHub over HTTPS, Git traced 313 ms for `ls-remote` and no such query with omission or false. This single mismatch sample cannot predict CI latency or private authentication costs. Prepare unattended credentials and trusted SSH host keys. Verification compares filtered names and tag object IDs, so reannotation can block reports. Agreement cannot establish complete history or reveal hidden tags.
+
 ## Execution log
 
 - 2026-12-21 — The register separates removal candidates from possible default changes. RoB approved the TOOL-195 default switch for the next major. Delivery evidence is pending.
