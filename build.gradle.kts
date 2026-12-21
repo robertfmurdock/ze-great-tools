@@ -93,6 +93,10 @@ val releaseSources = fileTree(rootDir) {
     exclude("**/build/**", "**/.gradle/**", "**/node_modules/**", "**/.kotlin/**", ".git/**")
 }
 val checkout = rootDir
+val portalBuild = gradle.includedBuild("tools-plugins")
+val dashboardInputs = files(portalBuild.projectDir.resolve("dashboard-test-summary/build/dashboard-publication"))
+    .builtBy(portalBuild.task(":dashboard-test-summary:dashboardPublicationInputs"))
+val dashboardRecord = layout.buildDirectory.file("dashboard-publication.tsv")
 val candidateDigest = layout.buildDirectory.file("candidate.sha256")
 tasks.register<Sync>("saveCandidateFingerprints") {
     group = "publishing"
@@ -101,10 +105,19 @@ tasks.register<Sync>("saveCandidateFingerprints") {
     into(candidateAssets)
     inputs.files(releaseSources).withPathSensitivity(PathSensitivity.RELATIVE)
     outputs.file(candidateDigest)
+    val dashboardFiles = dashboardInputs
+    val saved = dashboardRecord
+    val candidate = project.version.toString()
+    inputs.files(dashboardFiles).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.property("candidate", candidate)
+    outputs.file(saved)
     val root = checkout
     val sources = releaseSources
     val digest = candidateDigest
-    doLast { digest.get().asFile.writeText(candidateReceipt(root, sources.files)) }
+    doLast {
+        com.zegreatrob.tools.plugins.saveDashboardPublication(candidate, dashboardFiles.singleFile, saved.get().asFile)
+        digest.get().asFile.writeText(candidateReceipt(root, sources.files))
+    }
 }
 
 val receipt = plannedInputs.map { it.file("preview.sha256") }
@@ -123,7 +136,7 @@ val verifyPreview = deployment?.let { planned ->
         val absence = absenceReason
         val expected = receipt
         inputs.files(
-            sources, candidateAssets, candidateDigest, planFile, previewInventory, expected,
+            sources, candidateAssets, candidateDigest, dashboardRecord, planFile, previewInventory, expected,
             root.resolve("command-line-tools/build/cli-inputs.tsv"),
             root.resolve("build/planned/cli-versions.tsv"),
             root.resolve("build/planned/cli-downloads.md"),
@@ -238,13 +251,13 @@ if (combinedRelease) {
     // Export the verified record with its producer so each build can stage independently.
     val record = files(tasks.generatePublicationVersions.flatMap { it.record }).builtBy(tasks.named("githubReleasePublish"))
     gradle.extensions.add("publishedReleaseRecord", record)
+    gradle.extensions.add("selectDashboard", deployment?.selectsDashboard == true)
     stageNpm.configure { published.from(record) }
 }
 
 val npmDownloads = files(cliCommands.map {
     cliBuild.projectDir.resolve("${it.command}-cli/build/distributions/${it.npm}")
 }).builtBy(cliCommands.map { cliBuild.task(":${it.command}-cli:jsCliTar") })
-val portalBuild = gradle.includedBuild("tools-plugins")
 val dashboardJar = files(portalBuild.projectDir.resolve("dashboard-test-summary/build/libs/dashboard-test-summary-$version.jar"))
     .builtBy(portalBuild.task(":dashboard-test-summary:jar"))
 tagger {
@@ -254,7 +267,8 @@ tagger {
     userName = "github-actions[bot]"
     userEmail = "6215634+robertfmurdock@users.noreply.github.com"
     if (!project.version.toString().contains("SNAPSHOT")) {
-        githubReleaseAssets.from(linuxDownloads, npmDownloads, dashboardJar)
+        githubReleaseAssets.from(linuxDownloads, npmDownloads)
+        if (deployment?.selectsDashboard == true) githubReleaseAssets.from(dashboardJar, dashboardRecord)
         if (deployment != null) githubReleaseAssets.from(
             if (deployment.checking) layout.buildDirectory.file("publication-versions.tsv") else tasks.generatePublicationVersions,
             plannedInputs.map { it.file("cli-versions.tsv") },

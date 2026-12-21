@@ -30,7 +30,7 @@ class PublicationPreviewTest {
         }
     } verify { plans ->
         plans.forEach { (reason, rows) ->
-            assertEquals(5, rows.size)
+            assertEquals(6, rows.size)
             assertTrue(rows.all { it.contains("\t2.0.0\tadvance\t") })
             assertTrue(rows.filter { it.startsWith("Central") }.all { it.endsWith("full: $reason") })
         }
@@ -153,8 +153,9 @@ class PublicationPreviewTest {
         fixture.preview()
     } verify {
         val rows = fixture.plan.readLines().drop(1)
-        assertEquals(5, rows.size)
-        assertTrue(rows.all { it.contains("\t0.9.0\tretain\t") })
+        assertEquals(6, rows.size)
+        assertEquals("Portal\t${dashboard.name}\t2.0.0\tadvance\tunverified preview", rows.last())
+        assertTrue(rows.dropLast(1).all { it.contains("\t0.9.0\tretain\t") })
     }
 
     @Test
@@ -173,7 +174,7 @@ class PublicationPreviewTest {
             ),
             fixture.plan.readLines().filter { it.startsWith("Central\t") },
         )
-        assertEquals("Portal\tcom.zegreatrob.tools.demo\t2.0.0\tadvance\tcom.zegreatrob.tools.demo:com.zegreatrob.tools.demo.gradle.plugin", fixture.plan.readLines().last())
+        assertEquals("Portal\tcom.zegreatrob.tools.demo\t2.0.0\tadvance\tcom.zegreatrob.tools.demo:com.zegreatrob.tools.demo.gradle.plugin", fixture.plan.readLines().single { it.startsWith("Portal\t$group.demo\t") })
         assertTrue(output.contains("retain com.zegreatrob.tools:other:0.9.0"))
     }
 }

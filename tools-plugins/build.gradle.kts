@@ -45,10 +45,10 @@ dependencies {
 val releaseBuild = gradle.parent?.extensions
 val publishBeforeDistribution = releaseBuild?.findByName("publishBeforeDistribution") as Boolean?
 val distributingRelease = publishBeforeDistribution != null
-if (distributingRelease) {
+val candidate = version.toString()
+val directory = rootDir.parentFile.resolve("build/distribution/$candidate/Dashboard")
+val dashboardStage = if (distributingRelease) {
     val publishedRecord = files(provider { requireNotNull(releaseBuild).getByName("publishedReleaseRecord") })
-    val candidate = version.toString()
-    val directory = rootDir.parentFile.resolve("build/distribution/$candidate/Dashboard")
     tasks.register<JavaExec>("stageDashboard") {
         group = "publishing"
         description = "Verify and download Dashboard from the published GitHub release"
@@ -63,18 +63,50 @@ if (distributingRelease) {
         }
         environment.keys.removeAll { it.startsWith("SONATYPE_") || it.startsWith("GRADLE_PUBLISH_") || it.startsWith("ORG_GRADLE_PROJECT_signing") }
     }
+} else {
+    null
+}
+
+// Combined releases have a verified plan. Standalone retries have a previously staged tag.
+// A fresh distributeRelease stages during execution, so publishPlugins also checks the verified result.
+val scheduleDashboard = providers.provider {
+    when (publishBeforeDistribution) {
+        true -> requireNotNull(releaseBuild).getByName("selectDashboard") as Boolean
+        false -> true
+        null -> directory.resolve("dashboard-origin").takeIf { it.isFile }?.readText()?.let { it == candidate } ?: true
+    }
+}
+val dashboardSelection = layout.buildDirectory.file("distribution/$candidate/dashboard-version.txt")
+val verifyDashboard = tasks.register<JavaExec>("verifyDashboard") {
+    group = "publishing"
+    description = "Check the staged Dashboard assignment and any selected JAR before Portal delivery"
+    classpath = files(sourceSets.main.map { it.output }, configurations.compileClasspath)
+    mainClass.set("com.zegreatrob.tools.plugins.VerifyDashboard")
+    inputs.files(dashboardStage ?: directory).withPathSensitivity(PathSensitivity.RELATIVE)
+    outputs.file(dashboardSelection)
+    outputs.upToDateWhen { false }
+    args(candidate, directory)
+    argumentProviders.add(CommandLineArgumentProvider { listOf(dashboardSelection.get().asFile.absolutePath) })
+    environment.keys.removeAll { it.startsWith("SONATYPE_") || it.startsWith("GRADLE_PUBLISH_") || it.startsWith("ORG_GRADLE_PROJECT_signing") }
 }
 
 tasks {
     test { useJUnitPlatform() }
     register("release") {
         group = "publishing"
-        description = "Publishes every Gradle plugin in this build to the Gradle Plugin Portal"
+        description = "Deliver the selected Dashboard version to the Gradle Plugin Portal"
         if (!project.version.toString().contains("SNAPSHOT")) {
-            dependsOn(provider { getTasksByName("publishPlugins", true) })
-            if (distributingRelease) {
-                val output = providers.environmentVariable("GITHUB_OUTPUT")
-                doLast { output.orNull?.let { File(it).appendText("Dashboard=success\n") } }
+            dependsOn(scheduleDashboard.map { if (it) listOf(":dashboard-test-summary:publishPlugins") else emptyList() })
+            inputs.files(verifyDashboard).withPathSensitivity(PathSensitivity.NONE)
+            inputs.property("scheduleDashboard", scheduleDashboard)
+            val output = providers.environmentVariable("GITHUB_OUTPUT")
+            doLast {
+                val origin = dashboardSelection.get().asFile.readText()
+                require(origin != candidate || scheduleDashboard.get()) { "Dashboard selection changed. Stage again." }
+                if (distributingRelease) {
+                    val result = if (origin == candidate) "Dashboard=success" else "DashboardRetained=$origin"
+                    output.orNull?.let { File(it).appendText("$result\n") }
+                }
             }
         }
     }

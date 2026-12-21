@@ -190,8 +190,11 @@ jobs:
           echo "Release is now immutable - tags and assets cannot be modified or deleted." >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           gh release view ${{ env.TAGGER_VERSION }} --json name,tagName,isDraft,assets --jq '.assets[] | "- \(.name) (\(.size) bytes)"' >> $GITHUB_STEP_SUMMARY
+      - name: Report retained Dashboard
+        if: ${{ !cancelled() && steps.distribution.outputs.DashboardRetained != '' }}
+        run: echo "Dashboard retained from tag ${{ steps.distribution.outputs.DashboardRetained }}. No upload requested." >> "$GITHUB_STEP_SUMMARY"
       - name: Record Dashboard delivery
-        if: ${{ !cancelled() && steps.distribution.outputs.published == 'true' }}
+        if: ${{ !cancelled() && steps.distribution.outputs.published == 'true' && steps.distribution.outputs.DashboardRetained == '' }}
         run: gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f context="distribution/$TAGGER_VERSION/Dashboard" -f state="${{ steps.distribution.outputs.Dashboard || 'failure' }}" --silent
       - name: Record npm delivery
         if: ${{ !cancelled() && steps.distribution.outputs.published == 'true' }}

@@ -31,10 +31,12 @@ internal fun publicationAssignment(plan: File, manifest: File, candidate: String
             else -> error("Unknown publication action: $row")
         }
     }
+    val dashboardRows = decisions.filter { it[0] == "Portal" && it[1] == dashboard.name }
+    require(dashboardRows.size == 1 && dashboardRows.single()[3] != "remove") { "Expected one Dashboard assignment" }
     val central = decisions.filter { it[0] == "Central" }
     require(central.distinctBy { it[1] }.size == central.size)
     val portals = central.mapNotNull { row -> markerId(row[1])?.let { listOf(it, row[2], row[3]) } }
-    require(decisions.filter { it[0] == "Portal" }.map { it.slice(1..3) }.sortedBy { it.first() } == portals.sortedBy { it.first() })
+    require(decisions.filter { it[0] == "Portal" && it[1] != dashboard.name }.map { it.slice(1..3) }.sortedBy { it.first() } == portals.sortedBy { it.first() })
     val versions = central.filter { it[3] != "remove" }.associate { it[1] to it[2] }
     require(header[5] == "selective" || versions.values.all { it == candidate })
     val projects = files.groupBy { it.project }.mapValues { (path, rows) ->

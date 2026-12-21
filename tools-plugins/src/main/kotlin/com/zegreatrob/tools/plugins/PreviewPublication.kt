@@ -69,7 +69,7 @@ abstract class PreviewPublication : DefaultTask() {
         val cliRecord = build.resolve("planned/$CLI_RECORD")
         val downloads = build.resolve("planned/cli-downloads.md")
         val receipt = build.resolve("planned/preview.sha256")
-        val files = project.files(sources, build.resolve("candidate"), build.resolve("candidate.sha256"), cliInputs)
+        val files = project.files(sources, build.resolve("candidate"), build.resolve("candidate.sha256"), build.resolve(DASHBOARD_RECORD), cliInputs)
         inputs.files(prepare.map { if (it) files else emptyList<File>() }).withPathSensitivity(PathSensitivity.RELATIVE)
         outputs.files(prepare.map { if (it) listOf(inventory, receipt, cliRecord, downloads) else emptyList() })
         doLast {
@@ -114,8 +114,24 @@ abstract class PreviewPublication : DefaultTask() {
                 blocked.joinToString("\n") { "Unconfirmed ${it.channel} delivery of ${it.name}:${it.version}. Check distribution before retaining." }
             }
         }
-        output.writeText(result.record())
-        logger.quiet(result.preview())
+        val plan = if (prepare.get()) {
+            val previous = if (release.absence == null) {
+                requireNotNull(readVersions(version, requireNotNull(directory).resolve("publication-versions.tsv").readText()))
+            } else {
+                null
+            }
+            val chosen = prepareDashboard(next, previous, output.parentFile.resolve(DASHBOARD_RECORD), temporaryDir)
+            val decision = if (chosen == next) {
+                Decision(dashboard.name, next, "advance", "new or changed Dashboard publication", Channel.Portal)
+            } else {
+                Decision(dashboard.name, chosen, "retain", "verified archive and Portal publication", Channel.Portal)
+            }
+            result.copy(decisions = result.decisions + decision)
+        } else {
+            result.copy(decisions = result.decisions + Decision(dashboard.name, next, "advance", "unverified preview", Channel.Portal))
+        }
+        output.writeText(plan.record())
+        logger.quiet(plan.preview())
     }
 }
 

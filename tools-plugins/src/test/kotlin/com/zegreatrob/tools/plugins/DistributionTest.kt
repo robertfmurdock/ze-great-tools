@@ -214,6 +214,15 @@ class DistributionTest {
     }
 
     @Test
+    fun retainedDashboardNeedsNoArchiveAtTheLaterTag() = setup(object {
+        val versions = PublicationVersions("3.0.0", mapOf(dashboard to Version("1.0.0", "1.0.0")))
+    }) exercise {
+        versions.assetsFor(Destination.Dashboard)
+    } verify { assets ->
+        assertEquals(emptyList(), assets)
+    }
+
+    @Test
     fun selectedLibraryAndRetainedPluginDoNotRequireEachOthersArchives() = setup(object {
         val versions = PublicationVersions(
             "2.0.0",

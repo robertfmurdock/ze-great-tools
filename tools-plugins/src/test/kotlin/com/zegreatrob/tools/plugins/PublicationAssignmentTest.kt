@@ -27,6 +27,7 @@ class PublicationAssignmentTest {
         )
         directory.resolve("build/publication-plan.tsv").writeText(
             "publication-plan-v1\t2.0.0\t1.0.0\t${manifest.digest()}\tevidence\tselective\t0\t42\n" +
+                "Portal\t${dashboard.name}\t2.0.0\tadvance\tnew\n" +
                 "Central\texample:core-jvm\t1.0.0\tretain\tunchanged\n",
         )
     } exercise {
@@ -44,7 +45,7 @@ class PublicationAssignmentTest {
             }
         }
         val plan = directory.resolve("plan").apply {
-            writeText("publication-plan-v1\t2.0.0\t1.0.0\t${manifest.digest()}\tevidence\tselective\t0\t84\n")
+            writeText("publication-plan-v1\t2.0.0\t1.0.0\t${manifest.digest()}\tevidence\tselective\t0\t84\nPortal\t${dashboard.name}\t2.0.0\tadvance\tnew\n")
             appendText("Central\tcom.zegreatrob.tools:core\t1.0.0\tretain\tunchanged\n")
         }
     }) exercise {

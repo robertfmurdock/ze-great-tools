@@ -6,8 +6,9 @@ in subprojects, and uses their configured report locations.
 
 ## Install
 
-Apply the plugin in the root `build.gradle.kts` of each participating build. Use the published
-version you want to pin.
+Apply the plugin in the root `build.gradle.kts` of each participating build. Copy the plugins
+block from the GitHub release notes. An unchanged plugin keeps its earlier version.
+Follow the version link to check availability on the Plugin Portal before upgrading.
 
 ```kotlin
 plugins {

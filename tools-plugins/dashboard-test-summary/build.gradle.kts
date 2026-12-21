@@ -35,19 +35,38 @@ tasks.test {
     useJUnitPlatform()
 }
 
-val dashboardJarName = "dashboard-test-summary-$version.jar"
-val releasedJar = if ("stageDashboard" in rootProject.tasks.names) {
-    rootProject.tasks.named("stageDashboard").map { it.outputs.files.singleFile.resolve(dashboardJarName) }
-} else {
-    val staged = rootDir.parentFile.resolve("build/distribution/$version/Dashboard")
-    providers.provider { staged.resolve(dashboardJarName) }
+val declaration = tasks.register<WriteProperties>("dashboardDeclaration") {
+    group = "publishing"
+    description = "Capture the Dashboard Portal listing for release comparison"
+    destinationFile.set(layout.buildDirectory.file("dashboard/declaration.properties"))
+    val plugin = gradlePlugin.plugins.single()
+    property("id", plugin.id)
+    property("implementation", plugin.implementationClass)
+    property("name", plugin.displayName)
+    property("description", plugin.description)
+    property("tags", plugin.tags.map { it.joinToString(",") })
+    property("website", gradlePlugin.website)
+    property("vcs", gradlePlugin.vcsUrl)
 }
+tasks.register<Sync>("dashboardPublicationInputs") {
+    group = "publishing"
+    description = "Collect the Dashboard binary, declaration and publication metadata"
+    into(layout.buildDirectory.dir("dashboard-publication"))
+    from(declaration, tasks.jar, tasks.named("generatePomFileForPluginMavenPublication"), tasks.named("generateMetadataFileForPluginMavenPublication"))
+    from(tasks.named("generatePomFileForDashboardTestSummaryPluginMarkerMavenPublication")) { rename { "marker.xml" } }
+}
+
+val dashboardJarName = "dashboard-test-summary-$version.jar"
+val releasedJar = rootDir.parentFile.resolve("build/distribution/$version/Dashboard/$dashboardJarName")
+val selection = rootProject.tasks.named("verifyDashboard").map { it.outputs.files.singleFile }
+val candidate = version.toString()
 val pluginJar = tasks.jar.flatMap { it.archiveFile }
 tasks.named("publishPlugins") {
-    inputs.file(releasedJar).withPathSensitivity(PathSensitivity.NONE)
+    inputs.file(selection).withPathSensitivity(PathSensitivity.NONE)
+    onlyIf("Dashboard selected for this release") { selection.get().readText() == candidate }
     inputs.file(pluginJar).withPathSensitivity(PathSensitivity.NONE)
     doFirst {
-        require(Files.mismatch(releasedJar.get().toPath(), pluginJar.get().asFile.toPath()) == -1L) {
+        require(Files.mismatch(releasedJar.toPath(), pluginJar.get().asFile.toPath()) == -1L) {
             "Dashboard binary differs from staged GitHub release"
         }
     }

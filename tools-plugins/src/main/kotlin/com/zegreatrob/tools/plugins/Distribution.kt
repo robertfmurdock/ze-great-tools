@@ -52,7 +52,7 @@ private fun CliPlan?.packages() = npmPackages.filterKeys { this == null || it in
 internal fun PublicationVersions.assetsFor(channel: Destination, cli: CliPlan? = null) = when (channel) {
     Destination.Central -> if (hasCentral()) listOf(ARCHIVE) else emptyList()
     Destination.Portal -> listOf(INVENTORY) + if (selectedPlugins().isEmpty()) emptyList() else listOf(ARCHIVE)
-    Destination.Dashboard -> listOf(dashboard(release))
+    Destination.Dashboard -> if (dashboardVersion() == release) listOf(dashboard(release)) else emptyList()
     Destination.Npm -> cli.packages().values.toList()
 }
 
@@ -101,6 +101,16 @@ internal object StageDashboard {
     }
 }
 
+internal object VerifyDashboard {
+    @JvmStatic
+    fun main(args: Array<String>) {
+        val staged = StagedRelease(File(args[1]), args[0])
+        val origin = staged.versions.dashboardVersion()
+        if (origin == args[0]) staged.file(dashboard(origin))
+        File(args[2]).writeText(origin)
+    }
+}
+
 internal fun stageRelease(version: String, directory: File, channel: Destination, published: File?) {
     directory.mkdirs()
     val listing = directory.resolve(LISTING)
@@ -121,6 +131,7 @@ internal fun stageRelease(version: String, directory: File, channel: Destination
         null
     }
     versions.assetsFor(channel, cli).forEach { release.download(it, directory.resolve(it)) }
+    if (channel == Destination.Dashboard) directory.resolve("dashboard-origin").writeText(versions.dashboardVersion())
     listing.writeText(release.listing)
 }
 
@@ -350,10 +361,31 @@ internal fun ProcessBuilder.startDistributionProcess(): Process {
     return start()
 }
 
+internal fun PublicationVersions.releaseNotes(cli: String) = buildString {
+    val origin = dashboardVersion()
+    val action = if (origin == release) "selected" else "retained"
+    appendLine(cli)
+    appendLine("# [Dashboard $origin](https://plugins.gradle.org/plugin/${dashboard.name}/$origin) ($action)\n")
+    appendLine("Origin: [tag $origin](https://github.com/$REPO/releases/tag/$origin).")
+    if (origin == release) appendLine("Availability is unconfirmed until the Plugin Portal resolves this version.")
+    appendLine("\n```kotlin")
+    appendLine("plugins {")
+    appendLine("    ${dashboard.request(origin)}")
+    appendLine("}")
+    appendLine("```")
+}
+
 fun verifyUploadedAssets(version: String, files: Set<File>) {
     require(stable.matches(version))
     val versions = requireNotNull(readVersions(version, files.single { it.name == RECORD }.readText()))
     require(versions.hasCentral() == files.any { it.name == ARCHIVE }) { "Central payload differs from release plan" }
+    val jars = files.filter { it.name.startsWith("dashboard-test-summary-") && it.extension == "jar" }
+    require(jars.map { it.name } == versions.assetsFor(Destination.Dashboard)) { "Dashboard assets differ from plan" }
+    val evidence = files.filter { it.name == DASHBOARD_RECORD }
+    require(evidence.size == jars.size)
+    jars.singleOrNull()?.let {
+        require(readDashboard(version, evidence.single()).jar == it.digest()) { "Dashboard JAR differs from candidate" }
+    }
     val query = """.[] | select(.tag_name == "$version" and .draft == true) | .assets | @json"""
     val listing = gh("api", "--paginate", "repos/$REPO/releases?per_page=100", "--jq", query)
     val assets = JsonSlurper().parseText(listing.lines().filter(String::isNotBlank).single()) as List<*>
@@ -362,5 +394,5 @@ fun verifyUploadedAssets(version: String, files: Set<File>) {
         "GitHub assets differ from local release $version. Inspect the draft before publishing."
     }
     val notes = files.single { it.name == "cli-downloads.md" }
-    gh("release", "edit", version, "--repo", REPO, "--notes-file", notes.absolutePath)
+    gh("release", "edit", version, "--repo", REPO, "--notes", versions.releaseNotes(notes.readText()))
 }

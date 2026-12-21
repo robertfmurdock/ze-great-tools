@@ -12,7 +12,9 @@ class PlannedPublication internal constructor(
     private val candidate: String,
     val checking: Boolean,
 ) {
-    internal val plugins = assignment.releaseVersions(candidate).selectedPlugins()
+    private val versions = assignment.releaseVersions(candidate)
+    internal val plugins = versions.selectedPlugins()
+    val selectsDashboard = versions.dashboardVersion() == candidate
     val hasAdditions = candidate in assignment.versions.values
 
     fun assign(tools: Project) {
@@ -22,7 +24,7 @@ class PlannedPublication internal constructor(
     fun verifyPreflight(root: File) {
         val tools = root.resolve("tools")
         assignment.validateMetadata(tools.resolve("build/$MANIFEST"), candidate, tools)
-        require(root.resolve("build/publication-versions.tsv").readText() == assignment.releaseVersions(candidate).record()) {
+        require(root.resolve("build/publication-versions.tsv").readText() == versions.record()) {
             "Publication record differs from plan"
         }
     }
@@ -72,7 +74,7 @@ fun candidateReceipt(root: File, sources: Set<File>): String {
     val names = setOf(MANIFEST, "aggregate-fingerprint.txt", "aggregate-fingerprint-manifest.log", "project-fingerprints.tsv")
     require(candidate.list().orEmpty().toSet() == names) { "Missing or unexpected candidate fingerprints" }
     val digest = MessageDigest.getInstance("SHA-256")
-    (sources + names.map(candidate::resolve)).sortedBy { it.path }.forEach {
+    (sources + names.map(candidate::resolve) + root.resolve("build/$DASHBOARD_RECORD")).sortedBy { it.path }.forEach {
         digest.update(it.relativeTo(root).path.toByteArray())
         digest.update(it.digest().toByteArray())
     }

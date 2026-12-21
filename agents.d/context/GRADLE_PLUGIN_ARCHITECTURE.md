@@ -20,9 +20,15 @@ Review [supported API boundaries](TOOL_DESIGN.md#supported-api-boundaries) when 
 
 The root build workflow runs on repository commits and calculates a version for each run. Every public plugin must be included in the root release when that commit produces a stable version. Snapshot commits still build and run checks, but must not attempt Plugin Portal publication because the Portal rejects `SNAPSHOT` versions.
 
-- Keep stable registry delivery downstream of the single published GitHub release. Each build discovers its own `publishPlugins` tasks. Tools selects IDs from the published version record in `:tools:distributePortal`. Dashboard uses `:tools-plugins:release`. Verify the plugin JAR matches the release before publishing.
+- Keep stable registry delivery downstream of the single published GitHub release. Each build discovers its own `publishPlugins` tasks. Tools selects IDs from the published version record in `:tools:distributePortal`. Dashboard uses `:tools-plugins:release`. For a retained version, retry only at the origin named in the GitHub release notes. Verify the plugin JAR matches the release before publishing.
 - Keep Portal publication (`publishPlugins`) distinct from Maven Central publication (`publish` and Sonatype staging). Wire every required channel; success in one does not establish success in another.
 - Verify the root release task graph for both stable and snapshot versions. A dry run proves task selection only, not remote publication.
+
+## Dashboard versions
+
+`saveCandidateFingerprints` records the implementation JAR digest, declaration, POM and Gradle library variants. Stable preview follows the Dashboard row directly to its selecting tag. A legacy origin without `dashboard-publication.tsv` needs a fresh selection. Reuse requires matching evidence, successful Dashboard status at that origin and matching public marker, POM, module and JAR. Investigate conflicting assets and pending reviews before retrying.
+
+Only selected tags include the evidence file and Dashboard JAR. A retained release reports its origin in the workflow summary and creates no Dashboard upload status. The GitHub release page can precede distribution. The version request in its notes agrees with both publication records and can differ from the release tag.
 
 ## Keep public coordinates stable
 

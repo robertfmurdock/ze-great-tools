@@ -29,6 +29,7 @@ class RehearsePublicationTest {
             directory.resolve("generated.tsv").writeText("publication-fingerprints-v1\t2.0.0\tdefault\tcomplete\n" + row("app", "2.0.0", app) + row("base", "1.0.0", base))
             directory.resolve("plan.tsv").writeText(
                 "publication-plan-v1\t2.0.0\t1.0.0\t${preview.digest()}\tlocal\tselective\t${app.length()}\t${app.length() + base.length()}\n" +
+                    "Portal\t${dashboard.name}\t2.0.0\tadvance\tnew\n" +
                     "Central\tcom.zegreatrob.tools:app\t2.0.0\tadvance\tchanged pom\n" +
                     "Central\tcom.zegreatrob.tools:base\t1.0.0\tretain\tunchanged\n",
             )

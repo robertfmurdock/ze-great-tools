@@ -75,10 +75,14 @@ private const val TOOLS_GROUP = "com.zegreatrob.tools"
 
 private fun Element.field(name: String) = getElementsByTagName(name).item(0).textContent
 
-internal fun pomReferences(file: File, name: String, version: String, assigned: (String) -> String?): Set<String> {
+internal fun readPom(file: File): Element {
     val factory = DocumentBuilderFactory.newInstance()
     factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
-    val pom = factory.newDocumentBuilder().parse(file).documentElement
+    return factory.newDocumentBuilder().parse(file).documentElement
+}
+
+internal fun pomReferences(file: File, name: String, version: String, assigned: (String) -> String?): Set<String> {
+    val pom = readPom(file)
     require("${pom.field("groupId")}:${pom.field("artifactId")}" == name && pom.field("version") == version)
     val dependencies = pom.getElementsByTagName("dependency")
     return (0 until dependencies.length).mapNotNull { index ->

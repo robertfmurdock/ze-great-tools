@@ -31,10 +31,20 @@ internal data class PublicationVersions(
         append("\nGradle Plugin Portal — plugins block\n")
         entries.forEach { (publication, selected) ->
             if (publication.channel == Channel.Portal) {
-                append(if (selected == null) "${publication.name} version unknown\n" else "id(\"${publication.name}\") version \"${selected.number}\"\n")
+                append(if (selected == null) "${publication.name} version unknown\n" else "${publication.request(selected.number)}\n")
             }
         }
     }
+}
+
+internal fun Publication.request(number: String) = "id(\"$name\") version \"$number\""
+
+internal fun PublicationVersions.dashboardVersion(): String {
+    val version = requireNotNull(entries[dashboard]) { "Missing Dashboard version at $release" }
+    require(stable.matches(version.number) && version.number == version.origin && !newer(version.number, release)) {
+        "Invalid Dashboard origin at $release"
+    }
+    return version.number
 }
 
 internal fun readVersions(expected: String, text: String): PublicationVersions? {

@@ -5,7 +5,9 @@ import org.gradle.testkit.runner.GradleRunner
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class PublicationVersionsTest {
     @TempDir
@@ -36,7 +38,29 @@ class PublicationVersionsTest {
     }
 
     @Test
-    fun plannedReleaseRetainsPluginAndMarkerWhileAdvancingCoreAndDashboard() = setup(object {
+    fun releasePagePreservesCliNotesAndLinksTheRecordedDashboardRequest() = setup(object {
+        val cli = "# CLI downloads\n\nnpm install -g example@1.0.0\n"
+        val origin = Version("1.0.0", "1.0.0")
+        val releases = listOf("1.0.0", "2.0.0", "3.0.0").map { PublicationVersions(it, mapOf(dashboard to origin)) }
+    }) exercise {
+        releases.map { release ->
+            val record = requireNotNull(readVersions(release.release, release.record()))
+            record.releaseNotes(cli) to release.summary()
+        }
+    } verify { pages ->
+        pages.zip(listOf("selected", "retained", "retained")).forEach { (rendered, action) ->
+            val (page, summary) = rendered
+            assertTrue(page.startsWith(cli))
+            assertContains(page, summary.lines().single { it.startsWith("id(") })
+            assertContains(page, "[Dashboard 1.0.0](https://plugins.gradle.org/plugin/${dashboard.name}/1.0.0) ($action)")
+            assertContains(page, "[tag 1.0.0](https://github.com/$REPO/releases/tag/1.0.0)")
+            assertContains(page, "id(\"${dashboard.name}\") version \"1.0.0\"")
+        }
+        assertContains(pages.first().first, "Availability is unconfirmed")
+    }
+
+    @Test
+    fun plannedReleaseRetainsDashboardPluginAndMarkerWhileAdvancingCore() = setup(object {
         val preview = directory.resolve("preview.tsv").apply {
             writeText("publication-fingerprints-v1\t1.0.0\tdefault\tcomplete\n")
             for ((module, name) in listOf("plugin" to "example:plugin", "plugin" to "demo:demo.gradle.plugin", "core" to "example:core")) {
@@ -48,6 +72,7 @@ class PublicationVersionsTest {
                 "publication-plan-v1\t2.0.0\t1.0.0\t${preview.digest()}\tevidence\tselective\t42\t126\n" +
                     "Central\texample:plugin\t0.9.0\tretain\tunchanged\n" +
                     "Central\tdemo:demo.gradle.plugin\t0.9.0\tretain\tunchanged\n" +
+                    "Portal\t${dashboard.name}\t0.9.0\tretain\tunchanged\n" +
                     "Portal\tdemo\t0.9.0\tretain\tmarker\n" +
                     "Central\texample:core\t2.0.0\tadvance\tchanged\n",
             )
@@ -71,7 +96,7 @@ class PublicationVersionsTest {
                 "Central\tdemo:demo.gradle.plugin\tretained\t0.9.0\t0.9.0\n" +
                 "Central\texample:core\tselected\t2.0.0\t2.0.0\n" +
                 "Central\texample:plugin\tretained\t0.9.0\t0.9.0\n" +
-                "Portal\tcom.zegreatrob.tools.dashboard-test-summary\tselected\t2.0.0\t2.0.0\n" +
+                "Portal\tcom.zegreatrob.tools.dashboard-test-summary\tretained\t0.9.0\t0.9.0\n" +
                 "Portal\tdemo\tretained\t0.9.0\t0.9.0\n",
             directory.resolve("build/publication-versions.tsv").readText(),
         )

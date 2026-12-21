@@ -43,6 +43,8 @@ abstract class StageDistributionHistory : DefaultTask() {
 internal const val DEFERRAL = "Deferred by Tools quota pause"
 
 internal class DeliveryHistory(private val states: Map<String, String>) {
+    val dashboardDelivered get() = states["Dashboard"] == "success"
+
     fun hasItem(channel: Channel, name: String) = "$channel/$name" in states
 
     fun state(channel: Channel, name: String) = states["$channel/$name"] ?: states[channel.name]

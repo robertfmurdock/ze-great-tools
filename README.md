@@ -23,7 +23,11 @@ Basic tools for continuous development and release.
 
 ## Finding release versions
 
-Open the GitHub release for the tag you want and download **publication-versions.txt**.
+Open the GitHub release for the tag you want. For Dashboard, copy the plugins block
+from the release notes. A retained version links to its original tag. A newly selected
+version may still be awaiting Plugin Portal delivery.
+
+For the full list, download **publication-versions.txt**.
 It lists the Tools BOM import for the Gradle dependencies block and the version to request
 for each plugin in the plugins block. The BOM covers the Digger JSON and model libraries,
 among other modules. It does not set plugin versions.
