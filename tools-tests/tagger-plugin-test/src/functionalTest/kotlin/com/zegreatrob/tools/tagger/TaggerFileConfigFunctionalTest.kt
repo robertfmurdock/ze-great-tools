@@ -6,7 +6,6 @@ import com.zegreatrob.tools.test.git.createTempDirectory
 import com.zegreatrob.tools.test.git.getEnvironmentVariable
 import com.zegreatrob.tools.test.git.initializeGitRepo
 import com.zegreatrob.tools.test.git.removeDirectory
-import org.gradle.testkit.runner.GradleRunner
 import java.io.File
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -43,7 +42,7 @@ class TaggerFileConfigFunctionalTest {
     }
 
     private fun setupBuildFiles(includeDslConfig: Boolean = false) {
-        File(settingsFile).writeText("""includeBuild("${System.getProperty("user.dir")}/../../tools")""")
+        File(settingsFile).writeText("")
         File(ignoreFile).writeText(".gradle")
         File(buildFile).writeText(
             """
@@ -66,7 +65,7 @@ class TaggerFileConfigFunctionalTest {
     }
 
     private fun execute(): TestResult {
-        val output = ConfigFileFunctionalTestSupport.gradleOutput(projectDir, "calculateVersion", "-q")
+        val output = ConfigFileFunctionalTestSupport.gradleOutput(projectDir, "calculateVersion", "-q", "--offline")
         return output.fold(
             onSuccess = ConfigFileFunctionalTestSupport::parseCalculateVersion,
             onFailure = { TestResult.Failure(it.message!!) },

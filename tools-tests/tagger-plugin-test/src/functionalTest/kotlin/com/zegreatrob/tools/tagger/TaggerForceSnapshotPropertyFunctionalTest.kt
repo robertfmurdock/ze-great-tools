@@ -19,14 +19,16 @@ class TaggerForceSnapshotPropertyFunctionalTest {
         val settingsFile = projectDir.resolve("settings.gradle")
         val runner = GradleRunner.create()
             .withProjectDir(projectDir)
+            .withPluginClasspath()
             .forwardOutput()
             .withArguments(
                 "calculateVersion",
                 "-q",
+                "--offline",
                 "-PtaggerForceSnapshot=true",
             )
     }) {
-        settingsFile.writeText("includeBuild(\"\${System.getProperty(\"user.dir\")}/../../tools\")")
+        settingsFile.writeText("")
         buildFile.writeText(
             """
             plugins {

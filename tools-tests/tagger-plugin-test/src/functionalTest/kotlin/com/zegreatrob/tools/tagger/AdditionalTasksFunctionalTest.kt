@@ -478,7 +478,6 @@ class AdditionalTasksFunctionalTest {
     fun releaseDryRunAvoidsImplicitGitHeadDependency() = setup(object : TemporaryProject() {
         val addFileNames = setOf("build.gradle.kts", "settings.gradle", ".gitignore")
     }) {
-        writeCompositeSettings(projectDir)
         writeBuildFileWithDigger(projectDir)
         writeGitIgnore(projectDir)
         initializeGitRepo(
@@ -489,10 +488,8 @@ class AdditionalTasksFunctionalTest {
             commits = listOf("init"),
         )
     } exercise {
-        GradleRunner.create()
-            .withProjectDir(File(projectDir))
-            // Only the fixture releases 1.2.3. Its included Tools build supplies development plugins.
-            .withArguments("release", "-Pversion=1.2.3-SNAPSHOT", "--dry-run", "--warning-mode=all", "--console=plain")
+        pluginRunner(projectDir)
+            .withArguments("release", "--offline", "--dry-run", "--warning-mode=all", "--console=plain")
             .build()
             .output
     } verify { output ->
@@ -505,12 +502,6 @@ class AdditionalTasksFunctionalTest {
     private fun pluginRunner(projectDir: String) = GradleRunner.create()
         .withProjectDir(File(projectDir))
         .withPluginClasspath()
-
-    private fun writeCompositeSettings(projectDir: String) {
-        File("$projectDir/settings.gradle").writeText(
-            "includeBuild(\"${System.getProperty("user.dir")}/../../tools\")",
-        )
-    }
 
     private fun writeBuildFile(projectDir: String) {
         File("$projectDir/build.gradle.kts").writeText(

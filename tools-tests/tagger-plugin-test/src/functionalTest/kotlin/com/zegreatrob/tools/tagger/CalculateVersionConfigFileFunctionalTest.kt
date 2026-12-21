@@ -14,12 +14,12 @@ class CalculateVersionConfigFileFunctionalTest :
 
     override fun configureWithDefaults() {
         enableTransparency = false
-        ConfigFileFunctionalTestSupport.setupConfigFileBuild(projectDir, usePluginClasspath = true)
+        ConfigFileFunctionalTestSupport.setupConfigFileBuild(projectDir)
         ConfigFileFunctionalTestSupport.writeTaggerFile(projectDir, listOf("\"releaseBranch\": \"master\""))
     }
 
     override fun configureWithRawTaggerConfig(contents: String) {
-        ConfigFileFunctionalTestSupport.setupConfigFileBuild(projectDir, usePluginClasspath = true)
+        ConfigFileFunctionalTestSupport.setupConfigFileBuild(projectDir)
         ConfigFileFunctionalTestSupport.writeRawTaggerFile(projectDir, contents)
     }
 
@@ -36,7 +36,7 @@ class CalculateVersionConfigFileFunctionalTest :
         showCommands: Boolean?,
     ) {
         enableTransparency = showCommands == true
-        ConfigFileFunctionalTestSupport.setupConfigFileBuild(projectDir, usePluginClasspath = true)
+        ConfigFileFunctionalTestSupport.setupConfigFileBuild(projectDir)
         if (showCommands != null) File(projectDir, "build.gradle.kts").appendText("\ntagger { showCommands.set($showCommands) }\n")
         ConfigFileFunctionalTestSupport.writeTaggerFile(
             projectDir,
@@ -57,7 +57,7 @@ class CalculateVersionConfigFileFunctionalTest :
 
     override fun execute(): TestResult {
         val args = if (enableTransparency) arrayOf("calculateVersion") else arrayOf("calculateVersion", "-q")
-        val output = ConfigFileFunctionalTestSupport.gradleOutput(projectDir, *args, usePluginClasspath = true)
+        val output = ConfigFileFunctionalTestSupport.gradleOutput(projectDir, *args)
         return output.fold(
             onSuccess = ConfigFileFunctionalTestSupport::parseCalculateVersion,
             onFailure = { TestResult.Failure(it.message!!) },

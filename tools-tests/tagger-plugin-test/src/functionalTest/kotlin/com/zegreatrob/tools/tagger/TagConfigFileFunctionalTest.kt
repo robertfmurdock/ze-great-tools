@@ -8,7 +8,7 @@ class TagConfigFileFunctionalTest : TagTestSpec {
         get() = ConfigFileFunctionalTestSupport.addFileNames()
 
     override fun configureWithDefaults() {
-        ConfigFileFunctionalTestSupport.setupConfigFileBuild(projectDir, usePluginClasspath = true)
+        ConfigFileFunctionalTestSupport.setupConfigFileBuild(projectDir)
         ConfigFileFunctionalTestSupport.writeTaggerFile(projectDir, listOf("\"releaseBranch\": \"master\""))
     }
 
@@ -19,7 +19,7 @@ class TagConfigFileFunctionalTest : TagTestSpec {
         warningsAsErrors: Boolean?,
         allowDetachedHead: Boolean?,
     ) {
-        ConfigFileFunctionalTestSupport.setupConfigFileBuild(projectDir, usePluginClasspath = true)
+        ConfigFileFunctionalTestSupport.setupConfigFileBuild(projectDir)
         ConfigFileFunctionalTestSupport.writeTaggerFile(
             projectDir,
             listOfNotNull(
@@ -32,11 +32,11 @@ class TagConfigFileFunctionalTest : TagTestSpec {
         )
     }
 
-    override fun calculate(): TestResult = ConfigFileFunctionalTestSupport.gradleOutput(projectDir, "calculateVersion", usePluginClasspath = true)
+    override fun calculate(): TestResult = ConfigFileFunctionalTestSupport.gradleOutput(projectDir, "calculateVersion")
         .fold({ TestResult.Success(it) }, { TestResult.Failure(it.message.orEmpty()) })
 
     override fun execute(version: String): TestResult {
-        val output = ConfigFileFunctionalTestSupport.gradleOutput(projectDir, "tag", "-Pversion=$version", usePluginClasspath = true)
+        val output = ConfigFileFunctionalTestSupport.gradleOutput(projectDir, "tag", "-Pversion=$version")
         return output.fold(
             onSuccess = { TestResult.Success(it.trim()) },
             onFailure = { TestResult.Failure(it.message!!.trim()) },
