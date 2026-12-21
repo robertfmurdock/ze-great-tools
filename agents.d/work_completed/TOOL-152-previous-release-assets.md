@@ -18,15 +18,23 @@ What release wiring could Tools and [Jsmints](../fingerprint-dogfooding.md#jsmin
 - Assess local use with saved files, coupling to GitHub and Tagger, adapter obligations and maintenance cost. Account for [existing output providers](../work_completed/TOOL-151-fingerprint-assets.md) and [deferred reports](../work_completed/TOOL-180-defer-release-fingerprint-reports.md). Explain which shared responsibilities justify a public contract, if any.
 - Walk both examples through a match, mismatch, first release, missing optional report, failed digest download and interrupted retry. Reuse the evidence below where applicable. A stale or incomplete baseline must never signal equality. Preserve successful siblings and keep secrets out of reports. Label untested assumptions. No release writes, client migration or plugin implementation.
 
-## Plan
+## Outcome
 
-1. Map both current workflows and measure the shared work, including what Jsmints would add for equivalent diagnostics.
-2. Sketch the smallest consumer configuration for each viable owner, check failure behavior against the original findings and publish the comparison and proposed consumer experience in the design notes.
+The [worked release comparison](../selective-publication-ideas.md#should-release-fingerprinting-become-a-shared-plugin) recommends local wiring. Both builds could share safe staging. The combined plugin estimate saves one mismatch launch only after assuming equivalent diagnostics. The maintainer retains adoption and distribution decisions.
 
 ## Execution log
 
 - 2026-12-19 — [TOOL-143](../work_completed/TOOL-143-release-publication-versions.md) records the maintainer's decision to consolidate retrieval in Tools and keep Tagger's API unchanged.
 - 2026-12-21 — Reopened at maintainer request. Jsmints now provides a second repository to examine for shared retrieval and comparison needs. Whether both require the same failure handling remains open.
+- 2026-12-21 — Traced Tools `7648b2cc` and Jsmints `afb9729d`. The later [coverage audit](../fingerprint-dogfooding.md#jsmints-coverage-audit) supports the proposed four-file example. Jsmints still ships the two-file workflow. No implementation, migration or release writes.
+
+## Reopened investigation review
+
+1. **Previous version and digest.** Counted [Tools steps](../../.github/workflows/main.yml#L57-L115) and Jsmints `.github/workflows/main.yml` lines 58–79 from lookup through calculation. Tools stages once. Jsmints repeats lookup on mismatch. The [transfer fixtures](#evidence-walkthrough) explain why ignoring failure at a fixed path can produce false equality and why independent promotions preserve siblings.
+2. **Reports and decision.** [Aggregate comparison](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/fingerprint/CompareAggregateFingerprintsTask.kt) throws on difference. The [Tools success action](../../build.gradle.kts#L164-L174) overrides false only after equality. Jsmints checks command success. Traced the [six cases](../selective-publication-ideas.md#worked-consumer-flow) through deferred downloads and the snapshot override. Missing history and failed retrieval cannot establish a first release. The proposed branches are source walkthroughs, without hosted runs.
+3. **Candidate and upload.** [Tools wiring](../../build.gradle.kts#L263-L288) selects preserved uniform outputs for planned deployment. Jsmints `build.gradle.kts` lines 23–33 and 124–126 wire the aggregate into assemble. Workflow lines 88–107 upload two outputs after release. The [consumer example](../selective-publication-ideas.md#from-candidate-to-release) distinguishes checked inventory coverage from untested upload integration.
+
+Whole-change review covered the original probes, reopening diff, design notes and incoming links. Compared local step grouping against plugin extraction to isolate invocation savings. No tests or runtime files changed. Local links checked with `checkMarkdownLinks`.
 
 ## Original investigation (2026-12-19)
 

@@ -27,7 +27,7 @@ Stable GitHub releases include [consumer instructions](../../README.md#finding-r
 ## Execution log
 
 - 2026-12-19 — The maintainer selected GitHub release assets as the baseline. [TOOL-138](TOOL-138-selective-release-consumers.md) showed that BOM constraints and plugin version requests need separate treatment.
-- 2026-12-19 — After reviewing [TOOL-152](../work/TOOL-152-previous-release-assets.md), the maintainer agreed to consolidate retrieval here and leave Tagger’s public API unchanged.
+- 2026-12-19 — After reviewing [TOOL-152](TOOL-152-previous-release-assets.md), the maintainer agreed to consolidate retrieval here and leave Tagger’s public API unchanged.
 - 2026-12-19 — Reused the current Tools manifest for Central coordinates and six Portal IDs via their markers. Dashboard is the separate Portal-only release in tools-plugins and advances during the pause. A tag alone would incorrectly advance every skipped entry.
 - 2026-12-19 — Whole-change review covered Gradle inputs and outputs, release task selection, TestMints scenarios and documentation. Independent review (elapsed time and token count unavailable) prompted a snapshot dry run that found the generator in the graph. Restricted the assets to stable releases. Kept Kotlin test assertions consistent with the existing tools-plugins suite. IDEA found no README problems.
 
