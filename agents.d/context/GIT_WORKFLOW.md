@@ -62,11 +62,20 @@ Guidelines:
 - Follow the active attribution and signing instructions. Add a co-author trailer for a collaborator when those instructions call for it. An agent recorded as the author needs no co-author trailer for itself.
 - Write the full message to a temporary file, then pass it to `git commit -F` in a separate command call. This preserves message formatting and lets command-prefix approvals match the commit invocation.
 
+### Feedback time
+
+Every push makes the team pay for work added to `check`. For changes that can affect test or build time, check the cost before committing.
+
+- **Measure** — Keep comparable timings from before the change when available. After validation, inspect the affected suite and its slowest, new and changed cases (`time` in Gradle's `build/test-results/<task>/TEST-*.xml`). Include callers of shared fixtures and repeated work across targets. For build changes, check which tasks now run on each push.
+- **Compare** — Look for a single slow case and small increases that add up. With no baseline, report the new work's absolute cost and compare with nearby cases. Account for startup, parallelism and cache hits. A cached result gives no fresh timing. Repeat a focused measurement if noise could change the decision.
+- **Act** — Resolve a material slowdown before committing, even when all tests pass. Preserve the regression check while removing avoidable work. If a substantial cost remains necessary, surface the measured impact, what it proves and the cheaper options considered for a maintainer decision before committing. Don't defer the fix to a later push.
+
 ### Commit Workflow
 1. Parallel: `git status` (never `-uall`), `git diff`, `git log`
-2. Draft message
-3. Stage files, commit, verify with `git status`
-4. If hook fails: fix and create NEW commit
+2. Check that the diff matches the intended scope and validated tree. Review [feedback time](#feedback-time).
+3. Draft message
+4. Stage files, commit, verify with `git status`
+5. If hook fails: fix and create NEW commit
 
 ### History Analysis
 - Summaries, contributors, story IDs, version markers: Digger first ([Digger usage](DIGGER_USAGE.md))

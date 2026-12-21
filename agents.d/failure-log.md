@@ -18,6 +18,8 @@ In [TOOL-173](work_completed/TOOL-173-identify-rejected-check-updates.md), I app
 
 I extracted synchronous check reporting, exercised rejection followed by another live update and completion directly, and kept cache reuse and warning delivery in two short Gradle builds. Temporarily omitting ID clearing produced both extra PATCH requests and failed the direct test. The [review procedure](context/TESTING.md#test-review) now asks what each wait proves.
 
+**2026-12-20 — I later defended a 45-second overlap test as necessary integration coverage.** RoB challenged the fixed sleeps. I had checked the assertions without separating the need for real Gradle events from the production reporting interval. Three passing tests consumed 81 seconds of combined test time. That sum does not measure CI wall time. With a shorter internal interval and task release tied to observed updates (`c11e3e0f`, `93e7a7d9`), the same three took 1.77 seconds combined. Removing included-build traversal still failed the exact path assertion. The [commit workflow](context/GIT_WORKFLOW.md#feedback-time) now calls for checking actual timings before pushing that cost onto every contributor.
+
 ## TOOL-165
 
 **2026-12-20 — Codex reported a release check as an implementation blocker.**
