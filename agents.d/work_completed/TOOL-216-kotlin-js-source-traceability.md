@@ -19,7 +19,11 @@ Can Kotlin/JS builds produce identical artifacts across checkouts while still le
 - Compare raw KLIBs, linked JS, maps and relevant packages across two fresh checkout locations with the option enabled. Check for embedded checkout roots. Distinguish changes caused by switching the option from changes caused by relocation. Preserve exact byte comparisons.
 - If debugging regresses, probe the smallest producer-side remedy and repeat both the debugger and relocation checks. Report any added source disclosure, package size or consumer setup. If no remedy is verified, document the failing boundary and the limits of the evidence. Keep conclusions scoped to the exercised consumers and build modes.
 
-## Plan
+## Outcome
 
-1. Establish the Tools debugger control and follow one CLI call into library code with and without relative KLIB paths.
-2. Repeat on the Jsmints runner, investigate any regression and publish a reproducible comparison of debugging and relocation outcomes for both projects.
+[Debugger and relocation evidence](../fingerprint-dogfooding.md#debug-kotlin-across-checkouts) shows how both producers can preserve local Kotlin lookup and byte equality. Package debugging remains limited. Tools and Jsmints maintainers own adoption independently.
+
+## Execution Log
+
+- 2026-12-21 — Traced CLI and core NextWorkCard.kt and runner Main.kt from IR through Node Inspector. Relative paths survived linking without the base needed for filesystem lookup. Rebasing three maps restored checkout reads in both locations. Extracted packages already lacked maps or sources in the controls.
+- Reviewed the comparison against the Gradle producers, package contents and paused frames. Limited the result to local production output and generated breakpoints. No build, test or warning changes.

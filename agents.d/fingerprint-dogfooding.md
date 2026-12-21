@@ -161,6 +161,44 @@ In `/private/tmp/tool214.kZJi41/{a,longer}`, both builds executed compilation an
 
 **Adoption tradeoff** — Against the unmodified TOOL-212 control, expect a new baseline for the JS KLIB, JS module and both executable JARs. Only `jsmints-wdiorunner.js.map` changed inside the JARs. Dsl.kt, Launcher.kt and Main.kt lost the `../../../../../../` prefix. From `wdiorunner/build/compileSync/js/main/productionExecutable/kotlin/` the old Main.kt path reached the source and the new one did not. The map embeds no source text. Debugger lookup remains unverified. Jsmints owns adoption. This checks one runner on one host with unchanged Fingerprint hashing.
 
+#### Debug Kotlin across checkouts
+
+**2026-12-21** — [TOOL-216](work_completed/TOOL-216-kotlin-js-source-traceability.md). Both producers can keep reproducible bytes and let a local Node debugger read the original Kotlin from the checkout. The relative KLIB option alone preserves line numbers but breaks file lookup. Rebase the affected map entries from each producer directory to the final map directory to recover local lookup. This experiment leaves adoption to each project.
+
+**Reproduce** — Use fresh `git archive` trees of Tools `ec9c454c` and Jsmints `afb9729d`. Kotlin 2.5.0, Corretto 22+36, macOS arm64, default targets, production CommonJS. Append `-Pversion=1.2.3 --no-build-cache --no-configuration-cache --no-scan -q --console=plain` to each build.
+
+- Tools root (Gradle 9.9.4) — `./gradlew :command-line-tools:work-cards-cli:jsCliTar :command-line-tools:work-cards-cli:jsJar :tools:work-cards-core:jsJar`. For the off control remove the base declaration and argument addition in `tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/KlibPaths.kt`. Restore both for on.
+- Jsmints `libraries/` (9.9.1) — `./gradlew :wdiorunner:jsJar :wdiorunner:jsExecutableJar :wdiorunner:kotlinMultiplatformExecutableJar`. Start unmodified. For on append only [the main compilation block](#make-the-runner-klib-relocatable). No Fingerprint substitution needed.
+- Switch off → on in place. Also build on in two fresh roots of different lengths per project. Save the outputs before repeating with the map change below. Compare raw files by byte equality, including compressed archives. Check decompressed entries and loose JS/maps for each absolute root. Fingerprint summaries alone cannot verify source resolution.
+
+**Debugger procedure** — Set K to the executable module's `build/compileSync/js/main/productionExecutable/kotlin` directory. Run `node --enable-source-maps "$K/command-line-tools-work-cards-cli.js" next --prefix TOOL --workspace "$TOOLS"` and `node --enable-source-maps "$K/jsmints-wdiorunner.js"` with a Node 26.15.1 Inspector client preloaded via `--require`. The CLI returned TOOL-217. The runner reached main before its dynamic import failed because @wdio/cli was absent. No browser session was needed or exercised.
+
+Use `inspector.Session` with Debugger enabled. Set `Debugger.setBreakpointByUrl` on each generated file URL at the line below minus one, column zero. At pause, use the top frame's script URL and zero-based location with `module.findSourceMap(file).findEntry(lineNumber, columnNumber)`. Open the returned originalSource file URL directly and compare the entire file to the expected checkout source. Inspect sourcesContent separately. Evaluate `Error.stackTraceLimit=100,new Error().stack` on that frame and resume. No path overrides. This exercises generated breakpoints and mapped frames, not IDE breakpoint binding from a Kotlin editor.
+
+| Generated pause (one-based) | Stack frame and checkout line with maps | Statement |
+| --- | --- | --- |
+| command-line-tools-work-cards-cli.js 912:12 | NextWorkCard.run, work-cards-cli …/workcards/cli/NextWorkCard.kt:27:13 | echo the suggested ID |
+| tools-work-cards-core.js 2358:16 | suggestNextWorkCardId, work-cards-core …/workcards/NextWorkCard.kt:6:19 | collect card numbers |
+| jsmints-wdiorunner.js 37:18 | main, wdiorunner src/jsMain/kotlin/Main.kt:5:18 | read wdioConfig() |
+
+The core stack also showed its CLI caller at 27:101. The two NextWorkCard.kt files stayed distinct in separate JS modules with different package paths. Identical relative paths in one combined map remain untested. Avoid core JS line 2353 for this check. It maps to inlined Preconditions.kt:36.
+
+**Where lookup fails** — Off, all three local file reads matched. On, `default/ir/strings.knt` first lost the absolute producer prefixes. The linker kept `src/commonMain/…` or `src/jsMain/…` in the map. Node resolved those under K, where none existed. Every pause and stack line above survived, with no embedded text for these sources. Only four Tools maps changed (CLI, core, cli-tools and git-adapter) and one runner map. All JS stayed identical.
+
+**Local remedy** — In the disposable executable build scripts append a `doLast` to `compileProductionExecutableKotlinJs` before packaging. For the three maps named by the table (JS filename plus `.map`), replace each quoted path starting with `src/commonMain/` or `src/jsMain/` with the same path prefixed by `owner.relativeTo(map.parentFile).invariantSeparatorsPath + "/"`. Use the executable project directory for CLI and runner, and Tools `tools/work-cards-core` for core. Leave dependencies and other paths alone. This narrow probe restored the three control maps byte for byte. All three reads matched the checkout in both roots, with the same stops and frames. No source text added or consumer setup needed at K. Moving the output breaks this assumption.
+
+**Relocation** — Both on and rebased passed byte comparison across roots for all 17 Tools JS/map pairs, 13 runner pairs and the files below. No root found. Off, all three KLIBs contained their root. SHA-256 prefixes identify the compared files.
+
+| Raw file | Off | On | On with rebased maps |
+| --- | --- | --- | --- |
+| CLI JS KLIB | 318dd7c93b44 | 983984fbc07b | 983984fbc07b |
+| Core JS KLIB | eb61e2a18e95 | ffdc706bfd42 | ffdc706bfd42 |
+| Runner JS KLIB | 8598fa09cd8b | dedd819d7b97 | dedd819d7b97 |
+| work-cards-js.tgz | 841d82e66e37 | 841d82e66e37 | 841d82e66e37 |
+| Runner executable JAR, both publications | 741a2adb1e74 | 73afc73ea438 | 741a2adb1e74 |
+
+**Package limits** — Extract outside the project and repeat via `package/kotlin/bin/work-cards` or the root runner JS. Packaged JS matched K. The 415,784-byte tarball always omitted maps, so both pauses and stack frames stayed in JS. Both JARs shipped all 13 maps matching K. The runner still mapped to Main.kt:5, but even off, six parent traversals from the extraction directory missed the checkout. On, lookup failed under the extraction directory instead. Rebasing restored the original failure and JAR size (95,952 → 95,959 bytes). Standalone consumers still need matching sources and path mapping, plus maps for the CLI.
+
 ## Explaining differences across checkouts
 
 - **2026-12-19** — For [TOOL-153](work_completed/TOOL-153-reproducible-publication-files.md), comparing fresh 5.11.1 default-target builds with the build cache disabled confirmed all 50 coordinates unchanged after the producer fixes. The same baseline isolated the Work Cards edit to three core coordinates. Inspecting decompressed KLIB entries separately established that the checkout paths were gone.
