@@ -56,6 +56,7 @@ class NpmCliPlugin : Plugin<Project> {
             val kotlin = project.extensions.findByType<KotlinMultiplatformExtension>() ?: return@afterEvaluate
             val mainCompilation = kotlin.js().compilations.getByName("main")
             val mainNpmProjectDir = mainCompilation.npmProject.dir
+            project.configureLocalSourceMaps(mainNpmProjectDir)
             val packageJson = project.tasks.named("jsPackageJson")
             val npmInstall = project.rootProject.tasks.named("kotlinNpmInstall")
 

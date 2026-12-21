@@ -3,6 +3,7 @@
 import com.zegreatrob.tools.plugins.nativeCliTarget
 import org.apache.tools.ant.filters.ReplaceTokens
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
+import org.jetbrains.kotlin.gradle.tasks.Kotlin2JsCompile
 
 plugins {
     id("org.jetbrains.kotlin.multiplatform")
@@ -116,8 +117,15 @@ kotlin.js().nodejs {
     testTask {
         useMocha { timeout = "10s" }
         inputs.files(installNodeCli)
+        val linked = tasks.named<Kotlin2JsCompile>("compileProductionExecutableKotlinJs")
+            .flatMap { it.destinationDirectory }
+        inputs.files(linked.map { it.asFileTree.matching { include("*.js.map") } }).withPathSensitivity(PathSensitivity.RELATIVE)
+        environment("TOOLS_CHECKOUT", rootDir.parentFile.absolutePath)
         val launcher = nodeConsumer.map { it.file("node_modules/.bin/work-cards").asFile.absolutePath }
-        doFirst { environment("WORK_CARDS_LAUNCHER", launcher.get()) }
+        doFirst {
+            environment("LINKED_JS", linked.get().asFile.absolutePath)
+            environment("WORK_CARDS_LAUNCHER", launcher.get())
+        }
     }
 }
 

@@ -21,7 +21,7 @@ Give Tools maintainers evidence for choosing how to restore Kotlin debugging whi
 
 ## Outcome
 
-[Compiler settings and measurements](../fingerprint-dogfooding.md#compiler-settings-for-local-tools-maps) establish reproducible local lookup for both files. The global prefix changes dependency mappings. [TOOL-218](../work/TOOL-218-restore-local-kotlin-js-debugging.md) owns the shared fix.
+[Compiler settings and measurements](../fingerprint-dogfooding.md#compiler-settings-for-local-tools-maps) establish reproducible local lookup for both files. The global prefix changes dependency mappings. [TOOL-218](../work_completed/TOOL-218-restore-local-kotlin-js-debugging.md) owns the shared fix.
 
 ## Execution Log
 

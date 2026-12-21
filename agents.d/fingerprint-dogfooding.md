@@ -201,7 +201,7 @@ The core stack also showed its CLI caller at 27:101. The two NextWorkCard.kt fil
 
 #### Compiler settings for local Tools maps
 
-**2026-12-21** — [TOOL-217](work_completed/TOOL-217-kotlin-js-compiler-source-maps.md). Yes for both local Kotlin reads and reproducible bytes. The successful configuration also changed unrelated dependency mappings, so it misses [TOOL-218’s preservation requirement](work/TOOL-218-restore-local-kotlin-js-debugging.md).
+**2026-12-21** — [TOOL-217](work_completed/TOOL-217-kotlin-js-compiler-source-maps.md). Yes for both local Kotlin reads and reproducible bytes. The successful configuration also changed unrelated dependency mappings, so it misses [TOOL-218’s preservation requirement](work_completed/TOOL-218-restore-local-kotlin-js-debugging.md).
 
 **Reproduce** — Repeat the [Tools build and Inspector procedure above](#debug-kotlin-across-checkouts) at `87011536` in fresh archive roots of different lengths. Same Gradle 9.9.4 tasks and flags, Kotlin 2.5.0, Corretto 22+36, macOS arm64, Node 26.15.1, default targets and production CommonJS. K is `command-line-tools/work-cards-cli/build/compileSync/js/main/productionExecutable/kotlin`. Save an unmodified control. For both candidate trees make only these changes before building.
 
