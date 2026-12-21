@@ -16,12 +16,15 @@ A consumer supplies two file trees with a common base directory. [FingerprintTas
 
 In an isolated consumer move unchanged bytes from a/config.txt to b/config.txt with a and b as separate tree roots. Hold named inputs constant. Compare incremental execution and a clean cache restore with a forced uncached run for each state. Record task outcomes, digest and manifest paths. Relocating the whole checkout should preserve identity. Check whether ownership inputs already distinguish the cases in plugin-managed tasks.
 
-## Plan
+## Outcome and closeout review
 
-1. Extend the standalone consumer exercise with the move and relocation control.
-2. Identify affected callers if results diverge, or document which input prevents stale reuse.
-3. Check that a build author can recreate both layouts, compare each cached result with its uncached counterpart and identify which findings apply to their wiring. If stale reuse is confirmed, open a correction card with the failing case.
+The [reproduction and results](../fingerprint-dogfooding.md#moving-a-source-between-roots) show that standalone callers need the base-relative paths represented in the task key. [TOOL-197](../work/TOOL-197-fingerprint-source-path-input.md) tracks correction. RoB retains API decisions.
+
+- **Component map.** To assess cached matches, traced the two tree roots through FingerprintTask.sources to processSources. Gradle sees the same relative name while the digest reads a different path. Compared the CLI declaration with [plugin ownership](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/FingerprintPlugin.kt). Local indexEntries and selected project indexes include source URIs. This last check was source inspection.
+- **Evidence walkthrough.** Reviewed the recorded consumer against the scratch build at `124f228f`. Both tasks matched forced A. After the move, plain skipped and restored A while paths and forced runs produced B. Independently seeded A and B each restored correctly after relocation. The log includes both build files, run order and output identities. No production or suite changes.
 
 ## Execution log
 
 2026-12-21 — The archive and scalar probes in TOOL-188 did not establish source-root sensitivity. The CLI’s extra path declaration is evidence of a difference in wiring. A false match like [TOOL-160](../failure-log.md#tool-160) remains a hypothesis here.
+
+2026-12-21 — Confirmed stale incremental and cached outputs in Gradle 9.9.4. Isolated the CLI path input in the same consumer and recorded the relocation control separately.
