@@ -13,6 +13,8 @@ import org.gradle.testkit.runner.TaskOutcome
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.net.InetSocketAddress
+import java.net.http.HttpTimeoutException
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -67,7 +69,62 @@ class ChecksTest {
     } teardown { api.close() }
 
     @Test
-    fun slowEndpointTimesOutWithoutFailingTheBuild() = setup(object {
+    fun updateTimeoutIdentifiesItsRunWhileAnotherCheckIsOpenOnTheSameCommit() = setup(object {
+        val api = ChecksApi()
+        val client = ChecksClient.fromEnvironment(api.environment) ?: error("Invalid fixture environment")
+        val warnings = mutableListOf<String>()
+        val timedOutIds = mutableListOf<Long>()
+        val timingOutClient = object : CheckRequests by client {
+            override fun update(id: Long, summary: String, conclusion: String?) {
+                timedOutIds.add(id)
+                throw HttpTimeoutException("lost response")
+            }
+        }
+        val first = CheckRun(timingOutClient, Activity(), warnings::add)
+        val second = CheckRun(timingOutClient, Activity(), warnings::add)
+    }) exercise {
+        first.create()
+        second.create()
+        first.update("failure")
+        second.update()
+    } verifyAnd {
+        timedOutIds.assertIsEqualTo(listOf(1L, 2L))
+        warnings.assertIsEqualTo(
+            listOf(
+                "GitHub Checks request timed out, check run 1. Check endpoint and connectivity.",
+                "GitHub Checks request timed out, check run 2. Check endpoint and connectivity.",
+            ),
+        )
+    } teardown { api.close() }
+
+    @Test
+    fun finalWaitTimeoutUsesOnlyItsOwnWorkerAcknowledgementOnTheSameCommit() = setup(object {
+        val api = ChecksApi()
+        val client = ChecksClient.fromEnvironment(api.environment) ?: error("Invalid fixture environment")
+        val warnings = mutableListOf<String>()
+        val unacknowledged = CheckRun(client, Activity(), warnings::add)
+        val first = CheckRun(client, Activity(), warnings::add)
+        val second = CheckRun(client, Activity(), warnings::add)
+    }) exercise {
+        CompletableFuture.runAsync {
+            first.create()
+            second.create()
+        }.get(5, TimeUnit.SECONDS)
+        unacknowledged.warnFinalTimeout()
+        first.warnFinalTimeout()
+        second.warnFinalTimeout()
+    } verifyAnd {
+        warnings.assertIsEqualTo(
+            listOf(
+                "GitHub Checks timed out waiting for the final result.",
+                "GitHub Checks timed out waiting for the final result, check run 1.",
+                "GitHub Checks timed out waiting for the final result, check run 2.",
+            ),
+        )
+    } teardown { api.close() }
+
+    @Test
+    fun createTimeoutWarnsWithoutAnIdOrFailingTheBuild() = setup(object {
         val api = ChecksApi(holdResponse = true)
         val build = consumer(dir, api)
     }) exercise {
@@ -75,7 +132,8 @@ class ChecksTest {
     } verifyAnd { result ->
         api.requests.map { it.route }.assertIsEqualTo(listOf("POST "))
         api.responseReleased.assertIsEqualTo(false)
-        result.output.contains("timed out").assertIsEqualTo(true)
+        result.output.lines().filter { it.contains("GitHub Checks request timed out") }
+            .assertIsEqualTo(listOf("GitHub Checks request timed out. Check endpoint and connectivity."))
     } teardown { api.close() }
 
     @Test

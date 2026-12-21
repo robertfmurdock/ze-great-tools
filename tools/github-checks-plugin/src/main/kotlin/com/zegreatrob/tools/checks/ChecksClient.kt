@@ -15,14 +15,19 @@ import java.net.http.HttpResponse
 import java.time.Duration
 import java.util.UUID
 
+internal interface CheckRequests {
+    fun create(): Long
+    fun update(id: Long, summary: String, conclusion: String?)
+}
+
 internal class ChecksClient private constructor(
     private val token: String,
     private val url: String,
     private val sha: String,
-) {
+) : CheckRequests {
     private val client by lazy { HttpClient.newHttpClient() }
 
-    fun create(): Long {
+    override fun create(): Long {
         val body = buildJsonObject {
             put("name", "Gradle")
             put("external_id", UUID.randomUUID().toString())
@@ -32,7 +37,7 @@ internal class ChecksClient private constructor(
         return Json.parseToJsonElement(send("POST", url, body)).jsonObject.getValue("id").jsonPrimitive.long
     }
 
-    fun update(id: Long, summary: String, conclusion: String? = null) {
+    override fun update(id: Long, summary: String, conclusion: String?) {
         send(
             "PATCH",
             "$url/$id",

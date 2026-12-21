@@ -18,7 +18,7 @@ Use two same-name checks on one SHA with distinct loopback IDs. Compare rejectio
 
 ## Outcome
 
-The [recovery guide](../../tools/github-checks-plugin/README.md#recover-an-open-check) now separates identity from current state. A timeout alone establishes neither. A maintainer needs an independent invocation-to-ID record or must leave ambiguous checks alone. [TOOL-198](../work/TOOL-198-checks-timeout-diagnostics.md) leaves the diagnostic decision with RoB.
+The [recovery guide](../../tools/github-checks-plugin/README.md#recover-an-open-check) now separates identity from current state. A timeout alone establishes neither. A maintainer needs an independent invocation-to-ID record or must leave ambiguous checks alone. [TOOL-198](../work_completed/TOOL-198-checks-timeout-diagnostics.md) leaves the diagnostic decision with RoB.
 
 ## Execution log
 

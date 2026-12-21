@@ -27,7 +27,7 @@ internal class Reporter(client: ChecksClient, updateIntervalMillis: Long) {
         worker.shutdown()
         try {
             if (!worker.awaitTermination(3, TimeUnit.SECONDS)) {
-                logger.warn("GitHub Checks timed out waiting for the final result.")
+                run.warnFinalTimeout()
                 worker.shutdownNow()
             }
         } catch (_: InterruptedException) {
