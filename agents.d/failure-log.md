@@ -10,6 +10,14 @@ Date the entry and link relevant evidence. Explain the original intent, what the
 
 Keep the full account here. If a lesson applies beyond the incident, add the smallest useful reminder to the [owning guidance](context/index.md#maintaining-guidance) and link back to the entry.
 
+## TOOL-173
+
+**2026-12-20 — Codex missed two scheduler waits in test review.**
+
+In [TOOL-173](work_completed/TOOL-173-identify-rejected-check-updates.md), I approved a test that slept 12.5 seconds in each of two Gradle builds (25.237 seconds measured in the test report for `f2834431`). I checked the warning and request assertions without asking which depended on the timer. RoB questioned the wait and pointed out the missing boundary. The test also ended before another periodic update could exercise the stop rule.
+
+I extracted synchronous check reporting, exercised rejection followed by another live update and completion directly, and kept cache reuse and warning delivery in two short Gradle builds. Temporarily omitting ID clearing produced both extra PATCH requests and failed the direct test. The [review procedure](context/TESTING.md#test-review) now asks what each wait proves.
+
 ## TOOL-165
 
 **2026-12-20 — Codex reported a release check as an implementation blocker.**

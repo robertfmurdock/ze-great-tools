@@ -63,11 +63,11 @@ internal class ChecksClient private constructor(
     }
 
     companion object {
-        fun fromEnvironment(): ChecksClient? {
-            val token = System.getenv("GRADLE_CHECKS_TOKEN")?.takeIf { it.isNotBlank() } ?: return null
-            val api = (System.getenv("GRADLE_CHECKS_API") ?: "https://api.github.com").trimEnd('/')
-            val repo = target("REPOSITORY")
-            val sha = target("SHA")
+        fun fromEnvironment(environment: Map<String, String> = System.getenv()): ChecksClient? {
+            val token = environment["GRADLE_CHECKS_TOKEN"]?.takeIf { it.isNotBlank() } ?: return null
+            val api = (environment["GRADLE_CHECKS_API"] ?: "https://api.github.com").trimEnd('/')
+            val repo = environment.target("REPOSITORY")
+            val sha = environment.target("SHA")
             if (!validApi(api) || repo == null || !repo.matches(Regex("[a-zA-Z0-9_-]+/[a-zA-Z0-9_.-]+")) ||
                 sha == null || !sha.matches(Regex("[0-9a-fA-F]{40}"))
             ) {
@@ -77,8 +77,8 @@ internal class ChecksClient private constructor(
             return ChecksClient(token, "$api/repos/$repo/check-runs", sha)
         }
 
-        private fun target(key: String) = System.getenv("GRADLE_CHECKS_$key")
-            ?: System.getenv("GITHUB_$key")?.takeIf { System.getenv("GITHUB_ACTIONS") == "true" }
+        private fun Map<String, String>.target(key: String) = this["GRADLE_CHECKS_$key"]
+            ?: this["GITHUB_$key"]?.takeIf { this["GITHUB_ACTIONS"] == "true" }
 
         private fun validApi(api: String): Boolean {
             val uri = runCatching { URI.create(api) }.getOrNull() ?: return false

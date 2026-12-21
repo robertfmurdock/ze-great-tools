@@ -91,18 +91,33 @@ class ChecksTest {
     } teardown { api.close() }
 
     @Test
-    fun rejectedLiveUpdateStopsReportingAndWarnsOnlyForItsOwnRunEvenOnCacheReuse() = setup(object {
+    fun rejectedLiveUpdateWarnsOnceAndSuppressesLaterUpdatesAndCompletion() = setup(object {
         val api = ChecksApi(rejectPatch = 429)
-        val build = consumer(dir, api).withArguments("--configuration-cache", "slow")
-        init {
-            dir.resolve("build.gradle").appendText("\ntasks.register('slow') { doLast { Thread.sleep(12500) } }")
-        }
+        val client = ChecksClient.fromEnvironment(api.environment) ?: error("Invalid fixture environment")
+        val warnings = mutableListOf<String>()
+        val run = CheckRun(client, Activity(), warnings::add)
+    }) exercise {
+        run.create()
+        run.update()
+        run.update()
+        run.update("success")
+    } verifyAnd {
+        api.requests.map { it.route }.assertIsEqualTo(listOf("POST ", "PATCH /1"))
+        api.requests.last().field("status").assertIsEqualTo("in_progress")
+        warnings.assertIsEqualTo(listOf("GitHub Checks stopped (HTTP 429), check run 1. Check checks:write and rate limits before retrying."))
+    } teardown { api.close() }
+
+    @Test
+    fun rejectedCompletionWarnsOnlyForItsOwnRunEvenOnCacheReuse() = setup(object {
+        val api = ChecksApi(rejectPatch = 429)
+        val build = consumer(dir, api)
     }) exercise {
         listOf(build.build(), build.build())
     } verifyAnd { results ->
         results.last().output.contains("Reusing configuration cache").assertIsEqualTo(true)
         api.requests.map { it.route }.assertIsEqualTo(listOf("POST ", "PATCH /1", "POST ", "PATCH /3"))
-        api.requests.map { it.field("status") }.assertIsEqualTo(List(4) { "in_progress" })
+        api.requests.filter { it.route.startsWith("PATCH") }.map { it.field("conclusion") }
+            .assertIsEqualTo(listOf("success", "success"))
         results.zip(listOf(1, 3)).forEach { (result, id) ->
             result.output.lines().filter { it.contains("GitHub Checks stopped") }
                 .assertIsEqualTo(listOf("GitHub Checks stopped (HTTP 429), check run $id. Check checks:write and rate limits before retrying."))
@@ -300,15 +315,8 @@ private fun consumer(dir: File, api: ChecksApi): GradleRunner {
     dir.resolve("settings.gradle").writeText("rootProject.name='consumer'")
     dir.resolve("build.gradle").writeText("plugins { id 'com.zegreatrob.tools.github-checks' }")
     return GradleRunner.create().withProjectDir(dir).withPluginClasspath()
-        .withEnvironment(
-            System.getenv() + mapOf(
-                "GITHUB_ACTIONS" to "true",
-                "GITHUB_REPOSITORY" to "example/project",
-                "GITHUB_SHA" to sha,
-                "GRADLE_CHECKS_TOKEN" to "fixture-token",
-                "GRADLE_CHECKS_API" to api.url,
-            ),
-        ).withArguments("--configuration-cache", "help")
+        .withEnvironment(System.getenv() + api.environment)
+        .withArguments("--configuration-cache", "help")
 }
 
 private data class Request(val route: String, val body: JsonObject, val authorized: Boolean) {
@@ -327,6 +335,13 @@ private class ChecksApi(rejectPost: Int? = null, rejectPatch: Int? = null, holdR
     val requests = CopyOnWriteArrayList<Request>()
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
     val url = "http://127.0.0.1:${server.address.port}"
+    val environment = mapOf(
+        "GITHUB_ACTIONS" to "true",
+        "GITHUB_REPOSITORY" to "example/project",
+        "GITHUB_SHA" to sha,
+        "GRADLE_CHECKS_TOKEN" to "fixture-token",
+        "GRADLE_CHECKS_API" to url,
+    )
 
     init {
         val path = "/repos/example/project/check-runs"
