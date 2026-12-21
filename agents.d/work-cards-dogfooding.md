@@ -2,6 +2,49 @@
 
 Follow the [agent tool dogfooding guidance](context/WORK_CHECKLIST.md#agent-tool-dogfooding). A useful observation might explain how one report answered the question or why the agent needed extra reads. When discovery mattered, record how the agent found the command if known. Distinguish misleading guidance from a command limitation. A successful command alone does not establish that the skill helped.
 
+## Diagnosing a Node skill walkthrough failure
+
+**2026-12-21 · [TOOL-191](work_completed/TOOL-191-work-cards-node-timer.md)** — The two-second Mocha deadline can fail a correct packaged walkthrough. Under stress all 40 failures produced the same seven reports as the passing runs and ended at `node:internal/timers:574`. This makes a timeout plausible for [Build 50742360621](https://github.com/robertfmurdock/ze-great-tools/actions/runs/50742360621/job/156580298637), but the frame alone cannot identify the exception.
+
+### What to recover first
+
+Save the failed job's `command-line-tools/work-cards-cli/build/test-results/jsNodeTest/` XML and Mocha failure text before retrying. Look for `Timeout of 2000ms exceeded`, an assertion diff or a child process error. For this build the log gave only the frame, `ci-evidence` counted one failure in 2,438 tests, `test-output` omitted command-line-tools and the [build scan](https://gradle.com/s/574bexggebx7a) required activation. The original exception would settle the failure type. Per-process timings from that runner would help explain the cost.
+
+At f5df225f the CLI used Kotlin 2.5.0's `KotlinMocha.DEFAULT_TIMEOUT` of `2s`. The [Node test task](../command-line-tools/work-cards-cli/build.gradle.kts) has set `10s` since 08b2cb03. This applies per test across the suite. In a fresh local run all 161 passed. Mocha's slowest was the walkthrough at 1,008 ms, followed by `creationAndEntrySurviveArchiveRename` at 640 ms. Gradle XML reported 402 ms for that same walkthrough. Use Mocha's own duration to compare with its deadline.
+
+### Repeating the comparison
+
+1. From the root run `./gradlew :command-line-tools:work-cards-cli:jsNodeTest --tests '*exportedExamplesTrace*' --rerun -q --console=plain`. This installs the tarball and runs [WorkCardsSkillCliTest](../command-line-tools/work-cards-cli/src/commonTest/kotlin/com/zegreatrob/tools/workcards/cli/WorkCardsSkillCliTest.kt) against `command-line-tools/work-cards-cli/build/node-consumer/node_modules/.bin/work-cards`.
+2. To capture the exact runner, set `NODE_OPTIONS=--require=/absolute/path/probe.cjs` for that Gradle invocation. In the temporary preload, when `process.env.WORK_CARDS_LAUNCHER` is set and `process.argv.includes('--reporter')`, save `process.cwd()`, `process.execPath`, `process.execArgv`, `process.argv.slice(1)` and the launcher. Skip the empty discovery runner. Clear `NODE_OPTIONS` before spawning children.
+3. In a temporary Gradle task use one ProcessBuilder per copy with that working directory, executable, Node arguments, Mocha arguments and launcher environment. Change only the value after `--timeout` between `2s` and `10s`. Start all copies before waiting. Each [walkthrough](../tools-tests/work-cards-test/src/commonMain/kotlin/com/zegreatrob/tools/workcards/RecentWorkSkillTestSpec.kt) creates its own Git workspace. Repeat three batches each at 1, 4 and 12 copies per deadline, then two at 20 for stress. These exercise concurrent Git and Node processes like a parallel build. They do not reconstruct the Linux runner's contention.
+4. In the preload wrap Mocha's `Runnable.prototype.run` for the named test. Record `this.timeout()` at entry and `this.duration` and the error at callback. Use `performance.now()` around `child_process.spawnSync` and `fs.rmSync`, saving arguments, status and stdout. Setup ends at the first launcher call. Compare the seven launcher outputs byte for byte, excluding Git's temporary paths and commit hashes. Keep the original callbacks and return values.
+
+### What changed under load
+
+Local arm64 macOS at b6769c59, Gradle Node 24.22.1 and Mocha 11.8.0. Total ranges are milliseconds per test. Counts include every copy.
+
+| Concurrent copies | Runs per deadline | 2 s | 10 s |
+| ---: | ---: | ---: | ---: |
+| 1 | 3 | 826–1,067 | 822–834 |
+| 4 | 12 | 908–929 | 907–930 |
+| 12 | 36 | 1,351–1,653 | 1,414–1,765 |
+| 20 | 40 | 2,320–2,727, all timed out | 2,243–2,645 |
+
+Median milliseconds at the old deadline, rounded independently. HEAD is Git's `rev-parse` before writing the shallow boundary.
+
+| Copies | Setup | Skill | List | Explain 6 | References 6 | Explain 4 | Explain 8 | HEAD | Shallow list | Cleanup | Total |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 78 | 105 | 118 | 107 | 101 | 103 | 104 | 6 | 110 | 7 | 840 |
+| 4 | 89 | 111 | 126 | 115 | 112 | 108 | 110 | 6 | 118 | 14 | 918 |
+| 12 | 141 | 204 | 225 | 187 | 185 | 180 | 172 | 10 | 172 | 10 | 1,522 |
+| 20 | 218 | 386 | 378 | 306 | 321 | 350 | 314 | 10 | 274 | 9 | 2,558 |
+
+All 182 unmodified runs completed cleanup and returned identical launcher stdout with zero child exit codes. The full list ordered ART-6 (moved January 2) before ART-1 and ART-9 (January 1). Known dates affect order but are not printed. ART-6 pointed to ART-4. Both notes.md and ART-8 pointed back to ART-6. The shallow list showed ART-1, ART-6 and ART-9 with `entered unknown`.
+
+Mocha checks elapsed time on return even when synchronous calls block its timer. A timeout can therefore follow complete output and cleanup. Missing calls warrant checking the last completed phase. As a separate control, replacing ART-8 with ART-9 only in returned `references ART-6` stdout at 10 seconds failed the incoming-link assertion at 886 ms. That diff identifies a traversal mismatch even with more time available.
+
+The seven launches account for most of the increase, including commands that do no history sorting. These timings combine startup, CLI work and any internal Git calls. They cannot isolate startup alone. The evidence supports extra time for this walkthrough. It does not establish a need for ten seconds on every test or identify a minimum safe deadline.
+
 ## Getting started
 
 - **2026-12-15** — Opening [TOOL-111](work_completed/TOOL-111-render-cli-markdown.md), I used the project skill to run `./gradlew nextWorkCardId --prefix=TOOL showWorkCardExample -q --console=plain`. One invocation supplied the next ID and the card structure without a directory scan or help lookup.
