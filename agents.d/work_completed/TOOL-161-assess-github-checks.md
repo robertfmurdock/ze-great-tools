@@ -13,7 +13,7 @@ Advice for RoB, pending his decision. Keep live qualified paths and the independ
 
 | Rank | Immediate user benefit and risk reduced | Complexity removed | Effort and migration |
 | --- | --- | --- | --- |
-| 1. [Identify rejected updates](../work/TOOL-173-identify-rejected-check-updates.md) | High consequence when recovering. Avoid closing a live sibling after a rejected PATCH. | Removes manual matching when the ID is known. Same reporting machinery. | Small warning change and HTTP scenarios. No caller changes. |
+| 1. [Identify rejected updates](TOOL-173-identify-rejected-check-updates.md) | High consequence when recovering. Avoid closing a live sibling after a rejected PATCH. | Removes manual matching when the ID is known. Same reporting machinery. | Small warning change and HTTP scenarios. No caller changes. |
 | 2. [Document released coverage](../work/TOOL-174-document-released-check-coverage.md) | Composite owners can select a release without mistaking a missing path for inactivity. | Avoids a local tools checkout for this feature. | Small guide and published consumer check. Optional version bump from 5.8.0. |
 
 Neither gain depends on removal. Deleting traversal would save graph access and foreign task mutation only by dropping supported visibility. No candidate for [TOOL-156](../work/TOOL-156-january-major-removals.md). Any future replacement needs both paths tested and a shipped migration before deprecation.

@@ -91,16 +91,55 @@ class ChecksTest {
     } teardown { api.close() }
 
     @Test
-    fun rateLimitStopsRequestsAndWarnsWithoutLeakingCredentials() = setup(object {
-        val api = ChecksApi(429)
+    fun rejectedLiveUpdateStopsReportingAndWarnsOnlyForItsOwnRunEvenOnCacheReuse() = setup(object {
+        val api = ChecksApi(rejectPatch = 429)
+        val build = consumer(dir, api).withArguments("--configuration-cache", "slow")
+        init {
+            dir.resolve("build.gradle").appendText("\ntasks.register('slow') { doLast { Thread.sleep(12500) } }")
+        }
+    }) exercise {
+        listOf(build.build(), build.build())
+    } verifyAnd { results ->
+        results.last().output.contains("Reusing configuration cache").assertIsEqualTo(true)
+        api.requests.map { it.route }.assertIsEqualTo(listOf("POST ", "PATCH /1", "POST ", "PATCH /3"))
+        api.requests.map { it.field("status") }.assertIsEqualTo(List(4) { "in_progress" })
+        results.zip(listOf(1, 3)).forEach { (result, id) ->
+            result.output.lines().filter { it.contains("GitHub Checks stopped") }
+                .assertIsEqualTo(listOf("GitHub Checks stopped (HTTP 429), check run $id. Check checks:write and rate limits before retrying."))
+            result.output.contains("fixture-token").assertIsEqualTo(false)
+            result.output.contains("private response").assertIsEqualTo(false)
+        }
+    } teardown { api.close() }
+
+    @Test
+    fun rejectedCreateStopsReportingWithoutClaimingARunId() = setup(object {
+        val api = ChecksApi(rejectPost = 429)
         val build = consumer(dir, api)
     }) exercise {
         build.build()
     } verifyAnd { result ->
         api.requests.map { it.route }.assertIsEqualTo(listOf("POST "))
-        result.output.contains("HTTP 429").assertIsEqualTo(true)
-        result.output.contains("rate limit").assertIsEqualTo(true)
+        result.output.lines().filter { it.contains("GitHub Checks stopped") }
+            .assertIsEqualTo(listOf("GitHub Checks stopped (HTTP 429). Check checks:write and rate limits before retrying."))
         result.output.contains("fixture-token").assertIsEqualTo(false)
+        result.output.contains("private response").assertIsEqualTo(false)
+    } teardown { api.close() }
+
+    @Test
+    fun rejectedFinalUpdateIdentifiesTheRunAndPreservesTheBuildFailure() = setup(object {
+        val api = ChecksApi(rejectPatch = 404)
+        val build = consumer(dir, api).withArguments("--configuration-cache", "broken")
+        init {
+            dir.resolve("build.gradle").appendText("\ntasks.register('broken') { doLast { throw new GradleException('original failure') } }")
+        }
+    }) exercise {
+        build.buildAndFail()
+    } verifyAnd { result ->
+        api.requests.map { it.route }.assertIsEqualTo(listOf("POST ", "PATCH /1"))
+        api.requests.last().field("conclusion").assertIsEqualTo("failure")
+        result.output.contains("original failure").assertIsEqualTo(true)
+        result.output.lines().filter { it.contains("GitHub Checks stopped") }
+            .assertIsEqualTo(listOf("GitHub Checks stopped (HTTP 404), check run 1. Check credentials, repository and SHA."))
     } teardown { api.close() }
 
     @Test
@@ -281,7 +320,7 @@ private data class Request(val route: String, val body: JsonObject, val authoriz
     fun field(name: String) = body.getValue(name).jsonPrimitive.content
 }
 
-private class ChecksApi(private val rejection: Int? = null, holdResponse: Boolean = false) {
+private class ChecksApi(rejectPost: Int? = null, rejectPatch: Int? = null, holdResponse: Boolean = false) {
     private val release = CountDownLatch(if (holdResponse) 1 else 0)
 
     @Volatile var responseReleased = false
@@ -303,7 +342,8 @@ private class ChecksApi(private val rejection: Int? = null, holdResponse: Boolea
             )
             release.await(10, TimeUnit.SECONDS)
             responseReleased = true
-            val response = (if (rejection == null) """{"id":${requests.size}}""" else "fixture-token").toByteArray()
+            val rejection = if (method == "POST") rejectPost else rejectPatch
+            val response = (if (rejection == null) """{"id":${requests.size}}""" else "private response fixture-token").toByteArray()
             exchange.sendResponseHeaders(rejection ?: if (method == "POST") 201 else 200, response.size.toLong())
             exchange.responseBody.use { it.write(response) }
         }

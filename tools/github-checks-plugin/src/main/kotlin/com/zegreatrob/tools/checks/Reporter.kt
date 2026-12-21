@@ -29,7 +29,8 @@ internal class Reporter(private val client: ChecksClient) {
                 403, 429 -> "Check checks:write and rate limits before retrying."
                 else -> "Check credentials, repository and SHA."
             }
-            logger.warn("GitHub Checks stopped (HTTP ${e.status}). $advice")
+            val run = id?.let { ", check run $it" }.orEmpty()
+            logger.warn("GitHub Checks stopped (HTTP ${e.status})$run. $advice")
             id = null
         } catch (_: HttpTimeoutException) {
             logger.warn("GitHub Checks request timed out. Check endpoint and connectivity.")

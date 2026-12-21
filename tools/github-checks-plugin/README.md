@@ -107,5 +107,17 @@ including failures outside tasks after registration. A reported Gradle cancellat
 Requests run serially with a two-second request timeout and a three-second final wait budget.
 HTTP rejection stops updates for that invocation. Check permissions and shared API limits before
 retrying. Network failures produce warnings. An early configuration failure, forced termination,
-expired credentials or lost response can leave a missing or open check. Inspect the commit's checks
-and use the owning app to complete a confirmed abandoned run by ID. Rerunning creates a separate run.
+expired credentials or lost response can leave a missing or open check.
+
+## Recover an open check
+
+In the local checkout, a rejected live or final update produces a warning such as
+`GitHub Checks stopped (HTTP 429), check run 12345.` A rejected create has no run ID.
+
+1. Find the warning in the finished Gradle invocation's log. Confirm the build outcome in that job.
+2. Look up the numeric check run ID in the target repository. Match its commit SHA and owning app
+   to the invocation. Several checks named **Gradle** can share a commit, even after a rerun.
+3. Confirm the check is still in progress and its invocation has stopped. Only then use the owning
+   app to complete that exact ID. If you cannot identify the run with certainty, leave it alone.
+
+Rerunning Gradle creates a separate check and leaves the old one open.
