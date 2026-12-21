@@ -67,14 +67,15 @@ Every stable release requires a plan. The planner selects the full set when no r
 For local verification, use the [workflow](../../.github/workflows/main.yml) checkout and staged inputs. Set `TAGGER_VERSION` to the fresh candidate, `PREVIOUS_VERSION` to the previous tag and `PREVIOUS_ASSETS` to the absolute directory containing the successful release listing and downloaded files. `previewPublication --require-listing` refreshes distribution history when previous assets are configured. Use `./gradlew stageDistributionHistory` alone for diagnosis. Only a confirmed first release uses `PUBLICATION_ABSENCE=first-release` with both previous variables unset. From the repository root run:
 
 ```sh
-./gradlew check -PnativeCli=linuxX64 -Pversion="$TAGGER_VERSION" --no-configuration-cache
+./gradlew :command-line-tools:cliReleaseInputs -PnativeCli=linuxX64 -Pversion="$TAGGER_VERSION" --no-configuration-cache
 ./gradlew saveCandidateFingerprints -Pversion="$TAGGER_VERSION" --no-configuration-cache
 ./gradlew previewPublication --candidate="$TAGGER_VERSION" --require-listing --prepare -Pversion="${PREVIOUS_VERSION:-0.0.0}" --no-configuration-cache
 ./gradlew generatePublicationVersions -Pversion="$TAGGER_VERSION" --no-configuration-cache
+./gradlew checkRelease --continue -PnativeCli=linuxX64 -Pversion="$TAGGER_VERSION" --no-configuration-cache
 ./gradlew releaseAndDistribute -I gradle/release.init.gradle.kts --parallel --continue --dry-run -Pversion="$TAGGER_VERSION" --no-configuration-cache
 ```
 
-Keep the same checkout and inputs throughout. Linux verification produces per-command CLI inputs. The second step preserves the uniform comparison assets. Preview owns selective and full recovery decisions. The fourth step verifies assigned metadata and writes the consumer record. The last step checks the plan and selects publication tasks without uploading. Retry uncertain retrieval from a clean staging directory. Never substitute an absence override or fall back to full publication on retrieval failure.
+Keep the same checkout and inputs throughout. Collect CLI inputs with Linux enabled before preview. Save the uniform candidate fingerprints with native targets disabled to match the published inventory. Preview selects versions and generatePublicationVersions verifies the assigned metadata and writes the consumer record. The monitored checkRelease runs check and dashboardTestSummary with those assignments, including native verification. Snapshot checkRelease needs no plan. Keep signing and Maven archive generation in release. The final dry run selects publication tasks without uploading. Retry uncertain retrieval from a clean staging directory. Never substitute an absence override or fall back to full publication on retrieval failure.
 
 ## Stable distribution
 

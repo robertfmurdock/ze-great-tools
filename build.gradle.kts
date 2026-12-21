@@ -112,7 +112,7 @@ val previewInventory = plannedInputs.map { it.file("publication-fingerprints.tsv
 val planFile = layout.buildDirectory.file("publication-plan.tsv")
 val verifyPreview = deployment?.let { planned ->
     // Check the previous invocation's metadata before this graph can regenerate it.
-    if (combinedRelease || gradle.startParameter.taskNames.single().removePrefix(":") == "release") planned.verifyPreflight(rootDir)
+    if (gradle.startParameter.taskNames.single().removePrefix(":") != "generatePublicationVersions") planned.verifyPreflight(rootDir)
     tasks.register("verifyPublicationPreview") {
         group = "verification"
         description = "Reject stale publication evidence before generating versions or tagging"
@@ -256,11 +256,11 @@ tagger {
     if (!project.version.toString().contains("SNAPSHOT")) {
         githubReleaseAssets.from(linuxDownloads, npmDownloads, dashboardJar)
         if (deployment != null) githubReleaseAssets.from(
-            tasks.generatePublicationVersions,
+            if (deployment.checking) layout.buildDirectory.file("publication-versions.tsv") else tasks.generatePublicationVersions,
             plannedInputs.map { it.file("cli-versions.tsv") },
             plannedInputs.map { it.file("cli-downloads.md") },
         )
-        if (deployment?.hasAdditions == true) {
+        if (deployment?.hasAdditions == true && !deployment.checking) {
             val tools = gradle.includedBuild("tools")
             val archive = files(tools.projectDir.resolve("build/recovery/central.zip")).builtBy(tools.task(":prepareMavenArchive"))
             githubReleaseAssets.from(archive)
@@ -353,12 +353,18 @@ tasks {
         finalizedBy(currentContributionData)
     }
     check {
+        if (deployment?.checking == true) dependsOn(requireNotNull(verifyPreview))
         if (project.version != Project.DEFAULT_VERSION && !project.version.toString().contains("SNAPSHOT")) {
             dependsOn("validateGithubReleaseAssets")
         }
         dependsOn(checkConventionSchemas)
         dependsOn(checkWorkCardsSkill)
         dependsOn(provider { gradle.includedBuilds.map { it.task(":check") }.toList() })
+    }
+    register("checkRelease") {
+        group = "verification"
+        description = "Check the planned release packages and report test results before publication"
+        dependsOn(check, named("dashboardTestSummary"))
     }
     clean {
         dependsOn(provider { gradle.includedBuilds.map { it.task(":clean") }.toList() })

@@ -245,7 +245,7 @@ if (providers.gradleProperty("nativeCli").orNull == "linuxX64") {
         }
         command to fingerprint.flatMap { it.outputFile }
     }
-    val cliInputs = tasks.register("cliReleaseInputs") {
+    tasks.register("cliReleaseInputs") {
         group = "publishing"
         description = "Collect command fingerprints before version substitution"
         val output = layout.buildDirectory.file("cli-inputs.tsv")
@@ -262,7 +262,6 @@ if (providers.gradleProperty("nativeCli").orNull == "linuxX64") {
             }
         }
     }
-    tasks.check { dependsOn(cliInputs) }
 }
 
 fun Project.mainInputs(directory: File = projectDir) = fileTree(directory) {

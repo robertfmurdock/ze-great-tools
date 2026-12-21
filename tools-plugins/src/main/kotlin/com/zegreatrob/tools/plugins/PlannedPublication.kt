@@ -10,6 +10,7 @@ private const val MANIFEST = "publication-fingerprints.tsv"
 class PlannedPublication internal constructor(
     private val assignment: PublicationAssignment,
     private val candidate: String,
+    val checking: Boolean,
 ) {
     internal val plugins = assignment.releaseVersions(candidate).selectedPlugins()
     val hasAdditions = candidate in assignment.versions.values
@@ -31,7 +32,7 @@ fun Project.plannedPublication(root: File): PlannedPublication? {
     if (version.toString().contains("SNAPSHOT")) return null
     val top = gradle.parent ?: gradle
     val requested = top.startParameter.taskNames.map { it.removePrefix(":") }
-    val plannedTasks = setOf("release", "releaseAndDistribute", "generatePublicationVersions")
+    val plannedTasks = setOf("checkRelease", "release", "releaseAndDistribute", "generatePublicationVersions")
     if (requested.none { it in plannedTasks }) return null
     require(top.rootProject.rootDir == root && requested.size == 1) { "Run one stable release task from the repository root" }
     require(top.startParameter.excludedTaskNames.isEmpty()) { "Cannot exclude stable release tasks" }
@@ -41,7 +42,7 @@ fun Project.plannedPublication(root: File): PlannedPublication? {
     require(plan.isFile && manifest.isFile) { "Missing publication preview" }
     val candidate = version.toString()
     val assignment = publicationAssignment(plan, manifest, candidate)
-    return PlannedPublication(assignment, candidate)
+    return PlannedPublication(assignment, candidate, checking = requested.single() == "checkRelease")
 }
 
 fun publicationReceipt(root: File, previous: File?, comparison: String, absence: String?, sources: Set<File>): String {

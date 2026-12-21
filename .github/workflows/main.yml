@@ -130,10 +130,17 @@ jobs:
           fi
           jq -s '.' "$PREVIOUS_ASSETS/release.part" > "$PREVIOUS_ASSETS/listing.part"
           mv "$PREVIOUS_ASSETS/listing.part" "$PREVIOUS_ASSETS/release.json"
+      - name: Prepare planned Tools publication
+        if: ${{ !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
+        run: |
+          ./gradlew -q :command-line-tools:cliReleaseInputs -PnativeCli=linuxX64 -Pversion="$TAGGER_VERSION" --no-configuration-cache
+          ./gradlew -q saveCandidateFingerprints -Pversion="$TAGGER_VERSION" --no-configuration-cache
+          ./gradlew -q previewPublication --candidate="$TAGGER_VERSION" --require-listing -Pversion="${PREVIOUS_VERSION:-0.0.0}" --prepare --no-configuration-cache
+          ./gradlew -q generatePublicationVersions -Pversion="$TAGGER_VERSION" --no-configuration-cache
       - name: Build 🔨
         env:
           GRADLE_CHECKS_TOKEN: ${{ github.token }}
-        run: ./gradlew check dashboardTestSummary --continue -PnativeCli=linuxX64 -Pversion=${{ env.TAGGER_VERSION }} --no-configuration-cache --scan
+        run: ./gradlew checkRelease --continue -PnativeCli=linuxX64 -Pversion=${{ env.TAGGER_VERSION }} --no-configuration-cache --scan
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: ${{ always() }}
         with:
@@ -154,12 +161,6 @@ jobs:
           test -n "$SMOKE_TEST_VERSION"
           test "$SMOKE_TEST_SNAPSHOT" = true
           test "$SMOKE_TEST_OUTCOME" = calculated
-      - name: Prepare planned Tools publication
-        if: ${{ !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
-        run: |
-          ./gradlew -q saveCandidateFingerprints -Pversion="$TAGGER_VERSION" --no-configuration-cache
-          ./gradlew -q previewPublication --candidate="$TAGGER_VERSION" --require-listing -Pversion="${PREVIOUS_VERSION:-0.0.0}" --prepare --no-configuration-cache
-          ./gradlew -q generatePublicationVersions -Pversion="$TAGGER_VERSION" --no-configuration-cache
       - name: Release snapshot
         if: ${{ contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
         env:
