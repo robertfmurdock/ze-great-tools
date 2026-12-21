@@ -133,8 +133,8 @@ digger generate-settings-file --file=.zgt --merge=true
 
 The `current-contribution-data` command will collect the most recent contribution to the repository.
 
-The most recent contribution is calculated by looking for the most recent, non-HEAD tag, and then including every commit
-after that until the current HEAD.
+When HEAD is at the latest matching tag, the report covers the release ending there. After another commit,
+it covers the work since that tag. To look up an earlier release, use `all-contribution-data`.
 
 #### Output
 
@@ -208,137 +208,28 @@ Data written to currentContributionData.json
 
 The JSON data is written to `currentContributionData.json` (or the file specified by `--output-file`).
 
-### JSON Mode
+### Credit a tagged release
 
-**Example command:**
-
-```bash
-digger current-contribution-data $(pwd) --format=json
-```
-
-**Success response:**
-
-```json
-{
-  "status": "success",
-  "data": {
-    "storyId": "STORY-123",
-    "contributors": [
-      {
-        "email": "user@example.com",
-        "name": "John Doe"
-      }
-    ],
-    "commits": [
-      {
-        "sha": "abc123",
-        "message": "[STORY-123] [patch] Fix bug",
-        "dateTime": "2026-05-19T10:30:00Z"
-      }
-    ],
-    "semver": "Patch",
-    "label": "my-project",
-    "firstCommitDateTime": "2026-05-19T10:30:00Z",
-    "lastCommitDateTime": "2026-05-19T10:30:00Z",
-    "ease": 3
-  }
-}
-```
-
-The `data` field contains the contribution data object.
-See [ContributionDataJson.kt](../../tools/digger-json/src/commonMain/kotlin/com/zegreatrob/tools/digger/json/ContributionDataJson.kt)
-for the complete schema, or use `current-contribution-data --help` for field descriptions.
-
-### AllContributionData JSON Mode
-
-**Example command:**
+Start with the previous and target release tags from your release records. In a full checkout, verify both
+tags resolve to the expected commits. For example, in this repository, run these checks before reporting 5.11.2.
 
 ```bash
-digger all-contribution-data $(pwd) --format=json
+git rev-parse --is-shallow-repository  # expect false
+git rev-parse --verify 'refs/tags/5.11.1^{commit}'
+git rev-parse --verify 'refs/tags/5.11.2^{commit}'
 ```
 
-**Success response:**
+If the checkout is shallow, run `git fetch --unshallow --tags origin`. For missing tags in a full checkout,
+run `git fetch --tags origin`. Substitute your trusted remote and repeat the checks. Stop if either boundary
+is missing or unexpected. A missing previous tag can include earlier work even when the target tag appears.
 
-```json
-{
-  "status": "success",
-  "data": [
-    {
-      "storyId": "STORY-123",
-      "contributors": [],
-      "commits": [],
-      "semver": "Patch",
-      "label": "my-project",
-      "firstCommitDateTime": "2026-05-19T10:30:00Z",
-      "lastCommitDateTime": "2026-05-19T10:30:00Z",
-      "ease": 3
-    }
-  ]
-}
-```
+Follow the [release credit example](../../docs/cli-json-schemas.md#credit-a-tagged-release) to select exactly
+one window with Bash and jq, read its email addresses and story IDs, and check the range against Git.
+Use `digger current-contribution-data . --format=json` at the latest matching tag or
+`digger all-contribution-data . --format=json` when HEAD has moved on.
 
-(Additional contribution objects omitted for brevity)
-
-The `data` field contains an array of contribution data objects, one for each contribution period. Use
-`all-contribution-data --help` for more details.
-
-### Build Automation Examples
-
-**Extract story ID in GitHub Actions:**
-
-```yaml
-- name: Get current contribution
-  id: contribution
-  run: |
-    STORY_ID=$(digger current-contribution-data $(pwd) --format=json | jq -r '.data.storyId')
-    echo "story-id=$STORY_ID" >> $GITHUB_OUTPUT
-
-- name: Use story ID
-  run: |
-    echo "Current story: ${{ steps.contribution.outputs.story-id }}"
-```
-
-**Extract contributor list in bash:**
-
-```bash
-# Get contributors
-CONTRIBUTORS=$(digger current-contribution-data $(pwd) --format=json | jq -r '.data.contributors[].name')
-
-echo "Contributors:"
-echo "$CONTRIBUTORS"
-```
-
-**Check semver type:**
-
-```bash
-OUTPUT=$(digger current-contribution-data $(pwd) --format=json 2>/dev/null)
-SEMVER=$(echo "$OUTPUT" | jq -r '.data.semver')
-
-case "$SEMVER" in
-  "Major")
-    echo "Breaking change detected"
-    ;;
-  "Minor")
-    echo "New feature detected"
-    ;;
-  "Patch")
-    echo "Bug fix detected"
-    ;;
-  "None")
-    echo "No version bump"
-    ;;
-esac
-```
-
-**Extract all story IDs:**
-
-```bash
-# Get all contributions and extract story IDs
-STORY_IDS=$(digger all-contribution-data $(pwd) --format=json | jq -r '.data[].storyIds[]?' | sort -u)
-
-echo "All story IDs:"
-echo "$STORY_IDS"
-```
+For other automation tasks, see the [parsing examples](../../docs/cli-json-schemas.md#parsing-examples)
+for story IDs, author addresses and version markers.
 
 ## Help
 

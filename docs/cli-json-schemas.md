@@ -113,26 +113,71 @@ remote selection, return `TAG_VERIFICATION_FAILED`.
 
 ### current-contribution-data
 
-The CLI puts one contribution in `data`. When HEAD is tagged, this covers the contribution ending at that tag.
-Otherwise it covers the commits since the last matching tag. Digger's Gradle tasks and text-mode output files
-contain the payload directly, without the CLI envelope.
+The CLI puts one contribution object in `data`. At the latest matching tag, it reports the release ending
+there. Once HEAD advances, it reports subsequent work.
+
+### all-contribution-data
+
+The CLI puts an array of contribution objects in `data`, grouped by matching tags. The array can include
+untagged work. Select a release by its exact `tagName` regardless of its position.
+
+### Credit a tagged release
+
+[Check the history and both tags](../command-line-tools/digger-cli/README.md#credit-a-tagged-release) first.
+In this repository, 5.11.2 follows 5.11.1. Run this Bash example at a later commit on the same branch.
+If HEAD is at 5.11.2 and it is the latest matching tag, substitute `current-contribution-data` for
+`all-contribution-data`.
+
+```bash
+release=5.11.2
+if report=$(digger all-contribution-data . --format=json); then
+  jq -e --arg tag "$release" '
+    if .status != "success" then error(.error // "Digger failed") else .data end
+    | if type == "array" then . else [.] end
+    | map(select(.tagName == $tag))
+    | if length == 1 then .[0] else error("expected one window for " + $tag) end
+    | {tagName, authors, storyIds: (.storyIds // []), commitCount, firstCommit, lastCommit}
+  ' <<< "$report"
+else
+  printf 'Digger failed: %s\n' "$report" >&2
+  exit 1
+fi
+```
+
+A failed command or a missing or ambiguous window stops the lookup. A selected window with no matching
+IDs still has credit information. The query displays an empty array when Digger omits `storyIds`.
 
 ```json
 {
-  "status": "success",
-  "data": {
-    "lastCommit": "abc123",
-    "firstCommit": "def456",
-    "authors": ["dev@example.com"],
-    "commitCount": 2,
-    "dateTime": "2026-05-19T09:00:00Z",
-    "firstCommitDateTime": "2026-05-18T14:00:00Z",
-    "storyId": "PROJ-123",
-    "storyIds": ["PROJ-123"],
-    "semver": "Patch"
-  }
+  "tagName": "5.11.2",
+  "authors": [
+    "6215634+robertfmurdock@users.noreply.github.com",
+    "codex@continuousexcellence.io",
+    "rob@continuousexcellence.io"
+  ],
+  "storyIds": ["TOOL-134", "TOOL-136"],
+  "commitCount": 5,
+  "firstCommit": "0487590ee10e2dc935e0c3a3b76b6f63917fafd3",
+  "lastCommit": "317a81c31b68e599ab8a2cb5fdac0b900d047964"
 }
 ```
+
+Check the five commits from oldest to newest, excluding 5.11.1 and including 5.11.2. Compare both endpoint
+hashes and inspect the author address and full message for each commit, including `Co-authored-by` trailers.
+
+```bash
+git log --reverse --format='%H %ae%n%B' 5.11.1..5.11.2
+```
+
+The first commit mentions TOOL-134 and credits a co-author. The window records three addresses across
+five commits. Addresses alone cannot establish how many people contributed or who worked on each story.
+Check release records before treating a mention as proof that a change shipped.
+
+### Contribution fields
+
+Digger's Gradle tasks and text-mode output files contain the payload directly. See
+[Read and write contributions in Kotlin](../tools/digger-plugin/README.md#read-and-write-contributions-in-kotlin)
+to parse a raw file or the `data` extracted from a CLI envelope.
 
 Each contribution includes `lastCommit` and `firstCommit` (Git IDs), `authors` (a list of email addresses)
 and `commitCount` (an integer). Optional fields are omitted when absent.
@@ -144,24 +189,7 @@ and `commitCount` (an integer). Optional fields are omitted when absent.
   The default pattern reads square brackets in commit subjects.
 - `storyId` joins the same IDs with a comma and space for existing consumers. Both fields are absent without IDs.
 
-### all-contribution-data
-
-The CLI puts an array of the same contribution objects in `data`, grouped by matching tags.
-
-```json
-{
-  "status": "success",
-  "data": [
-    {
-      "lastCommit": "abc123",
-      "firstCommit": "abc123",
-      "authors": ["dev@example.com"],
-      "commitCount": 1,
-      "tagName": "1.2.3"
-    }
-  ]
-}
-```
+Existing scripts can keep reading `storyId`. To process IDs individually in order, use `.storyIds[]?`.
 
 ## Parsing Examples
 

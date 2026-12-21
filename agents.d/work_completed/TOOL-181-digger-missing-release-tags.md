@@ -18,7 +18,7 @@ Recommend whether to check release boundaries, what evidence to use and when to 
 - Hold HEAD and history fixed in a fixture with two annotated releases and distinct story IDs and authors. Compare complete tags, a clone with `--no-tags` and a checkout missing only the previous release tag. Check current and all against explicit Git ranges. Show which credits move and whether restoring tags alone reverses the change.
 - Use a genuinely untagged project and a missing tag excluded by the configured pattern as controls. Distinguish a changed report from a difference in ref inventory. Test whether a local configuration hint survives an explicit tag fetch.
 - Compare `git ls-remote --tags --refs <remote>` with local refs. Probe a moved tag, conflicting remotes and an unavailable remote. Explain how to choose a trusted source and distinguish uncertainty from confirmed absence. A local bare remote suffices for correctness. Label any limits on latency or authentication evidence.
-- Weigh missed cases, false alarms, network cost, credential prompts and recovery effort. Compare automatic checking, an explicit check and the [manual workflow](../work/TOOL-166-digger-release-example.md) under the same criteria. Explain what should happen to report success and machine-readable output when evidence is unavailable.
+- Weigh missed cases, false alarms, network cost, credential prompts and recovery effort. Compare automatic checking, an explicit check and the [manual workflow](../work_completed/TOOL-166-digger-release-example.md) under the same criteria. Explain what should happen to report success and machine-readable output when evidence is unavailable.
 
 ## Outcome
 
