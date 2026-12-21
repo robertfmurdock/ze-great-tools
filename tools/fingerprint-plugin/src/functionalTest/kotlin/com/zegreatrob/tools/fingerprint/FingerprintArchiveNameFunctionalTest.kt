@@ -22,10 +22,39 @@ class FingerprintArchiveNameFunctionalTest : FingerprintFunctionalTestBase() {
     @Test
     fun `renamed compile classpath entry has a distinct relocatable cache entry`() = renameWithCache("classpath")
 
+    @Test
+    fun `renaming a named classpath jar invalidates incremental and cached fingerprints`() = namedArchiveChange("after.jar", ::renameArchive)
+
+    @Test
+    fun `a comment-only change invalidates named classpath fingerprints`() = namedArchiveChange("before.jar") { dir ->
+        writeArchive(dir, comment = "changed")
+    }
+
+    private fun namedArchiveChange(name: String, change: (File) -> Unit) = setup(object {
+        val original = projectDir("original")
+        val relocated = projectDir("relocated")
+        val input = """namedClasspath("desktop", archive)"""
+    }) {
+        writeFixture(original, input)
+        writeFixture(relocated, input)
+    } exercise {
+        val baseline = fingerprint(original, "before.jar", "--build-cache")
+        change(original)
+        val incremental = fingerprint(original, name, "--build-cache")
+        change(relocated)
+        val restored = fingerprint(relocated, name, "--build-cache")
+        val fresh = fingerprint(relocated, name, "--no-build-cache", "--rerun-tasks")
+        listOf(baseline, incremental, restored, fresh)
+    } verify { (baseline, incremental, restored, fresh) ->
+        assertFingerprintChanged(baseline.outputs.hash, fresh.outputs.hash, "Named archive identity changed")
+        incremental.assertIsEqualTo(fresh.copy(outcome = TaskOutcome.SUCCESS))
+        restored.assertIsEqualTo(fresh.copy(outcome = TaskOutcome.FROM_CACHE))
+    }
+
     private fun renameWithoutCache(input: String) = setup(object {
         val checkout = projectDir("checkout")
     }) {
-        writeFixture(checkout, input)
+        writeFixture(checkout, "$input.setFrom(archive)")
     } exercise {
         val baseline = fingerprint(checkout, "before.jar", "--no-build-cache")
         val unchanged = fingerprint(checkout, "before.jar", "--no-build-cache")
@@ -43,8 +72,8 @@ class FingerprintArchiveNameFunctionalTest : FingerprintFunctionalTestBase() {
         val original = projectDir("original")
         val relocated = projectDir("relocated")
     }) {
-        writeFixture(original, input)
-        writeFixture(relocated, input)
+        writeFixture(original, "$input.setFrom(archive)")
+        writeFixture(relocated, "$input.setFrom(archive)")
     } exercise {
         val baseline = fingerprint(original, "before.jar", "--build-cache")
         val restored = fingerprint(relocated, "before.jar", "--build-cache")
@@ -75,11 +104,16 @@ class FingerprintArchiveNameFunctionalTest : FingerprintFunctionalTestBase() {
 
             tasks.named<FingerprintTask>("generateFingerprint") {
                 pluginVersion.set("fixed-version")
-                $input.setFrom(layout.projectDirectory.file(providers.gradleProperty("archiveName").get()))
+                val archive = files(providers.gradleProperty("archiveName"))
+                $input
             }
             """.trimIndent(),
         )
-        JarOutputStream(dir.resolve("before.jar").outputStream()).close()
+        writeArchive(dir, comment = "initial")
+    }
+
+    private fun writeArchive(dir: File, comment: String) {
+        JarOutputStream(dir.resolve("before.jar").outputStream()).use { it.setComment(comment) }
     }
 
     private fun renameArchive(dir: File) {
