@@ -2,7 +2,9 @@
 
 ## When to add an entry
 
-Log mistakes that materially changed the intended outcome, bypassed a decision the maintainer owned, or gave the maintainer a misleading picture of what was delivered or verified. Include misses the agent discovers itself, with or without a work card. Skip routine debugging, ordinary review fixes and changes of preference.
+Log failures of agent judgment that materially changed the intended outcome, bypassed a decision the maintainer owned, or gave the maintainer a misleading picture of what was delivered or verified. Include these misses even when the agent discovers and corrects them before handoff, with or without a work card.
+
+An execution mistake caught and corrected during ordinary work belongs here only if it exposes a consequential flaw in reasoning, decision ownership or reporting. Having to rerun a check is insufficient on its own. Skip routine debugging, ordinary review fixes and changes of preference.
 
 ## What to record
 
