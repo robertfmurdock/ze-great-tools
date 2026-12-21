@@ -88,6 +88,14 @@ Recheck all five steps after fixes.
 
 For example, in the [pending reviews scenario](WORK_CARD_EXAMPLE.md#constraints-and-acceptance-evidence), a completed request must still be assigned to the reviewer. Otherwise the assignment filter could hide a broken completion filter. Checking the exact output catches the extra request even when the pending title still appears.
 
+#### Worked example — Git release boundaries
+
+In [willConsiderThePathWithTheMostTagsTheTrunk](../../tools-tests/digger-test/src/commonMain/kotlin/com/zegreatrob/tools/digger/AllContributionTestSpec.kt), tag the root `release1`, branch commit “second” `release1-5` and the merge of “second” into mainline “third” `release-2`. Predict the newest window before running the report. Excluding “second” and its ancestors leaves “third” and the merge.
+
+Remove both pauses locally. Set GIT_COMMITTER_DATE and GIT_AUTHOR_DATE to `2001-01-01T00:00:00Z` for the fixture root. Start `instant` at that string. Use `GitAdapter(projectDir, env = mapOf("GIT_COMMITTER_DATE" to instant, "GIT_AUTHOR_DATE" to instant))` for each write after initialization. Try the same UTC second for all writes, then advance one second per write. On commits, committer time can order parallel histories and author time supplies reported dates. On annotated tags, committer time sets tagger time. [Digger](../../tools/digger-core/src/commonMain/kotlin/com/zegreatrob/tools/digger/core/DiggerCore.kt) uses tag order to choose an alias per commit, then follows commit history. These tags point to distinct commits in one ancestry chain. Neither run should change window membership.
+
+Now put `release1-5` on “third” instead. The newest window still has two commits and the same authors. The full list assertion must fail because its `firstCommit` is now “second” and the middle window contains “third”. Restore the boundary and rerun. Keep distinct tag and commit dates when checking which date is reported. Equal values would hide a substitution.
+
 ### Test Behavior, Not Structure
 - Verify outcomes and effects, not presence
 - Avoid symbolic tests (`assertNotNull`, type checks) without verifying actual behavior
