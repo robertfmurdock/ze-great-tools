@@ -23,14 +23,15 @@ class ChecksTest {
 
     @Test
     fun firstTaskIsVisibleOnCacheReuseWithoutChangingOtherOutcomes() = setup(object {
-        val api = ChecksApi()
+        val tasks = TaskSequence(finishOrder = listOf(":first"))
+        val api = tasks.api
         val build = liveConsumer(dir, api).withArguments("--configuration-cache", "first", "empty", "skipMe", "generate")
         init {
             dir.resolve("build.gradle").appendText(
                 """
                 |
                 |tasks.register('first') {
-                |    doLast { ${api.awaitUpdate(waiting = 1, finished = 0)} }
+                |    doLast { ${tasks.awaitTurn()} }
                 |}
                 |tasks.register('empty') { mustRunAfter 'first' }
                 |tasks.register('skipMe') {
@@ -188,7 +189,11 @@ class ChecksTest {
 
     @Test
     fun parallelCompositeShowsOnlyTasksStillRunning() = setup(object {
-        val api = ChecksApi()
+        val tasks = TaskSequence(
+            finishOrder = listOf(":left:work", ":right:work"),
+            prerequisites = listOf(":left:begin", ":right:begin", ":other:prepare"),
+        )
+        val api = tasks.api
         val build = liveConsumer(dir, api).withArguments("--configuration-cache", "--parallel", "--max-workers=3", "work")
         init {
             dir.resolve("settings.gradle").appendText("\ninclude 'left', 'right'\nincludeBuild 'other'")
@@ -202,13 +207,7 @@ class ChecksTest {
                 |    tasks.register('begin') { doLast { println 'private output' } }
                 |    tasks.register('work') {
                 |        dependsOn 'begin', gradle.includedBuild('other').task(':prepare')
-                |        doLast {
-                |            if (path == ':left:work') {
-                |                ${api.awaitUpdate(waiting = 2, finished = 3)}
-                |            } else {
-                |                ${api.awaitUpdate(waiting = 1, finished = 4)}
-                |            }
-                |        }
+                |        doLast { ${tasks.awaitTurn()} }
                 |    }
                 |}
                 """.trimMargin(),
@@ -222,7 +221,7 @@ class ChecksTest {
         update.route.assertIsEqualTo("PATCH /1")
         survivor.route.assertIsEqualTo("PATCH /1")
         val summary = update.summary()
-        listOf(":left:begin", ":right:begin", ":other:prepare").forEach {
+        tasks.prerequisites.forEach {
             summary.contains("$it — executed").assertIsEqualTo(true)
         }
         update.running().assertIsEqualTo(setOf(":left:work", ":right:work"))
@@ -238,12 +237,13 @@ class ChecksTest {
 
     @Test
     fun includedWorkSharesOneCheckWithSameNamedRootWorkOnFreshAndReusedGraphs() = setup(object {
-        val api = ChecksApi()
+        val tasks = TaskSequence(finishOrder = listOf(":other:work", ":work"))
+        val api = tasks.api
         val build = liveConsumer(dir, api).withArguments("--configuration-cache", "--parallel", "--max-workers=3", "allWork")
 
-        fun work(waiting: Int, finished: Int) = """
+        fun work(path: String) = """
             tasks.register('work') {
-                doLast { ${api.awaitUpdate(waiting, finished)} }
+                doLast { ${tasks.awaitTurn(path)} }
             }
         """.trimIndent()
 
@@ -251,9 +251,9 @@ class ChecksTest {
             dir.resolve("settings.gradle").appendText("\nincludeBuild 'other'")
             val other = dir.resolve("other").apply { mkdir() }
             other.resolve("settings.gradle").writeText("rootProject.name='other'")
-            other.resolve("build.gradle").writeText(work(waiting = 2, finished = 0))
+            other.resolve("build.gradle").writeText(work(":other:work"))
             dir.resolve("build.gradle").appendText(
-                "\n" + work(waiting = 1, finished = 1) +
+                "\n" + work(":work") +
                     "\ntasks.register('allWork') { dependsOn 'work', gradle.includedBuild('other').task(':work') }",
             )
         }
@@ -326,15 +326,18 @@ private class RecordedCheck(val id: Int) {
     val snapshots = CopyOnWriteArrayList<Request>()
 }
 
-private class ChecksApi(rejectPost: Int? = null, rejectPatch: Int? = null, holdResponse: Boolean = false) {
+private class ChecksApi(
+    rejectPost: Int? = null,
+    rejectPatch: Int? = null,
+    holdResponse: Boolean = false,
+    onLiveUpdate: (RecordedCheck, Request) -> Unit = { _, _ -> },
+) {
     private val release = CountDownLatch(if (holdResponse) 1 else 0)
 
     @Volatile var responseReleased = false
     val requests = CopyOnWriteArrayList<Request>()
     val checks = CopyOnWriteArrayList<RecordedCheck>()
-    private val tasks = mutableMapOf<String, HttpExchange>()
-    private var skipInFlightUpdate = false
-    private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+    val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
     val url = "http://127.0.0.1:${server.address.port}"
     val environment = mapOf(
         "GITHUB_ACTIONS" to "true",
@@ -344,15 +347,7 @@ private class ChecksApi(rejectPost: Int? = null, rejectPatch: Int? = null, holdR
         "GRADLE_CHECKS_API" to url,
     )
 
-    fun awaitUpdate(waiting: Int, finished: Int) = """
-        new URL('$url/await/$waiting/$finished').getText(connectTimeout: 5000, readTimeout: 5000)
-    """.trimIndent()
-
     init {
-        server.createContext("/await/") { exchange ->
-            tasks[exchange.requestURI.path] = exchange
-            skipInFlightUpdate = true
-        }
         val path = "/repos/example/project/check-runs"
         server.createContext(path) { exchange ->
             val method = exchange.requestMethod
@@ -367,7 +362,7 @@ private class ChecksApi(rejectPost: Int? = null, rejectPatch: Int? = null, holdR
                 checks.add(RecordedCheck(requests.size))
             } else {
                 checks.last().updates.add(request)
-                if (tasks.isNotEmpty() && request.field("status") == "in_progress") releaseTask(request)
+                if (request.field("status") == "in_progress") onLiveUpdate(checks.last(), request)
             }
             release.await(10, TimeUnit.SECONDS)
             responseReleased = true
@@ -379,20 +374,45 @@ private class ChecksApi(rejectPost: Int? = null, rejectPatch: Int? = null, holdR
         server.start()
     }
 
-    private fun releaseTask(update: Request) {
+    fun close() {
+        release.countDown()
+        server.stop(0)
+    }
+}
+
+private class TaskSequence(
+    private val finishOrder: List<String>,
+    val prerequisites: List<String> = emptyList(),
+) {
+    private val waiting = mutableMapOf<String, HttpExchange>()
+    private var skipInFlightUpdate = false
+    val api = ChecksApi(onLiveUpdate = ::releaseNext)
+
+    init {
+        api.server.createContext("/await/") { exchange ->
+            waiting[exchange.requestURI.path.removePrefix("/await/")] = exchange
+            skipInFlightUpdate = true
+        }
+    }
+
+    fun awaitTurn(path: String = "\$path") = """
+        new URL("${api.url}/await/$path").getText(connectTimeout: 5000, readTimeout: 5000)
+    """.trimIndent()
+
+    private fun releaseNext(check: RecordedCheck, update: Request) {
         // The first PATCH after a task arrives may already have been in flight.
         if (skipInFlightUpdate) {
             skipInFlightUpdate = false
             return
         }
-        val task = tasks.remove("/await/${tasks.size}/${update.finished()}") ?: return
-        checks.last().snapshots.add(update)
+        if (waiting.isEmpty()) return
+        val released = check.snapshots.size
+        val remaining = finishOrder.drop(released)
+        if (waiting.keys != remaining.toSet()) return
+        if (update.finished() != prerequisites.size + released) return
+        val task = checkNotNull(waiting.remove(remaining.first()))
+        check.snapshots.add(update)
         task.sendResponseHeaders(200, -1)
         task.close()
-    }
-
-    fun close() {
-        release.countDown()
-        server.stop(0)
     }
 }
