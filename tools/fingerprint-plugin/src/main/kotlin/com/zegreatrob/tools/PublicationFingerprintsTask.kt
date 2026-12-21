@@ -77,10 +77,18 @@ private fun Project.publicationIndex() = tasks.register("indexPublicationFiles",
 
 private fun Project.publicationInputs(): List<PublicationFiles> {
     val build = rootProject.buildTreePath.takeUnless { it == ":" } ?: rootProject.name
-    val publishing = extensions.findByType(PublishingExtension::class.java) ?: return emptyList()
-    return publishing.publications.withType(MavenPublication::class.java).map { publication ->
+    return selectedPublications().map { publication ->
         val owner = row(build, path, publication.name, publication.groupId, publication.artifactId, publication.version)
         publicationFiles(owner, publication)
+    }
+}
+
+private fun Project.selectedPublications(): Collection<MavenPublication> {
+    val names = extensions.findByType(FingerprintExtension::class.java)?.publicationNames?.orNull.orEmpty()
+    val publications = extensions.findByType(PublishingExtension::class.java)?.publications?.withType(MavenPublication::class.java)
+    if (names.isEmpty()) return publications.orEmpty()
+    return names.map { name ->
+        requireNotNull(publications?.findByName(name)) { "Unknown Maven publication '$name' in project $path" }
     }
 }
 

@@ -19,7 +19,7 @@ At `../jsmints` revision `afb9729d`, all three participating catalogs pin 5.11.1
 
 ## Outcome
 
-[Reproduction and results](../fingerprint-dogfooding.md#jsmints-maven-coverage) cover 137 of 140 intended files with a working subset. Exact coverage needs [within-project selection](../work/TOOL-210-select-maven-publications.md). The maintainer retains the adoption decision.
+[Reproduction and results](../fingerprint-dogfooding.md#jsmints-maven-coverage) cover 137 of 140 intended files with a working subset. Exact coverage needs [within-project selection](TOOL-210-select-maven-publications.md). The maintainer retains the adoption decision.
 
 ## Execution log
 

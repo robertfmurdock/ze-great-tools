@@ -77,7 +77,7 @@ tasks.aggregateFingerprints {
 }
 ```
 
-Adding `"dependency-bom"` to that set yielded 151 files with a `complete` header. All expected roles were present, plus five disabled dependency-bom `js` and six disabled `kotlinMultiplatform` files as defined above. The latter share the `dependency-bom` coordinate with `bom`. Aggregation failed with an ambiguous current coordinate. Comparing the saved TSV to itself reported an ambiguous baseline and `unavailable`. Removing that project gave a valid aggregate with exactly its `bom` POM, module and javadoc JAR missing and no extras. The missing capability is [selecting only bom within that project](work/TOOL-210-select-maven-publications.md).
+Adding `"dependency-bom"` to that set yielded 151 files with a `complete` header. All expected roles were present, plus five disabled dependency-bom `js` and six disabled `kotlinMultiplatform` files as defined above. The latter share the `dependency-bom` coordinate with `bom`. Aggregation failed with an ambiguous current coordinate. Comparing the saved TSV to itself reported an ambiguous baseline and `unavailable`. Removing that project gave a valid aggregate with exactly its `bom` POM, module and javadoc JAR missing and no extras. The missing capability is [selecting only bom within that project](work_completed/TOOL-210-select-maven-publications.md).
 
 #### Compare one edit at a time
 

@@ -10,6 +10,88 @@ import java.util.HexFormat
 
 class PublicationFingerprintFunctionalTest : FingerprintFunctionalTestBase() {
     @Test
+    fun `selecting the platform removes disabled producers and keeps constraint changes in the digest`() = setup(object {
+        val manifest = fileUnderProject("build/publication-fingerprints.tsv")
+        val comparison = fileUnderProject("build/publication-comparison.tsv")
+        val args = arrayOf("--isolated-projects", "-Pversion=1")
+        val compare = arrayOf(":comparePublicationFingerprints", "--baseline=build/publication-fingerprints.tsv")
+    }) {
+        writeProject(
+            "sample",
+            """
+            plugins { `maven-publish`; id("com.zegreatrob.tools.fingerprint") }
+            group = "example"
+            publishing.publications.create<MavenPublication>("other")
+            tasks.aggregateFingerprints {
+                publicationManifest.set(tasks.generatePublicationFingerprints.flatMap { it.manifest })
+            }
+            """,
+        )
+        settingsFile.appendText("\ninclude(\"platform\")")
+        writeProjectFile(
+            "platform/build.gradle.kts",
+            """
+            plugins { `java-platform`; `maven-publish`; id("com.zegreatrob.tools.fingerprint") }
+            group = "example"
+            tasks.indexPublicationFiles.get()
+            if (providers.gradleProperty("selectBom").isPresent) fingerprintConfig { publicationNames.add("bom") }
+            dependencies { constraints { api("example:api:" + providers.gradleProperty("constraint").getOrElse("1")) } }
+            publishing.publications {
+                create<MavenPublication>("bom") { from(components["javaPlatform"]) }
+                create<MavenPublication>("kotlinMultiplatform")
+                create<MavenPublication>("js") { artifactId = "platform-js" }
+            }
+            tasks.withType<AbstractPublishToMaven>().configureEach { enabled = publication.name == "bom" }
+            """,
+        )
+    } exercise {
+        gradle(testProjectDir, *compare, *args)
+        val ambiguous = comparison.readLines()
+        val all = manifest.readLines()
+        val selected = gradle(testProjectDir, *compare, ":aggregateFingerprints", "-PselectBom", *args)
+        val before = manifest.readLines()
+        val digest = aggregateFingerprintFile(testProjectDir).readText()
+        gradle(testProjectDir, ":aggregateFingerprints", "-PselectBom", "-Pconstraint=2", *args)
+        object {
+            val originalComparison = ambiguous
+            val unfiltered = all.drop(1)
+            val producers = selected.tasks.map { it.path }.filter { it.startsWith(":platform:generate") }.sorted()
+            val filtered = before.drop(1)
+            val originalDigest = digest
+        }
+    } verify { result ->
+        result.originalComparison.assertIsEqualTo(
+            listOf("publication-comparison-v1\tunavailable\tambiguous baseline coordinate example:platform"),
+        )
+        result.unfiltered.map { it.split('\t')[2] }.assertIsEqualTo(listOf("other", "bom", "bom", "js", "kotlinMultiplatform"))
+        result.producers.assertIsEqualTo(listOf(":platform:generateMetadataFileForBomPublication", ":platform:generatePomFileForBomPublication"))
+        result.filtered.assertIsEqualTo(result.unfiltered.filter { it.split('\t')[2] in setOf("other", "bom") })
+        comparison.readLines().assertIsEqualTo(
+            listOf("publication-comparison-v1\tcomplete", "example\tplatform\t1\tunchanged", "example\tsample\t1\tunchanged"),
+        )
+        manifest.readLines().drop(1).assertIsNotEqualTo(result.filtered)
+        aggregateFingerprintFile(testProjectDir).readText().assertIsNotEqualTo(result.originalDigest)
+    }
+
+    @Test
+    fun `an unknown publication fails indexing even alongside a valid name`() = setup(object {}) {
+        writeProject("sample", """plugins { id("com.zegreatrob.tools.fingerprint") }""")
+        settingsFile.appendText("\ninclude(\"api\")")
+        writeProjectFile(
+            "api/build.gradle.kts",
+            """
+            plugins { `maven-publish`; id("com.zegreatrob.tools.fingerprint") }
+            publishing.publications.create<MavenPublication>("main")
+            fingerprintConfig { publicationNames.set(setOf("main", "bmo")) }
+            """,
+        )
+    } exercise {
+        gradle(testProjectDir, ":generatePublicationFingerprints", expectFailure = true)
+    } verify { result ->
+        result.output.contains("Unknown Maven publication 'bmo' in project :api").assertIsEqualTo(true, result.output)
+    }
+
+    @Test
     fun `publication selection after task realization is independent of tracked project inputs`() = setup(object {
         val manifest = fileUnderProject("build/publication-fingerprints.tsv")
     }) {
@@ -115,7 +197,7 @@ class PublicationFingerprintFunctionalTest : FingerprintFunctionalTestBase() {
     }
 
     @Test
-    fun `early task realization respects later included build and subproject selections`() = setup(object {
+    fun `early task realization respects later included build, subproject and publication selections`() = setup(object {
         val app = projectDir("app")
         val lib = projectDir("lib")
     }) {
@@ -143,7 +225,13 @@ class PublicationFingerprintFunctionalTest : FingerprintFunctionalTestBase() {
             group = "example"
             publishing.publications.create<MavenPublication>("alias")
             """
-        writeProjectFile("lib/api/build.gradle.kts", publisher)
+        writeProjectFile(
+            "lib/api/build.gradle.kts",
+            publisher + """
+            fingerprintConfig { publicationNames.add("alias") }
+            publishing.publications.create<MavenPublication>("disabled")
+            """,
+        )
         writeProjectFile("lib/other/build.gradle.kts", publisher)
     } exercise {
         gradle(app, "generatePublicationFingerprints", "--isolated-projects", "-Pversion=3")

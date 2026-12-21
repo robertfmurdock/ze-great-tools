@@ -103,7 +103,21 @@ fingerprintConfig {
 }
 ```
 
-With Isolated Projects, apply the plugin in every subproject selected by either setting.
+To inventory only the `bom` publication, apply the Fingerprint plugin in the publishing project's
+`build.gradle.kts` and configure it there.
+
+```kotlin
+fingerprintConfig {
+    publicationNames.set(setOf("bom"))
+}
+```
+
+Use Maven publication names from `publishing.publications`. An empty or omitted set includes all
+Maven publications in that project. An unknown name fails indexing with the project path and name.
+Other projects keep their own selections. Fingerprint schedules producers for the selected files.
+It does not check repository settings, publish task enablement, credentials or upload results.
+
+With Isolated Projects, apply the plugin in every subproject selected by `includedProjects` or `publicationProjects`.
 Use `fingerprintConfig.includedBuilds` to opt in named builds. Each included build selects its own
 projects, must write its manifest at the default path and must
 use the same root version and target label. Set
