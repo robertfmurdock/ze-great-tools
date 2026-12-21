@@ -18,7 +18,7 @@ Keep the full account here. If a lesson applies beyond the incident, add the sma
 
 RoB had to challenge my preference for local operation and point to Tagger’s prerequisites before I reconsidered what should justify a successful report. I then recorded the rollout without logging the miss until RoB raised it again. I should have shown how the recommendation changed if trustworthy attribution took priority over offline availability.
 
-[TOOL-182](work/TOOL-182-digger-tag-freshness.md) records RoB’s direction to offer verification this major and enable it by default next major. Digger’s behavior remains unchanged. Publisher selection and failure handling are still open.
+[TOOL-182](work/TOOL-182-digger-tag-freshness.md) records RoB’s direction to offer verification this major and enable it by default next major. I initially carried the same assumption into that plan by specifying a permanent opt-out. When RoB questioned who needed offline reports, I could identify no concrete caller. I removed that commitment. Digger’s behavior remains unchanged. Publisher selection, failure handling and the need for an opt-out remain open.
 
 ## TOOL-167
 
