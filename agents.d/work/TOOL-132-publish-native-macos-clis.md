@@ -1,10 +1,10 @@
 # TOOL-132 — Publish signed and notarized native macOS CLIs
 
-**Work card protocol: 5**
+**Work card protocol: 7**
 
 ## Goal
 
-Let Apple silicon users download `tagger`, `digger` and `work-cards` from the ordinary GitHub release, verify each download and run it under normal macOS protections without installing Java, Node or Kotlin. Start with macOS ARM64. Preserve JVM and npm packages, Gradle plugins, the Tagger action and credential-free local builds.
+Let Apple silicon users download `tagger`, `digger` and `work-cards` from the ordinary GitHub release, verify each download and run it under normal macOS protections without installing Java, Node or Kotlin. Deliver a ZIP, checksum and installation instructions for each macOS ARM64 command. Preserve JVM and npm packages, Gradle plugins, the Tagger action and credential-free local builds.
 
 ## Flow
 

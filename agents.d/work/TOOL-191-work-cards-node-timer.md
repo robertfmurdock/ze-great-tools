@@ -1,10 +1,12 @@
 # TOOL-191 — Explain the Work Cards Node skill failure in CI
 
-**Work card protocol: 6**
+**Work card protocol: 7**
 
 ## Goal
 
 Determine whether the failed recent-work walkthrough reflects inconsistent CLI results, startup and Git cost, or a test deadline. Give RoB evidence for the appropriate scope of the timeout while preserving the packaged workflow.
+
+Add a repeatable diagnosis to the [Work Cards dogfooding log](../work-cards-dogfooding.md) for maintainers investigating the next failed walkthrough.
 
 ## Flow
 
@@ -18,6 +20,7 @@ Compare repeated focused runs with the packaged Node launcher under light and re
 
 1. Recover the fullest available failure detail and establish the previous Mocha deadline.
 2. Measure the phases and report which explanations the evidence supports, including limits if the failure cannot be reproduced.
+3. Check that another maintainer can use the log to reproduce the workload, compare deadlines and distinguish a wrong traversal from an interrupted run. Identify what evidence would resolve any remaining uncertainty.
 
 ## Execution log
 

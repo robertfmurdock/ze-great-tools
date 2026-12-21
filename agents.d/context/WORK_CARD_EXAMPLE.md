@@ -1,6 +1,6 @@
 # TOOL-123 — List unfinished reviews
 
-**Work card protocol: 6**
+**Work card protocol: 7**
 
 This fictional card illustrates the [work card protocol](WORK_CHECKLIST.md) in
 `agents.d/context/WORK_CHECKLIST.md`.
@@ -36,8 +36,12 @@ Let a reviewer see which pull requests still need their attention without openin
 
 If the maintainer first asks whether the service provides enough information, the [investigation](WORK_CHECKLIST.md#investigations) could use these excerpts.
 
-- **Goal** — Reviewers want to avoid reopening finished reviews. Can the CLI identify pending reviews using the service response alone? The CLI maintainer will decide whether to ship a new command.
+- **Goal** — Reviewers want to avoid reopening finished reviews. Can the CLI identify pending reviews using the service response alone? Update the review service design guide so the CLI maintainer can decide whether to ship a new command.
 - **Evidence** — Require correct classification of assigned pending and completed reviews. Also probe an unavailable service to learn what the CLI can observe. Offline support is an open question.
-- **Outcome** — The service returned a completion status for both assigned requests. That distinguished them without reading comments. During the outage the CLI received no review data, so it could not classify requests from that response. Whether reviewers need offline access remains open.
+- **Outcome** — Updated the [review service design guide](#review-service-design-guide-excerpt). A CLI contributor can now choose the filter and identify when the response is insufficient. The maintainer has yet to decide whether to ship the command or support offline access.
 
-At this point a planning note can cite the outage finding. It would take a separate decision to require offline support. If the maintainer later chooses that scope, an execution log entry could read “2026-12-12 — In the planning review the CLI maintainer required offline access for the pending view. The existing list command stays unchanged.”
+### Review service design guide excerpt
+
+This illustrates the separate guide the fictional card links at closeout.
+
+For a signed-in reviewer, select open requests assigned to that reviewer and exclude completed reviews. The service returned a completion status for both pending and completed assignments, so the CLI can distinguish them without reading comments. An unavailable service returned no review data. That response cannot tell us whether the reviewer has pending work.

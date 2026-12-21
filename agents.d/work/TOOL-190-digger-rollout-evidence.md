@@ -1,10 +1,12 @@
 # TOOL-190 — Assess Digger tag verification for the January register
 
-**Work card protocol: 6**
+**Work card protocol: 7**
 
 ## Goal
 
 Give RoB a complete record for deciding the default and separately whether callers need an opt-out. [TOOL-182](../work_completed/TOOL-182-digger-tag-freshness.md) implemented opt-in verification. Preserve current-major omission and explicit false.
+
+Deliver a self-contained tag verification entry in the [January register](TOOL-156-january-major-removals.md#possible-default-changes).
 
 ## Flow
 
@@ -18,6 +20,7 @@ Identify the earliest verified distributions for each adapter. Compare omitted, 
 
 1. Reconcile the implementation and January register with reciprocal references and the exact scope of RoB’s direction.
 2. Record consumer evidence and unresolved questions without changing behavior or authorizing a release.
+3. Check that a release maintainer can use the entry alone to try both modes, identify which distributions were verified and see which decisions remain open.
 
 ## Execution log
 

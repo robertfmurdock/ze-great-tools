@@ -1,10 +1,10 @@
 # TOOL-125 — Preserve GitHub Checks task visibility under isolation
 
-**Work card protocol: 5**
+**Work card protocol: 7**
 
 ## Goal
 
-Support GitHub Checks consumers using Gradle Isolated Projects without requiring this repository to enable isolation.
+Deliver a GitHub Checks plugin that lets Gradle Isolated Projects consumers see live root and included-build tasks in one check. Keep isolation optional in this repository.
 
 ## Flow
 

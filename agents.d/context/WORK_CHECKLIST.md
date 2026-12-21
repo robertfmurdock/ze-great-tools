@@ -12,11 +12,11 @@ cards relate to the repository's guidance. Other repositories can use their own 
 The [work card tooling](../../tools/work-cards-plugin/README.md) helps people and agents engage
 with tracked work in Git; it does not define this process.
 
-**Current version: 6**
+**Current version: 7**
 
 Review the project's [worked example](WORK_CARD_EXAMPLE.md) when updating this protocol.
 
-Use a card for requested planning, multi-slice work, or handoffs. A small standalone change can declare its design in the conversation. New or substantively revised cards put `**Work card protocol: 6**` below the title. Apply the current closeout rules to active and reopened cards. Preserve the recorded version on archived snapshots.
+Use a card for requested planning, multi-slice work, or handoffs. A small standalone change can declare its design in the conversation. New or substantively revised cards put `**Work card protocol: 7**` below the title. Apply the current closeout rules to active and reopened cards. Preserve the recorded version on archived snapshots.
 
 ## Card numbering
 
@@ -27,7 +27,7 @@ Use a card for requested planning, multi-slice work, or handoffs. A small standa
 
 ## Card content
 
-- **Goal** — State the intended outcome, scope, and compatibility requirements.
+- **Goal** — Name the primary outcome someone can use outside the card itself, who will use it and what it lets them do. State the scope and compatibility requirements. An investigation might deliver a finding in a maintained research or design document, a reproducible scenario, or actionable follow-up cards.
 - **Flow** — Trace a caller's intent from the ordinary entry point to the observable result. Name the command, task, or API when applicable, show what each boundary passes, and identify where the card ends and what can be exercised today. Update the flow when the design changes.
 - **Constraints and acceptance evidence** — State what observable outcome each check establishes and any essential behavior it leaves unverified. Prefer existing tests, task graphs, generated metadata, CI, and release records. For any required check that needs maintainer action, external access, or an observation window, surface it during planning or as soon as it becomes apparent. Name the decision it supports, why existing evidence is insufficient, and who can run it. Keep optional investigations separate from acceptance.
 - **Defect escape** — For a defect, state how it escaped and name the one check, preferably an existing one extended, that now catches it at the owning boundary, or say why normal delivery already would. Guard only the failure that happened.
@@ -43,7 +43,7 @@ Keep conventions in their [owning guidance](index.md#maintaining-guidance).
 - **Writing** — In Goal, summarize the larger intent, link any shared direction, and state the question and the decision it will inform. Keep the question open to contrary evidence. Identify which outcomes must be preserved and which cases are probes. If a recommendation or decision is requested, specify its scope, criteria and who owns the decision.
 - **Execution** — Check the stated intent and constraints before interpreting results, including on older cards. Label assumptions. If a missing criterion changes the answer, report the results under each interpretation or ask the maintainer when needed to proceed. When weighing an [observed failure against an assumed cost](../failure-log.md#tool-181), state which priority drives the recommendation. A control describes current behavior. A failed probe needs an explanation. Neither creates a requirement.
 - **Reporting** — In the card and user handoff, answer the question with observations, supported inferences and limits. Give a recommendation only when requested, label it as advice and tie it to the stated criteria. A request to assess feasibility or recommend an option leaves adoption with the decision owner.
-- **Closeout and reuse** — The investigation can close with the question answered and the decision still open. Review the whole diff, including plans, guidance and follow-up cards. Trace each claimed decision to an explicit owner choice or delegated authority within scope. Record the source and scope. Without that evidence, carry forward findings and open questions only. Apply the same check when reading earlier cards, even if an archived outcome uses directive language.
+- **Closeout and reuse** — An investigation can close with the question answered and the decision still open once its findings are usable outside the card. Prefer updating the existing document that owns the subject. Open follow-up cards for distinct work the investigation identifies. Give each enough context to act without reconstructing the investigation. Review the whole diff, including plans, guidance and follow-up cards. Trace each claimed decision to an explicit owner choice or delegated authority within scope. Record the source and scope. Without that evidence, carry forward findings and open questions only. Apply the same check when reading earlier cards, even if an archived outcome uses directive language.
 
 ## Delivery and evidence
 
@@ -56,6 +56,7 @@ Keep conventions in their [owning guidance](index.md#maintaining-guidance).
 
 ### Acceptance evidence
 
+- Record a release version only when it provides evidence required for the card’s own outcome. Don’t keep a card open or update it later just to track availability. When a compatibility decision depends on which versions shipped a feature, consult release records at that point.
 - Use the delivery evidence relevant to the change. Passing CI can establish what it actually checks, and published artifacts can establish specific release outcomes. Add bounded checks with explicit pass conditions for consequential gaps. Require stronger proof for closeout only when a concrete requirement or risk justifies it. Label inference and historical gaps accurately.
 - A local check standing in for release evidence must be representative: CI's inputs (such as `-Pversion`), CI's task graph, and the artifact used as its consumer would (run it, apply the plugin, install the package).
 - Prefer existing verification capabilities. Evidence needs alone do not authorize publishing, provisioning external resources, or adding maintained tooling. New or retained tooling follows [tooling lifetime](TOOLING_LIFETIME.md). Agree with the maintainer on the decision, observation window, and expected signal before adding telemetry that requires waiting for real traffic.
@@ -85,6 +86,8 @@ Once acceptance evidence is complete, perform the [whole-change refactor review]
 
 ### Closeout review
 
+Before archiving, link the delivered outcome and verify that its intended audience can use it without reading the card.
+
 Use the same boundary names and outside-in order in the final Flow and test walkthrough. Keep the review proportionate to the work. For work that is not a feature path, use these stages in place of boundaries:
 
 | Work | Stages |
@@ -92,7 +95,7 @@ Use the same boundary names and outside-in order in the final Flow and test walk
 | Build, packaging, release | Trigger (`check`, `release`) → build task → verification → publication → consumer |
 | CI and automation | Event → workflow job → Gradle entry point → side effect or gate result |
 | Refactor | Caller → changed boundary → collaborators |
-| Investigation | Larger intent → question → evidence source → measurement → finding and limits |
+| Investigation | Larger intent → question → evidence source → measurement → finding and limits → delivered outcome |
 
 For refactors and investigations, walk through the evidence behind each claim. When the work changes tests or fixtures, include the affected scenarios in the test walkthrough.
 
@@ -110,6 +113,8 @@ Move any convention the work established into its owning guidance. Replace the r
 Treat an archived card as a snapshot of the work at closeout. Repair links as needed and preserve the original account. Give distinct later work its own card and link back to the snapshot. If work directly continues the same outcome or the maintainer explicitly reopens it, move the card back to `agents.d/work/`, update inbound links, and record why it reopened. On re-close, refresh the outcome, component map, and test walkthrough.
 
 ## Versions
+
+- **7** — Names an independently usable outcome during planning and checks its delivery before archive.
 
 - **6** — Frames investigations around larger intent and distinguishes findings, requested advice and authorized decisions through closeout and reuse.
 

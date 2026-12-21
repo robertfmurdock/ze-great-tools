@@ -1,10 +1,12 @@
 # TOOL-189 — Assess fixed waits in Digger history fixtures
 
-**Work card protocol: 6**
+**Work card protocol: 7**
 
 ## Goal
 
 Which of the 17 waits in the shared contribution scenarios actually establish Git ordering? Give RoB evidence for retaining or replacing them while preserving release boundaries and credit across adapters.
+
+Give fixture authors a worked Git ordering example in the [test review guidance](../context/TESTING.md#test-review) so they can tell when a pause affects the result.
 
 ## Flow
 
@@ -18,6 +20,7 @@ Start with willConsiderThePathWithTheMostTagsTheTrunk. Compare tied timestamps a
 
 1. Map waits to required ordering and identify cases where tied dates change results.
 2. Compare deterministic setup with the current fixtures and report which waits remain justified.
+3. Use the example to identify the relevant clock, reproduce the tied and ordered cases and predict which assertion changes. Link actionable follow-up work for any fixture changes that need a separate decision.
 
 ## Execution log
 

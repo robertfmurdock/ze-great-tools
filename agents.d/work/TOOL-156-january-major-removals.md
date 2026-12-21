@@ -1,11 +1,13 @@
 # TOOL-156 — Remove approved compatibility paths at the January 2027 major release
 
-**Work card protocol: 6**
+**Work card protocol: 7**
 
 ## Goal
 
 Let migrated callers upgrade safely. RoB decides each removal or breaking default change.
 Keep all current-major releases compatible. No candidate below is approved by inclusion.
+
+Deliver upgrade guidance with the major release so callers can identify changes and retained behavior even if no candidate qualifies.
 
 ## Flow
 
@@ -32,10 +34,16 @@ Follow [compatibility rules](../context/PLAYBOOK_CODE_STYLE.md#backward-compatib
 ## Plan
 
 1. Reconcile the leads with implementation cards and shipping records as available. No assessment needs to wait for another.
-2. Review readiness and decisions per item before cutting the major. If none qualify, record that outcome without breaking anything.
+2. Review readiness and decisions per item before cutting the major. If none qualify, state which contracts remain supported in the release guidance and verify the retained examples.
 3. Deliver approved changes at the boundary, verify consumers and publish upgrade guidance with the release through the normal release process.
 
 ## Possible default changes
 
 - [TOOL-164](../work_completed/TOOL-164-tagger-action-policy.md) — Action calculation currently passes false when force-snapshot is omitted, overriding file true. Inheritance could turn stable builds into snapshots. No opt-in shipped or change approved by this assessment. Preserve the explicit values and current fallback until both paths have consumer evidence and RoB decides.
 - [TOOL-165](../work_completed/TOOL-165-tagger-revision.md) — Today CLI, Action and Gradle callers can tag an explicit version without calculation evidence. RoB favors default verification next major with an opt-out. RoB chose disabled by default and required as the only opt-in on this major. TOOL-165 verified the 5.14.0 JVM CLI and Action with the matching npm tarball. An isolated Gradle plugin build produced a record consumed by the released Action. After the [Tools pause](../work_completed/TOOL-136-pause-maven-publishing.md), install the first public plugin with provenance support from the Plugin Portal, record its minimum version and verify the same handoff. Skipped versions are not backfilled. To migrate, enable required verification, transfer the calculation file with the build across runners, or explicitly disable verification for independent versions. Before switching, verify unchanged, moved and missing-record cases, transfer diagnostics and the opt-out on shipped adapters. Only the implicit disabled default would retire. Keep explicit disabled behavior and tests. Shipping evidence and approval pending.
+
+- [TOOL-195](TOOL-195-tagger-publication-scope.md) — Tagger publication scope. RoB approved switching the unconfigured default from all tags to only the requested tag in the next major on 2026-12-21. Keep Git’s configured destination in both modes. Opt in with `tagger tag --version 1.2.1 --push-scope=requested`, Action `push-scope: requested`, Gradle `tagger { pushScope.set("requested") }` or `.tagger` `"pushScope": "requested"`. Local JVM CLI, packaged Action and Gradle TestKit checks cover the opt-in. Minimum shipped versions remain unverified. Callers relying on publication of unrelated tags must account for those separately. Record the first verified releases here after publication. Repeat the empty alternate receiver check with unrelated tags and omitted scope on the major candidate. Only the implicit all-tags default is approved to retire. Explicit all-tags support remains undecided.
+
+## Execution log
+
+- 2026-12-21 — The register separates removal candidates from possible default changes. RoB approved the TOOL-195 default switch for the next major. Delivery evidence is pending.

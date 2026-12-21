@@ -1,10 +1,12 @@
 # TOOL-194 — Assess whether a timed-out final check can be identified
 
-**Work card protocol: 6**
+**Work card protocol: 7**
 
 ## Goal
 
 Can a maintainer distinguish a stranded check from a concurrent run after a final transport timeout? Give RoB evidence for deciding whether recovery guidance and diagnostics cover that case. Keep reporting advisory.
+
+Update the [recovery guide](../../tools/github-checks-plugin/README.md#recover-an-open-check) so a maintainer knows when a timeout leaves enough evidence to identify the run.
 
 ## Flow
 
@@ -18,6 +20,7 @@ Use two same-name checks on one SHA with distinct loopback IDs. Compare rejectio
 
 1. Trace what the job log and existing recovery steps let a maintainer match in each case.
 2. Report when identification is reliable and what remains ambiguous, without adding retries or automatic closure.
+3. Walk through the guide using only operator-visible evidence for each case. Check the selected ID against the loopback trace, or confirm the guide tells the maintainer to leave an ambiguous run alone.
 
 ## Execution log
 

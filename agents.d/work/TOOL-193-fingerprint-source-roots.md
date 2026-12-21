@@ -1,10 +1,12 @@
 # TOOL-193 — Assess cached fingerprints across source roots
 
-**Work card protocol: 6**
+**Work card protocol: 7**
 
 ## Goal
 
 Can a standalone caller of the [TOOL-188](../work_completed/TOOL-188-named-fingerprint-inputs.md) API trust a cached match after a source moves between roots? Establish whether the shared task needs to own additional path inputs. Leave API changes with RoB.
+
+Add the source move and relocation comparison to the [Fingerprint dogfooding log](../fingerprint-dogfooding.md) so build authors can assess their own cache keys.
 
 ## Flow
 
@@ -18,6 +20,7 @@ In an isolated consumer move unchanged bytes from a/config.txt to b/config.txt w
 
 1. Extend the standalone consumer exercise with the move and relocation control.
 2. Identify affected callers if results diverge, or document which input prevents stale reuse.
+3. Check that a build author can recreate both layouts, compare each cached result with its uncached counterpart and identify which findings apply to their wiring. If stale reuse is confirmed, open a correction card with the failing case.
 
 ## Execution log
 
