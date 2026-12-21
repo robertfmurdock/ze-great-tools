@@ -20,13 +20,15 @@ import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.security.MessageDigest
 import java.time.Duration
+import java.time.LocalDate
+import java.time.ZoneOffset
 import java.util.Base64
 
 abstract class RecoverySession : BuildService<BuildServiceParameters.None> {
-    internal var delivery: CentralDelivery? = null
+    internal var delivery: CentralPlan? = null
 
     fun delivered() {
-        delivery?.record("success")
+        delivery?.finish(::writeStatus)
     }
 
     internal var plan: Map<String, ByteArray>? = null
@@ -101,15 +103,11 @@ abstract class UploadMavenRecovery : DefaultTask() {
     }
 }
 
-internal class CentralDelivery(private val sha: String, private val version: String) {
-    fun record(state: String) {
-        gh("api", "repos/$REPO/statuses/$sha", "--silent", "-f", "context=distribution/$version/Central", "-f", "state=$state")
-    }
-}
-
 @DisableCachingByDefault(because = "Preflights the published deployment against Central")
 abstract class PrepareCentralDistribution : DefaultTask() {
     @get:Internal abstract val session: Property<RecoverySession>
+
+    @get:Input abstract val fresh: Property<Boolean>
 
     @get:Input abstract val versionName: Property<String>
 
@@ -124,18 +122,18 @@ abstract class PrepareCentralDistribution : DefaultTask() {
     @TaskAction
     fun prepare() {
         val release = StagedRelease(staged.get().asFile, versionName.get())
-        val archive = release.central(temporaryDir)
-        val current = session.get()
-        if (archive == null) {
-            current.plan = emptyMap()
-            return
-        }
-        val status = distributionStatuses(archive.version)[Channel.Central]
-        current.plan = distribution(archive, status, stagingClear.get(), HttpClient.newHttpClient()::centralDigest)
-        if (status != "success" || stagingClear.get()) {
-            val delivery = CentralDelivery(archive.sha, archive.version)
-            if (current.verifiedFiles().isNotEmpty()) delivery.record("pending")
-            current.delivery = delivery
-        }
+        val date = LocalDate.now(ZoneOffset.UTC)
+        val required = release.required(temporaryDir)
+        val delivery = centralPlan(
+            required,
+            date,
+            release.version.takeIf { fresh.get() },
+            stagingClear.get(),
+            ::deliveryHistory,
+            HttpClient.newHttpClient()::centralDigest,
+        )
+        delivery.start(::writeStatus)
+        session.get().delivery = delivery
+        session.get().plan = delivery.files
     }
 }

@@ -62,18 +62,11 @@ val deployment = plannedPublication(releaseRoot)
 if (publishBeforeDistribution == true) {
     val publishedRecord = files(provider { requireNotNull(releaseBuild).getByName("publishedReleaseRecord") })
 
-    configureReleasePortal(stagedRelease.resolve("Portal"), deployment)
+    configureReleasePortal(stagedRelease.resolve("Portal"), requireNotNull(deployment))
     tasks.withType<com.zegreatrob.tools.plugins.StageDistribution>().configureEach {
         published.from(publishedRecord)
     }
-} else if (distributingRelease) {
-    val inventory = if (providers.environmentVariable("PLANNED_PUBLICATION").orNull == "true") {
-        releaseRoot.resolve("build/candidate/publication-fingerprints.tsv")
-    } else {
-        rootDir.resolve("build/publication-fingerprints.tsv")
-    }
-    configurePortalDistribution(stagedRelease.resolve("Portal"), releaseRoot.resolve("build/publication-versions.tsv"), inventory)
-} else if ("tools:distributePortal" in requestedTasks) {
+} else if (distributingRelease || "tools:distributePortal" in requestedTasks || "catchUpTools" in requestedTasks) {
     configurePortalDistribution(stagedRelease.resolve("Portal"))
 }
 val verifyDeployment = deployment?.let { planned ->
@@ -227,7 +220,7 @@ val recoveryPreview = tasks.register<com.zegreatrob.tools.plugins.PreviewMavenRe
     session.set(recoverySession)
 }
 val stageCentral = registerStage(Destination.Central, stagedRelease)
-val centralDistribution = distributingRelease ||
+val centralDistribution = distributingRelease || requestedTasks == listOf("catchUpTools") ||
     requestedTasks == listOf("tools:distributeCentral") ||
     requestedTasks == listOf("tools:prepareCentralDistribution", "--staging-clear", "tools:distributeCentral")
 if ("tools:retryMaven" in requestedTasks || centralDistribution) {
@@ -238,6 +231,7 @@ if ("tools:retryMaven" in requestedTasks || centralDistribution) {
             group = "publishing"
             description = "Verify staged Central artifacts and identify missing coordinates"
             session.set(recoverySession)
+            fresh.set(publishBeforeDistribution == true)
             versionName.set(releaseCandidate)
             stagingClear.convention(false)
             staged.set(stageCentral.flatMap { it.destination })
@@ -256,6 +250,7 @@ if ("tools:retryMaven" in requestedTasks || centralDistribution) {
         group = "publishing"
         description = "Upload missing Maven artifacts to the verified staging repository"
         dependsOn(initialize)
+        onlyIf { recoverySession.get().verifiedFiles().isNotEmpty() }
         session.set(recoverySession)
         destination.set(initialize.flatMap { it.registry }.map { it.registry["sonatype"].stagingRepositoryUrl })
     }

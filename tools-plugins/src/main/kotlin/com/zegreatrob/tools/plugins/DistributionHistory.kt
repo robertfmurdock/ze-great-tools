@@ -25,12 +25,16 @@ abstract class StageDistributionHistory : DefaultTask() {
         val record = directory.resolve("publication-versions.tsv")
         if (!record.isFile) return
         val versions = readVersions(previous.get(), record.readText()) ?: return
-        val origins = versions.entries.values.filterNotNull().map { it.origin }.distinct()
-        val history = origins.flatMap { origin ->
-            val statuses = distributionStatuses(origin)
-            Channel.entries.map { channel ->
-                "$origin\t$channel\t${statuses[channel] ?: "unknown"}"
-            }
+        val tools = versions.entries.filterKeys { it != dashboard }
+        if (tools.values.all { it == null }) return
+        val required = requiredPublications(versions) { origin ->
+            readArchive(origin, downloadArchive(origin, temporaryDir), temporaryDir.resolve(origin))
+        }
+        val statuses = required.map { it.origin }.distinct().associateWith(::deliveryHistory)
+        val history = tools.map { (publication, version) ->
+            val origin = requireNotNull(version).origin
+            val state = statuses.getValue(origin).state(publication.channel, publication.name)
+            "$origin\t${publication.channel}\t${state ?: "unknown"}\t${publication.name}"
         }
         target.writeText(history.joinToString("\n"))
     }
@@ -39,12 +43,10 @@ abstract class StageDistributionHistory : DefaultTask() {
 internal const val DEFERRAL = "Deferred by Tools quota pause"
 
 internal class DeliveryHistory(private val states: Map<String, String>) {
+    fun hasItem(channel: Channel, name: String) = "$channel/$name" in states
+
     fun state(channel: Channel, name: String) = states["$channel/$name"] ?: states[channel.name]
-
-    fun channels() = Channel.entries.associateWith { states[it.name] }
 }
-
-internal fun distributionStatuses(origin: String) = deliveryHistory(origin).channels()
 
 internal fun deliveryHistory(origin: String): DeliveryHistory {
     require(stable.matches(origin))
@@ -61,8 +63,13 @@ internal fun deliveryHistory(origin: String, response: String): DeliveryHistory 
         .distinctBy { it["context"] }
         .associate {
             val state = it["state"] as String
-            val deferred = state == "pending" && it["description"] == DEFERRAL
-            (it["context"] as String).removePrefix(prefix) to if (deferred) "deferred" else state
+            val context = (it["context"] as String).removePrefix(prefix)
+            context to when {
+                state != "pending" -> state
+                it["description"] == DEFERRAL -> "deferred"
+                context.startsWith("Portal/") && it["description"] == "Tools Portal retry cleared" -> "cleared"
+                else -> state
+            }
         }
     return DeliveryHistory(states)
 }

@@ -62,15 +62,15 @@ Put every ordinary release prerequisite in the Build step's Gradle `check` graph
 
 ## Planned Tools publication
 
-Full publication remains the default. After the Tools pause expires, the maintainer can set the repository Actions variable `PLANNED_PUBLICATION` to `true` for stable releases. Clear it to resume full publication at the next fresh stable version. Never rebuild a partially deployed version. Keep the existing aggregate comparison, Tagger decision, native checks, downloads, npm and Dashboard steps.
+Every stable release requires a plan. The planner selects the full set when no reusable baseline exists, including the legacy all-unknown Tools record. It can retain everything. A failed download or inconsistent version record blocks release. Snapshot builds and ordinary checks run without deployment inputs.
 
 For local verification, use the [workflow](../../.github/workflows/main.yml) checkout and staged inputs. Set `TAGGER_VERSION` to the fresh candidate, `PREVIOUS_VERSION` to the previous tag and `PREVIOUS_ASSETS` to the absolute directory containing the successful release listing and downloaded files. `previewPublication --require-listing` refreshes distribution history when previous assets are configured. Use `./gradlew stageDistributionHistory` alone for diagnosis. Only a confirmed first release uses `PUBLICATION_ABSENCE=first-release` with both previous variables unset. From the repository root run:
 
 ```sh
 ./gradlew saveCandidateFingerprints -Pversion="$TAGGER_VERSION" --no-configuration-cache
 ./gradlew previewPublication --candidate="$TAGGER_VERSION" --require-listing --prepare -Pversion="${PREVIOUS_VERSION:-0.0.0}" --no-configuration-cache
-./gradlew generatePublicationVersions -PplannedPublication=true -Pversion="$TAGGER_VERSION" --no-configuration-cache
-./gradlew releaseAndDistribute -I gradle/release.init.gradle.kts --parallel --continue --dry-run -PplannedPublication=true -Pversion="$TAGGER_VERSION" --no-configuration-cache
+./gradlew generatePublicationVersions -Pversion="$TAGGER_VERSION" --no-configuration-cache
+./gradlew releaseAndDistribute -I gradle/release.init.gradle.kts --parallel --continue --dry-run -Pversion="$TAGGER_VERSION" --no-configuration-cache
 ```
 
 Keep the same checkout and inputs throughout. The first step preserves the uniform comparison assets. Preview owns selective and full recovery decisions. The third step verifies assigned metadata and writes the consumer record. The last step checks the plan and selects publication tasks without uploading. Retry uncertain retrieval from a clean staging directory. Never substitute an absence override or fall back to full publication on retrieval failure.
@@ -83,14 +83,28 @@ The [commit workflow](../../.github/workflows/main.yml) asks Gradle for one stab
 
 ```sh
 ./gradlew releaseAndDistribute -I gradle/release.init.gradle.kts --parallel --continue --dry-run \
-  -Pversion="$TAGGER_VERSION" -PplannedPublication="$PLANNED_PUBLICATION" --no-configuration-cache
+  -Pversion="$TAGGER_VERSION" --no-configuration-cache
 ```
 
 The combined command tags and publishes when run without `--dry-run`. Supply credentials as in the workflow. The [release init script](../../gradle/release.init.gradle.kts) strips registry and signing variables from Gradle fork tasks across the composite. The Gradle process itself still receives them.
 
-The tag waits for verification and assembly. Each destination stages only after `githubReleasePublish` succeeds. Portal publisher selection uses the pause policy or planned assignments during configuration, then checks the published record and uniform inventory before upload. A failure leaves unrelated branches eligible with `--continue`. The GitHub publication output gates the release summary and status writes even if a registry fails. Missing channel success then counts as failure. Central maintains its own delivery history.
+The tag waits for verification and assembly. Each destination stages after GitHub publication. With `--continue`, an upload failure leaves other branches eligible. Actions records npm and Dashboard outcomes. Gradle records Central and Tools Portal history at each origin. The standalone `release` command publishes to GitHub. To distribute all channels again from the tagged checkout, run `stagePortal` before `distributeRelease` with the same version.
 
-The standalone `release` command retains its original scope. `distributeRelease` remains available for all-channel distribution after publication in the original workspace with the same `PLANNED_PUBLICATION` setting.
+### Deferred Tools delivery
+
+Before 2027-01-01 UTC, new Central and Tools Portal payloads get a pending GitHub status described as `Deferred by Tools quota pause`. The GitHub record identifies the chosen versions and original files. Consult the registries before using them. An ordinary pending status indicates a possible attempt. Missing, failed and interrupted attempts require investigation.
+
+The first eligible stable `releaseAndDistribute` follows the published record across origin tags. If a snapshot follows or there is no new release, run the following from the existing release tag with authenticated GitHub access. Preview is read-only. For delivery supply the same signing, Sonatype and Portal environment variables as CI. Stop if staging fails.
+
+```sh
+VERSION=X.Y.Z
+./gradlew :tools:previewCatchUp --release="$VERSION"
+./gradlew stagePortal -Pversion="$VERSION" --no-configuration-cache
+./gradlew catchUpTools -I gradle/release.init.gradle.kts --parallel --continue --no-configuration-cache \
+  -Pversion="$VERSION" -Pgradle.publish.key="$GRADLE_PUBLISH_KEY" -Pgradle.publish.secret="$GRADLE_PUBLISH_SECRET"
+```
+
+`catchUpTools` leaves npm and Dashboard alone. Gradle rechecks the staged Portal inputs against GitHub and uses a detached worktree and a separate Gradle invocation per outstanding older plugin origin. This lets the tagged build configure its own recorded project versions. Central uses the archived signatures and bytes. A subset gets individual statuses under `distribution/X.Y.Z/Central/group:artifact` or `distribution/X.Y.Z/Portal/plugin.id`. Never confirm an entire origin from partial delivery.
 
 ### Retry one channel
 
@@ -99,19 +113,27 @@ Check out the exact tag with authenticated `gh`. Inspect the failed step and reg
 | Destination | Stage | Deliver | Retry considerations |
 | --- | --- | --- | --- |
 | Central | Automatic (`stageCentral`) | `:tools:distributeCentral` | Requires Sonatype credentials and GitHub status write access. See below. |
-| Tools Portal | `stagePortal` | `:tools:distributePortal` | Use signing and Portal credentials. Verify published markers and pending reviews. Exclude already confirmed publishers with scoped `-x :tools:<project>:publishPlugins` only for an authorized manual partial retry. |
+| Tools Portal | `stagePortal` | `:tools:distributePortal` | Use signing and Portal credentials. Verify published markers and pending reviews. Confirmed plugins are skipped. Inspect each uncertain plugin before updating its status. |
 | Dashboard | `stageDashboard` | `:tools-plugins:release` | Use Portal credentials. Check pending review before retrying. |
 | npm | Automatic (`stageNpm`) | `distributeNpm` | Use the authorized provenance environment. Matching tarball integrity skips an existing version. A mismatch blocks delivery. |
 
-Portal publishing runs the Gradle publisher on the tagged checkout and checks the implementation JAR against the archived binary. Central and npm use the downloaded bytes directly. Verify the workflow step and [commit statuses](https://docs.github.com/en/rest/commits/statuses) under `distribution/X.Y.Z/<destination>`. Success reports channel completion. Confirm public availability separately. After a manual Portal repair, record success only when the entire selected set is confirmed.
+Portal publishing runs the Gradle publisher on the tagged checkout and checks the implementation JAR against the archived binary. Central and npm use the downloaded bytes directly. Verify the workflow step and [commit statuses](https://docs.github.com/en/rest/commits/statuses) under `distribution/X.Y.Z/<destination>`. Success reports delivery within that status context. Confirm public availability separately. For an interrupted Portal attempt, inspect the exact version and pending reviews before any status change. With authorization, record a confirmed publication on the origin SHA and rerun the channel.
 
-Selective CI requires successful Central and Tools Portal status for each retained origin on its own channel. Missing or uncertain evidence blocks retention. Inspect the original deployment. Do not trigger a full release to clear an unknown status. Pre-rollout versions lack this history. Keep the normal full publication default for the first eligible stable release to establish the archive and delivery evidence. The existing quota pause and full fallback for unusable release records remain in effect.
+```sh
+gh api "repos/robertfmurdock/ze-great-tools/statuses/$ORIGIN_SHA" -f context="distribution/$ORIGIN/Portal/$PLUGIN_ID" -f state=success --silent
+```
+
+If the version is confirmed absent, no review or upload is pending and retry is authorized, clear only the affected plugin and rerun the Portal channel. The next attempt replaces this clearance with pending before uploading.
+
+```sh
+gh api "repos/robertfmurdock/ze-great-tools/statuses/$ORIGIN_SHA" -f context="distribution/$ORIGIN/Portal/$PLUGIN_ID" -f state=pending -f description="Tools Portal retry cleared" --silent
+```
 
 ## Maven incident recovery
 
-A fresh Central delivery records pending before opening Nexus staging, then success after close and release. An interrupted run stays pending. A successful replay skips uploads. A paused or all-retained release has no candidate Central deployment. GitHub archival and previews do not publish files to Central. An actual retry can consume [Central publishing quota](https://central.sonatype.org/publish/maven-central-publishing-limits/).
+A fresh Central delivery records pending before opening Nexus staging, then success after close and release. An interrupted run stays pending. A successful replay skips uploads. An all-retained release can deliver earlier deferred versions. GitHub archival and previews do not publish files to Central. An actual retry can consume [Central publishing quota](https://central.sonatype.org/publish/maven-central-publishing-limits/).
 
 1. Select the actual published Tools BOM version from the record. Run `./gradlew :tools:previewMavenRecovery --bom=X.Y.Z`. It follows POM and Gradle references to the original release for each version. Check missing assets, access and release history. Never substitute a rebuild.
 2. PRESENT means matching payloads and signatures. MISSING requires absence of expected files and the version directory. CONFLICT means differing bytes. UNCERTAIN includes partial results and retrieval errors. Resolve blockers first. Check [OSSRH staging repositories](https://central.sonatype.org/publish/publish-portal-ossrh-staging-api/) and [Portal deployment state](https://central.sonatype.org/publish/publish-portal-api/). Wait for propagation and exclude concurrent publishers. Public 404s cannot rule out pending work.
-3. Only after incident authorization and staging clearance, with `SONATYPE_USERNAME` and `SONATYPE_PASSWORD`, choose the affected scope. For just a published BOM graph run `./gradlew :tools:previewMavenRecovery --bom=X.Y.Z --staging-clear :tools:retryMaven --no-configuration-cache`. This does not certify other coordinates. To reconcile a whole deployment including an absent BOM, check out that tag and run `./gradlew :tools:prepareCentralDistribution --staging-clear :tools:distributeCentral -Pversion=X.Y.Z --no-configuration-cache`. This checks all selected coordinates and records success after reconciliation. Do not exclude tasks. Append `--dry-run` to inspect either graph without sending files.
+3. Only after incident authorization and staging clearance, with `SONATYPE_USERNAME` and `SONATYPE_PASSWORD`, choose the affected scope. For just a published BOM graph run `./gradlew :tools:previewMavenRecovery --bom=X.Y.Z --staging-clear :tools:retryMaven --no-configuration-cache`. This does not certify other coordinates. To reconcile a whole deployment including an absent BOM, check out that tag and run `./gradlew :tools:prepareCentralDistribution --staging-clear :tools:distributeCentral -Pversion=X.Y.Z --no-configuration-cache`. This checks all required coordinates across origins and records success after reconciliation. Do not exclude tasks. Append `--dry-run` to inspect either graph without sending files.
 4. On interruption inspect staging before another attempt. After propagation repeat preview and resolve affected dependencies from a fresh consumer using the original BOM. Escalate persistent discrepancies to Sonatype.

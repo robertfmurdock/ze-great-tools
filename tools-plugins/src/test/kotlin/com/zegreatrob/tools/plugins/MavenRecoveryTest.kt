@@ -153,7 +153,7 @@ class MavenRecoveryTest {
         val retained = publication("old", "1.0.0")
         val asset = archive("2.0.0", bom + delivered + additional, retained)
     }) exercise {
-        distribution(readArchive("2.0.0", asset, directory.resolve("verified")), "failure", stagingClear = true) { delivered[it]?.digest() }
+        delivery(readArchive("2.0.0", asset, directory.resolve("verified")), "failure", stagingClear = true) { delivered[it]?.digest() }
     } verify { files ->
         assertEquals((bom + additional).keys, files.keys)
         files.forEach { (path, bytes) -> assertTrue((bom + additional).getValue(path).readBytes().contentEquals(bytes)) }
@@ -170,12 +170,12 @@ class MavenRecoveryTest {
             reads.add(path)
             null
         }
-        val first = distribution(archive, null, stagingClear = false, remote)
-        val replay = runCatching { distribution(archive, "pending", stagingClear = false, remote) }
+        val first = delivery(archive, null, stagingClear = false, remote)
+        val replay = runCatching { delivery(archive, "pending", stagingClear = false, remote) }
         first.keys to replay.exceptionOrNull()?.message
     } verify { (paths, failure) ->
         assertEquals(files.keys, paths)
-        assertEquals("Check pending Central delivery of 2.0.0 before confirming --staging-clear", failure)
+        assertEquals("Check pending Central delivery of com.zegreatrob.tools:tools-bom:2.0.0 before confirming --staging-clear", failure)
         assertEquals(emptyList(), reads)
     }
 
@@ -197,6 +197,39 @@ class MavenRecoveryTest {
     } verify { required ->
         assertEquals(listOf("1.0.0", "2.0.0"), required.map { it.archive.version })
         assertEquals((base + bom).keys, required.flatMap { it.files.keys }.toSet())
+    }
+
+    @Test
+    fun pausedThenEligibleDeliveryUsesOnlyDeferredBytesAndSkipsReplay() = setup(object {
+        val files = publication("base", "1.0.0")
+        val asset = archive("1.0.0", files)
+        val history = mutableMapOf<String, String>()
+        val writes = mutableListOf<String>()
+    }) exercise {
+        val item = RequiredPublication("com.zegreatrob.tools:base", readArchive("1.0.0", asset, directory.resolve("verified")))
+        listOf("2026-12-31", "2027-01-01", "2027-01-02").mapIndexed { index, date ->
+            val plan = centralPlan(
+                listOf(item),
+                java.time.LocalDate.parse(date),
+                fresh = if (index == 0) "1.0.0" else null,
+                stagingClear = false,
+                history = { DeliveryHistory(history) },
+                remote = { null },
+            )
+            plan.start { _, context, state -> history[context] = state }
+            writes.addAll(plan.files.keys)
+            plan.finish { _, context, state -> history[context] = state }
+            plan.files.size to history.values.toSet()
+        }
+    } verify { attempts ->
+        assertEquals(listOf(0 to setOf("deferred"), files.size to setOf("success"), 0 to setOf("success")), attempts)
+        assertEquals(files.keys.toList(), writes)
+    }
+
+    private fun delivery(archive: MavenArchive, status: String?, stagingClear: Boolean, remote: (String) -> String?): Map<String, ByteArray> {
+        val selected = archive.versions.filterValues { it == archive.version }.keys.map { RequiredPublication(it, archive) }
+        val history = DeliveryHistory(if (status == null) emptyMap() else mapOf("Central" to status))
+        return centralPlan(selected, java.time.LocalDate.parse("2027-01-01"), archive.version, stagingClear, { history }, remote).files
     }
 
     private fun dependency(name: String, version: String) = "<dependency><groupId>com.zegreatrob.tools</groupId><artifactId>$name</artifactId><version>$version</version></dependency>"

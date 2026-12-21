@@ -29,14 +29,12 @@ class PlannedPublication internal constructor(
 
 fun Project.plannedPublication(root: File): PlannedPublication? {
     if (version.toString().contains("SNAPSHOT")) return null
-    val enabled = providers.gradleProperty("plannedPublication").orNull ?: return null
-    if (!enabled.toBooleanStrict()) return null
     val top = gradle.parent ?: gradle
-    require(top.rootProject.rootDir == root) { "Use plannedPublication from the repository root" }
-    val requested = top.startParameter.taskNames
-    require(requested.singleOrNull()?.removePrefix(":") in setOf("release", "releaseAndDistribute", "generatePublicationVersions")) {
-        "Use plannedPublication only with root generatePublicationVersions, release or releaseAndDistribute"
-    }
+    val requested = top.startParameter.taskNames.map { it.removePrefix(":") }
+    val plannedTasks = setOf("release", "releaseAndDistribute", "generatePublicationVersions")
+    if (requested.none { it in plannedTasks }) return null
+    require(top.rootProject.rootDir == root && requested.size == 1) { "Run one stable release task from the repository root" }
+    require(top.startParameter.excludedTaskNames.isEmpty()) { "Cannot exclude stable release tasks" }
     val inputs = root.resolve("build/planned")
     val plan = root.resolve("build/$PLAN")
     val manifest = inputs.resolve(MANIFEST)

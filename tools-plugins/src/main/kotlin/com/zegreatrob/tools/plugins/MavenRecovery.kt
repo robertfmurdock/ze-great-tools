@@ -143,22 +143,8 @@ private fun availability(files: Map<String, ArchivedFile>, remote: (String) -> S
     }
 }
 
-internal fun distribution(archive: MavenArchive, status: String?, stagingClear: Boolean, remote: (String) -> String?): Map<String, ByteArray> {
-    if (!stagingClear) {
-        if (status == "success") return emptyMap()
-        require(status == null) { "Check $status Central delivery of ${archive.version} before confirming --staging-clear" }
-        return archive.files.mapValues { it.value.bytes }
-    }
-    return missingPublications(archive, remote)
-}
-
-private fun missingPublications(archive: MavenArchive, remote: (String) -> String?): Map<String, ByteArray> = buildMap {
-    archive.versions.filterValues { it == archive.version }.keys.forEach { name ->
-        val files = archive.publication(name)
-        when (val state = availability(files, remote)) {
-            Availability.PRESENT -> Unit
-            Availability.MISSING -> putAll(files.mapValues { it.value.bytes })
-            else -> error("$state $name:${archive.version}. Inspect Central and staging before retry.")
-        }
-    }
+internal fun missingFiles(item: RequiredPublication, remote: (String) -> String?) = when (val state = availability(item.files, remote)) {
+    Availability.PRESENT -> emptyMap()
+    Availability.MISSING -> item.files.mapValues { it.value.bytes }
+    else -> error("$state ${item.name}:${item.origin}. Inspect Central and staging before retry.")
 }

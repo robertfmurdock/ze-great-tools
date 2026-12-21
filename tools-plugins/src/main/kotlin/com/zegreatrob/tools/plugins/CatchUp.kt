@@ -59,6 +59,7 @@ abstract class PreviewCatchUp : DefaultTask() {
                 val state = history.getValue(item.origin).state(channel, name)
                 val action = when (state) {
                     "success" -> "skip"
+                    "cleared" -> "retry authorized"
                     "deferred" -> "due after quota pause"
                     else -> "inspect before retry"
                 }

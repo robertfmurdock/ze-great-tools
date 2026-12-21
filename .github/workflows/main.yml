@@ -22,7 +22,6 @@ jobs:
       cancel-in-progress: false
     env:
       FINGERPRINT_MATCHES_PREVIOUS: 'false'
-      PLANNED_PUBLICATION: ${{ vars.PLANNED_PUBLICATION == 'true' }}
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
@@ -131,10 +130,6 @@ jobs:
           fi
           jq -s '.' "$PREVIOUS_ASSETS/release.part" > "$PREVIOUS_ASSETS/listing.part"
           mv "$PREVIOUS_ASSETS/listing.part" "$PREVIOUS_ASSETS/release.json"
-      - name: Preview Tools publication
-        if: ${{ env.PLANNED_PUBLICATION != 'true' && !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
-        continue-on-error: true
-        run: ./gradlew -q previewPublication --candidate="$TAGGER_VERSION" --require-listing -Pversion="${PREVIOUS_VERSION:-0.0.0}"
       - name: Build 🔨
         env:
           GRADLE_CHECKS_TOKEN: ${{ github.token }}
@@ -160,11 +155,11 @@ jobs:
           test "$SMOKE_TEST_SNAPSHOT" = true
           test "$SMOKE_TEST_OUTCOME" = calculated
       - name: Prepare planned Tools publication
-        if: ${{ env.PLANNED_PUBLICATION == 'true' && !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
+        if: ${{ !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
         run: |
           ./gradlew -q saveCandidateFingerprints -Pversion="$TAGGER_VERSION" --no-configuration-cache
           ./gradlew -q previewPublication --candidate="$TAGGER_VERSION" --require-listing -Pversion="${PREVIOUS_VERSION:-0.0.0}" --prepare --no-configuration-cache
-          ./gradlew -q generatePublicationVersions -Pversion="$TAGGER_VERSION" -PplannedPublication=true --no-configuration-cache
+          ./gradlew -q generatePublicationVersions -Pversion="$TAGGER_VERSION" --no-configuration-cache
       - name: Release snapshot
         if: ${{ contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
         env:
@@ -172,7 +167,7 @@ jobs:
           ORG_GRADLE_PROJECT_signingPassword: ${{ secrets.SIGNING_PASSWORD }}
           SONATYPE_USERNAME: ${{ secrets.SONATYPE_USERNAME }}
           SONATYPE_PASSWORD: ${{ secrets.SONATYPE_PASSWORD }}
-        run: ./gradlew release -Pversion="$TAGGER_VERSION" -PplannedPublication="$PLANNED_PUBLICATION" --no-configuration-cache --scan
+        run: ./gradlew release -Pversion="$TAGGER_VERSION" --no-configuration-cache --scan
       - name: Release and distribute
         id: distribution
         if: ${{ !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
@@ -184,7 +179,7 @@ jobs:
           GRADLE_PUBLISH_KEY: ${{ secrets.GRADLE_PUBLISH_KEY }}
           GRADLE_PUBLISH_SECRET: ${{ secrets.GRADLE_PUBLISH_SECRET }}
         run: >-
-          ./gradlew releaseAndDistribute -I gradle/release.init.gradle.kts --parallel --continue -PplannedPublication="$PLANNED_PUBLICATION" -Pversion="$TAGGER_VERSION" --no-configuration-cache
+          ./gradlew releaseAndDistribute -I gradle/release.init.gradle.kts --parallel --continue -Pversion="$TAGGER_VERSION" --no-configuration-cache
           -Pgradle.publish.key="$GRADLE_PUBLISH_KEY" -Pgradle.publish.secret="$GRADLE_PUBLISH_SECRET"
       - name: Release Summary
         if: ${{ !cancelled() && steps.distribution.outputs.published == 'true' }}
@@ -194,9 +189,6 @@ jobs:
           echo "Release is now immutable - tags and assets cannot be modified or deleted." >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           gh release view ${{ env.TAGGER_VERSION }} --json name,tagName,isDraft,assets --jq '.assets[] | "- \(.name) (\(.size) bytes)"' >> $GITHUB_STEP_SUMMARY
-      - name: Record Portal delivery
-        if: ${{ !cancelled() && steps.distribution.outputs.published == 'true' }}
-        run: gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f context="distribution/$TAGGER_VERSION/Portal" -f state="${{ steps.distribution.outputs.Portal || 'failure' }}" --silent
       - name: Record Dashboard delivery
         if: ${{ !cancelled() && steps.distribution.outputs.published == 'true' }}
         run: gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f context="distribution/$TAGGER_VERSION/Dashboard" -f state="${{ steps.distribution.outputs.Dashboard || 'failure' }}" --silent

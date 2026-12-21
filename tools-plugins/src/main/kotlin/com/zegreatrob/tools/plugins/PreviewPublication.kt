@@ -100,8 +100,9 @@ abstract class PreviewPublication : DefaultTask() {
         if (result.mode == "selective" && requireListing.get()) {
             val history = requireNotNull(directory).resolve(HISTORY)
             require(history.isFile) { "Uncertain distribution history. Run stageDistributionHistory before planning." }
-            val delivered = history.readLines().toSet()
-            val blocked = result.decisions.filter { it.action == "retain" && "${it.version}\t${it.channel}\tsuccess" !in delivered }
+            val reusable = history.readLines().map { it.split('\t') }.filter { it[2] in setOf("success", "deferred") }
+                .map { Triple(it[0], it[1], it[3]) }.toSet()
+            val blocked = result.decisions.filter { it.action == "retain" && Triple(it.version, it.channel.name, it.name) !in reusable }
             require(blocked.isEmpty()) {
                 blocked.joinToString("\n") { "Unconfirmed ${it.channel} delivery of ${it.name}:${it.version}. Check distribution before retaining." }
             }
@@ -165,26 +166,20 @@ private fun baseline(version: String, directory: File, report: File, identity: S
     val record = directory.resolve("publication-versions.tsv")
     require(manifest.isFile && record.isFile) { "Uncertain previous release assets" }
     val evidence = "$identity:${manifest.digest()}:${record.digest()}:${report.digest()}"
+    val entries = requireNotNull(readVersions(version, record.readText())) { "Contradictory publication versions for $version" }.entries
+    val versions = entries.filterKeys { it.channel == Channel.Central }.mapKeys { it.key.name }
+    val plugins = entries.filterKeys { it.channel == Channel.Portal && it != dashboard }.mapKeys { it.key.name }
+    val markers = versions.keys.mapNotNull { name -> markerId(name)?.let { it to versions[name] } }.toMap()
+    require(versions.isNotEmpty() && plugins == markers) { "Contradictory publication versions for $version" }
     val comparison = report.readLines()
-    if (comparison.first() != "publication-comparison-v1\tcomplete") {
-        val reason = comparison.first().substringAfterLast('\t')
-        require("candidate" !in reason && !reason.startsWith("missing baseline") && !reason.startsWith("unreadable")) { reason }
-        return Baseline(evidence, "full: $reason")
-    }
+    require(comparison.first() == "publication-comparison-v1\tcomplete") { comparison.first() }
     val rows = comparison.drop(1).map { it.split('\t') }.groupBy { "${it[0]}:${it[1]}" }
     require(rows.filterValues { it.first()[3] != "removed" }.keys == current) { "Comparison does not cover current publications" }
     val previous = rows.filterValues { it.first()[3] != "added" }.keys
-    val entries = readVersions(version, record.readText())?.entries ?: return Baseline(evidence, "full: invalid version record")
-    val versions = entries.filterKeys { it.channel == Channel.Central }.mapKeys { it.key.name }
-    for (name in previous) {
-        val plugin = markerId(name) ?: continue
-        if (entries[Publication(Channel.Portal, plugin)] != versions[name]) return Baseline(evidence, "full: incompatible Portal version for $plugin")
-    }
-    if (previous.isEmpty() || versions.keys != previous || versions.values.any {
-            it == null || !stable.matches(it.number) || newer(it.number, version) || it.number != it.origin
-        }
-    ) {
-        return Baseline(evidence, "full: incomplete or incompatible versions")
+    require(versions.keys == previous) { "Contradictory publication versions for $version" }
+    if (versions.values.all { it == null }) return Baseline(evidence, "full: unknown Tools versions")
+    require(versions.values.all { it != null && stable.matches(it.number) && !newer(it.number, version) && it.number == it.origin }) {
+        "Contradictory publication versions for $version"
     }
     val changes = rows.filterValues { it.first()[3] != "unchanged" }.mapValues { (_, files) ->
         val prefix = if (files.first()[3] == "added") "new publication: " else ""

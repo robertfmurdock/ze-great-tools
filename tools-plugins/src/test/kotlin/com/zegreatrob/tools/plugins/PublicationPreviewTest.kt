@@ -14,21 +14,13 @@ class PublicationPreviewTest {
     lateinit var directory: File
 
     @Test
-    fun confirmedAbsenceAndUnusableRecordsAdvanceEveryDestinationWithReason() = setup(object {
+    fun confirmedAbsenceAdvancesEveryDestinationWithReason() = setup(object {
         val fixture = PreviewFixture(directory)
         val previous = directory.resolve("previous")
         val listing = previous.resolve("release.json")
-        val versions = previous.resolve("publication-versions.tsv")
-        val original = versions.readText()
-        val published = listing.readText()
         val scenarios = mapOf(
             "unpublished" to { listing.writeText("[]") },
             "missing-manifest" to { listing.writeText("""[{"tag_name":"1.0.0","draft":false,"assets":[]}]""") },
-            "invalid version record" to {
-                listing.writeText(published)
-                versions.writeText(original.replace("1.0.0", "1.0.1"))
-            },
-            "incomplete or incompatible versions" to { versions.writeText(original.replace("0.9.0", "3.0.0")) },
         )
     }) exercise {
         scenarios.mapValues { (_, arrange) ->
@@ -41,6 +33,24 @@ class PublicationPreviewTest {
             assertEquals(5, rows.size)
             assertTrue(rows.all { it.contains("\t2.0.0\tadvance\t") })
             assertTrue(rows.filter { it.startsWith("Central") }.all { it.endsWith("full: $reason") })
+        }
+    }
+
+    @Test
+    fun contradictoryVersionsCannotAuthorizeAnotherFullRelease() = setup(object {
+        val fixture = PreviewFixture(directory)
+        val versions = directory.resolve("previous/publication-versions.tsv")
+        val original = versions.readText()
+        val records = listOf(original.replace("1.0.0", "1.0.1"), original.replace("0.9.0", "3.0.0"))
+    }) exercise {
+        records.map { record ->
+            versions.writeText(record)
+            fixture.runner().buildAndFail().output to fixture.plan.exists()
+        }
+    } verify { failures ->
+        failures.forEach { (output, planned) ->
+            assertTrue(output.contains("Contradictory publication versions"))
+            assertFalse(planned)
         }
     }
 
@@ -122,13 +132,29 @@ class PublicationPreviewTest {
             record.writeText(record.readText().replace("other\tretained\t0.9.0\t0.9.0", "other\tselected\t1.0.0\t1.0.0"))
             val report = directory.resolve("comparison.tsv")
             report.writeText(report.readText().replace("changed\tjar\t\tchanged", "unchanged"))
-            previous.resolve("distribution.tsv").writeText("0.9.0\tCentral\tsuccess\n0.9.0\tPortal\tsuccess\n1.0.0\tCentral\tfailure\n")
+            fixture.history("failure")
         }
     }) exercise {
         fixture.runner().buildAndFail()
     } verify { failure ->
         assertTrue(failure.output.contains("Unconfirmed Central delivery of com.zegreatrob.tools:other:1.0.0"))
         assertFalse(fixture.plan.exists())
+    }
+
+    @Test
+    fun deferredOriginsRemainReusableWithoutRegistrySuccess() = setup(object {
+        val fixture = PreviewFixture(directory)
+        init {
+            fixture.history("deferred")
+            val report = directory.resolve("comparison.tsv")
+            report.writeText(report.readText().replace("changed\tjar\t\tchanged", "unchanged"))
+        }
+    }) exercise {
+        fixture.preview()
+    } verify {
+        val rows = fixture.plan.readLines().drop(1)
+        assertEquals(5, rows.size)
+        assertTrue(rows.all { it.contains("\t0.9.0\tretain\t") })
     }
 
     @Test
@@ -194,11 +220,21 @@ private class PreviewFixture(val root: File) {
         )
         val assets = previous.listFiles().orEmpty().joinToString(",") { """{"name":"${it.name}","size":${it.length()}}""" }
         previous.resolve("release.json").writeText("""[{"tag_name":"1.0.0","draft":false,"assets":[$assets]}]""")
-        previous.resolve("distribution.tsv").writeText("0.9.0\tCentral\tsuccess\n0.9.0\tPortal\tsuccess\n")
+        history("success")
         root.resolve("comparison.tsv").writeText(
             "publication-comparison-v1\tcomplete\n" + modules.keys.joinToString("") {
                 val status = if (it == "runtime") "changed\tjar\t\tchanged" else "unchanged"
                 "${owner(it)}\t$it\t1.0.0\t$status\n"
+            },
+        )
+    }
+
+    fun history(state: String) {
+        val records = root.resolve("previous/publication-versions.tsv").readLines().drop(1)
+        root.resolve("previous/distribution.tsv").writeText(
+            records.joinToString("\n") {
+                val fields = it.split('\t')
+                "${fields[4]}\t${fields[0]}\t$state\t${fields[1]}"
             },
         )
     }

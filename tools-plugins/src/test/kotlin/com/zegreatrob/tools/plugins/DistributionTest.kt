@@ -61,6 +61,7 @@ class DistributionTest {
         val response = """
             [[
               {"context":"distribution/1.0.0/Portal/example","state":"success"},
+              {"context":"distribution/1.0.0/Portal/cleared","state":"pending","description":"Tools Portal retry cleared"},
               {"context":"distribution/1.0.0/Central/group:app","state":"pending"},
               {"context":"distribution/1.0.0/Central","state":"pending","description":"Deferred by Tools quota pause"},
               {"context":"distribution/1.0.0/Portal","state":"pending","description":"Deferred by Tools quota pause"}
@@ -73,11 +74,24 @@ class DistributionTest {
         listOf(
             history.state(Channel.Portal, "example"),
             history.state(Channel.Portal, "another"),
+            history.state(Channel.Portal, "cleared"),
             history.state(Channel.Central, "group:app"),
             history.state(Channel.Central, "group:base"),
             deliveryHistory("1.0.0", "[[]]").state(Channel.Central, "group:base"),
         )
     } verify { states ->
-        assertEquals(listOf("success", "deferred", "pending", "deferred", null), states)
+        assertEquals(listOf("success", "deferred", "cleared", "pending", "deferred", null), states)
+    }
+
+    @Test
+    fun portalReplaySkipsConfirmedPluginAndBlocksInterruptedOrUnknownAttempts() = setup(object {
+        val history = DeliveryHistory(mapOf("Portal" to "deferred", "Portal/done" to "success", "Portal/absent" to "cleared", "Portal/interrupted" to "pending"))
+    }) exercise {
+        val due = portalDue(setOf("done", "waiting", "absent"), history, fresh = false)
+        val interrupted = runCatching { portalDue(setOf("interrupted"), history, fresh = false) }
+        val unknown = runCatching { portalDue(setOf("waiting"), DeliveryHistory(emptyMap()), fresh = false) }
+        Triple(due, interrupted.isFailure, unknown.isFailure)
+    } verify { result ->
+        assertEquals(Triple(setOf("waiting", "absent"), true, true), result)
     }
 }

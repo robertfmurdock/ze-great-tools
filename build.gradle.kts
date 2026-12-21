@@ -1,7 +1,6 @@
 import com.zegreatrob.tools.ComparePublicationFingerprintsTask
 import com.zegreatrob.tools.includedPublicationManifest
 import com.zegreatrob.tools.plugins.Destination
-import com.zegreatrob.tools.plugins.MavenReleasesPaused
 import com.zegreatrob.tools.plugins.candidateReceipt
 import com.zegreatrob.tools.plugins.plannedPublication
 import com.zegreatrob.tools.plugins.publicationReceipt
@@ -86,7 +85,6 @@ val toolsManifest = includedPublicationManifest("tools")
 // Mapping elements resolves included-build tasks again during input finalization, while Tools waits for publication.
 // Schedule the producer through buildDependencies and read only its file here.
 val publicationManifestFile = layout.file(providers.provider { toolsManifest.singleFile })
-val toolsReleasePaused = providers.of(MavenReleasesPaused::class) {}
 val previousAssets = layout.dir(providers.environmentVariable("PREVIOUS_ASSETS").map { File(it) })
 val previousVersion = providers.environmentVariable("PREVIOUS_VERSION")
 val absenceReason = providers.environmentVariable("PUBLICATION_ABSENCE")
@@ -129,15 +127,12 @@ val verifyPreview = deployment?.let { planned ->
         val previous = previousVersion.orElse("0.0.0")
         val absence = absenceReason
         val expected = receipt
-        val paused = toolsReleasePaused
         inputs.files(sources, candidateAssets, candidateDigest, planFile, previewInventory, expected)
             .withPathSensitivity(PathSensitivity.RELATIVE)
         inputs.files(assets.map { listOf(it) }.orElse(emptyList())).withPathSensitivity(PathSensitivity.RELATIVE)
         inputs.property("previous", previous)
         inputs.property("absence", absence).optional(true)
-        inputs.property("paused", paused)
         doLast {
-            require(!paused.get()) { "Planned publication unavailable during the Tools release pause" }
             val current = publicationReceipt(root, assets.orNull?.asFile, previous.get(), absence.orNull, sources.files)
             require(expected.get().asFile.readText() == current) { "Stale publication preview" }
         }
@@ -145,18 +140,12 @@ val verifyPreview = deployment?.let { planned ->
 }
 
 tasks.generatePublicationVersions {
-    if (deployment == null) {
-        dependsOn(toolsManifest.buildDependencies)
-        manifest.set(publicationManifestFile)
-    } else {
+    if (deployment != null) {
         dependsOn(requireNotNull(verifyPreview))
         manifest.set(previewInventory)
         plan.set(planFile)
         dependsOn(gradle.includedBuild("tools").task(":verifyPlannedPublication"))
     }
-    toolsPaused.set(toolsReleasePaused)
-    previousRelease.set(previousVersion)
-    previousRecord.set(previousAssets.map { it.file("publication-versions.tsv") })
 }
 
 tasks.compareAggregateFingerprints {
@@ -219,6 +208,13 @@ val distributeNpm = tasks.register<com.zegreatrob.tools.plugins.DistributeNpm>("
         githubOutput.orNull?.let { File(it).appendText("npm=success\n") }
     }
 }
+tasks.register("catchUpTools") {
+    group = "publishing"
+    description = "Deliver deferred Tools from an existing GitHub release after stagePortal"
+    val tools = gradle.includedBuild("tools")
+    dependsOn(tools.task(":distributeCentral"), tools.task(":distributePortal"))
+}
+
 tasks.register("distributeRelease") {
     group = "publishing"
     description = "Distribute the verified release from this checkout to all channels with --continue"
@@ -252,8 +248,6 @@ val npmDownloads = files(cliCommands.map { command ->
 val portalBuild = gradle.includedBuild("tools-plugins")
 val dashboardJar = files(portalBuild.projectDir.resolve("dashboard-test-summary/build/libs/dashboard-test-summary-$version.jar"))
     .builtBy(portalBuild.task(":dashboard-test-summary:jar"))
-val releasing = combinedRelease || gradle.startParameter.taskNames.any { it.removePrefix(":") in setOf("release", "githubReleaseUpload", "githubReleasePublish") }
-
 tagger {
     releaseBranch = "main"
     githubReleaseEnabled.set(true)
@@ -261,12 +255,12 @@ tagger {
     userName = "github-actions[bot]"
     userEmail = "6215634+robertfmurdock@users.noreply.github.com"
     if (!project.version.toString().contains("SNAPSHOT")) {
-        githubReleaseAssets.from(linuxDownloads, tasks.generatePublicationVersions, npmDownloads, dashboardJar)
-        if (releasing && deployment?.hasAdditions != false) {
+        githubReleaseAssets.from(linuxDownloads, npmDownloads, dashboardJar)
+        if (deployment != null) githubReleaseAssets.from(tasks.generatePublicationVersions)
+        if (deployment?.hasAdditions == true) {
             val tools = gradle.includedBuild("tools")
             val archive = files(tools.projectDir.resolve("build/recovery/central.zip")).builtBy(tools.task(":prepareMavenArchive"))
-            // A mapped ValueSource loses the nested archive collection’s builtBy dependency.
-            githubReleaseAssets.from(provider { if (toolsReleasePaused.get()) emptyList<File>() else archive })
+            githubReleaseAssets.from(archive)
         }
     }
     githubReleaseAssets.from(
@@ -337,7 +331,10 @@ tasks {
         dependsOn(provider { gradle.includedBuilds.map { it.task(":assemble") }.toList() })
     }
     named("tag") {
-        verifyPreview?.let { dependsOn(it) }
+        if (!stableVersion.contains("SNAPSHOT")) {
+            dependsOn("generatePublicationVersions")
+            doFirst { require(verifyPreview != null) { "Use the prepared stable release graph" } }
+        }
         dependsOn("validateGithubReleaseAssets")
     }
     named("githubReleasePublish") {

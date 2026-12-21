@@ -37,18 +37,6 @@ internal data class PublicationVersions(
     }
 }
 
-internal fun publicationVersions(
-    release: String,
-    publications: Set<Publication>,
-    previous: PublicationVersions?,
-    selected: (Publication) -> Boolean,
-) = PublicationVersions(
-    release,
-    publications.sortedWith(compareBy(Publication::channel, Publication::name)).associateWith {
-        if (selected(it)) Version(release, release) else previous?.entries?.get(it)
-    },
-)
-
 internal fun readVersions(expected: String, text: String): PublicationVersions? {
     val rows = text.removeSuffix("\n").lines()
     if (rows.first() != "publication-versions-v1\t$expected") return null
