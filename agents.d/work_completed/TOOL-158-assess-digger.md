@@ -42,7 +42,7 @@ Apply all [TOOL-155 assessment criteria](../work_completed/TOOL-155-plan-january
 **Least certain** is whether analysts commonly work from shallow clones or need story-specific credit. CI fetches full history. No outside usage or tolerance for extra Git calls was measured. Frequent manual reconciliation would favor richer evidence. A silent-stderr dependency or negligible shallow use would favor guidance alone. RoB retains all decisions.
 
 1. [Fix the release example](../work/TOOL-166-digger-release-example.md) — high immediate benefit, removes a reproducibly broken translation and reduces miscredit risk. Small documentation effort, no migration.
-2. [Warn on shallow history](../work/TOOL-167-digger-shallow-history.md) — high consequence for affected teams, uncertain reach. Removes a manual shallow check but adds a probe and diagnostic across adapters. Moderate effort, unchanged payloads, potential log consumers affected.
+2. [Warn on shallow history](TOOL-167-digger-shallow-history.md) — high consequence for affected teams, uncertain reach. Removes a manual shallow check but adds a probe and diagnostic across adapters. Moderate effort, unchanged payloads, potential log consumers affected.
 
 Keep the formats and tag policies for January. No removal savings assumed. Reconsider the deprecated model getter only with shipped migration evidence and a decision in [TOOL-156](../work/TOOL-156-january-major-removals.md).
 

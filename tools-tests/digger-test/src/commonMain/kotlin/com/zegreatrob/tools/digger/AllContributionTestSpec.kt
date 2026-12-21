@@ -59,6 +59,27 @@ interface AllContributionTestSpec : SetupWithOverrides {
     }
 
     @Test
+    fun shallowReleaseWarnsOnceUntilFetchingHistoryRestoresStoryAndCredit() = longAsyncSetup(object {
+        val origin = createTempDirectory()
+    }) {
+        cloneShallowRelease(origin, projectDir)
+        setupWithDefaults()
+    } exercise {
+        val shallow = runAllContributionData()
+        fetchFullHistoryAndTags(projectDir)
+        shallow to runAllContributionData()
+    } verifyAnd { (shallow, restored) ->
+        verifyReleaseRecovery(
+            parseContributions(shallow.data).firstOrNull(),
+            parseContributions(restored.data).firstOrNull(),
+            shallow.output,
+            restored.output,
+        )
+    } teardown {
+        removeDirectory(origin)
+    }
+
+    @Test
     fun diggerFileConfiguresAllContributions() = longAsyncSetup(object {}) {
         setupWithDefaults()
         initializeGitRepo(commits = listOf("feat: improve login TICKET-75"))
@@ -777,7 +798,7 @@ interface AllContributionTestSpec : SetupWithOverrides {
     }
 
     @Test
-    fun linearHistoryUsesOneTagListingAndOneLog() = longAsyncSetup(object {}) {
+    fun linearHistoryUsesOneTagListingOneDepthProbeAndOneLog() = longAsyncSetup(object {}) {
         setupWithOverrides(showCommands = true)
         val git = initializeGitRepo(commits = listOf("first", "second"))
         git.config("user.name", "Test")
@@ -789,10 +810,10 @@ interface AllContributionTestSpec : SetupWithOverrides {
     } verify { result ->
         parseAll(result.data).map { it.tagName to it.commitCount }
             .assertIsEqualTo(listOf(null to 1, "release" to 2))
-        Regex("""git --no-pager (tag|log) """).findAll(result.output)
+        Regex("""git (?:--no-pager )?(tag|rev-parse --is-shallow-repository|log)\b""").findAll(result.output)
             .map { it.groupValues[1] }
             .toList()
-            .assertIsEqualTo(listOf("tag", "log"))
+            .assertIsEqualTo(listOf("tag", "rev-parse --is-shallow-repository", "log"))
     }
 
     @Test
@@ -802,6 +823,7 @@ interface AllContributionTestSpec : SetupWithOverrides {
     } exercise {
         runAllContributionData()
     } verify { result ->
+        result.output.contains("WARNING:").assertIsEqualTo(false)
         result.output.contains("git").assertIsEqualTo(
             false,
             "Expected no git commands in output when showCommands disabled. Output:\n${result.output}",

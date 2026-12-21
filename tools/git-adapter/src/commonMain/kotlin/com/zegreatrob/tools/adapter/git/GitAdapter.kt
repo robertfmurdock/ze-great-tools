@@ -15,6 +15,9 @@ class GitAdapter @InternalToolsApi constructor(
         else -> "$workingDirectory/$file"
     }
 
+    @InternalToolsApi
+    fun repositoryDepth(): RepositoryDepth = repositoryDepth { runProcess(listOf("git") + it) }
+
     fun headCommitId(): String = runProcess(
         listOf(
             "git",

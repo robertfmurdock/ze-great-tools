@@ -83,6 +83,27 @@ interface CurrentContributionTestSpec : SetupWithOverrides {
     }
 
     @Test
+    fun shallowReleaseWarnsOnceUntilFetchingHistoryRestoresStoryAndCredit() = longAsyncSetup(object {
+        val origin = createTempDirectory()
+    }) {
+        cloneShallowRelease(origin, projectDir)
+        setupWithDefaults()
+    } exercise {
+        val shallow = runCurrentContributionData()
+        fetchFullHistoryAndTags(projectDir)
+        shallow to runCurrentContributionData()
+    } verifyAnd { (shallow, restored) ->
+        verifyReleaseRecovery(
+            parseContribution(shallow.data),
+            parseContribution(restored.data),
+            shallow.output,
+            restored.output,
+        )
+    } teardown {
+        removeDirectory(origin)
+    }
+
+    @Test
     fun currentContributionDataWillShowAuthorsAndCoAuthorsCaseInsensitive() = longAsyncSetup(object {}) {
         setupWithDefaults()
 
@@ -975,6 +996,7 @@ interface CurrentContributionTestSpec : SetupWithOverrides {
     } exercise {
         runCurrentContributionData()
     } verify { result ->
+        result.output.contains("WARNING:").assertIsEqualTo(false)
         result.output.contains("git").assertIsEqualTo(
             false,
             "Expected no git commands in output when showCommands disabled. Output:\n${result.output}",

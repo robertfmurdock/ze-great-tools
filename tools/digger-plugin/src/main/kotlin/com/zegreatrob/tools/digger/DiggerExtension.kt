@@ -8,6 +8,7 @@ import com.zegreatrob.tools.digger.json.DiggerConfig
 import com.zegreatrob.tools.digger.json.loadDiggerConfig
 import com.zegreatrob.tools.digger.json.toConventionRegex
 import org.gradle.api.GradleException
+import org.gradle.api.logging.Logging
 import org.gradle.api.model.ObjectFactory
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Input
@@ -71,6 +72,7 @@ open class DiggerExtension(private val objectFactory: ObjectFactory) {
             label = label.get().ifBlank { null },
             tagRegex = tagRegex.get(),
             gitWrapper = gitWrapper,
+            warn = { Logging.getLogger(DiggerExtension::class.java).quiet(it) },
             messageDigger = MessageDigger(
                 majorRegex = majorRegex.get(),
                 minorRegex = minorRegex.get(),

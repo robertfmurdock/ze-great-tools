@@ -19,6 +19,7 @@ fun CliktCommand.createDiggerCore(directory: String, options: DiggerConfig): Dig
         tagRegex = config.tagRegex.toConventionRegex("tagRegex", DiggerCore.Defaults.tagRegex),
         gitWrapper = GitAdapter(directory, commandLogger = commandLogger()),
         messageDigger = config.messageDigger(),
+        warn = { echo(it, err = true) },
     )
 }
 

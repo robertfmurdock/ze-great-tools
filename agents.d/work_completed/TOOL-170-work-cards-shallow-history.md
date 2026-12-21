@@ -9,7 +9,7 @@ A contributor looking for recently completed work can tell when a shallow checko
 ## Flow
 
 1. Run `work-cards list --status archived --sort entered` or `./gradlew listWorkCards --card-status=archived --sort=entered -q --console=plain`. Apply the same rule to settings and task properties, `created` and legacy `--completion=git`.
-2. When the selected cards require Git dates, reuse the existing `git rev-parse --is-shallow-repository` result. Share the observation through the [Git adapter](../../tools/git-adapter) with [TOOL-167](../work/TOOL-167-digger-shallow-history.md). Distinguish shallow, full and indeterminate. Each tool owns the consequences and recovery text.
+2. When the selected cards require Git dates, reuse the existing `git rev-parse --is-shallow-repository` result. Share the observation through the [Git adapter](../../tools/git-adapter) with [TOOL-167](TOOL-167-digger-shallow-history.md). Distinguish shallow, full and indeterminate. Each tool owns the consequences and recovery text.
 3. For confirmed shallow history, Work Cards core signals once per listing. CLI writes to stderr and Gradle logs a warning visible under quiet execution. Example for entry order — “This checkout is shallow. Archive entry dates are unknown. Fetch full history and rerun, or sort by a recorded date field if your project has one.” Match the wording to the requested event and status.
 4. Keep the successful report, unknown labels, deterministic order and Markdown or rendered output unchanged. Never fetch automatically or silently substitute another date source.
 

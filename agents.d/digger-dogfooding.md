@@ -37,4 +37,4 @@ Follow the [agent tool dogfooding guidance](context/WORK_CHECKLIST.md#agent-tool
 
 ## Check credits at a release tag
 
-- **2026-12-20** — For [TOOL-158](work_completed/TOOL-158-assess-digger.md), local JVM b204f148 current JSON at 5.11.2 gave five commits, two IDs and three addresses. A depth-one checkout reported success with one commit, no IDs and two addresses. Git rejected the missing lower ref. [Example](work/TOOL-166-digger-release-example.md) and [diagnostic](work/TOOL-167-digger-shallow-history.md) proposals.
+- **2026-12-20** — For [TOOL-158](work_completed/TOOL-158-assess-digger.md), local JVM b204f148 current JSON at 5.11.2 gave five commits, two IDs and three addresses. A depth-one checkout reported success with one commit, no IDs and two addresses. Git rejected the missing lower ref. [Example](work/TOOL-166-digger-release-example.md) and [diagnostic](work_completed/TOOL-167-digger-shallow-history.md) proposals.
