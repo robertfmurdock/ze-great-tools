@@ -4,9 +4,11 @@ import com.github.ajalt.clikt.testing.test
 import com.zegreatrob.minassert.assertIsEqualTo
 import com.zegreatrob.testmints.setup
 import com.zegreatrob.tools.cli.readFromFile
+import com.zegreatrob.tools.cli.writeToFile
 import com.zegreatrob.tools.digger.CurrentContributionTestSpec
 import com.zegreatrob.tools.digger.core.SemverType
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
@@ -21,6 +23,7 @@ class CurrentContributionDataTest : CurrentContributionTestSpec {
 
     override fun setupWithDefaults() {
         arguments = listOf(
+            "current-contribution-data",
             "--output-file=$outputFile",
             projectDir,
         )
@@ -40,6 +43,7 @@ class CurrentContributionDataTest : CurrentContributionTestSpec {
     ) {
         val baseFlags = if (showCommands == true) listOf("--show-commands") else emptyList()
         arguments = baseFlags + listOf(
+            "current-contribution-data",
             "--output-file=$outputFile",
             projectDir,
         ) + listOfNotNull(
@@ -56,7 +60,7 @@ class CurrentContributionDataTest : CurrentContributionTestSpec {
     }
 
     override fun runCurrentContributionData(): CurrentContributionTestSpec.CurrentContributionDataResult {
-        val output = CurrentContributionData().test(arguments).output
+        val output = cli().test(arguments).output
         return CurrentContributionTestSpec.CurrentContributionDataResult(
             output = output,
             data = readFromFile(outputFile) ?: "",
@@ -67,7 +71,7 @@ class CurrentContributionDataTest : CurrentContributionTestSpec {
         result.output.assertIsEqualTo("Data written to ${outputFile}\n")
     }
 
-    override fun runCurrentContributionDataExpectingFailure(): String = CurrentContributionData().test(arguments).stderr
+    override fun runCurrentContributionDataExpectingFailure(): String = cli().test(arguments).stderr
 
     @Test
     fun withFormatJsonOutputsValidJson() = setup(object {
@@ -89,18 +93,18 @@ class CurrentContributionDataTest : CurrentContributionTestSpec {
     }
 
     @Test
-    fun withFormatJsonThroughDiggerOutputsOnlyJson() = setup(object {
-        val commits = listOf("[major] initial commit")
-    }) {
-        initializeGitRepo(commits = commits)
+    fun shallowJsonReportKeepsWarningOnStderrAndPartialDataOnStdout() = setup(object {}) {
+        val git = initializeGitRepo(commits = listOf("Hidden", "Visible"))
+        git.headCommitId().writeToFile("$projectDir/.git/shallow")
     } exercise {
         cli().test(listOf("current-contribution-data", "--format=json", projectDir))
     } verify { result ->
-        Json.parseToJsonElement(result.stdout)
-            .jsonObject["status"]
+        result.assertShallowWarningAndReadJsonData()
+            ?.jsonObject
+            ?.get("commitCount")
             ?.jsonPrimitive
-            ?.content
-            .assertIsEqualTo("success")
+            ?.int
+            .assertIsEqualTo(1)
     }
 
     @Test

@@ -10,6 +10,12 @@ Date the entry and link relevant evidence. Explain the original intent, what the
 
 Keep the full account here. If a lesson applies beyond the incident, add the smallest useful reminder to the [owning guidance](context/index.md#maintaining-guidance) and link back to the entry.
 
+## TOOL-167
+
+**2026-12-20 — I overlapped a regression probe with package verification.**
+
+While rechecking [Digger](work_completed/TOOL-167-digger-shallow-history.md), I temporarily redirected warnings to stdout during a native archive build. The JVM test and archive builds shared compiled classes. The archive build lost its JVM output directory during Gradle’s snapshot, so it could not establish which implementation it tested. I restored stderr, verified the source diff and reran macOS and Linux packaging separately. Both passed. I should have finished the reversible fault check before starting any package build in that checkout.
+
 ## TOOL-173
 
 **2026-12-20 — Codex missed two scheduler waits in test review.**

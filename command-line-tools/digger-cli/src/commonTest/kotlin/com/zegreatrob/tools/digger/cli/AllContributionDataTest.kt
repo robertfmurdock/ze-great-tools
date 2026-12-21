@@ -4,8 +4,10 @@ import com.github.ajalt.clikt.testing.test
 import com.zegreatrob.minassert.assertIsEqualTo
 import com.zegreatrob.testmints.setup
 import com.zegreatrob.tools.cli.readFromFile
+import com.zegreatrob.tools.cli.writeToFile
 import com.zegreatrob.tools.digger.AllContributionTestSpec
-import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
@@ -72,22 +74,20 @@ class AllContributionDataTest : AllContributionTestSpec {
     }
 
     @Test
-    fun withFormatJsonOutputsValidJson() = setup(object {
-        val commits = listOf("[major] initial commit", "[minor] add feature")
-    }) {
-        initializeGitRepo(commits = commits)
-        arguments = listOf(
-            "--format=json",
-            projectDir,
-        )
+    fun shallowJsonReportKeepsWarningOnStderrAndPartialDataOnStdout() = setup(object {}) {
+        val git = initializeGitRepo(commits = listOf("Hidden", "Visible"))
+        git.headCommitId().writeToFile("$projectDir/.git/shallow")
     } exercise {
-        AllContributionData().test(arguments)
+        cli().test(listOf("all-contribution-data", "--format=json", projectDir))
     } verify { result ->
-        result.statusCode.assertIsEqualTo(0, "Command failed. Stdout: ${result.stdout}\nStderr: ${result.stderr}")
-
-        val json = Json.parseToJsonElement(result.stdout)
-        json.jsonObject["status"]?.jsonPrimitive?.content.assertIsEqualTo("success")
-        assertNotNull(json.jsonObject["data"], "Expected data field in JSON output")
+        result.assertShallowWarningAndReadJsonData()
+            ?.jsonArray
+            ?.singleOrNull()
+            ?.jsonObject
+            ?.get("commitCount")
+            ?.jsonPrimitive
+            ?.int
+            .assertIsEqualTo(1)
     }
 
     @Test

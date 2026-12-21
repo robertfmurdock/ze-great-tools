@@ -977,16 +977,15 @@ interface CurrentContributionTestSpec : SetupWithOverrides {
     )
 
     @Test
-    fun withShowCommandsEnabledLogsGitCommandsToOutput() = longAsyncSetup(object {}) {
+    fun tracingCurrentReportShowsOneDepthProbeAndReturnsTheCommit() = longAsyncSetup(object {}) {
         setupWithOverrides(showCommands = true)
         initializeGitRepo(commits = listOf("commit 1"))
     } exercise {
         runCurrentContributionData()
     } verify { result ->
-        result.output.contains("git").assertIsEqualTo(
-            true,
-            "Expected git commands in output when showCommands enabled. Output:\n${result.output}",
-        )
+        result.output.lines().count { it == "git rev-parse --is-shallow-repository" }
+            .assertIsEqualTo(1, result.output)
+        parseContribution(result.data)?.commitCount.assertIsEqualTo(1)
     }
 
     @Test
