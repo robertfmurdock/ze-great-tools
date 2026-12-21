@@ -42,6 +42,7 @@ class Tag : CliktCommand() {
     private val allowDetachedHead by option("--allow-detached-head").boolean().default(false)
     private val provenance by option("--provenance").default("disabled")
     private val provenanceFile by option("--provenance-file")
+    private val pushScope by option("--push-scope", help = "Push all local tags (all, default) or only the new tag (requested).")
     private val dryRun by option("--dry-run").boolean().default(false)
     private val warningsAsErrors by option().boolean().default(false)
     private val format by option("--format", help = "Output format for result")
@@ -50,7 +51,7 @@ class Tag : CliktCommand() {
 
     override fun run() {
         val gitAdapter = GitAdapter(workingDirectory, commandLogger = commandLogger())
-        if (dryRun) showDryRun(gitAdapter) else handle(tag(gitAdapter))
+        handle(tag(gitAdapter))
     }
 
     private fun commandLogger(): ((String) -> Unit)? = if (currentContext.findObject<TaggerContext>()?.showCommands == true) {
@@ -59,18 +60,11 @@ class Tag : CliktCommand() {
         null
     }
 
-    private fun showDryRun(gitAdapter: GitAdapter) {
-        val headCommit = gitAdapter.headCommitId()
-        val headBranch = gitAdapter.status().head
-        echo("Would create annotated tag '$version' at $headCommit on branch '$headBranch'.")
-        echo("Would push to remote 'origin'.")
-        echo("(no changes made)")
-    }
-
     private fun tag(gitAdapter: GitAdapter) = TaggerCore(gitAdapter)
-        .tag(version, releaseBranch, userName, userEmail, allowDetachedHead, provenance, provenanceFile)
+        .tag(version, releaseBranch, userName, userEmail, allowDetachedHead, provenance, provenanceFile, pushScope, dryRun)
 
     private fun handle(result: TagResult) = when (result) {
+        is TagResult.Preview -> echo("${result.message}\n(no changes made)")
         TagResult.Success -> handleSuccess()
         is TagResult.Warning -> handleWarning(result.message)
         is TagResult.Failure -> handleFailure(result.message)

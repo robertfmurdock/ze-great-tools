@@ -149,7 +149,11 @@ With GitHub actions, this can be fixed by configuration of `checkout` action:
 
 ### Release
 
-The `release` task will - on a successful build - create a tag and push it back to the repository.
+After a successful build, `release` creates an annotated tag and pushes **all local tags** by default.
+Use `tagger { pushScope.set("requested") }` to push only the new tag. The extension inherits `pushScope`
+from `.tagger` when unset. Use `all` to override a narrower setting. Git’s push configuration selects the
+destination, which can differ from the tracking remote. A matching local tag skips the push, so confirm
+delivery on the receiver.
 
 This will only occur if the version is not a "snapshot", and must run after all 'check' and 'publish' tasks are
 complete (if they are scheduled).

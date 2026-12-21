@@ -38,6 +38,7 @@ class TagFunctionalTest : TagTestSpec {
         userEmail: String?,
         warningsAsErrors: Boolean?,
         allowDetachedHead: Boolean?,
+        pushScope: String?,
     ) {
         setup()
         File(buildFile).writeText(
@@ -51,6 +52,7 @@ class TagFunctionalTest : TagTestSpec {
                 ${if (userEmail != null) "userEmail = \"$userEmail\"" else ""}
                 ${if (warningsAsErrors != null) "warningsAsErrors.set($warningsAsErrors)" else ""}
                 ${if (allowDetachedHead != null) "allowDetachedHead = $allowDetachedHead" else ""}
+                ${if (pushScope != null) "pushScope.set(\"$pushScope\")" else ""}
             }
             """.trimIndent(),
         )

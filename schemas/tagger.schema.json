@@ -6,6 +6,13 @@
     "settings": {
       "type": "object",
       "properties": {
+        "pushScope": {
+          "description": "Push all local tags (all, default) or only the new tag (requested).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "provenance": {
           "description": "Verify the calculated version and commit before tagging (disabled or required).",
           "type": [
@@ -132,6 +139,7 @@
     "settingNames": {
       "type": "object",
       "properties": {
+        "pushScope": true,
         "provenance": true,
         "provenanceFile": true,
         "releaseBranch": true,

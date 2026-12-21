@@ -15,17 +15,49 @@ fun TaggerCore.tag(
     allowDetachedHead: Boolean = false,
     provenance: String = "disabled",
     provenanceFile: String? = null,
+    pushScope: String? = null,
+    dryRun: Boolean = false,
 ): TagResult {
+    val scope = when (pushScope) {
+        null, "all" -> PushScope.ALL
+        "requested" -> PushScope.REQUESTED
+        else -> return TagResult.Failure("Invalid push scope '$pushScope'. Use all or requested.")
+    }
     val target = try {
         calculationRecord(provenance, provenanceFile)?.verify(version, adapter.headCommitId())
     } catch (error: Exception) {
         return TagResult.Failure(error.message ?: "Cannot verify calculation")
     }
     val tagState = checkTagExistence(version, target ?: "HEAD")
-    if (tagState.existsOnSameCommit) return TagResult.Success
+    if (tagState.existsOnSameCommit) {
+        return if (dryRun) TagResult.Preview("Tag '$version' already exists locally on this commit. Would skip push.") else TagResult.Success
+    }
     val branchState = checkBranchState(releaseBranch, allowDetachedHead)
     val validationErrors = buildValidationErrors(version, releaseBranch, tagState, branchState)
-    return validationErrors.toWarning() ?: createAndPushTag(version, userName, userEmail, target ?: "HEAD")
+    validationErrors.toWarning()?.let { return it }
+    val branch = branchState.headBranch
+    val publication = when (scope) {
+        PushScope.ALL -> Publication("all local tags, including unrelated tags", adapter::pushTags)
+
+        PushScope.REQUESTED -> {
+            val remote = adapter.pushRemote(branch) ?: return TagResult.Failure("No configured push destination.")
+            Publication("only refs/tags/$version") { adapter.pushTag(version, remote) }
+        }
+    }
+    if (dryRun) {
+        return TagResult.Preview(
+            "Would create annotated tag '$version' at ${target ?: adapter.headCommitId()} on branch '$branch'.\n" +
+                "Would push ${publication.description}. Git selects the push destination from its configuration.",
+        )
+    }
+    return createAndPushTag(version, userName, userEmail, target ?: "HEAD", publication)
+}
+
+private data class Publication(val description: String, val push: () -> Unit)
+
+private enum class PushScope {
+    ALL,
+    REQUESTED,
 }
 
 private fun List<String>.toWarning() = takeIf { it.isNotEmpty() }
@@ -85,9 +117,10 @@ private fun TaggerCore.createAndPushTag(
     userName: String?,
     userEmail: String?,
     target: String,
+    publication: Publication,
 ): TagResult = try {
     adapter.newAnnotatedTag(version, target, userName, userEmail)
-    adapter.pushTags()
+    publication.push()
     TagResult.Success
 } catch (error: GitException) {
     TagResult.Failure(error.toUserMessage())

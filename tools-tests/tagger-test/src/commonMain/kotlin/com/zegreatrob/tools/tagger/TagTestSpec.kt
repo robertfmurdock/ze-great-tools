@@ -100,11 +100,32 @@ interface TagTestSpec {
         userEmail: String? = null,
         warningsAsErrors: Boolean? = null,
         allowDetachedHead: Boolean? = null,
+        pushScope: String? = null,
     )
 
     fun execute(version: String): TestResult
 
     fun calculate(): TestResult
+
+    @Test
+    fun requestedScopeLeavesUnpublishedBaselineLocal() = setup(object {
+        val origin = createTempDirectory()
+        lateinit var git: GitAdapter
+    }) {
+        configureWithOverrides(releaseBranch = "master", userName = "Test", userEmail = "test@example.org", pushScope = "requested")
+        runProcess(listOf("git", "init", "--bare"), origin)
+        git = initializeGitRepo(listOf("init", "[patch] change"), "1.2.0", origin)
+    } exercise {
+        execute("1.2.1")
+    } verifyAnd { result ->
+        (result is TestResult.Success).assertIsEqualTo(true, result.toString())
+        val receiver = GitAdapter(origin)
+        receiver.listAllTagNames().assertIsEqualTo(listOf("1.2.1"))
+        receiver.showTag(git.headCommitId())?.name.assertIsEqualTo("1.2.1")
+        git.listAllTagNames().sorted().assertIsEqualTo(listOf("1.2.0", "1.2.1"))
+    } teardown {
+        removeDirectory(origin)
+    }
 
     fun trackingRelease(origin: String): GitAdapter {
         configureWithDefaults()

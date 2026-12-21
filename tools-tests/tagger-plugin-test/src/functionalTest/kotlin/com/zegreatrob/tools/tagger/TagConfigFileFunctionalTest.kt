@@ -18,6 +18,7 @@ class TagConfigFileFunctionalTest : TagTestSpec {
         userEmail: String?,
         warningsAsErrors: Boolean?,
         allowDetachedHead: Boolean?,
+        pushScope: String?,
     ) {
         ConfigFileFunctionalTestSupport.setupConfigFileBuild(projectDir)
         ConfigFileFunctionalTestSupport.writeTaggerFile(
@@ -28,6 +29,7 @@ class TagConfigFileFunctionalTest : TagTestSpec {
                 ConfigFileFunctionalTestSupport.quoted("userEmail", userEmail),
                 ConfigFileFunctionalTestSupport.bool("warningsAsErrors", warningsAsErrors),
                 ConfigFileFunctionalTestSupport.bool("allowDetachedHead", allowDetachedHead),
+                ConfigFileFunctionalTestSupport.quoted("pushScope", pushScope),
             ),
         )
     }

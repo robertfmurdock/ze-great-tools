@@ -15,6 +15,25 @@ class TaggerActionTest513 : TaggerActionTest("5.13.0")
 
 class LocalTaggerActionTest : TaggerActionTest("file:${System.getProperty("taggerPackage")}") {
     @Test
+    fun omittedScopeInheritsRequestedFromSettings() = expectOnlyNewTag(setting = "requested")
+
+    @Test
+    fun requestedInputOverridesAllTagsSetting() = expectOnlyNewTag("all", "push-scope" to "requested")
+
+    private fun expectOnlyNewTag(setting: String, vararg inputs: Pair<String, String>) = setup(object {
+        val head = checkout()
+    }) {
+        repo.resolve(".tagger").writeText("""{"releaseBranch":"master","pushScope":"$setting"}""")
+        repo.git("tag", "private-note", "HEAD~1")
+    } exercise {
+        tag(*inputs)
+    } verify { result ->
+        result.exit.assertIsEqualTo(0, result.log)
+        origin.git("tag").assertIsEqualTo("1.0.0\n1.0.1")
+        origin.git("rev-parse", "1.0.1^{}").assertIsEqualTo(head)
+    }
+
+    @Test
     fun freshCheckoutRejectsMissingIncompleteAndWrongVersionRecordsBeforeTagging() = setup(object {
         val head = checkout()
         val record = root.resolve("restored")

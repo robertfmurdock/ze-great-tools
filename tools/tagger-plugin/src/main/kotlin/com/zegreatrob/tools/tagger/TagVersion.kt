@@ -50,6 +50,10 @@ abstract class TagVersion : DefaultTask() {
 
     @get:Input
     @get:Optional
+    abstract val pushScope: Property<String>
+
+    @get:Input
+    @get:Optional
     abstract val provenance: Property<String>
 
     @get:Input
@@ -84,10 +88,13 @@ abstract class TagVersion : DefaultTask() {
         allowDetachedHead.getOrElse(false),
         provenance.getOrElse("disabled"),
         provenanceFile.orNull,
+        pushScope.orNull,
     )
 
     private fun handle(result: TagResult) {
         when (result) {
+            is TagResult.Preview -> logger.lifecycle(result.message)
+
             TagResult.Success -> {}
 
             is TagResult.Warning -> if (warningsAsErrors.get()) {

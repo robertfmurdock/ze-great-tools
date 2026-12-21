@@ -114,7 +114,10 @@ tagger calculate-version
 
 ### Tag
 
-The `tag` command will create a tag with the given version and push it back to the repository.
+After creating an annotated tag, `tag` pushes **all local tags** by default to Git’s configured push destination.
+Preview with `tagger tag --version 1.2.1 --push-scope=requested --dry-run=true`. Remove the dry-run flag to push
+only that tag. The Action accepts `push-scope: requested`. Both inherit `"pushScope": "requested"` from `.tagger`
+when omitted. A matching local tag returns success without pushing. Check the remote to confirm delivery.
 
 We recommend this command only is run after the build is validated. Use discernment to decide if it should happen before
 publication of artifacts, or afterward.

@@ -9,6 +9,8 @@ import kotlinx.serialization.Serializable
 @Serializable
 @InternalToolsApi
 data class TaggerConfig(
+    @ConventionSetting("Push all local tags (all, default) or only the new tag (requested).")
+    val pushScope: String? = null,
     @ConventionSetting("Verify the calculated version and commit before tagging (disabled or required).")
     val provenance: String? = null,
     @ConventionSetting("Calculation record path relative to the target repository or absolute.")

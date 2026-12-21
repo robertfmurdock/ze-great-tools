@@ -32,9 +32,11 @@ class TagCommandConfigFileTest : TagTestSpec {
         userEmail: String?,
         warningsAsErrors: Boolean?,
         allowDetachedHead: Boolean?,
+        pushScope: String?,
     ) {
         val config = TaggerConfig(
             releaseBranch = releaseBranch,
+            pushScope = pushScope,
             userName = userName,
             userEmail = userEmail,
             warningsAsErrors = warningsAsErrors,

@@ -120,6 +120,7 @@ class TaggerPlugin : Plugin<Project> {
         task.userName.set(tagger.userNameProperty)
         task.userEmail.set(tagger.userEmailProperty)
         task.warningsAsErrors.set(tagger.warningsAsErrors)
+        task.pushScope.set(tagger.pushScope)
         task.provenance.set(tagger.provenance)
         task.provenanceFile.set(tagger.provenanceFile)
         tagger.allowDetachedHeadProperty.orNull?.let { task.allowDetachedHead.set(it) }

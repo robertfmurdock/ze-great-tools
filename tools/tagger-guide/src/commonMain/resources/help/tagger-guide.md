@@ -63,6 +63,25 @@ without pushing. Remove the record once delivery is confirmed.
 For externally supplied versions, use `--provenance=disabled` to ignore even a stale file. Verification checks
 source identity only. It cannot establish clean build inputs, artifact integrity, trusted origin or remote delivery.
 
+## Choose which tags to push
+
+Run `tagger tag --version 1.2.1 --push-scope=requested --dry-run=true` before publishing. Preview checks
+the same local conditions and any required calculation record. It does not contact the receiver.
+Remove `--dry-run=true` to create and publish the annotated tag.
+
+- With no scope configured, Tagger runs `git push --tags`. This can publish **every local tag**, including
+  unrelated or private tags. Verification covers only the requested version and commit.
+- `requested` pushes only `refs/tags/1.2.1` in this example, even with `push.followTags` enabled.
+- Set `"pushScope": "requested"` in `.tagger` to share the choice. The CLI flag, Action input
+  `push-scope: requested` and Gradle `tagger { pushScope.set("requested") }` override the file.
+  Use `all` to select the current default explicitly.
+
+Both modes use Git’s push destination. Check the branch’s `pushRemote`, then `remote.pushDefault`,
+then the branch’s `remote` and Git’s fallback remote. Check the selected remote’s push URLs too.
+For example, a branch tracking `origin/main` can publish to `releases` when `remote.pushDefault` selects it.
+A matching local tag skips the push entirely. Confirm the peeled tag on the intended receiver before
+treating a retry as delivered.
+
 ## Workflow Philosophy
 
 - Version numbers live on annotated Git tags.

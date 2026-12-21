@@ -15,6 +15,7 @@ fun loadConventionConfig(readFile: (fileName: String) -> String?): TaggerConfig 
 ).fold(TaggerConfig(), TaggerConfig::orElse)
 
 fun TaggerConfig.orElse(fallback: TaggerConfig) = TaggerConfig(
+    pushScope = pushScope ?: fallback.pushScope,
     provenance = provenance ?: fallback.provenance,
     provenanceFile = provenanceFile ?: fallback.provenanceFile,
     releaseBranch = releaseBranch ?: fallback.releaseBranch,

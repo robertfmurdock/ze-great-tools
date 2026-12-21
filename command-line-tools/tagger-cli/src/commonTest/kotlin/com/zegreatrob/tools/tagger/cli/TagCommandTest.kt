@@ -4,6 +4,7 @@ import com.github.ajalt.clikt.testing.test
 import com.zegreatrob.minassert.assertIsEqualTo
 import com.zegreatrob.testmints.setup
 import com.zegreatrob.tools.adapter.git.GitAdapter
+import com.zegreatrob.tools.adapter.git.runProcess
 import com.zegreatrob.tools.cli.readFromFile
 import com.zegreatrob.tools.tagger.TagTestSpec
 import com.zegreatrob.tools.tagger.TestResult
@@ -117,6 +118,7 @@ class TagCommandTest : TagTestSpec {
         userEmail: String?,
         warningsAsErrors: Boolean?,
         allowDetachedHead: Boolean?,
+        pushScope: String?,
     ) {
         baseArguments = listOf("-q", "tag") +
             listOfNotNull(
@@ -125,6 +127,7 @@ class TagCommandTest : TagTestSpec {
                 userEmail?.let { "--user-email=$it" },
                 warningsAsErrors?.let { "--warnings-as-errors=$it" },
                 allowDetachedHead?.let { "--allow-detached-head=$it" },
+                pushScope?.let { "--push-scope=$it" },
             ) +
             listOf(projectDir)
     }
@@ -208,49 +211,76 @@ class TagCommandTest : TagTestSpec {
     }
 
     @Test
-    fun dryRunShowsWhatWouldHappenWithoutTagging() = setup(object {
-        val commits = listOf("init", "[patch] commit 1")
-        val initialTag = "1.2.3"
-        val expectedVersion = "1.2.4"
+    fun emptyPushDefaultDoesNotFallBackToOriginForRequestedTag() = setup(object {
+        val origin = createTempDirectory()
     }) {
-        val originDirectory = com.zegreatrob.tools.test.git.createTempDirectory()
-        val originGitAdapter = com.zegreatrob.tools.adapter.git.GitAdapter(originDirectory)
-        originGitAdapter.init()
-        originGitAdapter.config("receive.denyCurrentBranch", "ignore")
-        originGitAdapter.config("commit.gpgsign", "false")
-        originGitAdapter.addCommitWithMessage("init")
-
-        val gitAdapter = initializeGitRepo(commits = commits, initialTag = initialTag, remoteUrl = originDirectory)
-        gitAdapter.push()
-
-        com.zegreatrob.tools.adapter.git.runProcess(listOf("git", "config", "user.email", "test@zegreatrob.com"), projectDir)
-        com.zegreatrob.tools.adapter.git.runProcess(listOf("git", "config", "user.name", "RoB as Test"), projectDir)
-
-        baseArguments = listOf(
-            "tag",
-            "--release-branch=master",
-            "--version=$expectedVersion",
-            "--dry-run=true",
-            projectDir,
-        )
+        val git = trackingRelease(origin)
+        calculate().assertIsOfType<TestResult.Success>()
+        git.config("remote.pushDefault", "")
     } exercise {
-        cli().test(baseArguments)
-    } verify { result ->
-        result.statusCode
-            .assertIsEqualTo(0, "Command failed. Stdout: ${result.stdout}\nStderr: ${result.stderr}\nOutput: ${result.output}")
-        result.stdout
-            .contains("Would create annotated tag")
-            .assertIsEqualTo(true, "Output should indicate what would happen. Output: ${result.stdout}")
-        result.stdout
-            .contains(expectedVersion)
-            .assertIsEqualTo(true, "Output should mention version. Output: ${result.stdout}")
-        result.stdout
-            .contains("no changes made")
-            .assertIsEqualTo(true, "Output should clarify no changes were made. Output: ${result.stdout}")
+        cli().test(listOf("-q", "tag", projectDir, "--version=1.3.0", "--push-scope=requested"))
+    } verifyAnd { result ->
+        GitAdapter(origin).listAllTagNames().assertIsEqualTo(emptyList())
+        GitAdapter(projectDir).listAllTagNames().assertIsEqualTo(listOf("1.2.0"))
+        result.output.contains("No configured push destination").assertIsEqualTo(true, result.output)
+        result.statusCode.assertIsEqualTo(1, result.output)
+    } teardown {
+        removeDirectory(origin)
+    }
 
-        val gitAdapter = com.zegreatrob.tools.adapter.git.GitAdapter(projectDir)
-        gitAdapter.showTag("HEAD")
-            .assertIsEqualTo(null, "Should not create tag in dry-run mode")
+    @Test
+    fun dryRunAndRequestedPushExcludeOtherTagsAtConfiguredDestination() = comparePublication(
+        options = listOf("--push-scope=requested"),
+        policy = "only refs/tags/1.3.0",
+        expectedTags = setOf("1.3.0"),
+    )
+
+    @Test
+    fun dryRunAndDefaultPushIncludeUnpublishedTagsAtConfiguredDestination() = comparePublication(
+        options = emptyList(),
+        policy = "all local tags",
+        expectedTags = setOf("1.2.0", "1.3.0", "private-note"),
+    )
+
+    private fun comparePublication(options: List<String>, policy: String, expectedTags: Set<String>) = setup(object {
+        val origin = createTempDirectory()
+        val releases = createTempDirectory()
+        val args = listOf("-q", "tag", projectDir, "--version=1.3.0") + options
+        lateinit var before: List<String>
+        fun refs() = listOf(projectDir, origin, releases).map {
+            runProcess(listOf("git", "for-each-ref", "--format=%(refname) %(objectname) %(*objectname)"), it)
+        }
+    }) {
+        val git = trackingRelease(origin)
+        runProcess(listOf("git", "init", "--bare"), releases)
+        runProcess(listOf("git", "remote", "add", "releases", releases), projectDir)
+        git.config("remote.pushDefault", "releases")
+        git.config("push.followTags", "true")
+        calculate().assertIsOfType<TestResult.Success>()
+        git.newAnnotatedTag("private-note", "HEAD~1", "Test", "test@example.org")
+        before = refs()
+    } exercise {
+        val preview = cli().test(args + "--dry-run=true")
+        Triple(preview, refs(), cli().test(args))
+    } verifyAnd { (preview, afterPreview, live) ->
+        preview.statusCode.assertIsEqualTo(0, preview.output)
+        preview.stdout.contains("Would create annotated tag '1.3.0'").assertIsEqualTo(true)
+        preview.stdout.contains(policy).assertIsEqualTo(true)
+        preview.stdout.contains("Git selects the push destination").assertIsEqualTo(true)
+        preview.stdout.contains("no changes made").assertIsEqualTo(true)
+        afterPreview.assertIsEqualTo(before)
+        live.statusCode.assertIsEqualTo(0, live.output)
+        val (local, unchangedOrigin, receiver) = refs()
+        val tag = local.lines().single { it.startsWith("refs/tags/1.3.0 ") }
+        tag.endsWith(" " + GitAdapter(projectDir).headCommitId()).assertIsEqualTo(true)
+        local.lines().filterNot { it == tag }.assertIsEqualTo(before.first().lines())
+        unchangedOrigin.assertIsEqualTo(before[1])
+        val published = receiver.trim().lines()
+        published.map { it.substringBefore(" ").removePrefix("refs/tags/") }.toSet().assertIsEqualTo(expectedTags)
+        published.assertIsEqualTo(local.lines().filter { it.substringBefore(" ").removePrefix("refs/tags/") in expectedTags })
+    } teardown {
+        removeDirectory(origin)
+        removeDirectory(releases)
     }
 
     @Test

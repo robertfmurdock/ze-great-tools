@@ -86,6 +86,26 @@ class GitAdapter @InternalToolsApi constructor(
     }
 
     @InternalToolsApi
+    fun pushTag(name: String, remote: String) {
+        val ref = "refs/tags/$name"
+        runProcess(listOf("git", "push", "--no-follow-tags", "--", remote, "$ref:$ref"))
+    }
+
+    @InternalToolsApi
+    fun pushRemote(branch: String): String? {
+        val remotes = remoteNames()
+        val fallback = remotes.singleOrNull() ?: remotes.find { it == "origin" }.orEmpty()
+        val keys = if (branch == "HEAD" || branch.startsWith("(detached")) {
+            listOf("remote.pushDefault")
+        } else {
+            listOf("branch.$branch.remote", "remote.pushDefault", "branch.$branch.pushRemote")
+        }
+        return keys.fold(fallback) { default, key ->
+            runProcess(listOf("git", "config", "--default=$default", "--get", key)).trimEnd('\n', '\r')
+        }.ifEmpty { null }
+    }
+
+    @InternalToolsApi
     fun remoteNames() = runProcess(listOf("git", "remote")).lines().filter(String::isNotEmpty)
 
     @InternalToolsApi
