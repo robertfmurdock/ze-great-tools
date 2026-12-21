@@ -7,6 +7,7 @@ internal class CheckRun(
     private val activity: Activity,
     private val warn: (String) -> Unit,
 ) {
+    // If the final wait times out, the finishing thread needs the ID while the worker may still be running.
     @Volatile private var id: Long? = null
     private var stopped = false
 
