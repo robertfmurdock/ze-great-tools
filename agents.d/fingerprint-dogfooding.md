@@ -16,6 +16,14 @@ Follow the [agent tool dogfooding guidance](context/WORK_CHECKLIST.md#agent-tool
 
 - **2026-12-19** — For TOOL-149, holding the 5.11.1 plugin constant while switching Tools wiring yielded identical inventories. The original comparison against b11238db also picked up the plugin’s own two changed JARs and module metadata.
 
+### Jsmints coverage audit
+
+**2026-12-21** — [TOOL-219](work_completed/TOOL-219-audit-publication-coverage.md). Repeated the [Jsmints rehearsal](#jsmints-maven-coverage) at `afb9729d` with the packaged Fingerprint JAR (local label 9.219.0), version 1.2.3 and default targets. The [audit commands](../tools/fingerprint-plugin/README.md#audit-maven-publication-coverage) checked both included graphs in one dry run, replacing the separate plugins probe and manual role comparison. Root `publish` alone reported no enabled Sonatype publications during the pause.
+
+- 137 files produced exactly three missing dependency-bom roles (POM, module, javadoc JAR).
+- 151 files produced five extra js and six extra kotlinMultiplatform roles and named both bom and kotlinMultiplatform at the shared coordinate.
+- Applying Fingerprint to dependency-bom and selecting only bom verified 31 publications and 140 files by identity. Removing just the wdiorunner-js executable row then reported only its missing `jar:executable`. No publication ran.
+
 ### Jsmints Maven coverage
 
 **2026-12-21** — [TOOL-211](work_completed/TOOL-211-jsmints-release-coverage.md). At Jsmints `afb9729d`, the 5.11.1 aggregate matched after three edits to released files. Fingerprint from Tools `3b13b178` detected all three with Maven inputs, but project selection alone cannot cover the exact release set. The working subset covers **137 of 140 files**. Adoption and release policy remain with the maintainer.

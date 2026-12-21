@@ -47,17 +47,17 @@ abstract class ComparePublicationFingerprintsTask : DefaultTask() {
 }
 
 private data class Manifest(val version: String, val target: String, val publications: Map<Coordinate, Publication>)
-private data class Coordinate(val group: String, val artifact: String) {
+internal data class Coordinate(val group: String, val artifact: String) {
     override fun toString() = "$group:$artifact"
 }
 
-private data class Role(val extension: String, val classifier: String) {
+internal data class Role(val extension: String, val classifier: String) {
     override fun toString() = if (classifier.isEmpty()) extension else "$extension:$classifier"
 }
 
 private data class Publication(val version: String, val files: Map<Role, Evidence>)
-private data class Evidence(val bytes: Long, val digest: String)
-private data class Entry(val owner: List<String>, val coordinate: Coordinate, val version: String, val role: Role, val evidence: Evidence)
+internal data class Evidence(val bytes: Long, val digest: String)
+internal data class Entry(val owner: List<String>, val coordinate: Coordinate, val version: String, val role: Role, val evidence: Evidence)
 
 private fun RegularFileProperty.readManifest(side: String): Manifest {
     val file = orNull?.asFile
@@ -88,7 +88,7 @@ private fun parseManifest(lines: List<String>, side: String): Manifest {
 private val invalidEscape = Regex("%(?!25|09|0D|0A)")
 private val digestPattern = Regex("[0-9a-f]{64}")
 
-private fun parseEntry(line: String, side: String, number: Int): Entry {
+internal fun parseEntry(line: String, side: String, number: Int): Entry {
     val fields = line.split('\t')
     val size = fields.getOrNull(8)?.toLongOrNull()
     require(

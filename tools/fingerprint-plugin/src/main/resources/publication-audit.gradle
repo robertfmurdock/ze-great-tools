@@ -1,0 +1,15 @@
+// An included build may populate its graph early to supply build logic, then add release tasks.
+// Read every graph from the root callback, after Gradle has scheduled the release entry points.
+def top = gradle
+while (top.parent) top = top.parent
+if (gradle == top) {
+    if (!top.startParameter.dryRun) throw new GradleException("Publication audit requires --dry-run")
+    top.ext.fingerprintAuditBuilds = new java.util.concurrent.CopyOnWriteArrayList()
+    top.projectsEvaluated {
+        def root = top.rootProject
+        def repository = root.providers.gradleProperty("fingerprintRepository").orNull
+        if (!repository) throw new GradleException("Specify -PfingerprintRepository=<repository name>")
+        root.tasks.named("preparePublicationAudit").get().observeCoverage(top.ext.fingerprintAuditBuilds, repository)
+    }
+}
+gradle.projectsLoaded { build -> top.ext.fingerprintAuditBuilds.add(build) }

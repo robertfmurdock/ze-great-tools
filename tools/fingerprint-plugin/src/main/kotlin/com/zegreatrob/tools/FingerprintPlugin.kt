@@ -113,6 +113,12 @@ class FingerprintPlugin @Inject constructor(private val features: BuildFeatures)
 
     private fun registerRootTasks(project: Project, extension: FingerprintExtension) {
         val publications = project.registerPublicationFingerprints(extension)
+        project.tasks.register("preparePublicationAudit", PreparePublicationAudit::class.java) { task ->
+            task.group = "verification"
+            task.description = "Generates the Maven inventory and dry-run publication audit script"
+            task.inventory.set(publications.flatMap { it.manifest })
+            task.script.set(project.layout.buildDirectory.file("publication-audit.gradle"))
+        }
         project.tasks.register("comparePublicationFingerprints", ComparePublicationFingerprintsTask::class.java) { task ->
             task.group = "verification"
             task.description = "Compares a saved Maven publication manifest with the current build or another manifest"

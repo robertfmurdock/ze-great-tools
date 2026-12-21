@@ -153,6 +153,38 @@ this inventory. The task fails on missing expected files, duplicate file roles o
 included manifests. Only use the report from a successful run. A failed build can leave an older
 report on disk.
 
+## Audit Maven publication coverage
+
+Run both commands from the composite root at the same revision, version and target selection.
+Use your release entry points and the exact Gradle Maven repository name. For example, to check
+two included builds against a repository named `sonatype`, run
+
+```shell
+./gradlew :preparePublicationAudit -Pversion=1.2.3
+./gradlew :libraries:publish :plugins:publish -Pversion=1.2.3 --dry-run --no-configuration-cache \
+    -I build/publication-audit.gradle -PfingerprintRepository=sonatype
+```
+
+The first command generates the selected inventory and writes an init script. Only continue if
+it succeeds. The script requires a dry run. It inspects the scheduled `PublishToMavenRepository`
+tasks in each build, including projects outside the inventory. It reads task enablement, POM
+and module producer dependencies and attached artifacts. Dry-run `SKIPPED` labels carry no
+information about enablement.
+
+Look for `Verified` with the publication and file counts in a successful build. Missing and extra
+lines identify the build, project, publication, Maven coordinates, extension and optional classifier.
+For a missing project, check `includedBuilds` and `publicationProjects`. If a disabled publication
+shares a platform's coordinates, select just `bom` using `publicationNames` as shown above.
+For a missing classifier, check its attachment and the target settings in both runs.
+Repeat both commands after a correction. Differences and ambiguous owners fail the audit.
+
+An empty destination graph can mean a paused release or the wrong entry point. Coverage is
+unavailable in that case. Audit explicit entry points to inspect the intended graph separately.
+The result covers the configured graph only. It cannot predict execution-time conditions such
+as `onlyIf`, late mutations, signing, uploads, repository sidecars or Plugin Portal delivery.
+Use the same build inputs for both commands and regenerate the inventory each time. Matching
+file identities do not establish freshness or matching bytes.
+
 ## Compare saved Maven publications
 
 To compare a saved manifest with the current build, run this in the publishing build with the
