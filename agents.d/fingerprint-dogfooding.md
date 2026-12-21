@@ -4,6 +4,8 @@ Follow the [agent tool dogfooding guidance](context/WORK_CHECKLIST.md#agent-tool
 
 ## Covering the release graph
 
+- **2026-12-21** — Reviewing Jsmints at `afb9729d`, searching the existing `build/aggregate-fingerprint-manifest.log` for `wdiorunner` and `executable` showed the JS KLIB and metadata JAR only. Reading the runner build and WDIO plugin identified the extra classifier the consumer extracts. The saved log's revision and version are unknown. [TOOL-212](work/TOOL-212-jsmints-wdio-executable.md) checks the publication inventory separately.
+
 - **2026-12-21** — In the [TOOL-188](work_completed/TOOL-188-named-fingerprint-inputs.md) 9.9.6 linuxX64 rehearsal, changing the Java runtime input changed all three command hashes. Digger’s direct manifest diff showed just the Java value changing from `22+36-FR` to `changed`. The staged manifest required opening the generated properties file to identify the setting.
 
 - **2026-12-20** — For [TOOL-187](work_completed/TOOL-187-reuse-fingerprint-for-cli-inputs.md), the default project report put Digger’s native Launcher.kt under `@build`. Registering one FingerprintTask per consumer in a separate two-consumer build kept the same fallback but identified the consumer in the build column. Its manifests isolated private.txt to east and shared.jar to east and west. This avoided a new plugin API.
