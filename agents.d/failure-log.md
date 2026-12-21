@@ -10,6 +10,16 @@ Date the entry and link relevant evidence. Explain the original intent, what the
 
 Keep the full account here. If a lesson applies beyond the incident, add the smallest useful reminder to the [owning guidance](context/index.md#maintaining-guidance) and link back to the entry.
 
+## TOOL-181
+
+**2026-12-20 — I gave assumed network costs more weight than observed errors in release credit.**
+
+[TOOL-181](work_completed/TOOL-181-digger-missing-release-tags.md) explicitly allowed network access during ordinary reports. I showed that removing v1 alone made both Digger reports silently credit v1’s author and story to v2. I still recommended manual checks first, assuming analysts knew which tags were missing. My review compared options without asking how an analyst would discover an unknown omission. I had measured neither hosted latency nor credential prompts.
+
+RoB had to challenge my preference for local operation and point to Tagger’s prerequisites before I reconsidered what should justify a successful report. I then recorded the rollout without logging the miss until RoB raised it again. I should have shown how the recommendation changed if trustworthy attribution took priority over offline availability.
+
+[TOOL-182](work/TOOL-182-digger-tag-freshness.md) records RoB’s direction to offer verification this major and enable it by default next major. Digger’s behavior remains unchanged. Publisher selection and failure handling are still open.
+
 ## TOOL-167
 
 **2026-12-20 — I overlapped a regression probe with package verification.**
