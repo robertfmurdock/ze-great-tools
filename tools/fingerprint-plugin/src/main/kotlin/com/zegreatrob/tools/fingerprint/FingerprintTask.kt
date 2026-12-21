@@ -3,14 +3,17 @@ package com.zegreatrob.tools.fingerprint
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.file.FileCollection
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.provider.ListProperty
+import org.gradle.api.provider.MapProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Classpath
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.Internal
+import org.gradle.api.tasks.Nested
 import org.gradle.api.tasks.Optional
 import org.gradle.api.tasks.OutputFile
 import org.gradle.api.tasks.PathSensitive
@@ -20,6 +23,27 @@ import java.security.MessageDigest
 
 @CacheableTask
 abstract class FingerprintTask : DefaultTask() {
+
+    /** Non-secret strings printed in the manifest in key order. A later put replaces the same key. */
+    @get:Input
+    abstract val namedValues: MapProperty<String, String>
+
+    @get:Nested
+    internal val namedClasspaths = mutableMapOf<String, NamedClasspath>()
+
+    /**
+     * Registers unordered regular files by basename and raw content. Each nonblank collection name
+     * must be unique. Empty collections count, as do distinct files with the same basename.
+     * Collection order is immaterial. Values and collections have separate namespaces.
+     *
+     *     namedClasspath("desktop", files("shared.jar"))
+     *     namedClasspath("server", files("shared.jar", "private.jar"))
+     *     namedValues.put("compiler", providers.gradleProperty("compiler"))
+     */
+    fun namedClasspath(name: String, files: FileCollection) {
+        require(name.isNotBlank() && name !in namedClasspaths) { "Expected a unique nonblank classpath name: $name" }
+        namedClasspaths[name] = NamedClasspath(name, files)
+    }
 
     @get:Input
     abstract val pluginVersion: Property<String>
@@ -77,11 +101,18 @@ abstract class FingerprintTask : DefaultTask() {
     }
 
     private fun processAllInputs(digest: MessageDigest, context: DigestContext, manifest: StringBuilder) {
+        namedRows().forEach { row ->
+            manifest.append(row)
+            context.updateBytes(digest, "named input", row.toByteArray())
+        }
         processPluginVersion(digest, context, manifest)
         processClasspath(digest, context, manifest)
         processPublishedArtifacts(digest, context, manifest)
         processSources(digest, context, manifest)
     }
+
+    private fun namedRows() = namedClasspaths.toSortedMap().values.flatMap { it.rows() } +
+        namedValues.get().toSortedMap().map { (key, value) -> "value|${key.escaped()}|${value.escaped()}\n" }
 
     private fun processPluginVersion(digest: MessageDigest, context: DigestContext, manifest: StringBuilder) {
         manifest.append("pluginVersion|").append(pluginVersion.get()).append("|\n")
@@ -172,6 +203,27 @@ abstract class FingerprintTask : DefaultTask() {
         context.writeDump()
     }
 }
+
+internal class NamedClasspath(
+    @get:Input val name: String,
+    @get:InputFiles @get:PathSensitive(PathSensitivity.NAME_ONLY) val files: FileCollection,
+) {
+    // Gradle omits missing roots from InputFiles snapshots. Adding one must still invalidate a successful run.
+    @get:Input
+    val declaredNames: List<String>
+        get() = files.files.map { it.name }.sorted()
+
+    fun rows(): List<String> {
+        val group = name.escaped()
+        val entries = files.files.map { file ->
+            require(file.isFile) { "Expected a regular file in $name: $file" }
+            "entry|$group|${file.name.escaped()}|${file.length()}|${file.sha256Hex()}\n"
+        }
+        return listOf("collection|$group\n") + entries.sorted()
+    }
+}
+
+private fun String.escaped() = replace("%", "%25").replace("|", "%7C").replace("\r", "%0D").replace("\n", "%0A")
 
 private fun java.io.File.sha256Hex(): String {
     val md = MessageDigest.getInstance("SHA-256")
