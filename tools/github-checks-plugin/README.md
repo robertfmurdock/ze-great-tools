@@ -9,12 +9,15 @@ Apply the plugin once in the root `build.gradle.kts`. Leave subprojects and incl
 
 ```kotlin
 plugins {
-    id("com.zegreatrob.tools.github-checks") version "5.8.0"
+    id("com.zegreatrob.tools.github-checks") version "5.9.0"
 }
 ```
 
 Gradle uses the Plugin Portal by default. To resolve the plugin from Maven Central,
 include `mavenCentral()` in `pluginManagement.repositories` in `settings.gradle.kts`.
+
+If you use 5.8.0, change only the version to 5.9.0 to see running tasks in included builds
+connected by task dependencies. Keep 5.8.0 if you only need completion events for included work.
 
 ## Try a local checkout
 
@@ -83,13 +86,14 @@ lists up to 40 task paths, oldest first, with elapsed seconds and an overflow co
 the check shows elapsed reporting time, how many tasks finished and the last ten outcomes.
 Short builds may only create and finish a check.
 
-Version 5.8.0 shows running tasks in the root build and its subprojects. For included builds,
-it reports only completed tasks.
+Versions 5.8.0 and 5.9.0 both show running tasks in the root build and its subprojects.
+Version 5.9.0 also follows task dependencies into included builds. For example, if a root task
+depends on `:work` and the `:work` task in the included build `other`, **Running now** shows
+`:work` and `:other:work` while they overlap. When the included task finishes first, it moves
+to the recent outcomes and `:work` remains under **Running now**.
 
-The local checkout also shows running tasks in included builds it can reach through task
-dependencies. For example, if a root task depends on both `:work` and `:other:work`, you can
-see them running at the same time. An included build selected only on the command line,
-with no dependency connecting it to the root graph, contributes completion events only.
+If you select an included build only on the command line and no task dependency connects it
+to the root graph, 5.9.0 reports only its completed tasks.
 
 Once Gradle assembles the task graphs, the plugin adds an always-true `onlyIf` predicate to
 tasks with actions. It starts timing when Gradle reaches that predicate and stops when the
