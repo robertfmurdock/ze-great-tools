@@ -45,7 +45,56 @@ Revisit extraction after observing real selective releases here and finding a se
 
 ## Should release fingerprinting become a shared plugin?
 
-**Advice, 2026-12-21.** Keep the orchestration local for now. The reusable part is a safe download for one tag and a deferred explanation of a digest difference. Both builds already have a way to calculate a version and attach files. Only Tools currently consumes both inventories. A combined plugin could save one Gradle invocation on a difference, at the cost of bringing authenticated downloads into Gradle. Reconsider a separate integration if both consumers adopt the same reports, retry policy and result semantics and need that operation outside Actions. Adoption and distribution remain maintainer decisions.
+**Recommendation for adoption, 2026-12-21.** Offer one opt-in release comparison task in Fingerprint. A customer should be able to ask “does this checkout match that release, and if it differs, what changed?” without learning the asset filenames, download order, partial-file rules, comparison flags or log paths. Start with digest and log. Enable both inventories from the same entry point. Keep the existing local comparison tasks. The proposals below are estimates for a consumer trial. Neither distribution nor a client migration has been approved.
+
+### Customer code before and after
+
+Count nonblank lines in the release workflow and root build, including YAML scaffolding and braces. The count covers only the selected integration lines. Keep existing formatting. Exclude the plugin implementation, catalog pins, credentials, per-project producer selection, unrelated Tagger setup, planning and distribution. Count mixed lines once. Tools at `7648b2cc` and Jsmints at `afb9729d` give these baselines.
+
+| Consumer | Workflow local → shared | Root Gradle local → shared | Total | Net reduction |
+| --- | ---: | ---: | ---: | ---: |
+| Tools, four files | 60 → 30 | 44 → 38 | 104 → 68 | 36 (35%) |
+| Jsmints, digest and log | 29 → 18 | 7 → 7 | 36 → 25 | 11 (31%) |
+| Jsmints, four files, both designs estimated | 69 → 20 | 15 → 9 | 84 → 29 | 55 (65%) |
+
+**Tools.** Count [workflow](../.github/workflows/main.yml) lines 24, 57–115 and 137. Keep the false default, previous-version validation and fresh directory (57–70), calculation and candidate save. Replace 72–113 with the four lines below. Move the eight lines of retry logic at 93–100 to the surviving publication-versions step, replacing its YAML alias at 121 with a literal block. That step still needs the same directory and tag. Removing the shared anchor without restoring its body would break stable publication.
+
+```yaml
+- name: Compare release fingerprints
+  if: ${{ env.PREVIOUS_ASSETS != '' }}
+  continue-on-error: true
+  run: ./gradlew -q -Pversion="$PREVIOUS_VERSION" compareRelease --github --directory="$PREVIOUS_ASSETS" --reports=all --export-match
+```
+
+Count [root build](../build.gradle.kts) lines 1–2, 20, 80, 83, 87, 90, 101–105, 121, 164–174, 284, 323–343 and 347. Only the six-line Actions success hook at 164–169 goes away. Retain the included-build provider, target selection, standalone Maven comparison, saved candidate and upload validation. Only the copy portion of the mixed Sync task counts. Its dashboard and receipt work stays local.
+
+**Jsmints.** Count `.github/workflows/main.yml` lines 58–79 and 101–107 and `build.gradle.kts` lines 12, 31–33 and 124–126. Replace 58–75 with the six lines below, add the one-line false job default from Tools and retain the existing version and upload steps. This assumes a compatible Fingerprint upgrade. It also removes the second lookup and unsafe reuse of previous files. A null or failed lookup leaves the default false and skips retrieval. The guard assumes the same numeric tags as Tools.
+
+```yaml
+- name: Compare release fingerprints
+  continue-on-error: true
+  run: |
+    previous=$(./gradlew -q previousVersion)
+    [[ "$previous" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+    ./gradlew -q -Pversion="$previous" compareRelease --github --reports=log --export-match
+```
+
+**Equivalent Jsmints diagnostics.** For a concrete local alternative, copy the Tools workflow selection above, omit first-release planning export and candidate save (−2), substitute Jsmints' four-line version step for two lines (+2) and include its seven-line best-effort upload with two more TSV paths (+9). Copy the six-line success hook. Both alternatives add these two root lines and the same [producer selection](#from-candidate-to-release). With the proposed task change `log` to `all` and add the same two upload paths. This keeps the upload failure policy fixed. The 84-line estimate describes one possible port. A smaller local implementation may be possible. A customer could compress the YAML without removing any responsibilities.
+
+```kotlin
+val inventory = tasks.generatePublicationFingerprints.flatMap { it.manifest }
+tasks.aggregateFingerprints { publicationManifest.set(inventory) }
+```
+
+The larger adoption benefit is the **four-line increase** from 25 to 29 within the measured Jsmints files. Outside that count, a consumer still needs compatible versions across the composite, project and publication selection, and a coverage audit. A new customer with an existing Tagger build would need the comparison step, false default, snapshot flag on calculation, aggregate configuration and a way to attach the generated files. The task cannot infer which artifacts the customer ships.
+
+### Proposed comparison contract
+
+Use the configured project version as the exact GitHub release tag in these examples. The caller resolves it before Gradle configures the build. Keep the same targets for generation and comparison. With `--github` use authenticated gh in the checkout, allocate fresh staging by default or use the caller's fresh directory. Without it read a trusted saved directory locally at the same version. No Tagger dependency. Expose match, difference or unavailable with per-file diagnostics. Only `--export-match` writes the Actions match flag, and only a verified match can set it true. Preserve the existing false default even on task failure.
+
+Use the aggregate output providers and the configured Maven inventory. Download the digest first. On a difference or unavailable digest, explain from the selected reports in the same invocation. Reuse file comparators without launching nested builds. Download independent siblings even if one fails. Leave the successful Maven baseline at the path Tools preview consumes. The [failure cases](#worked-consumer-flow) apply equally to this task. A failed producer can prevent a dependent task from running. A trial needs to verify independent retrieval and diagnostics on that path before claiming parity.
+
+The main cost is owning GitHub reads, retries and compatibility with older assets in Fingerprint. Keep credentials in the environment, network reads uncached and the local file path usable without gh. Defer an upload abstraction. Tools already stages a uniform candidate and Jsmints gets best-effort behavior from its separate upload. An automatic attachment switch would change that failure boundary.
 
 ### What runs today
 
@@ -61,7 +110,7 @@ Count from the first previous-version lookup through version calculation, inclus
 
 ### Worked consumer flow
 
-Suppose the previous tag is `1.2.3`. Both builds use full history and default targets. The following is a proposed arrangement of existing commands, assuming Jsmints upgrades for the four-file case. Each numbered block is one Actions step. Keep the checkout and refs fixed through calculation. Resolving the baseline once does not pin Tagger's own Git queries.
+Suppose the previous tag is `1.2.3`. Both builds use full history and default targets. The following is the local alternative using existing commands, assuming Jsmints upgrades for the four-file case. Each numbered block is one Actions step. Keep the checkout and refs fixed through calculation. Resolving the baseline once does not pin Tagger's own Git queries.
 
 1. **Check.** Set the job default for `FINGERPRINT_MATCHES_PREVIOUS` to false. Capture a successful `./gradlew -q previousVersion` once. Accept a numeric three-part version as in Tools, check null against a successful empty tag listing, and reject anything else. For a valid version set `PREVIOUS_VERSION` and a fresh absolute `PREVIOUS_ASSETS` directory in the current shell and append both to `GITHUB_ENV` for later steps. Stage only `aggregate-fingerprint.txt` from that tag. Run the first command below at the previous version. Tools already exports true in the task's success action. Jsmints would export true on successful comparison. Keep the step tolerant of unavailable inputs.
 2. **Explain.** With a resolved baseline and no match, stage `project-fingerprints.tsv`, `publication-fingerprints.tsv` and `aggregate-fingerprint-manifest.log` independently. Run the second command even if one TSV is missing. Compare project rows to locate changes and Maven coordinates, extensions and classifiers to identify affected files. A changed POM can explain a mismatch with unchanged project rows. Diff the two logs with `diff -u` only for a successful download and a current log from this run. Isolate errors so a failed Gradle report cannot skip the log. Preserve the previous Maven file for Tools planning.
@@ -109,13 +158,13 @@ tagger {
 
 ### Equivalent four-file options
 
-Hold the three step boundaries above fixed for both consumers. Count repeated configuration as four explicit incoming asset names per repository, one version lookup, one snapshot mapping and one outgoing file collection. The [existing providers](work_completed/TOOL-151-fingerprint-assets.md) already carry producer dependencies. All options retain each repository's selection, branch, credentials, candidate handling and upload policy. Counts below are design estimates per repository. No proposed task exists today.
+Compare the same four files and leave upload policy fixed. Steps and launches below cover lookup through calculation, match then mismatch. The earlier three-step local example groups workflow steps without extracting code. The measured local port in the table uses the original Tools step boundaries. Counts for proposed tasks assume no hidden Gradle launches.
 
-| Owner and proposed consumer change | Steps match / mismatch | Gradle launches match / mismatch | Repetition and support cost |
-| --- | --- | --- | --- |
-| Local steps above | 2 / 3 | 3 / 4 | Eight incoming name bindings across two builds, two staging implementations. No new API |
-| Tagger retrieval only | 2 / 3 | 3 / 4 | Replace each staging block with a Tagger download task in the same graph as its comparison, with explicit ordering and paths. Still eight bindings. Share retry handling but add GitHub transport, per-file results, CLI flags, .tagger precedence and JVM/Node specs |
-| Fingerprint comparison with deferred retrieval | 2 / 3 | 3 / 3 | Configure a GitHub source and Maven provider. One shared set of four names. Fetch reports inside the comparison invocation only after non-match. Explain step reads saved diagnostics. Adds authenticated I/O and retry semantics to a file-based Gradle plugin |
-| Separate Gradle integration | 2 / 3 | 3 / 3 | Apply one additional plugin per root, pass the same source and provider. Same name savings. Isolate GitHub and optional Tagger wiring but publish, document and test compatibility with both plugins |
+| Owner | Customer responsibilities | Steps / launches on match → mismatch |
+| --- | --- | --- |
+| Local wiring | Tools 104 lines, worked Jsmints port 84. Each owns four incoming names, per-file retries, ordering, flags, comparisons and log diff | 3 / 3 → 7 / 4 |
+| Tagger retrieval only | Replace gh calls with explicit tag and four names. Both callers still coordinate comparisons, deferred requests and log diff. Requires CLI, .tagger, JVM and Node support for retrieval | 2 / 3 → 3 / 4 if downloads join comparison graphs in grouped steps |
+| Fingerprint task | Tools 68 lines, Jsmints 29. Neither names incoming assets or translates comparator failures. Each retains lookup, one report choice, snapshot policy and upload | Tools 3 / 3 → 3 / 3, Jsmints 2 / 3 → 2 / 3 |
+| Separate integration plugin | Same task and counts plus at least one plugin declaration per root and a compatible version to manage. Isolates GitHub dependencies but adds another marker, publication and compatibility matrix | Same as Fingerprint |
 
-For either combined design, Check would run `previousVersion` then a proposed `compareRelease -Pversion=1.2.3` with repository and fresh directory inputs. Return match, mismatch or unavailable plus per-file outcomes and paths. Keep remote reads uncached, allow saved inputs without GitHub, and preserve successful files for other consumers. Explain would render the result without another Gradle launch. Calculate stays separate because repository policy consumes the result. A retrieval-only Tagger task would instead take an explicit tag and names, leaving interpretation with the caller. Packing steps together alone saves no launches. None of these estimates establishes runtime savings or live GitHub behavior.
+A separate integration could also resolve Tagger's version. That still requires a handoff before configuring the build at that version. Tools needs the tag, first-release status and directory for other readers. Start with the existing Fingerprint plugin because both consumers already apply it and the release comparison can work with a version supplied by any caller. Revisit isolation if GitHub support would burden ordinary file-only consumers. Runtime and migration costs remain unmeasured.

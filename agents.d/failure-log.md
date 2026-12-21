@@ -12,6 +12,14 @@ Date the entry and link relevant evidence. Explain the original intent, what the
 
 Keep the full account here. If a lesson applies beyond the incident, add the smallest useful reminder to the [owning guidance](context/index.md#maintaining-guidance) and link back to the entry.
 
+## TOOL-152
+
+**2026-12-21 — I recommended keeping release orchestration local without measuring the customer's work.**
+
+RoB wanted to reduce the code a customer must write to adopt Fingerprint. I compared Gradle launches, counted filenames and held the workflow structure fixed. I used the small launch saving to advise against extraction. The review traced each command but never showed a customer's replacement patch. That hid the cost of maintaining download, retry, comparison and reporting logic in every consumer.
+
+RoB asked how much wiring the two builds actually contained, then clarified that adoption was the priority. The [revised comparison](selective-publication-ideas.md#customer-code-before-and-after) counts 104 lines in Tools and 36 in Jsmints within the stated scope. It recommends a shared comparison task and accounts for code that downstream consumers still need. A [consumer trial](work/TOOL-221-fingerprint-release-consumer-trial.md) could verify those estimates. No implementation or distribution decision has been made. Showing one customer's before-and-after patch before recommending an owner would have exposed the missing criterion.
+
 ## CI repair for [run 50734601237](https://github.com/robertfmurdock/ze-great-tools/actions/runs/50734601237)
 
 **2026-12-21 — Overlapping retries invalidated Tagger plugin results.**

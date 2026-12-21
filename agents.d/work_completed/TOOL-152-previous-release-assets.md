@@ -4,11 +4,11 @@
 
 ## Goal
 
-What release wiring could Tools and [Jsmints](../fingerprint-dogfooding.md#jsmints-maven-coverage) share, and would the savings justify supporting a published plugin? Add a worked consumer example and recommendation to the [release design notes](../selective-publication-ideas.md). The maintainer decides whether to adopt or distribute it. Keep selective publication planning separate.
+Judge adoption primarily by the code and decisions a customer must supply and maintain. What release wiring could Tools and [Jsmints](../fingerprint-dogfooding.md#jsmints-maven-coverage) share, and would the savings justify supporting a published plugin? Add a worked consumer example and recommendation to the [release design notes](../selective-publication-ideas.md). The maintainer decides whether to adopt or distribute it. Keep selective publication planning separate.
 
 ## Flow
 
-1. Trace the [Tools workflow](../../.github/workflows/main.yml) and [root build](../../build.gradle.kts) alongside Jsmints' equivalent files. Resolve the previous version once, stage its digest and compare at that version and target selection.
+1. Measure current customer code and show what each build keeps, deletes and adds for the same behavior. Trace the [Tools workflow](../../.github/workflows/main.yml) and [root build](../../build.gradle.kts) alongside Jsmints' equivalent files. Resolve the previous version once, stage its digest and compare at that version and target selection.
 2. Show when to retrieve project and Maven reports, how to explain differences and how a match, mismatch or unavailable comparison reaches the caller's version decision. Trace the calculated candidate version back to the files attached to its release.
 3. Show the Gradle and Actions configuration each consumer would retain. Distinguish today's APIs from proposed behavior and identify where credentials, retries, release policy and uploads live.
 
@@ -20,15 +20,19 @@ What release wiring could Tools and [Jsmints](../fingerprint-dogfooding.md#jsmin
 
 ## Outcome
 
-The [worked release comparison](../selective-publication-ideas.md#should-release-fingerprinting-become-a-shared-plugin) recommends local wiring. Both builds could share safe staging. The combined plugin estimate saves one mismatch launch only after assuming equivalent diagnostics. The maintainer retains adoption and distribution decisions.
+The [customer comparison](../selective-publication-ideas.md#customer-code-before-and-after) recommends an opt-in Fingerprint task for retrieval, comparison and deferred explanations. Keep version and upload policy local. The recommendation supersedes the earlier advice to keep all wiring local. [TOOL-221](../work/TOOL-221-fingerprint-release-consumer-trial.md) would test the estimated reductions before a public commitment. Adoption and distribution remain with the maintainer.
 
 ## Execution log
 
 - 2026-12-19 — [TOOL-143](../work_completed/TOOL-143-release-publication-versions.md) records the maintainer's decision to consolidate retrieval in Tools and keep Tagger's API unchanged.
 - 2026-12-21 — Reopened at maintainer request. Jsmints now provides a second repository to examine for shared retrieval and comparison needs. Whether both require the same failure handling remains open.
 - 2026-12-21 — Traced Tools `7648b2cc` and Jsmints `afb9729d`. The later [coverage audit](../fingerprint-dogfooding.md#jsmints-coverage-audit) supports the proposed four-file example. Jsmints still ships the two-file workflow. No implementation, migration or release writes.
+- 2026-12-21 — Reopened again at RoB's request. The first comparison recommended local wiring based on launches and missed adoption cost. Measure customer code before deciding what deserves a shared contract.
+- 2026-12-21 — [Corrected the adoption analysis](../failure-log.md#tool-152). The workflow retry loop also serves publication versions, so its body stays in the Tools estimate.
 
 ## Reopened investigation review
+
+**Customer change.** Recounted the source ranges in the [design notes](../selective-publication-ideas.md#customer-code-before-and-after). Tools replaces 42 workflow lines with four, retains eight for the alias at line 121 and removes six from the root. Jsmints replaces 18 with six plus a job default. The proposed task removes incoming filename, ordering, retry and failure handling decisions in both. Compared the four-file port separately to avoid counting unimplemented Jsmints behavior as current savings. Reviewed the original and reopened diffs against these caller paths. The proposed examples have not run.
 
 1. **Previous version and digest.** Counted [Tools steps](../../.github/workflows/main.yml#L57-L115) and Jsmints `.github/workflows/main.yml` lines 58–79 from lookup through calculation. Tools stages once. Jsmints repeats lookup on mismatch. The [transfer fixtures](#evidence-walkthrough) explain why ignoring failure at a fixed path can produce false equality and why independent promotions preserve siblings.
 2. **Reports and decision.** [Aggregate comparison](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/fingerprint/CompareAggregateFingerprintsTask.kt) throws on difference. The [Tools success action](../../build.gradle.kts#L164-L174) overrides false only after equality. Jsmints checks command success. Traced the [six cases](../selective-publication-ideas.md#worked-consumer-flow) through deferred downloads and the snapshot override. Missing history and failed retrieval cannot establish a first release. The proposed branches are source walkthroughs, without hosted runs.
