@@ -18,7 +18,7 @@ In `../jsmints/libraries/wdiorunner/build.gradle.kts` at `afb9729d`, the product
 
 ## Outcome
 
-[The clean comparison](../fingerprint-dogfooding.md#reproduce-the-runner-comparison) traces project and Maven discovery through the actual Gradle graph to both publication files and the consumer entry. Relocation changed only the JS KLIB and derived module metadata. [TOOL-214](../work/TOOL-214-jsmints-runner-klib.md) follows the embedded paths.
+[The clean comparison](../fingerprint-dogfooding.md#reproduce-the-runner-comparison) traces project and Maven discovery through the actual Gradle graph to both publication files and the consumer entry. Relocation changed only the JS KLIB and derived module metadata. [TOOL-214](../work_completed/TOOL-214-jsmints-runner-klib.md) follows the embedded paths.
 
 [The classifier probe](../fingerprint-dogfooding.md#isolate-the-executable-edit) records the packaged change, raw hashes and both aggregate decisions. Project-only equality missed both changed classifiers. No release policy change.
 

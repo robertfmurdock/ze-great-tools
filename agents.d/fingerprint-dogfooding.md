@@ -120,7 +120,7 @@ Run `./gradlew generatePublicationFingerprints aggregateFingerprints`. Save both
 
 - **Graph** — Both clean runs executed `compileKotlinJs`, `compileProductionExecutableKotlinJs`, `jsProductionExecutableCompileSync`, `jsExecutableJar` and `kotlinMultiplatformExecutableJar`. The two publication JARs joined the descriptor and other artifact outputs at `indexPublicationFiles` → `generatePublicationFingerprints` → `aggregateFingerprints`. The standalone `executableJar` never ran. The project path via `indexFingerprintInputs` → `generateFingerprint` listed only the KLIB and metadata JAR as artifacts.
 - **Consumer** — In `plugins/plugins/src/main/kotlin/com/zegreatrob/jsmints/plugins/wdiotest.gradle.kts`, the external dependency requests non-transitive `com.zegreatrob.jsmints:wdiorunner` with classifier `executable`. `installRunner` unpacks it into `runner/`. Check `jsmints-wdiorunner.js` at archive root with `unzip -p`. This checks the delivered entry locally. No Maven upload, external resolution or browser run was exercised.
-- **Relocation** — Of 13 files, only `wdiorunner-js` changed (`klib` and `module`). The KLIB was the only project row difference. Its only changed members were `default/ir/strings.knt` with absolute paths to Dsl.kt, Launcher.kt, Main.kt and Process.kt under each checkout and `default/manifest` with different serialized IR and KLIB fingerprints. The JS module repeated the changed KLIB size (10303 → 10307) and checksums. The opted-in comparison returned false. [TOOL-214](work/TOOL-214-jsmints-runner-klib.md) follows up at the producer.
+- **Relocation** — Of 13 files, only `wdiorunner-js` changed (`klib` and `module`). The KLIB was the only project row difference. Its only changed members were `default/ir/strings.knt` with absolute paths to Dsl.kt, Launcher.kt, Main.kt and Process.kt under each checkout and `default/manifest` with different serialized IR and KLIB fingerprints. The JS module repeated the changed KLIB size (10303 → 10307) and checksums. The opted-in comparison returned false. [TOOL-214](work_completed/TOOL-214-jsmints-runner-klib.md) follows up at the producer.
 
 #### Isolate the executable edit
 
@@ -142,6 +142,24 @@ For each row below, both `js` (wdiorunner-js) and `kotlinMultiplatform` (wdiorun
 | Edited | 95969 | `5f086aa4939a08e5c6757a20c94b30d0b971906c3e70db9733a9c80e4dc6df8f` | 2861 | `8514548d37e09a9fc47bc8b399e4dd9c89154a4d864c8ec6df790da3d114b978` |
 
 Only the runner comment changed among 28 entries, including source maps. Both coordinates reported only `changed jar:executable`. Neither module descriptor changed. The KLIB and entire project TSV stayed identical. `compareAggregateFingerprints` failed with `FINGERPRINT_MATCH=false` with inventory and succeeded with `true` under `-Pplain`. This establishes byte sensitivity even for a comment. Release policy remains open.
+
+#### Make the runner KLIB relocatable
+
+**2026-12-21** — [TOOL-214](work_completed/TOOL-214-jsmints-runner-klib.md). At Jsmints `afb9729d`, the JS convention in `convention-plugins/src/main/kotlin/com/zegreatrob/jsmints/plugins/js.gradle.kts` sets no KLIB path base. Repeat [the runner comparison](#reproduce-the-runner-comparison) in two fresh trees without the JAR filter or `-Pplain`. Before building, append this to each `libraries/wdiorunner/build.gradle.kts` to apply [the CLI approach](work_completed/TOOL-172-reproducible-cli-klibs.md) to just the main JS compilation.
+
+```kotlin
+val klibBase = layout.projectDirectory.asFile
+kotlin.js().compilations.getByName("main").compileTaskProvider.configure {
+    compilerOptions.freeCompilerArgs.add("-Xklib-relative-path-base=$klibBase")
+}
+```
+
+In `/private/tmp/tool214.kZJi41/{a,longer}`, both builds executed compilation and linking. From each `libraries/`, inspect `unzip -p wdiorunner/build/libs/*.klib default/ir/strings.knt | LC_ALL=C grep -aoE 'src/jsMain/kotlin/[A-Za-z]+[.]kt'` and search all decompressed members for the checkout root. All four source paths now start at `src/jsMain/kotlin/`. Neither root remained. Compare raw files with `cmp` and run `compareAggregateFingerprints` in the second tree once the first digest exists. SHA-256 prefixes below.
+
+- **Relocation** — Identical KLIBs (`dedd819d7b97`), project and publication TSVs (all 13 Maven files), and both executable JARs (`73afc73ea438`). Both extracted runner entries matched the original JS (`d2c67a048b78`). The opted-in aggregate matched at `1caeafc07d35`.
+- **Source edit** — In the second tree change `"Error"` to `"Error TOOL-214"` in `wdiorunner/src/jsMain/kotlin/Main.kt` and repeat the comparison. Both extracted JS entries contained the new message (`a437bc19d616`). Only Main.kt and the KLIB (`29616931cc1a`) changed in the project TSV. Maven changes covered both executable JARs (`bc3f4671fe11`) plus the JS sources JAR, KLIB and module. The aggregate failed at `f09054de5520`. Restoring Main.kt restored both TSVs and a match.
+
+**Adoption tradeoff** — Against the unmodified TOOL-212 control, expect a new baseline for the JS KLIB, JS module and both executable JARs. Only `jsmints-wdiorunner.js.map` changed inside the JARs. Dsl.kt, Launcher.kt and Main.kt lost the `../../../../../../` prefix. From `wdiorunner/build/compileSync/js/main/productionExecutable/kotlin/` the old Main.kt path reached the source and the new one did not. The map embeds no source text. Debugger lookup remains unverified. Jsmints owns adoption. This checks one runner on one host with unchanged Fingerprint hashing.
 
 ## Explaining differences across checkouts
 

@@ -14,7 +14,10 @@ At Jsmints `afb9729d`, the runner's Kotlin/JS compilation embeds checkout paths 
 
 Use disposable copies and the [same controls](../fingerprint-dogfooding.md#reproduce-the-runner-comparison). Check decompressed IR for checkout paths, then compare raw KLIBs, both TSVs, executable entries and the opted-in aggregate across fresh locations. Keep a real runner source edit detectable. Do not generalize from this module to the whole release.
 
-## Plan
+## Outcome
 
-1. Check the JS convention and probe the [relative path approach](../work_completed/TOOL-172-reproducible-cli-klibs.md) on the runner compile task in scratch copies.
-2. Trace any remaining differences, record the smallest working configuration and its limits, or identify the unresolved producer behavior.
+[Runner reproduction and evidence](../fingerprint-dogfooding.md#make-the-runner-klib-relocatable) show that setting the runner project directory as the main JS compilation’s KLIB path base removed the relocation difference. The production linker also changed source-map paths. Jsmints owns the debugger compatibility assessment and adoption decision.
+
+## Execution log
+
+- 2026-12-21 — Reviewed the JS convention and scoped the option through the main compilation provider in disposable copies. Checked decompressed IR, raw artifacts, both TSVs and the opted-in aggregate across locations, then traced a Main.kt edit through both packaged JS entries and verified restoration. Compared the source map with TOOL-212’s control. No maintained build, test or Fingerprint changes.
