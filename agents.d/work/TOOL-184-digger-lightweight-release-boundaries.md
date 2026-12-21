@@ -4,20 +4,20 @@
 
 ## Goal
 
-Keep Digger from silently crediting earlier work to a later release when a matching lightweight tag exists in both the checkout and the publisher. Establish how to distinguish a release boundary from a private bookmark. RoB owns the eligibility decision.
+Fix Digger’s lightweight release boundaries and offer annotated-only reporting in the same pass. This major, keep both tag types eligible by default. Preserve eligibility while correcting misattributed credits. RoB favors annotated-only by default in the next major, with an option to include lightweight tags. That switch requires separate authorization and is outside this card.
 
 ## Flow
 
-1. An analyst selects release names with `tagRegex` and runs `current-contribution-data` or `all-contribution-data` through the CLI or the corresponding Gradle task. Optional verification checks matching refs against the trusted publisher.
-2. Decide which matching tags divide the report. A lightweight tag points directly to an object. An annotated tag adds its own object, message, tagger and timestamp. Either can be local or published. A developer might mark a temporary checkpoint with `git tag checkpoint`. A release script can also publish a lightweight `v1` with `git push origin v1`. Neither the tag type nor publication alone proves release intent.
-3. Apply the agreed rule consistently to current and all. If a selected release cannot serve as a boundary, make that visible before returning misleading credits. Keep verification opt-in.
+1. An analyst runs `current-contribution-data` or `all-contribution-data` through the CLI or the corresponding Gradle task. Apply `tagRegex` and the tag-type setting together. Proposed spelling: `--annotated-tags-only` / `--no-annotated-tags-only` and `annotatedTagsOnly` in the target repository’s `.digger` or Gradle extension. Explicit CLI or extension values override file settings.
+2. Omitted or false includes matching annotated and lightweight tags. True includes matching annotated tags only. Current and all use the same eligible boundaries. Use the target commit for credit ranges and retain the tag object ID for verification.
+3. [TOOL-182](../work_completed/TOOL-182-digger-tag-freshness.md) verification stays opt-in. When enabled, apply the same eligibility rule independently to local and advertised refs before comparing inventories. Excluded tags cannot block a report. Eligible local-only, publisher-only or changed refs still block credit. Without verification, use only local evidence and make no publisher query.
 
 ## Constraints and acceptance evidence
 
-- Reproduce with two commits by distinct authors for distinct stories. Publish lightweight v1 and annotated v2 to a bare remote, clone normally and verify that v1 traveled. Compare with an annotated v1 at the identical commit. At HEAD v2, Git range `v1..v2` contains only the second commit. Exercise both reports with and without verification. If supported, assert exact rows, authors and stories. If unsupported, assert actionable failure instead of a silently widened v2.
-- Exercise a lightweight tag at HEAD and a mix of lightweight and annotated tags where name order differs from history order. Define ordering and what to report for a missing tag timestamp. A commit date cannot establish when a lightweight tag was created.
-- Separate publication from type. Compare matching local-only tags of both kinds, a missing published tag and an excluded bookmark. [TOOL-182](../work_completed/TOOL-182-digger-tag-freshness.md) rejects matching local-only refs during verification. Decide whether that should remain an error or whether to exclude them. A local report cannot infer publication from the ref alone. Preserve local operation without verification.
-- Verify the chosen behavior through shared CLI and Gradle scenarios, including JSON and export behavior on failure. Check compatibility with existing repositories and document the policy. Keep Tagger’s release baseline policy outside this change.
+- Publish lightweight v1 and annotated v2 on two commits with distinct authors and stories to a bare remote. Clone normally and confirm v1 traveled. At HEAD v2, omitted and false must give v2 only the second commit in both reports. All must also credit the first commit to v1. Compare with an annotated v1 at the identical commit. Assert exact rows, authors and stories with verification on and off.
+- With annotated-only enabled, the lightweight v1 no longer divides history. Both reports credit both commits to v2. The annotated v1 control must still split them. Exercise a lightweight tag at HEAD and mixed tags whose names sort differently from history. Define deterministic ordering, including multiple tags on one commit. A lightweight tag has no tagger timestamp. Do not present a commit date as its creation date.
+- Check local-only and publisher-only lightweight tags under both settings. An annotated tag present only on the publisher must still be detected in annotated-only mode. Cover the same name changing type across repositories and a reannotation at the same commit. Filter by type and name on both sides without losing tag object identity. Preserve one read-only publisher query per verified report.
+- Exercise shared CLI and Gradle scenarios including explicit false overriding configured true, JSON failures without credits and Gradle failure before write or export. Document corrected attribution, option precedence and defaults. Leave Tagger’s release baseline policy unchanged.
 
 ## Defect escape
 
@@ -25,10 +25,12 @@ Keep Digger from silently crediting earlier work to a later release when a match
 
 ## Plan
 
-1. Compare concrete release and bookmark workflows, including this repository’s lightweight `1.5.0`. Check for independent release evidence before inferring intent from the name. Present the tradeoffs of supporting published lightweight boundaries versus explicitly rejecting unsupported ones. Resolve eligibility and local-only handling with RoB.
-2. Reproduce the selected policy in shared report scenarios, then implement one boundary selection rule for both reports. Retain the distinction between the object verified and the commit delimiting the range. Assess release impact before changing defaults.
+1. Reproduce the mixed-tag credit error in the shared current and all scenarios. Resolve ordering and timestamp representation against existing annotated-only histories. Inspect how to classify publisher-only tags. The current `git ls-remote --tags --refs` omits the peeled entries that distinguish annotated tags in a normal `--tags` listing.
+2. Deliver the lightweight correction and annotated-only option together across both reports, optional verification, CLI, Gradle, settings schema and guidance. Close this card when that pass is verified. Do not wait for or trigger a major release.
 
 ## Execution log
 
 - 2026-12-20 — Reviewing TOOL-182 at 2e6c7368, used disposable local clones with `--require-fresh-tags`. Selected `5[.]15[.][01]` as the control, then `test-lightweight|5[.]15[.]1` with the lightweight tag pointing at the same commit as 5.15.0 (d48c5790). Both inventories agreed. All reported 9 commits for 5.15.1 with the annotated boundary and 1,653 with the lightweight one. The 10 pending commits were unchanged. An ordinary clone also fetched test-lightweight.
 - 2026-12-20 — RoB questioned whether tags that stay local should affect contributions. That question is distinct from how Digger treats a lightweight tag published as a release. No eligibility rule chosen.
+- 2026-12-20 — Repository example: lightweight 1.5.0 points to c958acc5, but npm metadata for git-digger and git-semver-tagger 1.5.0 records the revert 841ed20a. RoB recalled release repair. This discrepancy cannot establish who created the tag or whether other published lightweight tags represent releases.
+- 2026-12-20 — RoB agreed to fix lightweight handling alongside the annotated-only option this pass. Keep both eligible by default this major. Tag type and publication are separate decisions. An ordinary clone fetched the lightweight tag in the reproduction.
