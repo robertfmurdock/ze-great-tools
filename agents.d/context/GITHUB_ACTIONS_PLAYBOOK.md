@@ -142,6 +142,31 @@ The combined command tags and publishes when run without `--dry-run`. Supply cre
 
 The tag waits for verification and assembly. Each destination stages after GitHub publication. With `--continue`, an upload failure leaves other branches eligible. Actions records npm and Dashboard outcomes. Gradle records Central and Tools Portal history at each origin. The standalone `release` command publishes to GitHub. To distribute all channels again from the tagged checkout, run `stagePortal` before `distributeRelease` with the same version.
 
+### Dashboard version policy assessment
+
+Dashboard currently advances with every stable tag. Retaining verified unchanged versions could reduce downstream catalog updates and save up to eight Portal submissions in the nine releases examined. It would require origin verification.
+
+**Consumer lookup.** The [release guide](../../README.md#finding-release-versions) points to `publication-versions.txt` for the plugin request and `publication-versions.tsv` for its origin. The BOM cannot set plugin versions. At [5.18.2](https://github.com/robertfmurdock/ze-great-tools/releases/tag/5.18.2) the TSV selects Dashboard 5.18.2 and retains Digger 5.18.0. The [Dashboard guide](../../tools-plugins/dashboard-test-summary/README.md#install) allows a published pin.
+
+Local root catalogs inspected on 2026-12-21 pin Dashboard and Digger separately in Coupling (5.13.0 and 5.11.0), Testmints and jsmints (both 5.11.1 and 5.11.0). All three root builds apply the Dashboard catalog alias and schedule `versionCatalogUpdate` daily (Coupling’s `dependency-update.yml` and the other two projects’ `gradle-update.yml`). Publishing an unchanged plugin gives those jobs another version to propose. The number of resulting edits or pull requests was not measured. None of these paths derives Dashboard from a release tag. A script that did so would request a missing marker on a skip, but no such consumer was identified.
+
+**Evidence on 2026-12-21.** From [5.13.0](https://github.com/robertfmurdock/ze-great-tools/releases/tag/5.13.0) through 5.18.2, all nine GitHub Dashboard asset digests matched the downloaded Portal implementation JARs (`f350a4aae22b829a7ce794758492ca6842eaef6f3c9ae897a019f0c6fb9730a5`). GitHub recorded successful Dashboard delivery for each. Separately, each [Portal marker](https://plugins.gradle.org/m2/com/zegreatrob/tools/dashboard-test-summary/com.zegreatrob.tools.dashboard-test-summary.gradle.plugin/5.18.2/com.zegreatrob.tools.dashboard-test-summary.gradle.plugin-5.18.2.pom) pointed to `com.zegreatrob.tools:dashboard-test-summary` at the requested version. After normalizing that version in coordinates and filenames, the marker and implementation POMs and [Gradle API and runtime variants](https://plugins.gradle.org/m2/com/zegreatrob/tools/dashboard-test-summary/5.18.2/dashboard-test-summary-5.18.2.module) matched across the sample. They target JVM 21 and declare Kotlin stdlib 2.4.21 and runtime serialization JSON 1.9.0. This comparison excludes documentation variants, publisher details and Portal listing text.
+
+A standalone Gradle 9.9.4 build applied the plugin by ID from the default Portal at 5.11.1, 5.13.0 and 5.18.2. With a single passing JUnit XML case registered via `reports.from`, `dashboardTestSummary` reported one pass for each. This checks those pins on one Gradle setup. It cannot establish compatibility with every consumer classpath or availability at the original release time.
+
+**Policy comparison.** Assume A is verified and B, C and D are successive tags. Each new version below becomes usable only after public resolution. Retry a failed upload from the tag that selected it, following [channel retry](#retry-one-channel).
+
+| Event | Advance every time | Retain verified unchanged versions |
+| --- | --- | --- |
+| B changes unrelated code | Request B, retry from B | Request A, keep A as origin. B has no upload to retry. |
+| C is unchanged again | Request C, retry from C | Request A again. Verify A directly, even if B has no JAR. |
+| D changes implementation or publication metadata | Request D, retry from D | Select D with fresh archive and retry evidence at D, even for a dependency-only change. |
+| A delivery failed or is uncertain before B | A remains unconfirmed. B can publish independently. Repair A from A. | Block reuse of A. Inspect public files and pending reviews at A. Reconcile or repair A before retention, or select B independently with its own evidence. |
+
+**If retention is adopted.** The existing record can express `retained` with version and origin A. Compare the candidate against A's verified archive, marker mapping, implementation metadata, dependencies, variant attributes and intended plugin declaration (including listing changes). Equal JARs alone can hide a new runtime requirement or a different marker target. Preserve or capture missing comparison inputs before allowing a skip. Require coherent origin records, matching digests, confirmed delivery and public resolution. Treat missing or conflicting evidence as a blocker to reuse. The eight avoided submissions are an upper bound because historical comparison inputs and contemporaneous availability were not all verified.
+
+Change version assignment, GitHub asset selection, staging, publisher selection and workflow reporting together. A retained tag could omit the JAR and report reuse without claiming a new upload. Today staging expects a candidate-named JAR, the publisher compares it with the tagged build, and Actions treats missing Dashboard output as failure. Changing the TSV alone would still schedule publication. Keep the origin JAR and exact-tag retry path for selected versions. Tools catch-up excludes Dashboard. Update the plugin release guidance and consumer lookup examples if the policy changes.
+
 ### Deferred Tools delivery
 
 For rehearsals, exclude live credentials and block registry writes independently of Gradle. [TOOL-186](../failure-log.md#tool-186) published real plugins under `--offline`.
