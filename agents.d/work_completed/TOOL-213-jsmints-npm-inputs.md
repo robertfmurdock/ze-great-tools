@@ -17,11 +17,11 @@ At `../jsmints` revision `afb9729d`, edit a single dependency in `libraries/depe
 - Use `jszip` in Playwright's custom test source set as a control after checking other uses. Explain any production difference. Hashing the whole JSON file would also capture unrelated test edits.
 - Run each probe independently with the same Tools plugin in all participating builds. Compare incremental and clean outcomes, separating required lockfile updates from the catalog edit. Record project classification, aggregate match and actual artifact differences. A changed archive alone does not identify the npm entry.
 
-## Plan
+## Outcome
 
-1. Establish an unchanged baseline and trace the three entries to consumers in a disposable checkout. Use the existing Jsmints production selection.
-2. Record commands, observed differences and any attribution limits. If a shipped change goes unseen, isolate the missed boundary and open a focused follow-up. Leave input policy with the maintainer.
+The [worked comparison and consumer trace](../fingerprint-dogfooding.md#jsmints-shared-npm-versions) show how to identify the library KLIB and plugin JAR from project rows, then confirm the npm key from their contents or generated source. Both production edits changed the aggregate. The jszip edit reached the custom test manifest alone. No missed production change warranted a follow-up. Input policy remains open.
 
 ## Execution log
 
 - The local `user-event-testing-library-js.klib` contains `@testing-library/user-event` at `^14.6.15`. The saved aggregate log includes the KLIB and generated `PluginVersions.kt`. These observations establish plausible coverage paths, pending controlled edits.
+- 2026-12-21 — The pinned plugin produced no project TSV. Used Tools `d17f764c` throughout the comparison with the original selection. Reviewed the three declarations against generated manifests, source, extracted archive differences and project rows. Clean and incremental outputs agreed and restoration recovered the baseline without lock edits. No build or test changes. Installation and publication were outside this comparison.

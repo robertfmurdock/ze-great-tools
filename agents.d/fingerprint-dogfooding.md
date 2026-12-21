@@ -96,6 +96,30 @@ No candidate project rows changed. The two added projects participate only in Ma
 
 On unchanged sources the old digest already mismatched the current plugin without inventory (classpath and KLIB bytes differed, so this does not isolate a plugin algorithm change). Adding the inventory to the current plugin changed the digest again with an identical diagnostic log. The workflow's previous digest and log cannot reconstruct Maven differences. For like-for-like results regenerate the previous revision with matching configuration, version and targets and retain the TSVs. In `.github/workflows/main.yml` a successful comparison sets `taggerForceSnapshot=true` for `calculateVersion`. Both mismatch and task failure send false, so the ambiguous inventory cannot establish a release change. CI builds and saves evidence at the calculated version. No CI or policy change was made.
 
+### Jsmints shared npm versions
+
+**2026-12-21** — [TOOL-213](work_completed/TOOL-213-jsmints-npm-inputs.md). The project report identified both production consumers and ignored a change confined to a test manifest. It named the changed files. To identify the npm key, compare the KLIB's embedded `package.json` or the generated Kotlin source.
+
+| Single edit in `libraries/dependency-bom/package.json` | Project report | Aggregate matches baseline | Changed archive member |
+| --- | --- | --- | --- |
+| `@testing-library/user-event` from `^14.6.15` to `14.6.15` | `:libraries :user-event-testing-library` directly-changed, artifact only | No | `user-event-testing-library-js-1.2.3.klib` → `package.json` |
+| `npm-check-updates` from `23.1.1` to `^23.1.1` | `:plugins :plugins` directly-changed, source and artifact | No | `plugins-1.2.3.jar` → `com/zegreatrob/jsmints/plugins/PluginVersions.class` |
+| `jszip` from `^3.10.2` to `3.10.2` | All 14 projects unchanged | Yes | None |
+
+**Reproduce** — Use one disposable Jsmints `git archive afb9729d` tree at a fixed path to avoid [runner relocation noise](#reproduce-the-runner-comparison). Its pinned Fingerprint 5.11.1 produced no project TSV. Follow only the [local JAR substitution](#reproduce-the-selection) with Tools `d17f764c` and label `9.213.0` in root, libraries and plugins. Keep the existing production selection and default targets. Use the root Gradle 9.9.4 wrapper with Corretto 22 and append `-Pversion=1.2.3 --no-build-cache --no-configuration-cache --no-scan` throughout.
+
+1. Run `./gradlew aggregateFingerprints`. Save `build/project-fingerprints.tsv` and `build/aggregate-fingerprint.txt` outside the tree, along with the two archives above and the generated source below. Record SHA-256 for `libraries/*/build/libs/*` and `plugins/plugins/build/libs/*` (22 files here).
+2. Run `./gradlew aggregateFingerprints compareProjectFingerprints --baseline=/absolute/path/to/saved/project-fingerprints.tsv` unchanged, then after each isolated edit. Compare the aggregate text files with `cmp`, diff the TSVs and compare archive hashes. Repeat each edit in place after `./gradlew -p libraries clean` and `./gradlew -p plugins clean`. Restore the catalog and rerun before the next edit.
+3. Incremental and clean results agreed byte for byte on the TSV, aggregate and archives. Every restoration recovered the baseline. No classpath row changed. These tasks required no lock update and `libraries/kotlin-js-store/yarn.lock` stayed byte-identical. This exercises declared ranges and local outputs only. It does not verify installation, resolution changes or publication.
+
+**Trace the consumer**
+
+- In the JS convention, `js.gradle.kts` points `jsconstraint` at the catalog. `NpmDependencies.kt` looks up each requested name with `versionFor`. The user-event library requests its dependency in `jsMain`. On the incremental edit, compilation was up to date while `jsPublicPackageJson` and `jsJar` ran. Compare `unzip -p "$klib" package.json` before and after. Only the range changed. A recursive diff of the extracted archives found no other changed member.
+- In `plugins/plugins/build.gradle.kts`, `copyTemplates` reads the whole catalog but substitutes selected tokens. Only `ncuVersion` changed in `plugins/plugins/build/generated-sources/templates/kotlin/main/PluginVersions.kt`. Diffing extracted JARs isolated the class above. `javap -c -p` showed the new string assigned to that field and `bomVersion` fixed at `1.2.3`. The shipped `ncu.gradle.kts` logic uses it as a fallback when the consuming package omits the dependency.
+- Playwright requests `jszip` in `jsPlaywrightTest`. Separately run `./gradlew :libraries:playwright:jsPlaywrightTestPackageJson` before and after the edit. Only that range changed in `libraries/build/js/packages/jsmints-playwright-playwrightTest/package.json`. The main KLIB manifest lists only `playwright` as a dependency. The lock also records WebdriverIO's independent request for `jszip@^3.10.1`. Editing the catalog leaves that request intact. Even though `copyTemplates` reran, its output was identical.
+
+For these cases the existing report plus a file diff suffices. Hashing the entire catalog would also flag the test edit. No missed production artifact surfaced here. Input policy remains with the maintainer.
+
 ### Jsmints WDIO executable
 
 **2026-12-21** — [TOOL-212](work_completed/TOOL-212-jsmints-wdio-executable.md). Both Maven executable JARs were byte-identical across clean checkouts. The aggregate still differed. The publication report isolated that difference to the JS KLIB and its module metadata. Only the aggregate with Maven inputs detected a subsequent edit to the packaged runner.
