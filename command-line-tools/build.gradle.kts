@@ -1,6 +1,8 @@
 import com.zegreatrob.tools.fingerprint.FingerprintTask
 import com.zegreatrob.tools.plugins.CLI_INPUT_SCHEMA
 import com.zegreatrob.tools.plugins.NpmCliExtension
+import com.zegreatrob.tools.plugins.configureCliVerification
+import com.zegreatrob.tools.plugins.configureNativeVerification
 import com.zegreatrob.tools.plugins.configureRelativeKlibPaths
 import nl.littlerobots.vcu.plugin.versionSelector
 import org.gradle.crypto.checksum.Checksum
@@ -8,8 +10,6 @@ import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
 import org.jetbrains.kotlin.gradle.plugin.mpp.NativeBuildType
-import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest
-import java.nio.file.Files
 
 plugins {
     id("com.zegreatrob.tools.dashboard-test-summary")
@@ -34,12 +34,11 @@ subprojects {
             }
         }
         registerZipChecksum("jvmDistZip")
-        tasks.withType<Test>().matching { it.name == "jvmTest" }.configureEach { exclude("**/NativeDistributionTest*") }
         // Each CLI declares its target after Kotlin DSL accessor generation so native selection
         // doesn't change the classpath of the JVM and Node test actions.
         val kotlin = extensions.getByType<KotlinMultiplatformExtension>()
         kotlin.targets.withType<KotlinNativeTarget>().configureEach {
-            project.configureNativeCli(this, kotlin)
+            project.configureNativeCli(this)
         }
     }
     plugins.withId("org.jetbrains.kotlin.multiplatform") {
@@ -56,19 +55,15 @@ subprojects {
     }
 }
 
+configureCliVerification()
+
 fingerprintConfig {
     includedProjects = setOf("digger-cli", "tagger-cli", "work-cards-cli")
 }
 
 tasks {
     assemble { dependsOn(provider { (getTasksByName("assemble", true) - this).toList() }) }
-    check { dependsOn(provider { (getTasksByName("check", true) - this).toList() }) }
     clean { dependsOn(provider { (getTasksByName("clean", true) - this).toList() }) }
-    register("collectResults") {
-        group = "verification"
-        description = "Collects test results from CLI modules"
-        dependsOn(provider { (getTasksByName("collectResults", true) - this).toList() })
-    }
     register("formatKotlin") {
         group = "formatting"
         description = "Applies Kotlin code formatting across all CLI modules"
@@ -103,33 +98,17 @@ versionCatalogUpdate {
 }
 
 @OptIn(ExperimentalKotlinGradlePluginApi::class)
-fun Project.configureNativeCli(target: KotlinNativeTarget, kotlin: KotlinMultiplatformExtension) {
+fun Project.configureNativeCli(target: KotlinNativeTarget) {
     val command = name.removeSuffix("-cli")
     val npmCli = extensions.getByType<NpmCliExtension>()
     target.binaries.executable(listOf(NativeBuildType.RELEASE)) {
         baseName = command
         entryPoint = "com.zegreatrob.tools.${command.replace("-", "")}.cli.nativeMain"
     }
-    configureNativeTests(npmCli, target.name)
     val classifier = target.konanTarget.name.replace('_', '-')
     val archive = registerNativeZip(command, target.binaries.getExecutable("RELEASE").linkTaskProvider, npmCli, classifier)
-    registerNativeDistributionTest(command, archive, kotlin)
-}
-
-fun Project.configureNativeTests(npmCli: NpmCliExtension, target: String) {
-    val testHelp = tasks.register<Sync>("nativeTestHelp") {
-        from("src/commonMain/resources/help")
-        if (npmCli.guideResourcesDir.isPresent) from(npmCli.guideResourcesDir.dir("help"))
-        into(layout.buildDirectory.dir("bin/$target/debugTest/help"))
-    }
-    tasks.withType<KotlinNativeTest>().configureEach {
-        if (npmCli.guideResourcesDir.isPresent) inputs.files(testHelp)
-        environment("EXPECTED_VERSION", project.version.toString())
-        environment("GIT_CONFIG_GLOBAL", "/dev/null")
-        environment("GIT_CONFIG_SYSTEM", "/dev/null")
-        environment("GIT_CONFIG_COUNT", "0")
-        environment("GIT_CONFIG_PARAMETERS", "")
-    }
+    val checksum = registerZipChecksum(archive.name)
+    configureNativeVerification(target.name, command, archive, checksum)
 }
 
 fun Project.registerNativeZip(
@@ -159,42 +138,6 @@ fun Project.registerZipChecksum(archiveTask: String) = tasks.register<Checksum>(
     outputDirectory.set(layout.buildDirectory.dir("cli-checksums/$archiveTask"))
     checksumAlgorithm.set(Checksum.Algorithm.SHA256)
     appendFileNameToChecksum.set(false)
-}
-
-fun Project.registerNativeDistributionTest(
-    command: String,
-    nativeZip: TaskProvider<Zip>,
-    kotlin: KotlinMultiplatformExtension,
-) {
-    val checksum = registerZipChecksum(nativeZip.name)
-    val extracted = layout.buildDirectory.dir("installed native é")
-    val extractNative = tasks.register<Sync>("extractNative") {
-        from(zipTree(nativeZip.flatMap { it.archiveFile }))
-        into(extracted)
-        // Replacing a signed executable in place can leave macOS using its previous signature.
-        doFirst {
-            Files.deleteIfExists(extracted.get().file(command).asFile.toPath())
-        }
-    }
-    val distributionTest = tasks.register<Test>("nativeDistributionTest") {
-        group = "verification"
-        description = "Compare extracted native $command with the installed JVM command"
-        useJUnitPlatform()
-        environment("EXPECTED_VERSION", project.version)
-        val suite = kotlin.jvm().compilations.getByName("test")
-        testClassesDirs = suite.output.classesDirs
-        classpath = suite.output.allOutputs + suite.runtimeDependencyFiles
-        include("**/NativeDistributionTest.class")
-        val install = tasks.named<Sync>("installJvmDist")
-        inputs.files(nativeZip, checksum, extractNative, install)
-        inputs.files(tasks.named<Zip>("jvmDistZip"), tasks.named<Checksum>("jvmDistZipChecksum"))
-        val jvm = install.map { it.destinationDir.resolve("bin/$command") }
-        doFirst {
-            systemProperty("nativeCommand", extracted.get().file(command).asFile.absolutePath)
-            systemProperty("jvmCommand", jvm.get().absolutePath)
-        }
-    }
-    tasks.named("check") { dependsOn(distributionTest) }
 }
 
 if (providers.gradleProperty("nativeCli").orNull == "linuxX64") {

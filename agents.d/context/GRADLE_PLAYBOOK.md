@@ -96,6 +96,8 @@ kotlin.sourceSets {
 
 ## Diagnosing CLI selection
 
+Keep shared CLI check dependencies and test setup in [CliVerification.kt](../../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/CliVerification.kt). It consumes the distributions and stays outside publication fingerprints. Keep anything that changes shipped files in the fingerprinted [CLI build](../../command-line-tools/build.gradle.kts) or its listed packaging sources. When extracting packaging logic, include its new source in the same change.
+
 Run `./gradlew :command-line-tools:cliReleaseInputs -PnativeCli=linuxX64 -Pversion=9.9.6` on each revision with the same toolchain. Use a scratch checkout when a release is in progress since this replaces the inputs to prepared preview. Save `command-line-tools/build/cli-inputs.tsv` and `command-line-tools/build/cli/<command>/manifest.log` before switching revisions. Compare command rows within the same schema, ignoring the candidate version, then diff the corresponding manifests. Each source row gives the repository path, size and SHA-256. In v3, each entry row gives the consuming configuration, basename, size and raw SHA-256. A shared artifact appears under each configuration that uses it. Value rows give the Gradle, Java and Kotlin versions directly. The first v3 plan selects all commands because v1 and v2 hashes use different encodings. Older release records remain readable for retries.
 
 A release record contains only command hashes. Reproduce its manifest from the origin tag if needed. The first preview after a v1 record selects every command to establish v2 evidence. Later previews retain matching v2 origins only after checking their downloads and npm integrity.
