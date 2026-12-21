@@ -44,19 +44,13 @@ val checkWorkCardsSkill = tasks.register("checkWorkCardsSkill") {
 }
 
 dashboardTestSummary {
-    includedCounts.from(
-        layout.projectDirectory.file("tools/build/dashboard/build-test-counts.json"),
-        layout.projectDirectory.file("tools-tests/build/dashboard/build-test-counts.json"),
-        layout.projectDirectory.file("command-line-tools/build/dashboard/build-test-counts.json"),
-    )
-}
-
-tasks.named("dashboardTestSummary") {
-    dependsOn(
-        gradle.includedBuild("tools").task(":dashboardTestSummaryCounts"),
-        gradle.includedBuild("tools-tests").task(":dashboardTestSummaryCounts"),
-        gradle.includedBuild("command-line-tools").task(":dashboardTestSummaryCounts"),
-    )
+    listOf("tools", "tools-tests", "command-line-tools").forEach { name ->
+        val participant = gradle.includedBuild(name)
+        includedCounts.from(
+            files(participant.projectDir.resolve("build/dashboard/build-test-counts.json"))
+                .builtBy(participant.task(":dashboardTestSummaryCounts")),
+        )
+    }
 }
 
 val generatedConventionSchemas = files(

@@ -53,17 +53,21 @@ class DashboardTestSummaryTest {
     }
 
     @Test
-    fun `counts a shared included build once and reuses configuration cache`() = checkComposite(isolated = false)
+    fun `counts shared once and refreshes renamed build counts on cache reuse`() = checkComposite(isolated = false)
 
     @Test
-    fun `counts a shared included build once and reuses configuration cache under isolation`() = checkComposite(isolated = true)
+    fun `counts shared once and refreshes renamed build counts on cache reuse under isolation`() = checkComposite(isolated = true)
 
     private fun checkComposite(isolated: Boolean) = setup(object {
         val build = composite(isolated)
+        val renamedBuildReport = directory.resolve("left/report.xml")
         val expected = summaryJson(total = 5, passed = 4, failed = 0, skipped = 1)
     }) exercise {
         val fresh = build.build()
         val firstSummary = summary()
+        renamedBuildReport.writeText(
+            """<testsuite><testcase name="changed"><failure/></testcase></testsuite>""",
+        )
         Triple(fresh, firstSummary, build.build())
     } verify { (fresh, firstSummary, result) ->
         fresh.output.contains("Configuration cache entry stored.").assertIsEqualTo(true)
@@ -72,7 +76,7 @@ class DashboardTestSummaryTest {
         result.task(":dashboardTestSummary")
             ?.outcome
             .assertIsEqualTo(TaskOutcome.SUCCESS)
-        summary().assertIsEqualTo(expected)
+        summary().assertIsEqualTo(summaryJson(total = 5, passed = 3, failed = 1, skipped = 1))
     }
 
     @Test
@@ -128,14 +132,7 @@ class DashboardTestSummaryTest {
         settings(producer, "producer", """include("sub")""")
         producer.resolve("build.gradle.kts").writeText("""plugins { id("com.zegreatrob.tools.dashboard-test-summary") }""")
         javaTest(producer.resolve("sub"), testBody, testConfiguration)
-        directory.resolve("build.gradle.kts").appendText(
-            """
-            dashboardTestSummary.includedCounts.from(layout.projectDirectory.file("producer/build/dashboard/build-test-counts.json"))
-            tasks.named("dashboardTestSummary") {
-                dependsOn(gradle.includedBuild("producer").task(":dashboardTestSummaryCounts"))
-            }
-            """.trimIndent(),
-        )
+        includeCounts("producer")
         return runner(isolated = true)
     }
 
@@ -145,7 +142,7 @@ class DashboardTestSummaryTest {
             "fixture",
             """
             include("sub")
-            includeBuild("left")
+            includeBuild("left") { name = "renamed" }
             includeBuild("right")
             includeBuild("shared")
             """.trimIndent(),
@@ -163,23 +160,24 @@ class DashboardTestSummaryTest {
         val empty = directory.resolve("empty")
         settings(empty, "empty")
         empty.resolve("build.gradle.kts").writeText("""group = "example"""".trimIndent())
+        includeCounts("renamed", "right", "shared")
+        return runner(isolated = isolated)
+    }
+
+    private fun includeCounts(vararg names: String) {
         directory.resolve("build.gradle.kts").appendText(
             """
-            dashboardTestSummary.includedCounts.from(
-                layout.projectDirectory.file("left/build/dashboard/build-test-counts.json"),
-                layout.projectDirectory.file("right/build/dashboard/build-test-counts.json"),
-                layout.projectDirectory.file("shared/build/dashboard/build-test-counts.json"),
-            )
-            tasks.named("dashboardTestSummary") {
-                dependsOn(
-                    gradle.includedBuild("left").task(":dashboardTestSummaryCounts"),
-                    gradle.includedBuild("right").task(":dashboardTestSummaryCounts"),
-                    gradle.includedBuild("shared").task(":dashboardTestSummaryCounts"),
-                )
+            dashboardTestSummary {
+                listOf(${names.joinToString { "\"$it\"" }}).forEach { name ->
+                    val participant = gradle.includedBuild(name)
+                    includedCounts.from(
+                        files(participant.projectDir.resolve("build/dashboard/build-test-counts.json"))
+                            .builtBy(participant.task(":dashboardTestSummaryCounts")),
+                    )
+                }
             }
             """.trimIndent(),
         )
-        return runner(isolated = isolated)
     }
 
     private fun report(project: File, cases: String = """<testcase name="passes"/>""") {

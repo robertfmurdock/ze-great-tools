@@ -43,7 +43,7 @@ Apply all [TOOL-155 assessment criteria](TOOL-155-plan-january-major-release-ass
 
 | Rank and decision for RoB | Benefit and risk | Complexity removed now | Effort and migration |
 | --- | --- | --- | --- |
-| 1. [Pair each build with its file](../work/TOOL-175-bind-included-dashboard-counts.md) | Every composite like ours avoids independent lists drifting and quietly reusing old results | Three paths and three dependencies become three names and one mapping | Small Gradle and TestKit change. Opt-in script edit, retain overrides |
+| 1. [Pair each build with its file](TOOL-175-bind-included-dashboard-counts.md) | Every composite like ours avoids independent lists drifting and quietly reusing old results | Three paths and three dependencies become three names and one mapping | Small Gradle and TestKit change. Opt-in script edit, retain overrides |
 | 2. [Document required shards](../work/TOOL-176-dashboard-required-shards.md) | High for known matrices, demand here uncertain. Missing failures become actionable paths | Reuse collector checks instead of writing a validator. Owner still supplies expected names | Small guide and fixture exercise. Opt-in CI layout change |
 | 3. Keep explicit participation, JVM plugin and v1 | Protect custom runners, isolated projects and current readers | No second parser, settings hook or protocol transition | No migration |
 
