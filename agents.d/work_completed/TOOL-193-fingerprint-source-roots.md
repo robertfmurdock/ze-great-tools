@@ -18,7 +18,7 @@ In an isolated consumer move unchanged bytes from a/config.txt to b/config.txt w
 
 ## Outcome and closeout review
 
-The [reproduction and results](../fingerprint-dogfooding.md#moving-a-source-between-roots) show that standalone callers need the base-relative paths represented in the task key. [TOOL-197](../work/TOOL-197-fingerprint-source-path-input.md) tracks correction. RoB retains API decisions.
+The [reproduction and results](../fingerprint-dogfooding.md#moving-a-source-between-roots) show that standalone callers need the base-relative paths represented in the task key. [TOOL-197](TOOL-197-fingerprint-source-path-input.md) tracks correction. RoB retains API decisions.
 
 - **Component map.** To assess cached matches, traced the two tree roots through FingerprintTask.sources to processSources. Gradle sees the same relative name while the digest reads a different path. Compared the CLI declaration with [plugin ownership](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/FingerprintPlugin.kt). Local indexEntries and selected project indexes include source URIs. This last check was source inspection.
 - **Evidence walkthrough.** Reviewed the recorded consumer against the scratch build at `124f228f`. Both tasks matched forced A. After the move, plain skipped and restored A while paths and forced runs produced B. Independently seeded A and B each restored correctly after relocation. The log includes both build files, run order and output identities. No production or suite changes.

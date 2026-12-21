@@ -64,6 +64,11 @@ abstract class FingerprintTask : DefaultTask() {
     @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val sources: ConfigurableFileCollection
 
+    // Gradle snapshots each tree relative to its own root, while the digest uses baseDir.
+    @get:Input
+    internal val baseRelativeSourcePaths: List<String>
+        get() = sourceEntries().map { it.first }
+
     @get:Classpath
     abstract val publishedArtifacts: ConfigurableFileCollection
 
@@ -168,10 +173,16 @@ abstract class FingerprintTask : DefaultTask() {
         context.updateBytes(digest, label, value)
     }
 
-    private fun processSources(digest: MessageDigest, context: DigestContext, manifest: StringBuilder) {
+    private fun sourceEntries(): List<Pair<String, java.io.File>> {
         val baseDirFile = baseDir.get().asFile
-        sources.files.filter { it.isFile }.sortedBy { it.relativeTo(baseDirFile).invariantSeparatorsPath }.forEach { file ->
-            processSourceFile(digest, context, manifest, file, baseDirFile)
+        return sources.files.filter { it.isFile }
+            .map { it.relativeTo(baseDirFile).invariantSeparatorsPath to it }
+            .sortedBy { it.first }
+    }
+
+    private fun processSources(digest: MessageDigest, context: DigestContext, manifest: StringBuilder) {
+        sourceEntries().forEach { (path, file) ->
+            processSourceFile(digest, context, manifest, file, path)
         }
     }
 
@@ -180,9 +191,8 @@ abstract class FingerprintTask : DefaultTask() {
         context: DigestContext,
         manifest: StringBuilder,
         file: java.io.File,
-        baseDirFile: java.io.File,
+        relPath: String,
     ) {
-        val relPath = file.relativeTo(baseDirFile).invariantSeparatorsPath
         val bytes = file.readBytes()
         val sha256 = MessageDigest.getInstance("SHA-256").digest(bytes).toHex()
         context.projects.record("source", file, relPath, sha256)

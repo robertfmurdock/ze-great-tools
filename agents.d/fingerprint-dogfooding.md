@@ -86,4 +86,4 @@ Use the repository wrapper with `-p /path/to/one` or `-p /path/to/two`. After **
 | each after its restore | `plain paths --rerun-tasks --no-build-cache` | executed B | executed B |
 | set aside shared cache directory, run one then two with b | `clean plain paths --build-cache` | executed B, FROM-CACHE B | executed B, FROM-CACHE B |
 
-The fresh B seed separates relocation from reuse of A's entry. Both layouts survive relocation when seeded independently. [TOOL-197](work/TOOL-197-fingerprint-source-path-input.md) tracks the cross-root failure.
+The fresh B seed separates relocation from reuse of A's entry. Both layouts survive relocation when seeded independently. [TOOL-197](work_completed/TOOL-197-fingerprint-source-path-input.md) tracks the cross-root failure.
