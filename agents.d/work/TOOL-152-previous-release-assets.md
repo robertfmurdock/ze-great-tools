@@ -1,39 +1,65 @@
-# TOOL-152 — Investigate previous GitHub release asset retrieval in Tagger
+# TOOL-152 — Investigate reusable Fingerprint release orchestration
 
-**Work card protocol: 6**
+**Work card protocol: 7**
 
 ## Goal
 
-Should [Tagger](../../tools/tagger-plugin/README.md) offer reusable read-only retrieval of previous release assets, or should this repository keep retrieval in its workflow or build? Give the maintainer evidence to decide ownership before adding another baseline consumer in [TOOL-143](TOOL-143-release-publication-versions.md). That work can proceed independently.
+What release wiring could Tools and [Jsmints](../fingerprint-dogfooding.md#jsmints-maven-coverage) share, and would the savings justify supporting a published plugin? Add a worked consumer example and recommendation to the [release design notes](../selective-publication-ideas.md). The maintainer decides whether to adopt or distribute it. Keep selective publication planning separate.
 
 ## Flow
+
+1. Trace the [Tools workflow](../../.github/workflows/main.yml) and [root build](../../build.gradle.kts) alongside Jsmints' equivalent files. Resolve the previous version once, stage its digest and compare at that version and target selection.
+2. Show when to retrieve project and Maven reports, how to explain differences and how a match, mismatch or unavailable comparison reaches the caller's version decision. Trace the calculated candidate version back to the files attached to its release.
+3. Show the Gradle and Actions configuration each consumer would retain. Distinguish today's APIs from proposed behavior and identify where credentials, retries, release policy and uploads live.
+
+## Constraints and acceptance evidence
+
+- Compare repository-local wiring, extending [Tagger](../../tools/tagger-plugin/README.md) or [Fingerprint](../../tools/fingerprint-plugin/README.md), and a separate integration plugin. Count remaining workflow steps, Gradle invocations and duplicated configuration for equivalent behavior. Separate Jsmints' current digest and log from a proposed migration to both TSVs.
+- Assess local use with saved files, coupling to GitHub and Tagger, adapter obligations and maintenance cost. Account for [existing output providers](../work_completed/TOOL-151-fingerprint-assets.md) and [deferred reports](../work_completed/TOOL-180-defer-release-fingerprint-reports.md). Explain which shared responsibilities justify a public contract, if any.
+- Walk both examples through a match, mismatch, first release, missing optional report, failed digest download and interrupted retry. Reuse the evidence below where applicable. A stale or incomplete baseline must never signal equality. Preserve successful siblings and keep secrets out of reports. Label untested assumptions. No release writes, client migration or plugin implementation.
+
+## Plan
+
+1. Map both current workflows and measure the shared work, including what Jsmints would add for equivalent diagnostics.
+2. Sketch the smallest consumer configuration for each viable owner, check failure behavior against the original findings and publish the comparison and proposed consumer experience in the design notes.
+
+## Execution log
+
+- 2026-12-19 — [TOOL-143](../work_completed/TOOL-143-release-publication-versions.md) records the maintainer's decision to consolidate retrieval in Tools and keep Tagger's API unchanged.
+- 2026-12-21 — Reopened at maintainer request. Jsmints now provides a second repository to examine for shared retrieval and comparison needs. Whether both require the same failure handling remains open.
+
+## Original investigation (2026-12-19)
+
+Should [Tagger](../../tools/tagger-plugin/README.md) offer reusable read-only retrieval of previous release assets, or should this repository keep retrieval in its workflow or build? Give the maintainer evidence to decide ownership before adding another baseline consumer in [TOOL-143](../work_completed/TOOL-143-release-publication-versions.md). That work can proceed independently.
+
+### Original flow
 
 1. Trace how the [workflow](../../.github/workflows/main.yml) obtains Tagger's previous version, downloads named assets and passes files to Gradle. Check which version and asset capabilities [Tagger](../../tools/tagger-plugin/src/main/kotlin/com/zegreatrob/tools/TaggerPlugin.kt) already exposes.
 2. Compare the current workflow, a shared repository step and a possible Tagger capability using one version and multiple named files. Include a consumer with no Fingerprint dependency.
 3. Report what each option can distinguish, its local and CI requirements, adapter impact and maintenance cost. Recommend a scope or retaining the current approach. Adoption stays with the maintainer.
 
-## Constraints and acceptance evidence
+### Original constraints and acceptance evidence
 
 - Preserve the aggregate decision and [unavailable comparison](../work_completed/TOOL-146-release-fingerprint-assets.md) for older releases. A stale file must never stand in for the requested version.
 - Use local fixtures to probe a complete release, absent release, missing asset among siblings, failed authentication and interrupted download. Record which failures are distinguishable and what a second run sees. Separate observed behavior from API proposals and unverified live GitHub behavior.
 - Compare credential handling, GitHub CLI dependency, repeat downloads, version consistency, Gradle and CLI support and the cost of a public contract. Keep file interpretation with callers. No release writes, new maintained tooling or API commitment.
 
-## Outcome
+### Original outcome
 
 **Advice for the maintainer:** keep retrieval private to this repository. Resolve one previous version in the workflow and share a fresh directory of successful downloads across consumers. The observed problems concern file lifetime and failure handling. A second file format in the same job does not yet justify supporting another public command. Adoption remains open, including whether to make retrieval available outside CI. TOOL-143 can proceed independently.
 
-## Execution log
+### Original execution log
 
 - 2026-12-19 — The workflow invokes previousVersion in three steps and downloads four fingerprint files. Tagger already accepts outgoing assets. Whether it should own retrieval remains open.
 - 2026-12-19 — Local gh retries mixed versions in reused paths. A separate staging path per file and fresh directory per attempt preserved successful siblings. No workflow, tool or release changed.
 
-## Component map at 7a72f15e
+### Component map at 7a72f15e
 
 1. **Version and files.** [Build job](../../.github/workflows/main.yml#L55-L82) checks out full history, exports both token variables and asks for the previous version twice, a third time on aggregate failure. [PreviousVersion](../../tools/tagger-plugin/src/main/kotlin/com/zegreatrob/tools/tagger/PreviousVersion.kt) prints the first component of [lastVersionAndTag](../../tools/tagger-core/src/commonMain/kotlin/com/zegreatrob/tools/tagger/core/LastVersionAndTag.kt). Git describe supplies the tag, text before the first hyphen supplies the version, and no description yields a null pair. This does not establish a release exists. [TaggerPlugin](../../tools/tagger-plugin/src/main/kotlin/com/zegreatrob/tools/TaggerPlugin.kt) validates outgoing files and wires gh upload. The [CLI](../../command-line-tools/tagger-cli/src/commonMain/kotlin/com/zegreatrob/tools/tagger/cli/Main.kt) offers calculation, tagging, guide and settings generation. Neither adapter retrieves assets.
 2. **Consumers.** Each download uses one pattern and a fixed build/prev-* output, ignoring failure with `|| true`. Gradle receives the version through `-Pversion`. Only [aggregate equality](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/fingerprint/CompareAggregateFingerprintsTask.kt) via `-PfingerprintCompareToFile` sets the match flag true. Failure sets false, enables the manifest log diff and feeds false to taggerForceSnapshot. [Project](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/fingerprint/CompareProjectFingerprintsTask.kt) and [publication](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/ComparePublicationFingerprintsTask.kt) comparisons take separate TSV paths via `--baseline`. Missing baselines give unavailable diagnostics as in TOOL-146. A future version-record reader could consume just its own file and handle unknown versions without Fingerprint.
 3. **Ownership.** The comparison below uses that same version and independent file consumers. No new API or implementation was adopted.
 
-## Evidence walkthrough
+### Evidence walkthrough
 
 Local gh 2.108.0 against a disposable loopback HTTPS fixture with an explicit repository, dummy token and simulated release metadata and asset responses. Ran `gh release download TAG -p NAME -O PATH` separately for aggregate-fingerprint.txt, publication-fingerprints.tsv and versions.json (opaque example). Bodies identified the tag and name. Each row started clean at 1.0.0 then requested complete 1.0.1 at the same paths.
 
@@ -51,7 +77,7 @@ All individual failures exited 1. Stderr distinguished these fixtures, exit stat
 - **Isolated retry.** At fixed 2.0.0, repeated the individual commands in fresh directories, writing NAME.part and renaming only on success. Complete → omitted → interrupted → 401 → 404 → complete exposed respectively three, two, two, zero, zero and three requested paths. Both two-file runs preserved aggregate and versions. This checks transfer outcomes only. Callers still validate content.
 - **Limits.** No live GitHub, hosted runner, actual permission checks or release writes. A 404 alone cannot establish why a release was invisible. The fixture did not exercise Gradle comparisons or a real version reader. The comparator behavior above comes from source and TOOL-146. Review of the card since dca744fd and its linked callers found no production or test changes to reconcile.
 
-## Ownership tradeoffs
+### Ownership tradeoffs
 
 | Option | Version, failure handling and reuse | Dependencies and maintenance |
 | --- | --- | --- |
