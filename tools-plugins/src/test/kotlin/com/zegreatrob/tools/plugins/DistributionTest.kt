@@ -21,7 +21,7 @@ class DistributionTest {
         val registry = mutableSetOf<String>()
     }) {
         directory.resolve("cli-versions.tsv").writeText(
-            "cli-versions-v1\t2.0.0\n" +
+            "cli-versions-v2\t2.0.0\n" +
                 "tagger\tretained\t1.0.0\t1.0.0\t${"a".repeat(64)}\n" +
                 "digger\tselected\t2.0.0\t2.0.0\t${digger.fingerprint}\n" +
                 "work-cards\tselected\t2.0.0\t2.0.0\t${"c".repeat(64)}\n",
@@ -119,6 +119,44 @@ class DistributionTest {
             ),
             links,
         )
+    }
+
+    private fun legacyPlan() = readCliPlan(
+        "9.9.5",
+        "cli-versions-v1\t9.9.5\n" +
+            "tagger\tselected\t9.9.5\t9.9.5\tc5805c1f7269ca4224241fe2e0841e18378dded1ee08ef7b23270586a18c249c\n" +
+            "digger\tselected\t9.9.5\t9.9.5\t561bc30d7b65478e0c5ae11c022e6a6c9813f81121f3e703587633b851a3e7f8\n" +
+            "work-cards\tselected\t9.9.5\t9.9.5\t096ab5ce85d9e5b82d724356ba804866cd23e1b6a689c741f9fc04593ba6b3ca\n",
+    )
+
+    @Test
+    fun legacyOriginCannotBackACurrentRecordWithTheSameHash() = setup(object {
+        val origin = legacyPlan()
+        val sha = "f".repeat(64)
+        val assets = CliAssets("digger", origin.release)
+        val zips = listOf(assets.jvm, assets.linux)
+        val listing = """{"tag_name":"9.9.5","draft":false,"assets":[
+            {"name":"${assets.jvm}","id":1,"state":"uploaded","digest":"sha256:$sha"},
+            {"name":"${assets.linux}","id":2,"state":"uploaded","digest":"sha256:$sha"}]}"""
+    }) {
+        directory.resolve("cli-versions.tsv").writeText(origin.record())
+        zips.forEach { directory.resolve("$it.sha256").writeText(sha) }
+        directory.resolve(assets.npm).writeText("original")
+    } exercise {
+        runCatching {
+            verifyCliOrigin("digger", origin.commands.getValue("digger"), listing, directory::resolve) { _, _, _ -> true }
+        }
+    } verify { result ->
+        assertEquals("Invalid origin for digger", result.exceptionOrNull()?.message)
+    }
+
+    @Test
+    fun legacyCliHashesCannotAuthorizeReuseEvenWhenTheyMatch() = setup(object {
+        val legacy = legacyPlan()
+    }) exercise {
+        cliPlan("9.9.6", legacy.commands.mapValues { it.value.fingerprint }, legacy)
+    } verify { plan ->
+        assertEquals(setOf("tagger", "digger", "work-cards"), plan.selected)
     }
 
     @Test

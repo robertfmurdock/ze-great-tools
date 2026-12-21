@@ -203,12 +203,12 @@ private class DigestContext(private val dumpFile: java.io.File?, val projects: P
     private var step = 0
 
     fun updateBytes(digest: MessageDigest, context: String, bytes: ByteArray) {
-        writeLine(context, "len=${bytes.size} hex=${bytes.toHex()} ascii=${bytes.toString(Charsets.UTF_8)}")
+        if (dump != null) writeLine(context, "len=${bytes.size} hex=${bytes.toHex()} ascii=${bytes.toString(Charsets.UTF_8)}")
         digest.update(bytes)
     }
 
     fun updateByte(digest: MessageDigest, context: String, value: Int) {
-        writeLine(context, "len=1 hex=${"%02x".format(value and 0xFF)} ascii=\\u${"%04x".format(value and 0xFF)}")
+        if (dump != null) writeLine(context, "len=1 hex=${"%02x".format(value and 0xFF)} ascii=\\u${"%04x".format(value and 0xFF)}")
         digest.update(value.toByte())
     }
 

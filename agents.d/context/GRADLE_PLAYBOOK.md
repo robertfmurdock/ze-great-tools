@@ -94,6 +94,12 @@ kotlin.sourceSets {
 - Install: `./gradlew :command-line-tools:<cli>:jsLink`
 - Test: `npm exec <command>`
 
+## Diagnosing CLI selection
+
+Run `./gradlew :command-line-tools:cliReleaseInputs -PnativeCli=linuxX64 -Pversion=9.9.6` on each revision with the same toolchain. Use a scratch checkout when a release is in progress since this replaces the inputs to prepared preview. Save `command-line-tools/build/cli-inputs.tsv` and `command-line-tools/build/cli/<command>/manifest.log` before switching revisions. Compare the command rows, ignoring the candidate header, then diff the corresponding manifests. Each source row gives the repository path, size and SHA-256. Under `command-line-tools/build/cli/`, the dependency directory identifies the consuming command and target configuration. For a changed `toolchain.properties` row, compare the generated properties files.
+
+A release record contains only command hashes. Reproduce its manifest from the origin tag if needed. The first preview after a v1 record selects every command to establish v2 evidence. Later previews retain matching v2 origins only after checking their downloads and npm integrity.
+
 ## Tools BOM maintenance
 
 When adding, renaming, moving or retiring a Tools Maven publication, review [tools-bom](../../tools/tools-bom/build.gradle.kts) in the same change. Update its project constraints for the coordinates consumers should be able to use without specifying versions. Remove stale constraints and explain intentional exclusions in the card or change summary. Keep version alignment separate from [standalone API support](TOOL_DESIGN.md#supported-api-boundaries).

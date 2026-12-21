@@ -16,7 +16,7 @@ class CliAssets(val command: String, version: String) {
 
 internal data class CliVersion(val origin: String, val fingerprint: String)
 
-internal data class CliPlan(val release: String, val commands: Map<String, CliVersion>) {
+internal data class CliPlan(val release: String, val commands: Map<String, CliVersion>, val legacy: Boolean = false) {
     init {
         require(stable.matches(release) && commands.keys == npmPackages.keys)
         commands.values.forEach {
@@ -28,7 +28,7 @@ internal data class CliPlan(val release: String, val commands: Map<String, CliVe
     val selected = commands.filterValues { it.origin == release }.keys
 
     fun record() = buildString {
-        appendLine("cli-versions-v1\t$release")
+        appendLine("cli-versions-v${if (legacy) 1 else 2}\t$release")
         npmPackages.keys.forEach { name ->
             val (origin, hash) = commands.getValue(name)
             val action = if (name in selected) "selected" else "retained"
@@ -54,7 +54,7 @@ internal fun readCliPlan(release: String, text: String): CliPlan {
         require(fields.size == 5)
         fields.first() to CliVersion(fields[3], fields[4])
     }
-    return CliPlan(release, commands).also { require(it.record() == text) { "Invalid CLI record for $release" } }
+    return CliPlan(release, commands, legacy = text.startsWith("cli-versions-v1\t")).also { require(it.record() == text) { "Invalid CLI record for $release" } }
 }
 
 internal fun cliPlan(candidate: String, inputs: Map<String, String>, previous: CliPlan?): CliPlan {
@@ -62,7 +62,7 @@ internal fun cliPlan(candidate: String, inputs: Map<String, String>, previous: C
     return CliPlan(
         candidate,
         inputs.mapValues { (command, hash) ->
-            previous?.commands?.get(command)?.takeIf { it.fingerprint == hash } ?: CliVersion(candidate, hash)
+            previous?.takeUnless { it.legacy }?.commands?.get(command)?.takeIf { it.fingerprint == hash } ?: CliVersion(candidate, hash)
         },
     )
 }
@@ -76,7 +76,7 @@ internal fun String.hasCliPlan(): Boolean {
 
 internal fun prepareCliPlan(candidate: String, comparison: String, inputs: File, previous: File?, temp: File): CliPlan {
     val rows = inputs.readLines()
-    require(rows.first() == "cli-inputs-v1\t$candidate" && rows.size == npmPackages.size + 1)
+    require(rows.first() == "cli-inputs-v2\t$candidate" && rows.size == npmPackages.size + 1)
     val hashes = rows.drop(1).associate { it.substringBefore('\t') to it.substringAfter('\t') }
     val listing = previous?.resolve("release.json")?.takeIf { it.isFile }?.let {
         (JsonSlurper().parse(it) as List<*>).singleOrNull() as? Map<*, *>
@@ -98,6 +98,7 @@ internal fun prepareCliPlan(candidate: String, comparison: String, inputs: File,
     plan.commands.forEach { (name, version) ->
         val reason = when {
             baseline == null -> "no previous CLI record"
+            baseline.legacy -> "new CLI fingerprint format, establishing baseline"
             name in plan.selected -> "shipped inputs changed"
             else -> "unchanged inputs, verified downloads and npm integrity"
         }
@@ -119,7 +120,8 @@ internal fun verifyCliOrigin(
     published: (String, String, File) -> Boolean,
 ) {
     val record = download(CLI_RECORD)
-    require(readCliPlan(version.origin, record.readText()).commands[name] == version) { "Invalid origin for $name" }
+    val origin = readCliPlan(version.origin, record.readText())
+    require(!origin.legacy && origin.commands[name] == version) { "Invalid origin for $name" }
     val assets = CliAssets(name, version.origin)
     listOf(assets.jvm, assets.linux).forEach { zip ->
         val digest = releaseAsset(listing, version.origin, zip).digest
