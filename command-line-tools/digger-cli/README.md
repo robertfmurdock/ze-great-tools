@@ -33,22 +33,19 @@ For environments without Node.js, a standalone JVM distribution is available.
 
 #### Install from GitHub Releases
 
-Download the latest release from [GitHub Releases](https://github.com/robertfmurdock/ze-great-tools/releases):
+Open `cli-downloads.md` on the latest [GitHub release](https://github.com/robertfmurdock/ze-great-tools/releases).
+Use the version listed for digger, which can be older than the release tag. For earlier releases,
+choose a tag that includes the JVM ZIP and its checksum.
 
 ```bash
-# Download the latest version (replace 3.1.2 with current version)
-VERSION=3.1.2
-curl -L -O https://github.com/robertfmurdock/ze-great-tools/releases/download/${VERSION}/digger-cli-jvm.zip
-
-# Verify checksum (optional but recommended)
-curl -L -O https://github.com/robertfmurdock/ze-great-tools/releases/download/${VERSION}/digger-cli-jvm.zip.sha256
-sha256sum -c digger-cli-jvm.zip.sha256
-
-# Extract to installation directory
-unzip digger-cli-jvm.zip -d ~/.local/share/
-
-# Add to PATH (add this line to your ~/.bashrc or ~/.zshrc)
-export PATH="$HOME/.local/share/digger-cli-jvm/bin:$PATH"
+VERSION=5.11.1  # Replace with the listed digger version
+archive="digger-cli-${VERSION}-jvm.zip"
+base="https://github.com/robertfmurdock/ze-great-tools/releases/download/${VERSION}"
+curl -fLO "$base/$archive"
+curl -fLO "$base/$archive.sha256"
+printf '%s  %s\n' "$(cat "$archive.sha256")" "$archive" | shasum -a 256 -c - || exit 1
+unzip "$archive" -d ~/.local/share/
+export PATH="$HOME/.local/share/digger-cli-${VERSION}-jvm/bin:$PATH"
 
 # Verify installation
 digger --version
@@ -60,7 +57,7 @@ digger --version
 - `bin/digger.bat` - Windows executable script
 - `lib/` - All required JVM dependencies
 
-**Requirements:** Java Runtime Environment (JRE) 8 or higher
+**Requirements:** Java Runtime Environment (JRE) 21 or higher
 
 #### Build from Source
 
@@ -72,13 +69,14 @@ git clone https://github.com/robertfmurdock/ze-great-tools.git
 cd ze-great-tools
 
 # Build the JVM distribution
-./gradlew :command-line-tools:digger-cli:jvmDistZip
+VERSION=1.0.0
+./gradlew -Pversion="$VERSION" :command-line-tools:digger-cli:jvmDistZip
 
 # Extract to installation directory
-unzip command-line-tools/digger-cli/build/distributions/digger-cli-jvm.zip -d ~/.local/share/
+unzip command-line-tools/digger-cli/build/distributions/digger-cli-${VERSION}-jvm.zip -d ~/.local/share/
 
 # Add to PATH
-export PATH="$HOME/.local/share/digger-cli-jvm/bin:$PATH"
+export PATH="$HOME/.local/share/digger-cli-${VERSION}-jvm/bin:$PATH"
 digger --version
 ```
 

@@ -5,12 +5,13 @@ by ID, then read the part you need. You can also find links to a card before mov
 
 ## Install the JVM CLI
 
-Choose a [GitHub release](https://github.com/robertfmurdock/ze-great-tools/releases) that
-includes `work-cards-<version>.zip`. Download the ZIP and its `.sha256` file. Compare the
+Open `cli-downloads.md` on the latest [GitHub release](https://github.com/robertfmurdock/ze-great-tools/releases).
+Follow the links for `work-cards-<version>.zip` and its checksum, even if they point to an older tag.
+For earlier releases, choose a tag that includes the ZIP. Download the ZIP and its `.sha256` file. Compare the
 SHA-256 digest of the ZIP with the value in that file before extracting it.
 
 With Java 21 on your path, add the extracted `bin` directory to your path. For example,
-from the directory where you extracted the ZIP, replace `<version>` with the release number.
+from the directory where you extracted the ZIP, replace `<version>` with the Work Cards version.
 
 ```shell
 export PATH="$PWD/work-cards-<version>/bin:$PATH"

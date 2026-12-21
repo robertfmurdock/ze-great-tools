@@ -1,7 +1,9 @@
 import com.zegreatrob.tools.ComparePublicationFingerprintsTask
 import com.zegreatrob.tools.includedPublicationManifest
+import com.zegreatrob.tools.plugins.CliAssets
 import com.zegreatrob.tools.plugins.Destination
 import com.zegreatrob.tools.plugins.candidateReceipt
+import com.zegreatrob.tools.plugins.cliAssets
 import com.zegreatrob.tools.plugins.plannedPublication
 import com.zegreatrob.tools.plugins.publicationReceipt
 import com.zegreatrob.tools.plugins.registerStage
@@ -64,21 +66,21 @@ val publishedConventionSchemas = layout.projectDirectory.dir("schemas")
 val publishedConventionSchemaFiles = fileTree(publishedConventionSchemas) { include("*.schema.json") }
 
 val cliBuild = gradle.includedBuild("command-line-tools")
-val cliCommands = listOf("tagger", "digger", "work-cards")
+val deployment = plannedPublication(rootDir)
+val cliCommands = cliAssets(rootDir, version.toString(), deployment)
 
-fun cliDownloads(archiveTask: String, filename: (String) -> String) = files(cliCommands.flatMap { command ->
-    val build = cliBuild.projectDir.resolve("$command-cli/build")
-    val archive = filename(command)
+fun cliDownloads(archiveTask: String, filename: (CliAssets) -> String) = files(cliCommands.flatMap { cli ->
+    val build = cliBuild.projectDir.resolve("${cli.command}-cli/build")
+    val archive = filename(cli)
     listOf(build.resolve("distributions/$archive"), build.resolve("cli-checksums/$archiveTask/$archive.sha256"))
 })
 
-val jvmDownloads = cliDownloads("jvmDistZip") { command ->
-    if (command == "work-cards") "$command-$version.zip" else "$command-cli-$version-jvm.zip"
-}.builtBy(cliCommands.map { cliBuild.task(":$it-cli:jvmDistZipChecksum") })
+val jvmDownloads = cliDownloads("jvmDistZip", CliAssets::jvm)
+    .builtBy(cliCommands.map { cliBuild.task(":${it.command}-cli:jvmDistZipChecksum") })
 
-val linuxDownloads = cliDownloads("nativeZip") { command -> "$command-$version-linux-x64.zip" }
+val linuxDownloads = cliDownloads("nativeZip", CliAssets::linux)
 if (providers.gradleProperty("nativeCli").orNull == "linuxX64") {
-    linuxDownloads.builtBy(cliCommands.map { cliBuild.task(":$it-cli:nativeDistributionTest") })
+    linuxDownloads.builtBy(cliCommands.map { cliBuild.task(":${it.command}-cli:nativeDistributionTest") })
 }
 
 val toolsManifest = includedPublicationManifest("tools")
@@ -91,10 +93,9 @@ val absenceReason = providers.environmentVariable("PUBLICATION_ABSENCE")
 val candidateAssets = layout.buildDirectory.dir("candidate")
 val plannedInputs = layout.buildDirectory.dir("planned")
 val combinedRelease = gradle.extensions.findByName("publishBeforeDistribution") == true
-val deployment = plannedPublication(rootDir)
 val fingerprintAssets = files(tasks.aggregateFingerprints, toolsManifest)
 val releaseSources = fileTree(rootDir) {
-    include("tools/javadocs/**", "**/src/**", "**/*.gradle.kts", "**/gradle.properties", "**/gradle/**", "**/kotlin-js-store/**")
+    include("LICENSE", "command-line-tools/LICENSE", "command-line-tools/*/README.md", "tools/javadocs/**", "**/src/**", "**/*.gradle.kts", "**/gradle.properties", "**/gradle/**", "**/kotlin-js-store/**")
     exclude("**/build/**", "**/.gradle/**", "**/node_modules/**", "**/.kotlin/**", ".git/**")
 }
 val checkout = rootDir
@@ -127,7 +128,12 @@ val verifyPreview = deployment?.let { planned ->
         val previous = previousVersion.orElse("0.0.0")
         val absence = absenceReason
         val expected = receipt
-        inputs.files(sources, candidateAssets, candidateDigest, planFile, previewInventory, expected)
+        inputs.files(
+            sources, candidateAssets, candidateDigest, planFile, previewInventory, expected,
+            root.resolve("command-line-tools/build/cli-inputs.tsv"),
+            root.resolve("build/planned/cli-versions.tsv"),
+            root.resolve("build/planned/cli-downloads.md"),
+        )
             .withPathSensitivity(PathSensitivity.RELATIVE)
         inputs.files(assets.map { listOf(it) }.orElse(emptyList())).withPathSensitivity(PathSensitivity.RELATIVE)
         inputs.property("previous", previous)
@@ -241,10 +247,9 @@ if (combinedRelease) {
     stageNpm.configure { published.from(record) }
 }
 
-val npmDownloads = files(cliCommands.map { command ->
-    val base = if (command == "work-cards") command else "$command-cli"
-    cliBuild.projectDir.resolve("$command-cli/build/distributions/$base-js.tgz")
-}).builtBy(cliCommands.map { cliBuild.task(":$it-cli:jsCliTar") })
+val npmDownloads = files(cliCommands.map {
+    cliBuild.projectDir.resolve("${it.command}-cli/build/distributions/${it.npm}")
+}).builtBy(cliCommands.map { cliBuild.task(":${it.command}-cli:jsCliTar") })
 val portalBuild = gradle.includedBuild("tools-plugins")
 val dashboardJar = files(portalBuild.projectDir.resolve("dashboard-test-summary/build/libs/dashboard-test-summary-$version.jar"))
     .builtBy(portalBuild.task(":dashboard-test-summary:jar"))
@@ -256,7 +261,11 @@ tagger {
     userEmail = "6215634+robertfmurdock@users.noreply.github.com"
     if (!project.version.toString().contains("SNAPSHOT")) {
         githubReleaseAssets.from(linuxDownloads, npmDownloads, dashboardJar)
-        if (deployment != null) githubReleaseAssets.from(tasks.generatePublicationVersions)
+        if (deployment != null) githubReleaseAssets.from(
+            tasks.generatePublicationVersions,
+            plannedInputs.map { it.file("cli-versions.tsv") },
+            plannedInputs.map { it.file("cli-downloads.md") },
+        )
         if (deployment?.hasAdditions == true) {
             val tools = gradle.includedBuild("tools")
             val archive = files(tools.projectDir.resolve("build/recovery/central.zip")).builtBy(tools.task(":prepareMavenArchive"))

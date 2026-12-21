@@ -1,10 +1,143 @@
 package com.zegreatrob.tools.plugins
 
 import com.zegreatrob.testmints.setup
+import org.junit.jupiter.api.io.TempDir
+import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class DistributionTest {
+    @TempDir lateinit var directory: File
+
+    @Test
+    fun githubUploadsCannotAuthorizeReuseUntilFailedNpmDeliveryIsRecovered() = setup(object {
+        val digger = CliVersion("2.0.0", "b".repeat(64))
+        val jvm = "digger-cli-2.0.0-jvm.zip"
+        val linux = "digger-2.0.0-linux-x64.zip"
+        val sha = "f".repeat(64)
+        val listing = """{"tag_name":"2.0.0","draft":false,"assets":[
+            {"name":"$jvm","id":1,"state":"uploaded","digest":"sha256:$sha"},
+            {"name":"$linux","id":2,"state":"uploaded","digest":"sha256:$sha"}]}"""
+        val registry = mutableSetOf<String>()
+    }) {
+        directory.resolve("cli-versions.tsv").writeText(
+            "cli-versions-v1\t2.0.0\n" +
+                "tagger\tretained\t1.0.0\t1.0.0\t${"a".repeat(64)}\n" +
+                "digger\tselected\t2.0.0\t2.0.0\t${digger.fingerprint}\n" +
+                "work-cards\tselected\t2.0.0\t2.0.0\t${"c".repeat(64)}\n",
+        )
+        directory.resolve("$jvm.sha256").writeText(sha)
+        directory.resolve("$linux.sha256").writeText(sha)
+        directory.resolve("digger-cli-js.tgz").writeText("original")
+    } exercise {
+        fun verifyOrigin() = runCatching {
+            verifyCliOrigin("digger", digger, listing, directory::resolve) { name, version, file ->
+                "$name@$version" in registry && file.readText() == "original"
+            }
+        }
+        val before = verifyOrigin()
+        registry.add("digger@2.0.0")
+        val recovered = verifyOrigin()
+        directory.resolve("$linux.sha256").writeText("0".repeat(64))
+        Triple(before, recovered, verifyOrigin())
+    } verify { (before, recovered, corrupt) ->
+        assertEquals("Recover npm delivery of digger@2.0.0 before reuse", before.exceptionOrNull()?.message)
+        assertEquals(Result.success(Unit), recovered)
+        assertEquals("Wrong checksum for $linux", corrupt.exceptionOrNull()?.message)
+    }
+
+    @Test
+    fun retryUsesOnlyVerifiedSelectedTarballsEvenIfAStalePackageRemains() = setup(object {
+        val plan = directory.resolve("cli-versions.tsv").apply {
+            writeText(
+                "cli-versions-v1\t2.0.0\n" +
+                    "tagger\tretained\t1.0.0\t1.0.0\t${"a".repeat(64)}\n" +
+                    "digger\tselected\t2.0.0\t2.0.0\t${"b".repeat(64)}\n" +
+                    "work-cards\tselected\t2.0.0\t2.0.0\t${"c".repeat(64)}\n",
+            )
+        }
+        val versions = directory.resolve("publication-versions.tsv").apply { writeText("publication-versions-v1\t2.0.0\n") }
+        val digger = directory.resolve("digger-cli-js.tgz").apply { writeText("already published") }
+        val cards = directory.resolve("work-cards-js.tgz").apply { writeText("retry") }
+        val notes = directory.resolve("cli-downloads.md").apply { writeText("links") }
+        val requested = mutableListOf<String>()
+    }) {
+        directory.resolve("tagger-cli-js.tgz").writeText("stale")
+        val assets = listOf(plan, versions, digger, cards, notes).mapIndexed { index, file ->
+            """{"name":"${file.name}","state":"uploaded","id":$index,"digest":"sha256:${file.digest()}"}"""
+        }
+        directory.resolve("release.json").writeText("""{"tag_name":"2.0.0","draft":false,"assets":$assets}""")
+    } exercise {
+        StagedRelease(directory, "2.0.0").missingNpm { name, version, _ ->
+            requested.add("$name@$version")
+            name == "digger"
+        }
+    } verify { missing ->
+        assertEquals(listOf("digger@2.0.0", "work-cards@2.0.0"), requested)
+        assertEquals(listOf(cards), missing)
+    }
+
+    @Test
+    fun missingCliRecordOnAReleaseWithDownloadNotesCannotTriggerLegacyPublication() = setup(object {
+        val listing = """{"assets":[{"name":"cli-downloads.md"}]}"""
+    }) exercise {
+        runCatching { listing.hasCliPlan() }
+    } verify { result ->
+        assertEquals("Incomplete CLI release metadata", result.exceptionOrNull()?.message)
+    }
+
+    @Test
+    fun interruptedNpmDeliverySkipsMatchingBytesAndOnlyAcceptsDefiniteAbsence() = setup(object {
+        val file = directory.resolve("work-cards-js.tgz").apply { writeText("tarball") }
+        val hash = "WBQM9fuLkpBn60cFcU9GUnOBEyhwVxbOpyle0gD/abK/W01QtcFtEsDGj3RZYWrpP2UxasHjQ2plCE6FrzLYdg=="
+        val registry = """{"name":"@continuous-excellence/work-cards","version":"2.0.0","dist":{"integrity":"sha512-$hash"}}"""
+        val responses = listOf(200 to registry, 404 to "{}", 200 to registry.replace(hash, "different"), 503 to "{}")
+    }) exercise {
+        responses.map { (status, body) -> runCatching { npmPublished("work-cards", "2.0.0", file, status, body) }.getOrNull() }
+    } verify { published ->
+        assertEquals(listOf(true, false, null, null), published)
+    }
+
+    @Test
+    fun unchangedReleaseLinksToOriginalChecksumsAndRequiresNoNpmDownloads() = setup(object {
+        val inputs = mapOf("tagger" to "a".repeat(64), "digger" to "b".repeat(64), "work-cards" to "c".repeat(64))
+        val versions = PublicationVersions("2.0.0", emptyMap())
+    }) exercise {
+        val plan = cliPlan(versions.release, inputs, cliPlan("1.0.0", inputs, null))
+        versions.assetsFor(Destination.Npm, plan) to plan.downloads()
+    } verify { (assets, notes) ->
+        assertEquals(emptyList(), assets)
+        val links = notes.lines().filter { it.endsWith(".sha256)") }.map { it.substringAfter("/download/").removeSuffix(")") }
+        assertEquals(
+            listOf(
+                "1.0.0/tagger-cli-1.0.0-jvm.zip.sha256",
+                "1.0.0/tagger-1.0.0-linux-x64.zip.sha256",
+                "1.0.0/digger-cli-1.0.0-jvm.zip.sha256",
+                "1.0.0/digger-1.0.0-linux-x64.zip.sha256",
+                "1.0.0/work-cards-1.0.0.zip.sha256",
+                "1.0.0/work-cards-1.0.0-linux-x64.zip.sha256",
+            ),
+            links,
+        )
+    }
+
+    @Test
+    fun onlyChangedDiggerNeedsANewTarballAfterTwoSkippedReleases() = setup(object {
+        val versions = PublicationVersions("4.0.0", emptyMap())
+        val original = mapOf("tagger" to "a".repeat(64), "digger" to "b".repeat(64), "work-cards" to "c".repeat(64))
+        val current = original + ("digger" to "d".repeat(64))
+    }) exercise {
+        val first = cliPlan("1.0.0", original, null)
+        val second = cliPlan("2.0.0", original, first)
+        val third = cliPlan("3.0.0", original, second)
+        val next = cliPlan(versions.release, current, third)
+        val saved = readCliPlan(versions.release, next.record())
+        saved.commands.mapValues { it.value.origin } to versions.assetsFor(Destination.Npm, saved)
+    } verify { (origins, assets) ->
+        assertEquals(mapOf("tagger" to "1.0.0", "digger" to "4.0.0", "work-cards" to "1.0.0"), origins)
+        assertEquals(listOf("digger-cli-js.tgz"), assets)
+    }
+
     @Test
     fun distributionChildKeepsProvenanceAndGitHubAccessWithoutPublisherSecrets() = setup(object {
         val command = ProcessBuilder("env").apply {
@@ -38,7 +171,7 @@ class DistributionTest {
             ),
         )
     }) exercise {
-        Destination.entries.associateWith(versions::assetsFor)
+        Destination.entries.associateWith { versions.assetsFor(it) }
     } verify { assets ->
         assertEquals(listOf("central.zip"), assets[Destination.Central])
         assertEquals(listOf("publication-fingerprints.tsv"), assets[Destination.Portal])

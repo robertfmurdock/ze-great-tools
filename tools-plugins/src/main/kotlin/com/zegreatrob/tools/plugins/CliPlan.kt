@@ -1,0 +1,131 @@
+package com.zegreatrob.tools.plugins
+
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+import java.io.File
+
+internal const val CLI_RECORD = "cli-versions.tsv"
+internal val npmPackages = mapOf("tagger" to "tagger-cli-js.tgz", "digger" to "digger-cli-js.tgz", "work-cards" to "work-cards-js.tgz")
+
+class CliAssets(val command: String, version: String) {
+    val npm = npmPackages.getValue(command)
+    val jvm = if (command == "work-cards") "$command-$version.zip" else "$command-cli-$version-jvm.zip"
+    val linux = "$command-$version-linux-x64.zip"
+    internal val names = listOf(npm, jvm, "$jvm.sha256", linux, "$linux.sha256")
+}
+
+internal data class CliVersion(val origin: String, val fingerprint: String)
+
+internal data class CliPlan(val release: String, val commands: Map<String, CliVersion>) {
+    init {
+        require(stable.matches(release) && commands.keys == npmPackages.keys)
+        commands.values.forEach {
+            require(stable.matches(it.origin) && !newer(it.origin, release))
+            require(it.fingerprint.matches(Regex("[0-9a-f]{64}")))
+        }
+    }
+
+    val selected = commands.filterValues { it.origin == release }.keys
+
+    fun record() = buildString {
+        appendLine("cli-versions-v1\t$release")
+        npmPackages.keys.forEach { name ->
+            val (origin, hash) = commands.getValue(name)
+            val action = if (name in selected) "selected" else "retained"
+            appendLine("$name\t$action\t$origin\t$origin\t$hash")
+        }
+    }
+
+    fun downloads() = buildString {
+        appendLine("# CLI downloads for $release")
+        npmPackages.keys.forEach { name ->
+            val version = commands.getValue(name)
+            val action = if (name in selected) "selected" else "retained"
+            appendLine("\n## $name ${version.origin} ($action from tag ${version.origin})\n")
+            appendLine("`npm install -g @continuous-excellence/$name@${version.origin}`\n")
+            CliAssets(name, version.origin).names.forEach { appendLine("- [$it](https://github.com/$REPO/releases/download/${version.origin}/$it)") }
+        }
+    }
+}
+
+internal fun readCliPlan(release: String, text: String): CliPlan {
+    val commands = text.trimEnd().lines().drop(1).associate {
+        val fields = it.split('\t')
+        require(fields.size == 5)
+        fields.first() to CliVersion(fields[3], fields[4])
+    }
+    return CliPlan(release, commands).also { require(it.record() == text) { "Invalid CLI record for $release" } }
+}
+
+internal fun cliPlan(candidate: String, inputs: Map<String, String>, previous: CliPlan?): CliPlan {
+    require(previous == null || newer(candidate, previous.release))
+    return CliPlan(
+        candidate,
+        inputs.mapValues { (command, hash) ->
+            previous?.commands?.get(command)?.takeIf { it.fingerprint == hash } ?: CliVersion(candidate, hash)
+        },
+    )
+}
+
+internal fun String.hasCliPlan(): Boolean {
+    val assets = (JsonSlurper().parseText(this) as Map<*, *>)["assets"] as List<*>
+    val names = assets.map { (it as Map<*, *>)["name"] }
+    require((CLI_RECORD in names) == ("cli-downloads.md" in names)) { "Incomplete CLI release metadata" }
+    return CLI_RECORD in names
+}
+
+internal fun prepareCliPlan(candidate: String, comparison: String, inputs: File, previous: File?, temp: File): CliPlan {
+    val rows = inputs.readLines()
+    require(rows.first() == "cli-inputs-v1\t$candidate" && rows.size == npmPackages.size + 1)
+    val hashes = rows.drop(1).associate { it.substringBefore('\t') to it.substringAfter('\t') }
+    val listing = previous?.resolve("release.json")?.takeIf { it.isFile }?.let {
+        (JsonSlurper().parse(it) as List<*>).singleOrNull() as? Map<*, *>
+    }
+    val releases = mutableMapOf<String, PublishedRelease>()
+    fun release(version: String) = releases.getOrPut(version) { PublishedRelease(version) }
+    val baseline = if (listing?.get("draft") == false && JsonOutput.toJson(listing).hasCliPlan()) {
+        val file = release(comparison).download(CLI_RECORD, temp.resolve(CLI_RECORD))
+        require(releaseAsset(JsonOutput.toJson(listing), comparison, CLI_RECORD).digest == "sha256:${file.digest()}")
+        readCliPlan(comparison, file.readText())
+    } else {
+        null
+    }
+    val plan = cliPlan(candidate, hashes, baseline)
+    plan.commands.filterKeys { it !in plan.selected }.forEach { (name, version) ->
+        val origin = release(version.origin)
+        verifyCliOrigin(name, version, origin.listing, { asset -> origin.download(asset, temp.resolve(asset)) }, ::npmPublished)
+    }
+    plan.commands.forEach { (name, version) ->
+        val reason = when {
+            baseline == null -> "no previous CLI record"
+            name in plan.selected -> "shipped inputs changed"
+            else -> "unchanged inputs, verified downloads and npm integrity"
+        }
+        println("CLI $name ${version.origin} — $reason")
+    }
+    return plan
+}
+
+fun cliAssets(root: File, version: String, deployment: PlannedPublication?): List<CliAssets> {
+    val selected = if (deployment == null) npmPackages.keys else readCliPlan(version, root.resolve("build/planned/$CLI_RECORD").readText()).selected
+    return selected.map { CliAssets(it, version) }
+}
+
+internal fun verifyCliOrigin(
+    name: String,
+    version: CliVersion,
+    listing: String,
+    download: (String) -> File,
+    published: (String, String, File) -> Boolean,
+) {
+    val record = download(CLI_RECORD)
+    require(readCliPlan(version.origin, record.readText()).commands[name] == version) { "Invalid origin for $name" }
+    val assets = CliAssets(name, version.origin)
+    listOf(assets.jvm, assets.linux).forEach { zip ->
+        val digest = releaseAsset(listing, version.origin, zip).digest
+        val sidecar = download("$zip.sha256").readText().trim()
+        require(sidecar.matches(Regex("[a-f0-9]{64}")) && digest == "sha256:$sidecar") { "Wrong checksum for $zip" }
+    }
+    val tar = download(assets.npm)
+    require(published(name, version.origin, tar)) { "Recover npm delivery of $name@${version.origin} before reuse" }
+}

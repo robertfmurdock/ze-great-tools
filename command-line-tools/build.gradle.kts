@@ -8,6 +8,7 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.plugin.mpp.NativeBuildType
 import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest
 import java.nio.file.Files
+import java.security.MessageDigest
 
 plugins {
     id("com.zegreatrob.tools.dashboard-test-summary")
@@ -191,4 +192,73 @@ fun Project.registerNativeDistributionTest(
         }
     }
     tasks.named("check") { dependsOn(distributionTest) }
+}
+
+if (providers.gradleProperty("nativeCli").orNull == "linuxX64") {
+    val cliInputs = tasks.register("cliReleaseInputs") {
+        group = "publishing"
+        description = "Fingerprint each command's runtime and packaging inputs before version substitution"
+        val repo = rootDir.parentFile
+        val shared = fileTree(repo) {
+            include("LICENSE", "gradle/wrapper/gradle-wrapper.properties")
+            include("command-line-tools/kotlin-js-store/yarn.lock")
+            include("command-line-tools/build.gradle.kts", "command-line-tools/gradle.properties", "command-line-tools/LICENSE")
+            include("tools-plugins/src/main/**/plugins/NpmCliPlugin.kt", "tools-plugins/src/main/**/plugins/CopyPackageFile.kt")
+            include("tools-plugins/src/main/**/plugins/NativeCli.kt", "tools-plugins/src/main/**/plugins/KlibPaths.kt")
+            include("tools-plugins/src/main/**/plugins/mp.gradle.kts")
+        }
+        val output = layout.buildDirectory.file("cli-inputs.tsv")
+        val candidate = version.toString()
+        val toolchain = listOf(gradle.gradleVersion, libs.versions.kotlin.get(), System.getProperty("java.runtime.version"))
+        val commands = subprojects.associate { module ->
+            val command = module.name.removeSuffix("-cli")
+            val paths = listOf("jvmRuntimeClasspath", "jsRuntimeClasspath", "linuxX64CompileKlibraries")
+            val runtime = paths.map { module.configurations.getByName(it).incoming }
+            val dependencies = runtime.map { graph ->
+                graph.artifactView { componentFilter { it is org.gradle.api.artifacts.component.ModuleComponentIdentifier } }.files
+            }
+            val sources = files(shared, module.fileTree(".") {
+                include("build.gradle.kts", "README.md", "src/*Main/**", "src/nativeInterop/**")
+                exclude("src/macos*Main/**")
+            })
+            runtime.forEach { graph ->
+                sources.from(providers.provider {
+                    graph.resolutionResult.allComponents.mapNotNull { component ->
+                        val id = component.id as? org.gradle.api.artifacts.component.ProjectComponentIdentifier
+                        if (id == null || id.projectName == module.name) null else {
+                            val directory = repo.resolve("tools/${id.projectName}")
+                            require(directory.resolve("build.gradle.kts").isFile) { "Unknown CLI dependency $id" }
+                            fileTree(directory) {
+                                include("build.gradle.kts", "src/*Main/**", "src/nativeInterop/**")
+                                exclude("src/macos*Main/**")
+                            }
+                        }
+                    }
+                })
+            }
+            inputs.files(sources, dependencies)
+            command to (sources to dependencies)
+        }
+        outputs.file(output)
+        outputs.upToDateWhen { false }
+        doLast {
+            output.get().asFile.printWriter().use { writer ->
+                writer.println("cli-inputs-v1\t$candidate")
+                commands.forEach { (command, inputs) ->
+                    val (sources, dependencies) = inputs
+                    val digest = MessageDigest.getInstance("SHA-256")
+                    fun add(value: String) = digest.update("$value\u0000".toByteArray())
+                    fun hash(file: File) = digest.update(MessageDigest.getInstance("SHA-256").digest(file.readBytes()))
+                    toolchain.forEach(::add)
+                    sources.files.sortedBy { it.path }.forEach { add(it.relativeTo(repo).path); hash(it) }
+                    dependencies.forEachIndexed { index, files ->
+                        add(index.toString())
+                        files.files.sortedBy { it.name }.forEach { add(it.name); hash(it) }
+                    }
+                    writer.println("$command\t${digest.digest().toHexString()}")
+                }
+            }
+        }
+    }
+    tasks.check { dependsOn(cliInputs) }
 }

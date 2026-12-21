@@ -67,17 +67,18 @@ Every stable release requires a plan. The planner selects the full set when no r
 For local verification, use the [workflow](../../.github/workflows/main.yml) checkout and staged inputs. Set `TAGGER_VERSION` to the fresh candidate, `PREVIOUS_VERSION` to the previous tag and `PREVIOUS_ASSETS` to the absolute directory containing the successful release listing and downloaded files. `previewPublication --require-listing` refreshes distribution history when previous assets are configured. Use `./gradlew stageDistributionHistory` alone for diagnosis. Only a confirmed first release uses `PUBLICATION_ABSENCE=first-release` with both previous variables unset. From the repository root run:
 
 ```sh
+./gradlew check -PnativeCli=linuxX64 -Pversion="$TAGGER_VERSION" --no-configuration-cache
 ./gradlew saveCandidateFingerprints -Pversion="$TAGGER_VERSION" --no-configuration-cache
 ./gradlew previewPublication --candidate="$TAGGER_VERSION" --require-listing --prepare -Pversion="${PREVIOUS_VERSION:-0.0.0}" --no-configuration-cache
 ./gradlew generatePublicationVersions -Pversion="$TAGGER_VERSION" --no-configuration-cache
 ./gradlew releaseAndDistribute -I gradle/release.init.gradle.kts --parallel --continue --dry-run -Pversion="$TAGGER_VERSION" --no-configuration-cache
 ```
 
-Keep the same checkout and inputs throughout. The first step preserves the uniform comparison assets. Preview owns selective and full recovery decisions. The third step verifies assigned metadata and writes the consumer record. The last step checks the plan and selects publication tasks without uploading. Retry uncertain retrieval from a clean staging directory. Never substitute an absence override or fall back to full publication on retrieval failure.
+Keep the same checkout and inputs throughout. Linux verification produces per-command CLI inputs. The second step preserves the uniform comparison assets. Preview owns selective and full recovery decisions. The fourth step verifies assigned metadata and writes the consumer record. The last step checks the plan and selects publication tasks without uploading. Retry uncertain retrieval from a clean staging directory. Never substitute an absence override or fall back to full publication on retrieval failure.
 
 ## Stable distribution
 
-The root `release` publishes one GitHub release. Tagger checks the uploaded asset set and SHA-256 values before publishing its draft. The release includes the version record, fingerprints, CLI downloads, npm tarballs, Dashboard JAR and, when Central has additions, `central.zip` from the same signed Gradle publications. Keep signing credentials and `GITHUB_SHA` available during preparation. Snapshots retain their earlier workflow.
+The root `release` publishes one GitHub release. Tagger checks the uploaded asset set and SHA-256 values before publishing its draft. The release includes the version record, fingerprints, CLI download links and versions, selected CLI archives and npm tarballs, Dashboard JAR and, when Central has additions, `central.zip` from the same signed Gradle publications. Keep signing credentials and `GITHUB_SHA` available during preparation. Snapshots retain their earlier workflow.
 
 The [commit workflow](../../.github/workflows/main.yml) asks Gradle for one stable release and distribution graph. Keep the earlier monitored Linux check and the Tagger smoke test. For a fresh stable candidate in that workspace, inspect the graph without uploading:
 
@@ -108,14 +109,14 @@ VERSION=X.Y.Z
 
 ### Retry one channel
 
-Check out the exact tag with authenticated `gh`. Inspect the failed step and registry first. Never rerun release or create another tag to repair delivery. Add `-Pversion=X.Y.Z --no-configuration-cache` to each command. For Tools Portal and Dashboard, run the stage command first and stop on failure. Central and npm automatically stage fresh inputs.
+Use authenticated `gh`. Check out the exact tag except for a standalone npm retry, which stages the specified version from GitHub. Inspect the failed step and registry first. Never rerun release or create another tag to repair delivery. Add `-Pversion=X.Y.Z --no-configuration-cache` to each command. For Tools Portal and Dashboard, run the stage command first and stop on failure. Central and npm automatically stage fresh inputs.
 
 | Destination | Stage | Deliver | Retry considerations |
 | --- | --- | --- | --- |
 | Central | Automatic (`stageCentral`) | `:tools:distributeCentral` | Requires Sonatype credentials and GitHub status write access. See below. |
 | Tools Portal | `stagePortal` | `:tools:distributePortal` | Use signing and Portal credentials. Verify published markers and pending reviews. Confirmed plugins are skipped. Inspect each uncertain plugin before updating its status. |
 | Dashboard | `stageDashboard` | `:tools-plugins:release` | Use Portal credentials. Check pending review before retrying. |
-| npm | Automatic (`stageNpm`) | `distributeNpm` | Use the authorized provenance environment. Matching tarball integrity skips an existing version. A mismatch blocks delivery. |
+| npm | Automatic (`stageNpm`) | `distributeNpm` | Use the authorized provenance environment. Only selected commands are staged from `cli-versions.tsv`. Legacy releases stage all three. Matching tarball integrity skips an existing version. A mismatch blocks delivery. |
 
 Portal publishing runs the Gradle publisher on the tagged checkout and checks the implementation JAR against the archived binary. Central and npm use the downloaded bytes directly. Verify the workflow step and [commit statuses](https://docs.github.com/en/rest/commits/statuses) under `distribution/X.Y.Z/<destination>`. Success reports delivery within that status context. Confirm public availability separately. For an interrupted Portal attempt, inspect the exact version and pending reviews before any status change. With authorization, record a confirmed publication on the origin SHA and rerun the channel.
 

@@ -65,14 +65,21 @@ abstract class PreviewPublication : DefaultTask() {
         val root = project.rootDir
         val build = root.resolve("build")
         val inventory = build.resolve("planned/publication-fingerprints.tsv")
+        val cliInputs = root.resolve("command-line-tools/build/cli-inputs.tsv")
+        val cliRecord = build.resolve("planned/$CLI_RECORD")
+        val downloads = build.resolve("planned/cli-downloads.md")
         val receipt = build.resolve("planned/preview.sha256")
-        val files = project.files(sources, build.resolve("candidate"), build.resolve("candidate.sha256"))
+        val files = project.files(sources, build.resolve("candidate"), build.resolve("candidate.sha256"), cliInputs)
         inputs.files(prepare.map { if (it) files else emptyList<File>() }).withPathSensitivity(PathSensitivity.RELATIVE)
-        outputs.files(prepare.map { if (it) listOf(inventory, receipt) else emptyList() })
+        outputs.files(prepare.map { if (it) listOf(inventory, receipt, cliRecord, downloads) else emptyList() })
         doLast {
             if (prepare.get()) {
                 require(requireListing.get() && absence.orNull == expectedAbsence.orNull) { "Preview must use the staged release evidence" }
                 manifest.get().asFile.copyTo(inventory, overwrite = true)
+                val cli = prepareCliPlan(candidate.get(), comparisonVersion.get(), cliInputs, assets.orNull?.asFile, temporaryDir)
+                cliRecord.writeText(cli.record())
+                downloads.writeText(cli.downloads())
+                logger.quiet(cli.downloads())
                 val hash = publicationReceipt(root, assets.orNull?.asFile, previousVersion.getOrElse("0.0.0"), expectedAbsence.orNull, sources.files)
                 receipt.writeText(hash)
             }

@@ -43,17 +43,17 @@ private const val RECORD = "publication-versions.tsv"
 private const val INVENTORY = "publication-fingerprints.tsv"
 private const val LISTING = "release.json"
 private const val ARCHIVE = "central.zip"
-private val npmPackages = mapOf("tagger" to "tagger-cli-js.tgz", "digger" to "digger-cli-js.tgz", "work-cards" to "work-cards-js.tgz")
-
 private fun dashboard(version: String) = "dashboard-test-summary-$version.jar"
 
 enum class Destination { Central, Portal, Dashboard, Npm }
 
-internal fun PublicationVersions.assetsFor(channel: Destination) = when (channel) {
+private fun CliPlan?.packages() = npmPackages.filterKeys { this == null || it in selected }
+
+internal fun PublicationVersions.assetsFor(channel: Destination, cli: CliPlan? = null) = when (channel) {
     Destination.Central -> if (hasCentral()) listOf(ARCHIVE) else emptyList()
     Destination.Portal -> listOf(INVENTORY) + if (selectedPlugins().isEmpty()) emptyList() else listOf(ARCHIVE)
     Destination.Dashboard -> listOf(dashboard(release))
-    Destination.Npm -> npmPackages.values.toList()
+    Destination.Npm -> cli.packages().values.toList()
 }
 
 internal fun PublicationVersions.selectedPlugins() = entries.filter { (publication, version) ->
@@ -105,15 +105,22 @@ internal fun stageRelease(version: String, directory: File, channel: Destination
     directory.mkdirs()
     val listing = directory.resolve(LISTING)
     java.nio.file.Files.deleteIfExists(listing.toPath())
-    val git = ProcessBuilder("git", "rev-parse", "HEAD").directory(directory).startDistributionProcess()
-    val checkout = git.inputStream.bufferedReader().use { it.readText().trim() }
-    check(git.waitFor() == 0) { "Cannot identify checkout for $version" }
     val release = PublishedRelease(version)
-    require(release.sha == checkout) { "Check out tag $version before distributing" }
+    if (channel != Destination.Npm || published != null) {
+        val git = ProcessBuilder("git", "rev-parse", "HEAD").directory(directory).startDistributionProcess()
+        val checkout = git.inputStream.bufferedReader().use { it.readText().trim() }
+        check(git.waitFor() == 0) { "Cannot identify checkout for $version" }
+        require(release.sha == checkout) { "Check out tag $version before distributing" }
+    }
     val record = release.download(RECORD, directory.resolve(RECORD))
     if (published != null) require(record.digest() == published.digest()) { "Published versions differ from the release for $channel" }
     val versions = requireNotNull(readVersions(version, record.readText()))
-    versions.assetsFor(channel).forEach { release.download(it, directory.resolve(it)) }
+    val cli = if (channel == Destination.Npm && release.listing.hasCliPlan()) {
+        readCliPlan(version, release.download(CLI_RECORD, directory.resolve(CLI_RECORD)).readText())
+    } else {
+        null
+    }
+    versions.assetsFor(channel, cli).forEach { release.download(it, directory.resolve(it)) }
     listing.writeText(release.listing)
 }
 
@@ -129,6 +136,13 @@ internal class StagedRelease(private val directory: File, val version: String) {
         val file = directory.resolve(name)
         require(releaseAsset(listing, version, name).digest == "sha256:${file.digest()}") { "Changed $name. Stage this channel again." }
         return file
+    }
+
+    fun missingNpm(published: (String, String, File) -> Boolean): List<File> {
+        val cli = if (listing.hasCliPlan()) readCliPlan(version, file(CLI_RECORD).readText()) else null
+        return cli.packages().mapValues { file(it.value) }
+            .filterNot { (name, archive) -> published(name, version, archive) }
+            .values.toList()
     }
 
     fun required(temp: File): List<RequiredPublication> {
@@ -296,30 +310,30 @@ abstract class DistributeNpm : DefaultTask() {
     fun distribute() {
         val version = candidate.get()
         val release = StagedRelease(staged.get().asFile, version)
-        val client = HttpClient.newHttpClient()
-        val missing = npmPackages.mapNotNull { (command, name) ->
-            val file = release.file(name)
-            val uri = URI("https://registry.npmjs.org/@continuous-excellence%2F$command/$version")
-            val request = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(60)).build()
-            val response = client.send(request, HttpResponse.BodyHandlers.ofString())
-            when (response.statusCode()) {
-                404 -> file
-
-                200 -> {
-                    val dist = (JsonSlurper().parseText(response.body()) as Map<*, *>)["dist"] as Map<*, *>
-                    val hash = MessageDigest.getInstance("SHA-512").digest(file.readBytes())
-                    require(dist["integrity"] == "sha512-${Base64.getEncoder().encodeToString(hash)}") { "Conflicting npm package $command@$version" }
-                    null
-                }
-
-                else -> error("Uncertain npm status for $command@$version")
-            }
-        }
+        val missing = release.missingNpm(::npmPublished)
         missing.forEach { file ->
             val command = ProcessBuilder("npm", "publish", file.absolutePath, "--access", "public", "--provenance", "--registry=https://registry.npmjs.org")
             check(command.inheritIO().startDistributionProcess().waitFor() == 0) { "npm publication failed for ${file.name}" }
         }
     }
+}
+
+internal fun npmPublished(command: String, version: String, file: File): Boolean {
+    val uri = URI("https://registry.npmjs.org/@continuous-excellence%2F$command/$version")
+    val request = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(60)).build()
+    val response = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString())
+    return npmPublished(command, version, file, response.statusCode(), response.body())
+}
+
+internal fun npmPublished(command: String, version: String, file: File, status: Int, body: String): Boolean {
+    if (status == 404) return false
+    require(status == 200) { "Uncertain npm status for $command@$version" }
+    val metadata = JsonSlurper().parseText(body) as Map<*, *>
+    require(metadata["name"] == "@continuous-excellence/$command" && metadata["version"] == version)
+    val dist = metadata["dist"] as Map<*, *>
+    val hash = MessageDigest.getInstance("SHA-512").digest(file.readBytes())
+    require(dist["integrity"] == "sha512-${Base64.getEncoder().encodeToString(hash)}") { "Conflicting npm package $command@$version" }
+    return true
 }
 
 private val publisherSecrets = setOf(
@@ -340,11 +354,13 @@ fun verifyUploadedAssets(version: String, files: Set<File>) {
     require(stable.matches(version))
     val versions = requireNotNull(readVersions(version, files.single { it.name == RECORD }.readText()))
     require(versions.hasCentral() == files.any { it.name == ARCHIVE }) { "Central payload differs from release plan" }
-    val query = """.[] | select(.tag_name == "$version") | .assets | @json"""
+    val query = """.[] | select(.tag_name == "$version" and .draft == true) | .assets | @json"""
     val listing = gh("api", "--paginate", "repos/$REPO/releases?per_page=100", "--jq", query)
     val assets = JsonSlurper().parseText(listing.lines().filter(String::isNotBlank).single()) as List<*>
     val hashes = assets.map { it as Map<*, *> }.associate { it["name"] to it["digest"] }
     require(hashes == files.associate { it.name to "sha256:${it.digest()}" }) {
         "GitHub assets differ from local release $version. Inspect the draft before publishing."
     }
+    val notes = files.single { it.name == "cli-downloads.md" }
+    gh("release", "edit", version, "--repo", REPO, "--notes-file", notes.absolutePath)
 }

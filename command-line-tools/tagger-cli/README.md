@@ -50,22 +50,19 @@ For environments without Node.js or when you prefer a JVM-based tool, pre-built 
 
 #### Install from GitHub Releases
 
-Download the latest release from [GitHub Releases](https://github.com/robertfmurdock/ze-great-tools/releases):
+Open `cli-downloads.md` on the latest [GitHub release](https://github.com/robertfmurdock/ze-great-tools/releases).
+Use the version listed for tagger, which can be older than the release tag. For earlier releases,
+choose a tag that includes the JVM ZIP and its checksum.
 
 ```bash
-# Download the latest version (replace 3.1.2 with current version)
-VERSION=3.1.2
-curl -L -O https://github.com/robertfmurdock/ze-great-tools/releases/download/${VERSION}/tagger-cli-jvm.zip
-
-# Verify checksum (optional but recommended)
-curl -L -O https://github.com/robertfmurdock/ze-great-tools/releases/download/${VERSION}/tagger-cli-jvm.zip.sha256
-sha256sum -c tagger-cli-jvm.zip.sha256
-
-# Extract to installation directory
-unzip tagger-cli-jvm.zip -d ~/.local/share/
-
-# Add to PATH (add this line to your ~/.bashrc or ~/.zshrc)
-export PATH="$HOME/.local/share/tagger-cli-jvm/bin:$PATH"
+VERSION=5.11.1  # Replace with the listed tagger version
+archive="tagger-cli-${VERSION}-jvm.zip"
+base="https://github.com/robertfmurdock/ze-great-tools/releases/download/${VERSION}"
+curl -fLO "$base/$archive"
+curl -fLO "$base/$archive.sha256"
+printf '%s  %s\n' "$(cat "$archive.sha256")" "$archive" | shasum -a 256 -c - || exit 1
+unzip "$archive" -d ~/.local/share/
+export PATH="$HOME/.local/share/tagger-cli-${VERSION}-jvm/bin:$PATH"
 
 # Verify installation
 tagger --version
@@ -77,7 +74,7 @@ tagger --version
 - `bin/tagger.bat` - Batch script wrapper for Windows
 - `lib/` - All required JVM dependencies
 
-**Requirements:** Java Runtime Environment (JRE) 8 or higher
+**Requirements:** Java Runtime Environment (JRE) 21 or higher
 
 #### Build from Source
 
@@ -89,13 +86,14 @@ git clone https://github.com/robertfmurdock/ze-great-tools.git
 cd ze-great-tools
 
 # Build the JVM distribution
-./gradlew :command-line-tools:tagger-cli:jvmDistZip
+VERSION=1.0.0
+./gradlew -Pversion="$VERSION" :command-line-tools:tagger-cli:jvmDistZip
 
 # Extract the distribution
-unzip command-line-tools/tagger-cli/build/distributions/tagger-cli-jvm.zip -d ~/.local/share/
+unzip command-line-tools/tagger-cli/build/distributions/tagger-cli-${VERSION}-jvm.zip -d ~/.local/share/
 
 # Add to PATH
-export PATH="$HOME/.local/share/tagger-cli-jvm/bin:$PATH"
+export PATH="$HOME/.local/share/tagger-cli-${VERSION}-jvm/bin:$PATH"
 tagger --version
 ```
 
@@ -170,8 +168,10 @@ tagger generate-settings-file
 tagger generate-settings-file --file --merge
 ```
 
-Merging keeps the file's values, keys, and key order, fills in missing defaults, and points a recognized `$schema` at the
-schema matching the file. Keys Tagger does not know are kept, so a misspelled or removed setting still fails with an error
+Merging keeps the file's values, keys, and key order, fills in missing defaults, and points a recognized `$schema` at
+the
+schema matching the file. Keys Tagger does not know are kept, so a misspelled or removed setting still fails with an
+error
 naming it.
 
 ### Configuration Options

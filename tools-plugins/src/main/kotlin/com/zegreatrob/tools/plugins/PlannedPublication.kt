@@ -53,7 +53,7 @@ fun publicationReceipt(root: File, previous: File?, comparison: String, absence:
     val evidence = releaseEvidence(comparison, previous, absence, true)
     val candidate = build.resolve("candidate")
     publicationFiles(candidate.resolve(MANIFEST), header[1])
-    val files = listOf(plan, build.resolve("planned/$MANIFEST"))
+    val files = listOf(plan, build.resolve("planned/$MANIFEST"), build.resolve("planned/$CLI_RECORD"), build.resolve("planned/cli-downloads.md"), root.resolve("command-line-tools/build/cli-inputs.tsv"))
     val saved = candidateReceipt(root, sources)
     require(saved == build.resolve("candidate.sha256").readText()) { "Stale candidate fingerprints" }
     val digest = MessageDigest.getInstance("SHA-256")
