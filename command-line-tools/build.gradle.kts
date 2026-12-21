@@ -2,11 +2,11 @@ import com.zegreatrob.tools.fingerprint.FingerprintTask
 import com.zegreatrob.tools.plugins.CLI_INPUT_SCHEMA
 import com.zegreatrob.tools.plugins.NpmCliExtension
 import com.zegreatrob.tools.plugins.configureRelativeKlibPaths
-import com.zegreatrob.tools.plugins.nativeCliTarget
 import nl.littlerobots.vcu.plugin.versionSelector
 import org.gradle.crypto.checksum.Checksum
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
+import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
 import org.jetbrains.kotlin.gradle.plugin.mpp.NativeBuildType
 import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest
 import java.nio.file.Files
@@ -34,7 +34,13 @@ subprojects {
             }
         }
         registerZipChecksum("jvmDistZip")
-        configureNativeCli()
+        tasks.withType<Test>().matching { it.name == "jvmTest" }.configureEach { exclude("**/NativeDistributionTest*") }
+        // Each CLI declares its target after Kotlin DSL accessor generation so native selection
+        // doesn't change the classpath of the JVM and Node test actions.
+        val kotlin = extensions.getByType<KotlinMultiplatformExtension>()
+        kotlin.targets.withType<KotlinNativeTarget>().configureEach {
+            project.configureNativeCli(this, kotlin)
+        }
     }
     plugins.withId("org.jetbrains.kotlin.multiplatform") {
         configureRelativeKlibPaths()
@@ -97,11 +103,7 @@ versionCatalogUpdate {
 }
 
 @OptIn(ExperimentalKotlinGradlePluginApi::class)
-fun Project.configureNativeCli() {
-    tasks.withType<Test>().matching { it.name == "jvmTest" }.configureEach { exclude("**/NativeDistributionTest*") }
-
-    val target = nativeCliTarget() ?: return
-    val kotlin = extensions.getByType<KotlinMultiplatformExtension>()
+fun Project.configureNativeCli(target: KotlinNativeTarget, kotlin: KotlinMultiplatformExtension) {
     val command = name.removeSuffix("-cli")
     val npmCli = extensions.getByType<NpmCliExtension>()
     target.binaries.executable(listOf(NativeBuildType.RELEASE)) {

@@ -1,5 +1,6 @@
 @file:OptIn(org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi::class)
 
+import com.zegreatrob.tools.plugins.nativeCliTarget
 import org.apache.tools.ant.filters.ReplaceTokens
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
 
@@ -23,6 +24,7 @@ val copyTemplates = tasks.register<Copy>("copyTemplates") {
 }
 
 kotlin {
+    project.nativeCliTarget()
     sourceSets.commonMain { kotlin.srcDir(copyTemplates) }
     compilerOptions { optIn.add("com.zegreatrob.tools.InternalToolsApi") }
     jvmToolchain(21)

@@ -1,5 +1,6 @@
 @file:OptIn(ExperimentalKotlinGradlePluginApi::class)
 
+import com.zegreatrob.tools.plugins.nativeCliTarget
 import org.apache.tools.ant.filters.ReplaceTokens
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.targets.js.npm.npmProject
@@ -43,6 +44,7 @@ npmCli {
 }
 
 kotlin {
+    project.nativeCliTarget()
     jvmToolchain(21)
     jvm {
         binaries {
