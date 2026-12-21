@@ -16,6 +16,86 @@ Follow the [agent tool dogfooding guidance](context/WORK_CHECKLIST.md#agent-tool
 
 - **2026-12-19** — For TOOL-149, holding the 5.11.1 plugin constant while switching Tools wiring yielded identical inventories. The original comparison against b11238db also picked up the plugin’s own two changed JARs and module metadata.
 
+### Jsmints Maven coverage
+
+**2026-12-21** — [TOOL-211](work_completed/TOOL-211-jsmints-release-coverage.md). At Jsmints `afb9729d`, the 5.11.1 aggregate matched after three edits to released files. Fingerprint from Tools `3b13b178` detected all three with Maven inputs, but project selection alone cannot cover the exact release set. The working subset covers **137 of 140 files**. Adoption and release policy remain with the maintainer.
+
+#### Establish the expected files
+
+Use disposable copies of `git archive afb9729d` from Jsmints. I used its Gradle 9.9.4 wrapper, Corretto 22, default targets and build cache, with `-Pversion=1.2.3 --no-configuration-cache --no-scan` on each Jsmints command. Run `./gradlew publish --dry-run` at the root. Only the root publish task was selected for publication. Before 2027-01-01 UTC, `MavenReleasesPaused` skips both included builds for stable versions. Snapshots bypass the pause but omit the Portal branch.
+
+For the intended stable graph run `./gradlew :libraries:publish :plugins:publish --dry-run` and `./gradlew -p plugins publish --dry-run`. The latter exposes plugin task details separately. Inspect the POM and metadata producers and pass `-I /absolute/path/owners.gradle` with this temporary observer to both runs. Dry-run SKIPPED labels alone don't establish enablement.
+
+```groovy
+gradle.taskGraph.whenReady { graph ->
+    graph.allTasks.each { t ->
+        if (t instanceof org.gradle.api.publish.maven.tasks.PublishToMavenRepository) {
+            def p = t.publication
+            println([t.path, t.enabled, p.name, p.artifactId, p.artifacts.collect { [it.extension, it.classifier] }])
+        }
+        if (t.name == 'publishPlugins') println([t.path, t.enabled])
+    }
+}
+```
+
+The enabled Sonatype tasks gave 24 library and seven plugin publications. Match each project, publication and artifact ID to the roles below. Group is `com.zegreatrob.jsmints` except for markers. Every row includes a POM. All except markers also have Gradle module metadata and a javadoc JAR. Counts include these common files.
+
+| Owner and publication | Additional roles | Files |
+| --- | --- | ---: |
+| Eleven projects, `kotlinMultiplatform`, unsuffixed artifact | JAR, sources JAR, kotlin-tooling-metadata JSON | 66 |
+| Nine JS projects, `js`, suffix `-js` | KLIB, sources JAR | 45 |
+| Both processors, `jvm`, suffix `-jvm` | JAR, sources JAR | 10 |
+| Extra on both wdiorunner publications | executable JAR on each | 2 |
+| jsmints-bom and dependency-bom, `bom` | none | 6 |
+| plugins project, `pluginMaven`, artifact plugins | JAR, sources JAR | 5 |
+| Six `<id>PluginMarkerMaven` owners, group `<id>`, artifact `<id>.gradle.plugin` | POM only | 6 |
+
+The library allowlist contains minjson, minreact, playwright, react-data-loader, react-testing-library, user-event-testing-library, wdio, wdio-testing-library, wdiorunner and minreact-processor. Add wrapper-processor (requested by the wrapper plugin's `addJsmintsDependency`) for eleven, plus both platforms for thirteen. Marker IDs append jspackage, minreact, ncu, playwrighttest, wdiotest or wrapper to `com.zegreatrob.jsmints.plugins.`. Neither plugin-test project (minreact or wrapper) nor browser-testing-fixture had a production project row or Maven file. The enabled stable `publishPlugins` task is separate. No upload, signing, repository sidecars or Portal delivery was verified. [TOOL-212](work/TOOL-212-jsmints-wdio-executable.md) covers executable relocation and consumer checks.
+
+#### Reproduce the selection
+
+Keep one copy unchanged. In Tools run `./gradlew :tools:fingerprint-plugin:jar -Pversion=9.211.0` (local label). In the second copy set only the Fingerprint alias to 9.211.0 in root, libraries and plugins catalogs. In each corresponding settings file add these lines inside `pluginManagement` before existing repositories, substituting the absolute JAR directory.
+
+```kotlin
+resolutionStrategy.eachPlugin {
+    if (requested.id.id == "com.zegreatrob.tools.fingerprint") useModule("local:fingerprint-plugin:9.211.0")
+}
+repositories { flatDir { dirs("/absolute/path/to/tools/fingerprint-plugin/build/libs") } }
+```
+
+Keep root `includedBuilds` and the plugins default. Append the following to the indicated build scripts for the working subset.
+
+```kotlin
+// libraries/build.gradle.kts
+fingerprintConfig {
+    publicationProjects.set(includedProjects.map { it + setOf("wrapper-processor", "jsmints-bom") })
+}
+
+// build.gradle.kts
+tasks.aggregateFingerprints {
+    publicationManifest.set(tasks.generatePublicationFingerprints.flatMap { it.manifest })
+}
+```
+
+Adding `"dependency-bom"` to that set yielded 151 files with a `complete` header. All expected roles were present, plus five disabled dependency-bom `js` and six disabled `kotlinMultiplatform` files as defined above. The latter share the `dependency-bom` coordinate with `bom`. Aggregation failed with an ambiguous current coordinate. Comparing the saved TSV to itself reported an ambiguous baseline and `unavailable`. Removing that project gave a valid aggregate with exactly its `bom` POM, module and javadoc JAR missing and no extras. The missing capability is [selecting only bom within that project](work/TOOL-210-select-maven-publications.md).
+
+#### Compare one edit at a time
+
+Run `./gradlew aggregateFingerprints` in each copy. Save each copy's own `build/aggregate-fingerprint.txt` and `aggregate-fingerprint-manifest.log` outside the checkout, plus the candidate's `project-fingerprints.tsv` and `publication-fingerprints.tsv`. Restore source between edits. Run `./gradlew compareAggregateFingerprints -PfingerprintCompareToFile=/absolute/path/to/saved/aggregate-fingerprint.txt` in each. A mismatch prints false and fails the task. Diff the candidate TSVs against their own saved files. For named roles run `./gradlew comparePublicationFingerprints --baseline=/absolute/path/to/saved/publication-fingerprints.tsv --candidate=build/publication-fingerprints.tsv`.
+
+| Isolated change | Changed Maven roles in working subset | 5.11.1 match | Subset match |
+| --- | --- | --- | --- |
+| Repeat unchanged | none | true | true |
+| Append `internal const val PROBE = 211` to WrapperProcessor.kt | wrapper-processor-jvm JAR, sources JAR, module | true | false |
+| Add `api("example:probe:1")` to jsmints-bom constraints | jsmints-bom POM and module | true | false |
+| Set only the wrapper marker's `pom.url` to `https://example.org/211` in plugins/plugins | wrapper marker POM | true | false |
+| Append `private const val PROBE = 211` to minjson's JsonExtTest.kt | none | true | true |
+| Add `probe` to wrapper plugin tags | none | true | true |
+
+No candidate project rows changed. The two added projects participate only in Maven selection, and the marker URL and Portal tag left implementation files unchanged. Neither configuration's diagnostic log changed within its series. The old control emitted neither TSV.
+
+On unchanged sources the old digest already mismatched the current plugin without inventory (classpath and KLIB bytes differed, so this does not isolate a plugin algorithm change). Adding the inventory to the current plugin changed the digest again with an identical diagnostic log. The workflow's previous digest and log cannot reconstruct Maven differences. For like-for-like results regenerate the previous revision with matching configuration, version and targets and retain the TSVs. In `.github/workflows/main.yml` a successful comparison sets `taggerForceSnapshot=true` for `calculateVersion`. Both mismatch and task failure send false, so the ambiguous inventory cannot establish a release change. CI builds and saves evidence at the calculated version. No CI or policy change was made.
+
 ## Explaining differences across checkouts
 
 - **2026-12-19** — For [TOOL-153](work_completed/TOOL-153-reproducible-publication-files.md), comparing fresh 5.11.1 default-target builds with the build cache disabled confirmed all 50 coordinates unchanged after the producer fixes. The same baseline isolated the Work Cards edit to three core coordinates. Inspecting decompressed KLIB entries separately established that the checkout paths were gone.

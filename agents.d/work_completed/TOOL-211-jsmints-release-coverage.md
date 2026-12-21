@@ -17,11 +17,17 @@ At `../jsmints` revision `afb9729d`, all three participating catalogs pin 5.11.1
 - At fixed version and targets, isolate a wrapper processor source edit, a BOM constraint edit and a marker POM edit. Record which project rows, publication roles and aggregate decision change, with a test-only edit as control. Check a missing or ambiguous owner explicitly even when a manifest says complete.
 - Compare like-for-like baselines per configuration. Document first-run behavior with only an old digest and log. A changed plugin or added inventory alone can invalidate a baseline.
 
-## Plan
+## Outcome
 
-1. Reconcile the control and candidate against the release graph in disposable copies. Record versions, commands and exact missing or extra files. Investigate [within-project selection](TOOL-210-select-maven-publications.md) only where needed. Report partial coverage if blocked.
-2. Publish the local reproduction and smallest working configuration or remaining limits in the log. Separate consumer wiring from plugin gaps and link distinct follow-ups. Leave Jsmints CI unchanged.
+[Reproduction and results](../fingerprint-dogfooding.md#jsmints-maven-coverage) cover 137 of 140 intended files with a working subset. Exact coverage needs [within-project selection](../work/TOOL-210-select-maven-publications.md). The maintainer retains the adoption decision.
 
 ## Execution log
 
 - The processor convention applies publishing to both processors. Only `minreact-processor` appears in the library allowlist. The project selector already supports a separate publication set. The impact on a real comparison remains unmeasured.
+- 2026-12-21 — Tools `3b13b178` in disposable Jsmints copies exposed eleven extra files from disabled publications. The complete header survived a coordinate collision that blocked aggregation and self-comparison. Excluding dependency-bom lost its three intended files. No consumer or plugin change shipped.
+
+## Closeout review
+
+- **Release graph** — To check whether Tagger can rely on a match, traced the [root gate and included publish tasks](../fingerprint-dogfooding.md#establish-the-expected-files) through task enablement, attached artifacts and descriptor producers. Reconciled the resulting 31 Maven owners against both inventories. Portal delivery and uploads remain untested.
+- **Selection** — [The candidate](../fingerprint-dogfooding.md#reproduce-the-selection) preserves production selection and connects the generated inventory to the root digest. Reviewed the simpler all-thirteen selection against the ambiguous owner failure. Neither project selection nor a successful generation alone proves coverage.
+- **Comparison** — [The edit matrix](../fingerprint-dogfooding.md#compare-one-edit-at-a-time) follows the workflow match through the two baselines, project rows and file roles. Only the opted-in aggregate distinguished all three release edits. Test and tag controls matched. Checked the log against saved outputs and separated migration differences from isolated edits. No maintained tests or build changes. [TOOL-212](../work/TOOL-212-jsmints-wdio-executable.md) separately investigates runner reproducibility.
