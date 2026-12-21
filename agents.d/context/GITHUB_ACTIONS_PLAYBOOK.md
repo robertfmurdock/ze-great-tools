@@ -104,6 +104,29 @@ For local verification, use the [workflow](../../.github/workflows/main.yml) che
 
 Keep the same checkout and inputs throughout. Collect CLI inputs with Linux enabled before preview. Save the uniform candidate fingerprints with native targets disabled to match the published inventory. Preview selects versions and generatePublicationVersions verifies the assigned metadata and writes the consumer record. The monitored checkRelease runs check and dashboardTestSummary with those assignments, including native verification. Snapshot checkRelease needs no plan. Keep signing and Maven archive generation in release. The final dry run selects publication tasks without uploading. Retry uncertain retrieval from a clean staging directory. Never substitute an absence override or fall back to full publication on retrieval failure.
 
+### Cost of stable preparation
+
+At 1c9f65b6 no pair of the four commands above shared a compatible configuration. Combining task names alone cannot remove a build. No saving through monitored verification was established.
+
+- [CLI input collection](../../command-line-tools/build.gradle.kts) resolves JVM, JS and Linux classpaths at the uniform candidate. Without Linux the task is absent. With Linux the [Tools inventory](../../tools/build.gradle.kts) records `linuxX64` and the [publication reader](../../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/PublicationPayload.kt) requires `default`. Running CLI collection with `:tools:generatePublicationFingerprints` produced 284 file rows including Linux publications, against 228 in the saved candidate.
+- [Candidate capture](../../build.gradle.kts) saves aggregate, project, publication and Dashboard evidence before comparison overwrites working files. Both the saved files and CLI hashes can be read at task execution. [Preview](../../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/PreviewPublication.kt) needs a fresh inventory configured at the previous version to distinguish payload changes from version changes. History and comparison can run alongside one another in this graph.
+- [Assignment](../../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/PlannedPublication.kt) reads the plan and comparison inventory during configuration. Tools sets individual project versions before generating metadata. Receipt and metadata verification feed record generation in that graph. Using the uniform candidate here would lose retained dependency versions in launchers.
+- `checkRelease` validates that record and the assigned default metadata before tasks can replace them. It also configures Linux for verification. Moving generation into check would lose this preflight and move work into the monitored interval. Included builds already contribute to each profile. Wrapping the calls in nested Gradle runs would retain those configurations.
+
+**Local profile, 2026-12-21.** Ran the four commands with `--profile` in a fresh macOS arm64 clone using Gradle 9.9.4, Corretto 22+36-FR, candidate 9.9.9 and the 5.18.3 listing and publication TSVs. Each cycle ended with a profiled `checkRelease --dry-run`. The first used an existing Gradle home. Three warm repeats started from the preceding cycle's outputs with the same cache enabled. Entries accumulated and daemon load varied. The first repeat overlapped another Gradle request during generation.
+
+| Gradle profile, seconds | First total | Warm total | Warm startup | Warm configuring projects | Warm task execution |
+|---|---:|---:|---:|---:|---:|
+| CLI inputs | 13.60 | 2.14–2.97 | 0.55–0.96 | 1.00–1.20 | 0.38–0.86 |
+| Candidate | 42.90 | 2.56–4.43 | 0.50–1.06 | 0.51–0.93 | 6.80–7.95 |
+| Preview | 19.39 | 16.20–18.30 | 0.81–1.53 | 1.94–2.54 | 17.02–18.83 |
+| Versions | 7.67 | 4.37–11.99 | 0.84–4.67 | 1.93–4.78 | 5.64–12.49 |
+| Check dry run only | 3.99 | 3.02–4.99 | 0.59–0.85 | 0.72–1.69 | 0.29–0.32 |
+
+Sum only the four sequential build totals. Preparation took 83.56s first, then 33.38, 25.31 and 30.39s. Phase counters overlap and task time sums parallel work. Warm `stageDistributionHistory` took 9.23–9.87s including five origin archives and status reads alongside inventory generation. The preview task took another 2.77–3.30s including CLI and Dashboard lookups. Neither isolates network latency. All commands advanced, so retained CLI integrity reads were outside this sample.
+
+[Hosted Linux #1596](../work_completed/TOOL-200-cli-release-reuse.md#hosted-comparison) took 52s preparing and 342s checking. [#1598](#diagnosing-build-cache-reuse) took 57s and 633s. Different revisions and caches prevent attribution. Linux tests cannot run on this Mac. Any redesign would need matched Linux timings through check, including work shifted into package assembly and verification.
+
 ## Stable distribution
 
 The root `release` publishes one GitHub release. Tagger checks the uploaded asset set and SHA-256 values before publishing its draft. The release includes the version record, fingerprints, CLI download links and versions, selected CLI archives and npm tarballs, Dashboard JAR and, when Central has additions, `central.zip` from the same signed Gradle publications. Keep signing credentials and `GITHUB_SHA` available during preparation. Snapshots retain their earlier workflow.
