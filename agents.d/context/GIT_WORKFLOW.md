@@ -1,6 +1,6 @@
 ---
-load_when: creating commits, pull requests, or analyzing git history
-cost: ~350 tokens
+load_when: planning a commit-sized slice, creating commits, pull requests, or analyzing git history
+cost: ~1500 tokens
 brief: git workflow practices, commit standards
 ---
 
@@ -10,6 +10,7 @@ brief: git workflow practices, commit standards
 Standards for git operations: commits, history analysis.
 
 ## When To Use
+- Planning the next commit
 - Creating commits
 - Analyzing git history
 - resolving conflicts
@@ -64,8 +65,9 @@ Guidelines:
 
 ### Feedback time
 
-Every push makes the team pay for work added to `check`. For changes that can affect test or build time, check the cost before committing.
+When planning each commit, ask what extra work every contributor and CI will run on each push. If the slice can affect feedback time, carry that question through validation.
 
+- **Plan** — Before choosing a design, estimate the recurring cost of the proposed checks, including waits and repeated setup across scenarios, builds and targets. Compare ways to catch the same regression. Keep expensive integration coverage focused on interactions that require it. If the cost could be substantial, state the tradeoff and how you'll measure it in the slice plan. Change the design or scope now if a cheaper approach gives the same evidence.
 - **Measure** — Keep comparable timings from before the change when available. After validation, inspect the affected suite and its slowest, new and changed cases (`time` in Gradle's `build/test-results/<task>/TEST-*.xml`). Include callers of shared fixtures and repeated work across targets. For build changes, check which tasks now run on each push.
 - **Compare** — Look for a single slow case and small increases that add up. With no baseline, report the new work's absolute cost and compare with nearby cases. Account for startup, parallelism and cache hits. A cached result gives no fresh timing. Repeat a focused measurement if noise could change the decision.
 - **Act** — Resolve a material slowdown before committing, even when all tests pass. Preserve the regression check while removing avoidable work. If a substantial cost remains necessary, surface the measured impact, what it proves and the cheaper options considered for a maintainer decision before committing. Don't defer the fix to a later push.

@@ -11,7 +11,7 @@ Load cost: tokens shown are approximate full file size.
 - [GRADLE_PLAYBOOK.md](GRADLE_PLAYBOOK.md) (~2000t) — task graph ownership, invocation boundaries, build logic and Tools BOM maintenance. Load when designing automation, changing CI steps or modifying build files, the version catalog or Maven publications.
 - [GRADLE_PLUGIN_ARCHITECTURE.md](GRADLE_PLUGIN_ARCHITECTURE.md) (~800t) — plugin types, commit-triggered stable release wiring, coordinate rules, and publication traps. Load when designing, adding, moving, or publishing a Gradle plugin.
 - [GITHUB_ACTIONS_PLAYBOOK.md](GITHUB_ACTIONS_PLAYBOOK.md) (~1800t) — GitHub integration and release operations. Load alongside the Gradle playbook when adding or changing workflows.
-- [GIT_WORKFLOW.md](GIT_WORKFLOW.md) (~350t) — commit standards. Load when creating commits, or analyzing git history.
+- [GIT_WORKFLOW.md](GIT_WORKFLOW.md) (~1500t) — feedback time and commit standards. Load when planning a commit-sized slice, creating commits, or analyzing Git history.
 - [REFACTOR_AGENT.md](REFACTOR_AGENT.md) (~400t) — before repeating mechanical edits or archiving a card.
 - [TOOLING_LIFETIME.md](TOOLING_LIFETIME.md) (~250t) — when tooling earns a permanent home; remove it with its last use. Load when adding, retaining, or removing tooling or dependencies.
 
