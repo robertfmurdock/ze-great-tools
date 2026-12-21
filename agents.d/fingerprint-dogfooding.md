@@ -4,7 +4,7 @@ Follow the [agent tool dogfooding guidance](context/WORK_CHECKLIST.md#agent-tool
 
 ## Covering the release graph
 
-- **2026-12-21** — Reviewing Jsmints at `afb9729d`, searching the existing `build/aggregate-fingerprint-manifest.log` for `wdiorunner` and `executable` showed the JS KLIB and metadata JAR only. Reading the runner build and WDIO plugin identified the extra classifier the consumer extracts. The saved log's revision and version are unknown. [TOOL-212](work/TOOL-212-jsmints-wdio-executable.md) checks the publication inventory separately.
+- **2026-12-21** — Reviewing Jsmints at `afb9729d`, searching the existing `build/aggregate-fingerprint-manifest.log` for `wdiorunner` and `executable` showed the JS KLIB and metadata JAR only. Reading the runner build and WDIO plugin identified the extra classifier the consumer extracts. The saved log's revision and version are unknown. [TOOL-212](work_completed/TOOL-212-jsmints-wdio-executable.md) checks the publication inventory separately.
 
 - **2026-12-21** — In the [TOOL-188](work_completed/TOOL-188-named-fingerprint-inputs.md) 9.9.6 linuxX64 rehearsal, changing the Java runtime input changed all three command hashes. Digger’s direct manifest diff showed just the Java value changing from `22+36-FR` to `changed`. The staged manifest required opening the generated properties file to identify the setting.
 
@@ -50,7 +50,7 @@ The enabled Sonatype tasks gave 24 library and seven plugin publications. Match 
 | plugins project, `pluginMaven`, artifact plugins | JAR, sources JAR | 5 |
 | Six `<id>PluginMarkerMaven` owners, group `<id>`, artifact `<id>.gradle.plugin` | POM only | 6 |
 
-The library allowlist contains minjson, minreact, playwright, react-data-loader, react-testing-library, user-event-testing-library, wdio, wdio-testing-library, wdiorunner and minreact-processor. Add wrapper-processor (requested by the wrapper plugin's `addJsmintsDependency`) for eleven, plus both platforms for thirteen. Marker IDs append jspackage, minreact, ncu, playwrighttest, wdiotest or wrapper to `com.zegreatrob.jsmints.plugins.`. Neither plugin-test project (minreact or wrapper) nor browser-testing-fixture had a production project row or Maven file. The enabled stable `publishPlugins` task is separate. No upload, signing, repository sidecars or Portal delivery was verified. [TOOL-212](work/TOOL-212-jsmints-wdio-executable.md) covers executable relocation and consumer checks.
+The library allowlist contains minjson, minreact, playwright, react-data-loader, react-testing-library, user-event-testing-library, wdio, wdio-testing-library, wdiorunner and minreact-processor. Add wrapper-processor (requested by the wrapper plugin's `addJsmintsDependency`) for eleven, plus both platforms for thirteen. Marker IDs append jspackage, minreact, ncu, playwrighttest, wdiotest or wrapper to `com.zegreatrob.jsmints.plugins.`. Neither plugin-test project (minreact or wrapper) nor browser-testing-fixture had a production project row or Maven file. The enabled stable `publishPlugins` task is separate. No upload, signing, repository sidecars or Portal delivery was verified. [TOOL-212](work_completed/TOOL-212-jsmints-wdio-executable.md) covers executable relocation and consumer checks.
 
 #### Reproduce the selection
 
@@ -95,6 +95,53 @@ Run `./gradlew aggregateFingerprints` in each copy. Save each copy's own `build/
 No candidate project rows changed. The two added projects participate only in Maven selection, and the marker URL and Portal tag left implementation files unchanged. Neither configuration's diagnostic log changed within its series. The old control emitted neither TSV.
 
 On unchanged sources the old digest already mismatched the current plugin without inventory (classpath and KLIB bytes differed, so this does not isolate a plugin algorithm change). Adding the inventory to the current plugin changed the digest again with an identical diagnostic log. The workflow's previous digest and log cannot reconstruct Maven differences. For like-for-like results regenerate the previous revision with matching configuration, version and targets and retain the TSVs. In `.github/workflows/main.yml` a successful comparison sets `taggerForceSnapshot=true` for `calculateVersion`. Both mismatch and task failure send false, so the ambiguous inventory cannot establish a release change. CI builds and saves evidence at the calculated version. No CI or policy change was made.
+
+### Jsmints WDIO executable
+
+**2026-12-21** — [TOOL-212](work_completed/TOOL-212-jsmints-wdio-executable.md). Both Maven executable JARs were byte-identical across clean checkouts. The aggregate still differed. The publication report isolated that difference to the JS KLIB and its module metadata. Only the aggregate with Maven inputs detected a subsequent edit to the packaged runner.
+
+#### Reproduce the runner comparison
+
+Use two fresh Jsmints `git archive afb9729d` trees at different absolute paths (here `/private/tmp/t212.lncw/a` and `/private/tmp/t212.lncw/second`). Follow [the local plugin setup](#reproduce-the-selection) with Tools `31eba443` and label `9.212.0`, changing only the libraries catalog and settings. Run from `libraries/` with its Gradle 9.9.1 wrapper, Corretto 22.0.0.36.2, default targets and `-Pversion=1.2.3 --no-build-cache --no-configuration-cache --no-scan` throughout. Append to `libraries/build.gradle.kts` in both copies.
+
+```kotlin
+fingerprintConfig {
+    includedProjects.set(setOf("wdiorunner"))
+    publicationProjects.set(setOf("wdiorunner"))
+}
+if (!providers.gradleProperty("plain").isPresent) {
+    tasks.aggregateFingerprints {
+        publicationManifest.set(tasks.generatePublicationFingerprints.flatMap { it.manifest })
+    }
+}
+```
+
+Run `./gradlew generatePublicationFingerprints aggregateFingerprints`. Save both `build/*-fingerprints.tsv` files, `build/aggregate-fingerprint.txt` and `wdiorunner/build/publication-executable/` outside each tree. In the first copy run `./gradlew aggregateFingerprints -Pplain` and save that digest separately. Use [the comparison commands](#compare-one-edit-at-a-time) against the first copy's matching baseline for each mode.
+
+- **Graph** — Both clean runs executed `compileKotlinJs`, `compileProductionExecutableKotlinJs`, `jsProductionExecutableCompileSync`, `jsExecutableJar` and `kotlinMultiplatformExecutableJar`. The two publication JARs joined the descriptor and other artifact outputs at `indexPublicationFiles` → `generatePublicationFingerprints` → `aggregateFingerprints`. The standalone `executableJar` never ran. The project path via `indexFingerprintInputs` → `generateFingerprint` listed only the KLIB and metadata JAR as artifacts.
+- **Consumer** — In `plugins/plugins/src/main/kotlin/com/zegreatrob/jsmints/plugins/wdiotest.gradle.kts`, the external dependency requests non-transitive `com.zegreatrob.jsmints:wdiorunner` with classifier `executable`. `installRunner` unpacks it into `runner/`. Check `jsmints-wdiorunner.js` at archive root with `unzip -p`. This checks the delivered entry locally. No Maven upload, external resolution or browser run was exercised.
+- **Relocation** — Of 13 files, only `wdiorunner-js` changed (`klib` and `module`). The KLIB was the only project row difference. Its only changed members were `default/ir/strings.knt` with absolute paths to Dsl.kt, Launcher.kt, Main.kt and Process.kt under each checkout and `default/manifest` with different serialized IR and KLIB fingerprints. The JS module repeated the changed KLIB size (10303 → 10307) and checksums. The opted-in comparison returned false. [TOOL-214](work/TOOL-214-jsmints-runner-klib.md) follows up at the producer.
+
+#### Isolate the executable edit
+
+Append this to the first copy's `libraries/wdiorunner/build.gradle.kts`. Include `:wdiorunner:jsExecutableJar --rerun :wdiorunner:kotlinMultiplatformExecutableJar --rerun` before the comparison tasks. The filter alone left both tasks up to date and the actual bytes unchanged.
+
+```kotlin
+tasks.withType<Jar>().matching { it.name.endsWith("ExecutableJar") }.configureEach {
+    filesMatching("jsmints-wdiorunner.js") {
+        filter { line: String -> line.replace("//region block: imports", "//region block: imports TOOL-212") }
+    }
+}
+```
+
+For each row below, both `js` (wdiorunner-js) and `kotlinMultiplatform` (wdiorunner) matched the inventory by size and SHA-256 at `wdiorunner/build/publication-executable/<publication>/wdiorunner-1.2.3-executable.jar`. Compare raw files before inspecting ZIP entries.
+
+| Build | JAR bytes | JAR SHA-256 | Runner JS bytes | Runner JS SHA-256 |
+| --- | ---: | --- | ---: | --- |
+| Both clean trees | 95959 | `741a2adb1e744927703afb61cadc9a57c00396894b1dc5c8436217ab6bdd64d2` | 2852 | `d2c67a048b780fdd50c7ada322d2a49a8e654108410d716cf3f9ddd6d00e6669` |
+| Edited | 95969 | `5f086aa4939a08e5c6757a20c94b30d0b971906c3e70db9733a9c80e4dc6df8f` | 2861 | `8514548d37e09a9fc47bc8b399e4dd9c89154a4d864c8ec6df790da3d114b978` |
+
+Only the runner comment changed among 28 entries, including source maps. Both coordinates reported only `changed jar:executable`. Neither module descriptor changed. The KLIB and entire project TSV stayed identical. `compareAggregateFingerprints` failed with `FINGERPRINT_MATCH=false` with inventory and succeeded with `true` under `-Pplain`. This establishes byte sensitivity even for a comment. Release policy remains open.
 
 ## Explaining differences across checkouts
 

@@ -16,11 +16,13 @@ In `../jsmints/libraries/wdiorunner/build.gradle.kts` at `afb9729d`, the product
 - Compare untouched copies first. Trace unexpected differences into archive members, generated JS, source maps or metadata before assigning cause. Preserve exact byte comparisons. [Prior KLIB relocation findings](../work_completed/TOOL-172-reproducible-cli-klibs.md) motivate a probe only.
 - In a scratch copy change only the executable JAR content, keeping the KLIB fixed. Identify changed roles per coordinate, including any derived metadata. Compare with and without inventory in the digest. A project-only match cannot establish executable equality.
 
-## Plan
+## Outcome
 
-1. Capture a clean same-version inventory pair and identify the files actually hashed for each publication.
-2. Run the classifier edit and document the comparison, limits and reproduction. Open a focused follow-up for any unexplained omission or unstable producer.
+[The clean comparison](../fingerprint-dogfooding.md#reproduce-the-runner-comparison) traces project and Maven discovery through the actual Gradle graph to both publication files and the consumer entry. Relocation changed only the JS KLIB and derived module metadata. [TOOL-214](../work/TOOL-214-jsmints-runner-klib.md) follows the embedded paths.
+
+[The classifier probe](../fingerprint-dogfooding.md#isolate-the-executable-edit) records the packaged change, raw hashes and both aggregate decisions. Project-only equality missed both changed classifiers. No release policy change.
 
 ## Execution log
 
 - The existing Jsmints aggregate log lists `wdiorunner-js.klib` and the metadata JAR, with no executable row. No fresh publication comparison has established a failure.
+- 2026-12-21 — Reviewed the reproduction against task logs, archive members, both TSV diffs and matching-mode baselines. Forced both packaging tasks after the filter alone left the archives unchanged. No maintained tests, tooling or build changes. Consumer verification stops at extraction.
