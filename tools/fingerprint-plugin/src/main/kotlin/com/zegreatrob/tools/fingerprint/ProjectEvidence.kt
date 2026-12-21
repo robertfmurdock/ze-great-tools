@@ -22,6 +22,8 @@ internal class ProjectEvidence(private val build: String, index: List<String>) {
         }
     }
 
+    fun artifactOwner(file: File) = "$build ${owners["ARTIFACT|${file.toURI()}"]?.joinToString() ?: ":"}"
+
     fun record(kind: String, file: File, name: String, hash: String) {
         val key = "${kind.uppercase()}|${file.toURI()}"
         (owners[key] ?: setOf("@build")).forEach { path ->

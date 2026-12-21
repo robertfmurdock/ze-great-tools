@@ -1,6 +1,8 @@
 package com.zegreatrob.tools
 
 import com.zegreatrob.tools.fingerprint.FingerprintExtension
+import com.zegreatrob.tools.fingerprint.KlibWarnings
+import com.zegreatrob.tools.fingerprint.klibWarnings
 import com.zegreatrob.tools.fingerprint.row
 import com.zegreatrob.tools.fingerprint.toHex
 import org.gradle.api.DefaultTask
@@ -16,6 +18,7 @@ import org.gradle.api.publish.PublishingExtension
 import org.gradle.api.publish.maven.MavenPublication
 import org.gradle.api.publish.maven.tasks.GenerateMavenPom
 import org.gradle.api.publish.tasks.GenerateModuleMetadata
+import org.gradle.api.services.ServiceReference
 import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFile
@@ -119,14 +122,18 @@ internal class PublicationFiles(
     @get:InputFiles @get:PathSensitive(PathSensitivity.NONE) val metadata: Provider<RegularFile>,
     @get:Nested val artifacts: List<PublicationArtifact>,
 ) {
-    fun rows() = buildList {
+    fun rows(warnings: KlibWarnings) = buildList {
         val descriptor = pom.get().asFile
         add(fingerprint(pomRole, descriptor))
         // Gradle registers a metadata task even for componentless publications, then skips it.
         if (descriptor.readText().contains("do_not_remove: published-with-gradle-metadata")) {
             add(fingerprint(moduleRole, metadata.get().asFile))
         }
-        artifacts.forEach { add(fingerprint(it.role, it.file.singleFile)) }
+        artifacts.forEach {
+            val file = it.file.singleFile
+            warnings.inspect(file) { owner.split('\t', limit = 3).take(2).joinToString(" ") }
+            add(fingerprint(it.role, file))
+        }
     }
 
     private fun fingerprint(role: String, file: File): String {
@@ -138,6 +145,13 @@ internal class PublicationFiles(
 
 @CacheableTask
 internal abstract class IndexPublicationFiles : DefaultTask() {
+    @get:ServiceReference
+    internal abstract val klibWarnings: Property<KlibWarnings>
+
+    init {
+        klibWarnings.set(project.klibWarnings())
+    }
+
     @get:Nested
     abstract val publications: ListProperty<PublicationFiles>
 
@@ -146,7 +160,7 @@ internal abstract class IndexPublicationFiles : DefaultTask() {
 
     @TaskAction
     fun write() {
-        output.get().asFile.writeText(publications.get().flatMap { it.rows() }.sorted().joinToString("\n"))
+        output.get().asFile.writeText(publications.get().flatMap { it.rows(klibWarnings.get()) }.sorted().joinToString("\n"))
     }
 }
 

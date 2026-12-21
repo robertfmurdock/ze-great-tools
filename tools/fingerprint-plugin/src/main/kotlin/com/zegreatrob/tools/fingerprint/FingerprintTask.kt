@@ -8,6 +8,7 @@ import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.MapProperty
 import org.gradle.api.provider.Property
+import org.gradle.api.services.ServiceReference
 import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Classpath
 import org.gradle.api.tasks.Input
@@ -23,6 +24,12 @@ import java.security.MessageDigest
 
 @CacheableTask
 abstract class FingerprintTask : DefaultTask() {
+    @get:ServiceReference
+    internal abstract val klibWarnings: Property<KlibWarnings>
+
+    init {
+        klibWarnings.set(project.klibWarnings())
+    }
 
     /** Non-secret strings printed in the manifest in key order. A later put replaces the same key. */
     @get:Input
@@ -133,6 +140,7 @@ abstract class FingerprintTask : DefaultTask() {
 
     private fun processPublishedArtifacts(digest: MessageDigest, context: DigestContext, manifest: StringBuilder) {
         publishedArtifacts.files.sortedBy { it.name }.forEach { file ->
+            klibWarnings.get().inspect(file) { context.projects.artifactOwner(file) }
             processFileEntry(digest, context, manifest, file, "artifact")
         }
     }

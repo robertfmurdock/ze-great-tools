@@ -33,6 +33,19 @@ Missing or incompatible baselines leave comparison unavailable. An older include
 project data produces an `incomplete` manifest. The separate `compareAggregateFingerprints` task
 continues to determine the repository-wide Tagger decision.
 
+## Investigate a KLIB checkout path warning
+
+During project or Maven fingerprint generation, a warning names the build, project, archive and
+IR member when a Kotlin source path includes the current Gradle build root. Moving the checkout
+can change the archive bytes and its digest. Investigate `-Xklib-relative-path-base` on the
+producing compilation. If you adopt it, check that source maps still resolve to the intended files.
+
+Fingerprint checks each selected producer `.klib` once per build. It looks for absolute,
+slash-separated `.kt` or `.kts` paths in compact `default/ir/strings.knt` tables up to 1 MiB
+in archives up to 64 MiB. It skips dependencies, unreadable or unfamiliar layouts and offline
+reports. Gradle skips the inspection when the generating task is up to date or restored from cache.
+Silence cannot establish reproducibility. The warning leaves reports and comparison results unchanged.
+
 ## Include Maven files in the aggregate digest
 
 This repository includes the Tools publication inventory in `aggregateFingerprints`. A POM-only
