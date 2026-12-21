@@ -58,6 +58,10 @@ tasks.aggregateFingerprints {
 }
 ```
 
+Before your pipeline uses a matching digest to skip a release,
+[audit Maven publication coverage](#audit-maven-publication-coverage). A file omitted from
+both inventories can change without affecting the digest.
+
 Use the same build version and target label for both tasks. The digest covers Maven coordinates,
 file extensions, classifiers, sizes and content hashes. Row order and owner names have no effect.
 Gradle generates the current inventory even without a previous release inventory. Expect a mismatch
@@ -154,6 +158,18 @@ included manifests. Only use the report from a successful run. A failed build ca
 report on disk.
 
 ## Audit Maven publication coverage
+
+Run the audit when you need to know whether Fingerprint covers exactly the Maven files you
+intend to release. Start when you first use Maven fingerprints to make release decisions.
+Run it again in these situations.
+
+- You add or remove projects, publications, targets or artifact classifiers.
+- You change which builds, projects or publications Fingerprint selects.
+- You change which publish tasks are enabled, the release entry points or the destination repository.
+- You suspect that a matching fingerprint hid a change to a file you publish.
+
+For routine source or dependency changes that leave the set of published files unchanged,
+use the usual fingerprint comparison.
 
 Run both commands from the composite root at the same revision, version and target selection.
 Use your release entry points and the exact Gradle Maven repository name. For example, to check
