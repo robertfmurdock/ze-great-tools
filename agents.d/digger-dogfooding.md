@@ -37,6 +37,6 @@ Follow the [agent tool dogfooding guidance](context/WORK_CHECKLIST.md#agent-tool
 
 ## Check credits at a release tag
 
-- **2026-12-20** — At `7523f823`, JVM `current-contribution-data . --format=json` counted 10 commits with tags and 1,654 at the same HEAD in a full clone without tags. Neither report warned. Checking the clone’s origin exposed 632 tags absent locally. [TOOL-181](work/TOOL-181-digger-missing-release-tags.md) will investigate how to identify differences that affect credit.
+- **2026-12-20** — At `7523f823`, JVM `current-contribution-data . --format=json` counted 10 commits with tags and 1,654 at the same HEAD in a full clone without tags. Neither report warned. Checking the clone’s origin exposed 632 tags absent locally. [TOOL-181](work_completed/TOOL-181-digger-missing-release-tags.md) isolated one missing lower tag at `25f3220c`. Both JVM reports still named v2 but included v1’s author and story. The Git range and CLI trace exposed the missing exclusion.
 
 - **2026-12-20** — For [TOOL-158](work_completed/TOOL-158-assess-digger.md), local JVM b204f148 current JSON at 5.11.2 gave five commits, two IDs and three addresses. A depth-one checkout reported success with one commit, no IDs and two addresses. Git rejected the missing lower ref. [Example](work/TOOL-166-digger-release-example.md) and [diagnostic](work_completed/TOOL-167-digger-shallow-history.md) proposals.
