@@ -86,6 +86,13 @@
             "null"
           ]
         },
+        "annotatedTagsOnly": {
+          "description": "Use only annotated release tags. By default lightweight tags also divide contributions.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
         "requireFreshTags": {
           "description": "Require matching local and advertised release tags before reporting.",
           "type": [
@@ -115,6 +122,7 @@
         "tagRegex": true,
         "label": true,
         "versionRegexScope": true,
+        "annotatedTagsOnly": true,
         "requireFreshTags": true,
         "tagRemote": true
       }

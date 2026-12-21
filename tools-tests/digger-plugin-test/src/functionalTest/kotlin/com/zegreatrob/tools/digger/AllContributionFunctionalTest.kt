@@ -46,6 +46,7 @@ class AllContributionFunctionalTest : AllContributionTestSpec {
         easeRegex: String?,
         tagRegex: String?,
         versionRegex: String?,
+        annotatedTagsOnly: Boolean?,
         showCommands: Boolean?,
     ) {
         enableTransparency = showCommands == true
@@ -65,6 +66,7 @@ class AllContributionFunctionalTest : AllContributionTestSpec {
                 ${if (easeRegex != null) "easeRegex.set(Regex(\"${easeRegex.replace("\\", "\\\\")}\"))" else ""}
                 ${if (tagRegex != null) "tagRegex.set(Regex(\"${tagRegex.replace("\\", "\\\\")}\"))" else ""}
                 ${if (versionRegex != null) """versionRegex.set(Regex("${versionRegex.replace("\\", "\\\\")}"))""" else ""}
+                ${if (annotatedTagsOnly != null) "annotatedTagsOnly.set($annotatedTagsOnly)" else ""}
                 ${if (showCommands != null) "showCommands.set($showCommands)" else ""}
             }
             """.trimIndent(),

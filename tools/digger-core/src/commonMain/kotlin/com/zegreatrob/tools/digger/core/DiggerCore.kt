@@ -3,8 +3,8 @@ package com.zegreatrob.tools.digger.core
 import com.zegreatrob.tools.InternalToolsApi
 import com.zegreatrob.tools.adapter.git.CommitRef
 import com.zegreatrob.tools.adapter.git.GitAdapter
+import com.zegreatrob.tools.adapter.git.ReleaseTag
 import com.zegreatrob.tools.adapter.git.RepositoryDepth
-import com.zegreatrob.tools.adapter.git.TagRef
 
 @InternalToolsApi
 class DiggerCore(
@@ -13,14 +13,11 @@ class DiggerCore(
     private val messageDigger: MessageDigger,
     private val warn: (String) -> Unit,
     private val tagRegex: Regex = Defaults.tagRegex,
+    private val annotatedTagsOnly: Boolean = Defaults.ANNOTATED_TAGS_ONLY,
     private val requireFreshTags: Boolean = Defaults.REQUIRE_FRESH_TAGS,
     private val tagRemote: String? = null,
 ) {
-    private fun matchingTags() = if (requireFreshTags) {
-        gitWrapper.verifiedTags(tagRegex, tagRemote)
-    } else {
-        gitWrapper.listTags().filter { tagRegex.matches(it.name) }
-    }
+    private fun matchingTags() = gitWrapper.matchingTags(tagRegex, annotatedTagsOnly, requireFreshTags, tagRemote)
 
     private fun warnIfShallow() {
         if (gitWrapper.repositoryDepth() == RepositoryDepth.SHALLOW) {
@@ -29,39 +26,35 @@ class DiggerCore(
     }
 
     fun currentContributionData() = with(gitWrapper) {
-        val (currentTag, previousTag) = currentRelevantTags(
-            headCommitId = headCommitId(),
-            lastTwoTags = matchingTags().take(2),
-        )
+        val tags = matchingTags()
         warnIfShallow()
-        contribution(currentTag, currentContributionCommits(previousTag))
-    }
-
-    private fun currentRelevantTags(
-        headCommitId: String,
-        lastTwoTags: List<TagRef>,
-    ) = lastTwoTags.getOrNull(0).let { latestTag ->
-        if (latestTag?.commitId == headCommitId) {
-            latestTag to lastTwoTags.getOrNull(1)
-        } else {
-            null to latestTag
-        }
+        if (tags.isEmpty()) return@with contribution(null, log())
+        val head = headCommitId()
+        val current = tags.firstOrNull { it.commitId == head }
+        val previous = tags.inHistory(historyIds(head)).firstOrNull { it.commitId != head }
+        contribution(current, currentContributionCommits(previous))
     }
 
     fun allContributionData() = with(gitWrapper) {
         val tags = matchingTags()
         warnIfShallow()
-        allContributionCommits(tags, log()).map { (tag, commits) -> contribution(tag, commits) }
+        allContributionCommits(tags, if (tags.isEmpty()) log() else releaseHistory()).map { (tag, commits) -> contribution(tag, commits) }
     }
 
-    private fun contribution(tag: TagRef?, commits: List<CommitRef>) = messageDigger.contribution(commits).copy(
+    private fun contribution(tag: ReleaseTag?, commits: List<CommitRef>) = messageDigger.contribution(commits).copy(
         label = label,
-        tagName = tag?.name,
+        tagName = tag?.ref?.name,
         tagDateTime = tag?.dateTime,
     )
 
     object Defaults {
+        const val ANNOTATED_TAGS_ONLY = false
         const val REQUIRE_FRESH_TAGS = false
         val tagRegex: Regex = Regex(".*")
     }
+}
+
+internal fun List<ReleaseTag>.inHistory(ids: Sequence<String>): Sequence<ReleaseTag> {
+    val byCommit = distinctBy { it.commitId }.associateBy { it.commitId }
+    return ids.mapNotNull(byCommit::get)
 }

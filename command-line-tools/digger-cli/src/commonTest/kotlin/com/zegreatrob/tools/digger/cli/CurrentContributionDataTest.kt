@@ -42,6 +42,7 @@ class CurrentContributionDataTest : CurrentContributionTestSpec {
         easeRegex: String?,
         tagRegex: String?,
         versionRegex: String?,
+        annotatedTagsOnly: Boolean?,
         showCommands: Boolean?,
     ) {
         val baseFlags = if (showCommands == true) listOf("--show-commands") else emptyList()
@@ -58,14 +59,16 @@ class CurrentContributionDataTest : CurrentContributionTestSpec {
             storyRegex?.let { "--story-id-regex=$it" },
             easeRegex?.let { "--ease-regex=$it" },
             tagRegex?.let { "--tag-regex=$it" },
+            annotatedTagsOnly?.let { if (it) "--annotated-tags-only" else "--no-annotated-tags-only" },
             versionRegex?.let { "--version-regex=$it" },
         )
     }
 
     override fun runCurrentContributionData(): CurrentContributionTestSpec.CurrentContributionDataResult {
-        val output = cli().test(arguments).output
+        val result = cli().test(arguments)
+        result.statusCode.assertIsEqualTo(0, result.output)
         return CurrentContributionTestSpec.CurrentContributionDataResult(
-            output = output,
+            output = result.output,
             data = readFromFile(outputFile) ?: "",
         )
     }
@@ -117,6 +120,46 @@ class CurrentContributionDataTest : CurrentContributionTestSpec {
         val message = response["error"]?.jsonPrimitive?.content
         message?.contains("different tag objects: v1").assertIsEqualTo(true)
         message?.contains("local only: v2").assertIsEqualTo(true)
+    } teardown {
+        removeDirectory(publisher)
+    }
+
+    @Test
+    fun annotatedOnlyDetectsTypeChangesOnEitherSideBeforeReturningCredits() = setup(object {
+        val publisher = createTempDirectory()
+    }) {
+        val git = initializeGitRepo(listOf("first"))
+        git.newAnnotatedTag("v1", "HEAD", "Ada", "ada@example.org")
+        runProcess(listOf("git", "tag", "v2"), projectDir)
+        git.newAnnotatedTag("excluded", "HEAD", "Ada", "ada@example.org")
+        runProcess(listOf("git", "clone", "--bare", ".", publisher), projectDir)
+        git.addRemote("releases", publisher)
+        runProcess(listOf("git", "tag", "-d", "v1", "v2", "excluded"), projectDir)
+        runProcess(listOf("git", "tag", "v1"), projectDir)
+        git.newAnnotatedTag("v2", "HEAD", "Ada", "ada@example.org")
+        git.newAnnotatedTag("ignored", "HEAD", "Ada", "ada@example.org")
+    } exercise {
+        cli().test(
+            listOf(
+                "--show-commands",
+                "current-contribution-data",
+                projectDir,
+                "--format=json",
+                "--require-fresh-tags",
+                "--tag-remote=releases",
+                "--tag-regex=v[12]",
+                "--annotated-tags-only",
+            ),
+        )
+    } verifyAnd { result ->
+        result.statusCode.assertIsEqualTo(1, result.output)
+        result.stderr.lines().count { "git ls-remote" in it }.assertIsEqualTo(1)
+        val response = Json.parseToJsonElement(result.stdout).jsonObject
+        response["code"]?.jsonPrimitive?.content.assertIsEqualTo("TAG_MISMATCH")
+        response["data"].assertIsEqualTo(null)
+        response["error"]?.jsonPrimitive?.content
+            ?.contains("(missing locally: v1; local only: v2)")
+            .assertIsEqualTo(true, result.output)
     } teardown {
         removeDirectory(publisher)
     }

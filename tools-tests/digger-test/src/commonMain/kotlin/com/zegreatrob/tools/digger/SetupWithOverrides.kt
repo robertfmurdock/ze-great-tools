@@ -11,6 +11,7 @@ interface SetupWithOverrides {
         easeRegex: String? = null,
         tagRegex: String? = null,
         versionRegex: String? = null,
+        annotatedTagsOnly: Boolean? = null,
         showCommands: Boolean? = null,
     )
 }

@@ -16,6 +16,11 @@ plugins {
 
 ```
 
+Both reports now divide credit at matching lightweight and annotated tags by default.
+Use `digger { annotatedTagsOnly.set(true) }` to count only annotated releases.
+Setting the property to `false` includes lightweight tags even when the target repository's `.digger`
+sets `annotatedTagsOnly` to `true`.
+
 Both contribution tasks and extension methods use local tags by default. To verify them, set
 `digger { requireFreshTags.set(true) }` and configure noninteractive credentials. With multiple Git remotes,
 select the trusted publisher with `tagRemote.set("origin")` in the same block.

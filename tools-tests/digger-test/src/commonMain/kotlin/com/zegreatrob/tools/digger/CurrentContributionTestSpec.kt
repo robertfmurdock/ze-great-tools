@@ -4,6 +4,7 @@ import com.zegreatrob.minassert.assertIsEqualTo
 import com.zegreatrob.testmints.async.asyncSetup
 import com.zegreatrob.tools.adapter.git.CommitRef
 import com.zegreatrob.tools.adapter.git.TagRef
+import com.zegreatrob.tools.adapter.git.runProcess
 import com.zegreatrob.tools.cli.writeToFile
 import com.zegreatrob.tools.conventions.ConventionTool
 import com.zegreatrob.tools.conventions.generateSettingsFile
@@ -80,6 +81,69 @@ interface CurrentContributionTestSpec : SetupWithOverrides {
             "/dev/null",
             "Ensure this is set for the test to work as intended",
         )
+    }
+
+    @Test
+    fun clonedLightweightV1DividesCreditsUnlessAnnotatedOnlyEvenWithVerification() = longAsyncSetup(object {
+        val root = createTempDirectory()
+        val bob = Triple("v2", listOf("bob@example.org"), listOf("TOOL-2"))
+        val both = Triple("v2", listOf("ada@example.org", "bob@example.org"), listOf("TOOL-1", "TOOL-2"))
+    }) {
+        cloneReleases(root, projectDir)
+    } exercise {
+        releaseReports(projectDir) { listOfNotNull(parseContribution(runCurrentContributionData().data)) }
+    } verifyAnd { reports ->
+        reports.forEach { (case, rows) ->
+            val expected = if (case.lightweight && case.annotatedOnly == true) listOf(both) else listOf(bob)
+            rows.map { Triple(it.tagName, it.authors, it.storyIds) }
+                .assertIsEqualTo(expected, case.toString())
+        }
+    } teardown {
+        removeDirectory(root)
+    }
+
+    @Test
+    fun clonedLightweightHeadUsesFirstAliasAndExcludesPreviousRelease() = longAsyncSetup(object {
+        val root = createTempDirectory()
+    }) {
+        cloneReleases(root, projectDir, lightweight = false)
+        runProcess(listOf("git", "tag", "-d", "v2"), projectDir)
+        runProcess(listOf("git", "tag", "z-head"), projectDir)
+        runProcess(listOf("git", "tag", "z-other"), projectDir)
+        setupWithDefaults()
+    } exercise {
+        runCurrentContributionData()
+    } verifyAnd { result ->
+        val current = parseContribution(result.data)
+        current?.tagName.assertIsEqualTo("z-head")
+        current?.tagDateTime.assertIsEqualTo(null)
+        current?.authors.assertIsEqualTo(listOf("bob@example.org"))
+        current?.storyIds.assertIsEqualTo(listOf("TOOL-2"))
+    } teardown {
+        removeDirectory(root)
+    }
+
+    @Test
+    fun onlyAnnotatedModeIgnoresLocalAndPublisherOnlyLightweightTags() = longAsyncSetup(object {
+        val root = createTempDirectory()
+    }) {
+        cloneReleases(root, projectDir)
+        runProcess(listOf("git", "tag", "-d", "v1"), projectDir)
+        runProcess(listOf("git", "tag", "local", "HEAD^"), projectDir)
+        """{"requireFreshTags":true}""".writeToFile("$projectDir/.digger")
+        setupWithDefaults()
+    } exercise {
+        val failure = runCurrentContributionDataExpectingFailure()
+        """{"annotatedTagsOnly":true,"requireFreshTags":true}""".writeToFile("$projectDir/.digger")
+        failure to runCurrentContributionData()
+    } verifyAnd { (failure, result) ->
+        failure.contains("missing locally: v1; local only: local").assertIsEqualTo(true, failure)
+        val current = parseContribution(result.data)
+        current?.tagName.assertIsEqualTo("v2")
+        current?.authors.assertIsEqualTo(listOf("ada@example.org", "bob@example.org"))
+        current?.storyIds.assertIsEqualTo(listOf("TOOL-1", "TOOL-2"))
+    } teardown {
+        removeDirectory(root)
     }
 
     @Test

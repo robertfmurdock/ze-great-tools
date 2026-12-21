@@ -32,6 +32,8 @@ data class DiggerConfig(
     val label: String? = null,
     @ConventionSetting(CommitConventionDescriptions.VERSION_SCOPE)
     val versionRegexScope: String? = null,
+    @ConventionSetting("Use only annotated release tags. By default lightweight tags also divide contributions.")
+    val annotatedTagsOnly: Boolean? = null,
     @ConventionSetting("Require matching local and advertised release tags before reporting.")
     val requireFreshTags: Boolean? = null,
     @ConventionSetting("Configured Git remote publishing releases. Required for verification with multiple remotes.")
@@ -106,6 +108,7 @@ fun DiggerConfig.orElse(fallback: DiggerConfig) = DiggerConfig(
     easeRegex = easeRegex ?: fallback.easeRegex,
     tagRegex = tagRegex ?: fallback.tagRegex,
     label = label ?: fallback.label,
+    annotatedTagsOnly = annotatedTagsOnly ?: fallback.annotatedTagsOnly,
     requireFreshTags = requireFreshTags ?: fallback.requireFreshTags,
     tagRemote = tagRemote ?: fallback.tagRemote,
 )

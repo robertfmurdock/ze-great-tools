@@ -60,6 +60,27 @@ interface AllContributionTestSpec : SetupWithOverrides {
     }
 
     @Test
+    fun clonedLightweightV1DividesCreditsUnlessAnnotatedOnlyEvenWithVerification() = longAsyncSetup(object {
+        val root = createTempDirectory()
+        val bob = Triple("v2", listOf("bob@example.org"), listOf("TOOL-2"))
+        val ada = Triple("v1", listOf("ada@example.org"), listOf("TOOL-1"))
+        val both = Triple("v2", listOf("ada@example.org", "bob@example.org"), listOf("TOOL-1", "TOOL-2"))
+    }) {
+        cloneReleases(root, projectDir)
+    } exercise {
+        releaseReports(projectDir) { parseContributions(runAllContributionData().data) }
+    } verifyAnd { reports ->
+        reports.forEach { (case, rows) ->
+            val expected = if (case.lightweight && case.annotatedOnly == true) listOf(both) else listOf(bob, ada)
+            rows.map { Triple(it.tagName, it.authors, it.storyIds) }
+                .assertIsEqualTo(expected, case.toString())
+            if (case.lightweight) rows.find { it.tagName == "v1" }?.tagDateTime.assertIsEqualTo(null)
+        }
+    } teardown {
+        removeDirectory(root)
+    }
+
+    @Test
     fun missingReleaseBlocksAllUntilRestoringOnlyV1() = longAsyncSetup(object {
         val origin = createTempDirectory()
     }) {

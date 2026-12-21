@@ -2,19 +2,19 @@ package com.zegreatrob.tools.digger.core
 
 import com.zegreatrob.tools.adapter.git.CommitRef
 import com.zegreatrob.tools.adapter.git.GitAdapter
-import com.zegreatrob.tools.adapter.git.TagRef
+import com.zegreatrob.tools.adapter.git.ReleaseTag
 
 internal fun GitAdapter.allContributionCommits(
-    tagRefs: List<TagRef>,
+    tagRefs: List<ReleaseTag>,
     fullLog: List<CommitRef>,
-): List<Pair<TagRef?, List<CommitRef>>> {
+): List<Pair<ReleaseTag?, List<CommitRef>>> {
     if (fullLog.isEmpty()) return emptyList()
     val commits = if (tagRefs.isEmpty()) emptyMap() else fullLog.associateBy(CommitRef::id)
-    val tags = tagRefs.distinctBy { it.commitId }.filter { it.commitId in commits }
+    val tags = tagRefs.inHistory(fullLog.asSequence().map(CommitRef::id)).toList()
     if (tags.isEmpty()) return listOf(null to fullLog.alwaysLeftParent())
 
-    val untaggedHead: TagRef? = null
-    val beginningOfHistory: TagRef? = null
+    val untaggedHead: ReleaseTag? = null
+    val beginningOfHistory: ReleaseTag? = null
     val boundaries = listOf(untaggedHead) + tags + beginningOfHistory
     return boundaries.zipWithNext { tag, previous ->
         val includedId = tag?.commitId ?: fullLog.first().id

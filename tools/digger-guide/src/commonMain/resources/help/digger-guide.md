@@ -33,6 +33,18 @@ First-run workflow:
 
 Checking release tags
 
+Both reports now credit commits up to a matching lightweight tag to that release. For example, a lightweight
+v1 followed by an annotated v2 keeps v1 work out of v2. Lightweight tags have no tagger date, so Digger
+leaves `tagDateTime` unset. Reports follow reachable commits from HEAD in Git's `--date-order`, which visits
+children before parents. At one commit, the most recent annotation wins. Ties and lightweight aliases use
+the first ref name in Git's ascending ref order.
+
+To skip lightweight boundaries, use `--annotated-tags-only`, set `{"annotatedTagsOnly":true}` in the target
+repository's `.digger` or use `digger { annotatedTagsOnly.set(true) }` in Gradle. Then v2 includes both releases'
+work in the example above. Both flags and extension values override the file. Use `--no-annotated-tags-only`
+or `annotatedTagsOnly.set(false)` to restore the default. Verification applies the same name and type filters
+independently on each side before comparing direct tag objects.
+
 A missing tag can move credit to a later release even in a full clone. Both reports use local tags by default.
 To verify release tags, run `digger current-contribution-data . --require-fresh-tags --tag-remote=origin` or use
 the same options with `all-contribution-data`. Confirm the publisher with `git remote -v`. Omit the name only

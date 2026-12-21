@@ -18,6 +18,19 @@ class GitAdapter @InternalToolsApi constructor(
     @InternalToolsApi
     fun repositoryDepth(): RepositoryDepth = repositoryDepth { runProcess(listOf("git") + it) }
 
+    @InternalToolsApi
+    fun historyIds(head: String): Sequence<String> = sequence {
+        // Bound each process result even when the last release is far behind HEAD.
+        val pageSize = 8192
+        var skip = 0
+        do {
+            val page = runProcess(listOf("git", "rev-list", "--date-order", "--skip=$skip", "--max-count=$pageSize", head))
+                .lineSequence().filter(String::isNotEmpty).toList()
+            yieldAll(page)
+            skip += page.size
+        } while (page.size == pageSize)
+    }
+
     fun headCommitId(): String = runProcess(
         listOf(
             "git",
@@ -75,8 +88,8 @@ class GitAdapter @InternalToolsApi constructor(
     fun remoteNames() = runProcess(listOf("git", "remote")).lines().filter(String::isNotEmpty)
 
     @InternalToolsApi
-    fun advertisedTags(remote: String, timeoutMillis: Int = 30_000): Map<String, String> {
-        val args = listOf("git", "ls-remote", "--tags", "--refs", "--", remote)
+    fun advertisedTags(remote: String, timeoutMillis: Int = 30_000): List<TagObject> {
+        val args = listOf("git", "ls-remote", "--tags", "--", remote)
         commandLogger?.invoke(args.joinToString(" "))
         val nonInteractive = env + mapOf(
             "GIT_TERMINAL_PROMPT" to "0",
@@ -87,26 +100,34 @@ class GitAdapter @InternalToolsApi constructor(
             "LC_ALL" to "C",
         )
         val output = runPublisher(args, workingDirectory, nonInteractive, timeoutMillis)
-        return output.lineSequence().filter(String::isNotEmpty).associate { line ->
+        val refs = output.lineSequence().filter(String::isNotEmpty).associate { line ->
             val (id, ref) = line.split('\t')
             require(ref.startsWith("refs/tags/") && id.isNotBlank())
             ref.removePrefix("refs/tags/") to id
         }
+        return refs.mapNotNull { (name, id) ->
+            if (name.endsWith("^{}")) null else TagObject(name, id, "$name^{}" in refs)
+        }
     }
 
     @InternalToolsApi
-    fun tagObjects(): Map<TagRef, String> = runProcess(
+    fun releaseTags(): List<ReleaseTag> = runProcess(
         listOf(
             "git",
-            "for-each-ref",
+            "tag",
+            "--list",
+            "--sort=refname",
             "--sort=-taggerdate",
-            "--format=%(refname:strip=2)%09%(*objectname)%09%(creatordate:iso-strict)%09%(objectname)",
-            "refs/tags/",
+            "--format=%(refname:strip=2)%09%(objectname)%09%(*objectname)%09%(taggerdate:iso-strict)%09%(objecttype)",
         ),
-    ).lineSequence().filter(String::isNotEmpty).associate { line ->
-        val (name, commit, date, id) = line.split('\t')
-        TagRef(name, commit, Instant.parse(date)) to id
-    }
+    ).lineSequence().filter(String::isNotEmpty).map { line ->
+        val (name, id, target, date, type) = line.split('\t')
+        ReleaseTag(
+            ref = TagObject(name, id, type == "tag"),
+            commitId = target.ifEmpty { id },
+            dateTime = date.takeIf(String::isNotEmpty)?.let { Instant.parse(it) },
+        )
+    }.toList()
 
     fun listTags(): List<TagRef> = parseTagRefs(
         runProcess(
@@ -147,14 +168,19 @@ class GitAdapter @InternalToolsApi constructor(
         return output
     }
 
-    fun log(): List<CommitRef> = parseLog(
+    fun log(): List<CommitRef> = logInOrder(emptyList())
+
+    @InternalToolsApi
+    fun releaseHistory(): List<CommitRef> = logInOrder(listOf("--date-order"))
+
+    private fun logInOrder(order: List<String>): List<CommitRef> = parseLog(
         runProcess(
             listOf(
                 "git",
                 "--no-pager",
                 "log",
                 "--format=$gitLogFormat",
-            ),
+            ) + order,
         ),
     )
 

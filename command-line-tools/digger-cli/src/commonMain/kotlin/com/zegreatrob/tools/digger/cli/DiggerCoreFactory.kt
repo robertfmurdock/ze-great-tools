@@ -18,6 +18,7 @@ fun CliktCommand.createDiggerCore(directory: String, options: DiggerConfig): Dig
         label = config.label ?: directory.split("/").lastOrNull(),
         tagRegex = config.tagRegex.toConventionRegex("tagRegex", DiggerCore.Defaults.tagRegex),
         gitWrapper = GitAdapter(directory, commandLogger = commandLogger()),
+        annotatedTagsOnly = config.annotatedTagsOnly ?: DiggerCore.Defaults.ANNOTATED_TAGS_ONLY,
         requireFreshTags = config.requireFreshTags ?: DiggerCore.Defaults.REQUIRE_FRESH_TAGS,
         tagRemote = config.tagRemote,
         messageDigger = config.messageDigger(),

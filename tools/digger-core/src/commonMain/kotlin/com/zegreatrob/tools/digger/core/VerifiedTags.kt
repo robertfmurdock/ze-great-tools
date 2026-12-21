@@ -4,18 +4,27 @@ import com.zegreatrob.tools.InternalToolsApi
 import com.zegreatrob.tools.adapter.git.GitAdapter
 import com.zegreatrob.tools.adapter.git.ProcessError
 import com.zegreatrob.tools.adapter.git.PublisherTimeout
-import com.zegreatrob.tools.adapter.git.TagRef
+import com.zegreatrob.tools.adapter.git.ReleaseTag
+import com.zegreatrob.tools.adapter.git.TagObject
 
 @InternalToolsApi
 class TagVerificationFailure(val code: String, override val message: String) : RuntimeException(message)
 
-internal fun GitAdapter.verifiedTags(pattern: Regex, requested: String?): List<TagRef> {
-    val remote = publisher(requested)
-    val local = readInventory { tagObjects() }.filterKeys { pattern.matches(it.name) }
-    val published = publisherInventory(remote).filterKeys(pattern::matches)
-    val ids = local.mapKeys { it.key.name }
-    if (ids != published) throw mismatch(remote, ids, published)
-    return local.keys.toList()
+internal fun GitAdapter.matchingTags(
+    pattern: Regex,
+    annotatedOnly: Boolean,
+    verify: Boolean,
+    requested: String?,
+): List<ReleaseTag> {
+    fun eligible(ref: TagObject) = pattern.matches(ref.name) && (!annotatedOnly || ref.annotated)
+    val local = readInventory { releaseTags() }.filter { eligible(it.ref) }
+    if (verify) {
+        val remote = publisher(requested)
+        val published = publisherInventory(remote).filter(::eligible).associate { it.name to it.id }
+        val ids = local.associate { it.ref.name to it.ref.id }
+        if (ids != published) throw mismatch(remote, ids, published)
+    }
+    return local
 }
 
 private fun GitAdapter.publisher(requested: String?): String {

@@ -40,6 +40,7 @@ class AllContributionDataTest : AllContributionTestSpec {
         easeRegex: String?,
         tagRegex: String?,
         versionRegex: String?,
+        annotatedTagsOnly: Boolean?,
         showCommands: Boolean?,
     ) {
         val baseFlags = if (showCommands == true) listOf("--show-commands") else emptyList()
@@ -56,6 +57,7 @@ class AllContributionDataTest : AllContributionTestSpec {
             storyRegex?.let { "--story-id-regex=$it" },
             easeRegex?.let { "--ease-regex=$it" },
             tagRegex?.let { "--tag-regex=$it" },
+            annotatedTagsOnly?.let { if (it) "--annotated-tags-only" else "--no-annotated-tags-only" },
             versionRegex?.let { "--version-regex=$it" },
         )
     }
@@ -63,11 +65,10 @@ class AllContributionDataTest : AllContributionTestSpec {
     override fun runAllContributionDataExpectingFailure(): String = cli().test(arguments).stderr
 
     override fun runAllContributionData(): AllContributionTestSpec.AllContributionDataResult {
-        val output = cli()
-            .test(arguments)
-            .output
+        val result = cli().test(arguments)
+        result.statusCode.assertIsEqualTo(0, result.output)
         return AllContributionTestSpec.AllContributionDataResult(
-            output = output,
+            output = result.output,
             data = readFromFile(outputFile) ?: "",
         )
     }

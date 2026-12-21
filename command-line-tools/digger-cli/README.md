@@ -98,6 +98,10 @@ The CLI command remains `digger` - no changes needed to your scripts or workflow
 
 ## Commands
 
+Both reports now divide credit at matching lightweight and annotated tags by default. To count only annotated
+releases, use `--annotated-tags-only` or set `"annotatedTagsOnly": true` in the target repository's `.digger`.
+Either flag overrides the file. Use `--no-annotated-tags-only` to include lightweight tags again.
+
 Both contribution commands use local tags by default. Add `--require-fresh-tags` to verify release tags against
 the sole configured Git remote. With multiple remotes, choose the publisher with `--tag-remote=origin`.
 Verification needs noninteractive access and times out after 30 seconds.
@@ -163,9 +167,9 @@ audits and troubleshooting:
 
 ```bash
 digger --show-commands current-contribution-data $(pwd) --require-fresh-tags
+# stderr output: git tag --list --sort=refname --sort=-taggerdate ...
 # stderr output: git remote
-# stderr output: git for-each-ref --sort=-taggerdate ...
-# stderr output: git ls-remote --tags --refs -- origin
+# stderr output: git ls-remote --tags -- origin
 # stderr output: git --no-pager log --format=%H%n%ae%n...
 # stdout: Data written to currentContributionData.json
 ```

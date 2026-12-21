@@ -59,6 +59,8 @@ class ContributionFreshnessFunctionalTest {
             ?.outcome
             .assertIsEqualTo(TaskOutcome.FAILED)
         result.output.contains("Cannot verify release tags").assertIsEqualTo(true, result.output)
+        File(projectDir, "build/digger/current.json").exists().assertIsEqualTo(false)
+        File(projectDir, "build/digger/all.json").exists().assertIsEqualTo(false)
         envFile.readText().assertIsEqualTo("existing")
     }
 
