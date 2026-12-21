@@ -237,6 +237,8 @@ For a full listing of the available options in the program, please use the built
 
 ```bash
 digger --help
+digger current-contribution-data --help
+digger all-contribution-data --help
 ```
 
 For fit-assessment guidance and workflow recommendations:

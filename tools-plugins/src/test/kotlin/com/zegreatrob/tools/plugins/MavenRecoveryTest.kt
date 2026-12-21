@@ -179,6 +179,26 @@ class MavenRecoveryTest {
         assertEquals(emptyList(), reads)
     }
 
+    @Test
+    fun retainedReleaseNeedsOriginalDependencyBeforeNewBomAndSkipsSupersededBom() = setup(object {
+        val base = publication("base", "1.0.0")
+        val old = publication("tools-bom", "1.0.0", "<packaging>pom</packaging>")
+        val bom = publication("tools-bom", "2.0.0", "<dependencyManagement><dependencies>" + dependency("base", "1.0.0") + "</dependencies></dependencyManagement>")
+        val assets = mapOf("1.0.0" to archive("1.0.0", base + old), "2.0.0" to archive("2.0.0", bom, base))
+        val record = PublicationVersions(
+            "3.0.0",
+            mapOf(
+                Publication(Channel.Central, "com.zegreatrob.tools:tools-bom") to Version("2.0.0", "2.0.0"),
+                Publication(Channel.Central, "com.zegreatrob.tools:base") to Version("1.0.0", "1.0.0"),
+            ),
+        )
+    }) exercise {
+        requiredPublications(record) { readArchive(it, assets.getValue(it), directory.resolve(it)) }
+    } verify { required ->
+        assertEquals(listOf("1.0.0", "2.0.0"), required.map { it.archive.version })
+        assertEquals((base + bom).keys, required.flatMap { it.files.keys }.toSet())
+    }
+
     private fun dependency(name: String, version: String) = "<dependency><groupId>com.zegreatrob.tools</groupId><artifactId>$name</artifactId><version>$version</version></dependency>"
 
     private fun publication(name: String, version: String, management: String = ""): Map<String, File> {

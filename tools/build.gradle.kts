@@ -272,3 +272,8 @@ if ("tools:retryMaven" in requestedTasks || centralDistribution) {
         dependsOn(tasks.named("closeAndReleaseSonatypeStagingRepository"))
     }
 }
+
+tasks.register<com.zegreatrob.tools.plugins.PreviewCatchUp>("previewCatchUp") {
+    group = "publishing"
+    description = "Inspect required Tools versions and their GitHub delivery history without uploading"
+}

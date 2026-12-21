@@ -10,6 +10,12 @@ Date the entry and link relevant evidence. Explain the original intent, what the
 
 Keep the full account here. If a lesson applies beyond the incident, add the smallest useful reminder to the [owning guidance](context/index.md#maintaining-guidance) and link back to the entry.
 
+## TOOL-186
+
+**2026-12-20 — Overlapping Gradle retries invalidated test results.**
+
+I started the repository check while a focused Tagger retry was still running in the same checkout. Both executed the same JVM test task. One reported EOF and the other lost its in-progress result file. I discarded both results and switched to a single isolated check. Waiting for the focused run to exit before reusing its output directory would have avoided the collision.
+
 ## TOOL-182
 
 **2026-12-20 — I treated approval to address operational concerns as approval for a breaking release.**

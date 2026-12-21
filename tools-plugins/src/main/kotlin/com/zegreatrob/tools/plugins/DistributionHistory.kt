@@ -36,13 +36,33 @@ abstract class StageDistributionHistory : DefaultTask() {
     }
 }
 
-internal fun distributionStatuses(origin: String): Map<Channel, String?> {
+internal const val DEFERRAL = "Deferred by Tools quota pause"
+
+internal class DeliveryHistory(private val states: Map<String, String>) {
+    fun state(channel: Channel, name: String) = states["$channel/$name"] ?: states[channel.name]
+
+    fun channels() = Channel.entries.associateWith { states[it.name] }
+}
+
+internal fun distributionStatuses(origin: String) = deliveryHistory(origin).channels()
+
+internal fun deliveryHistory(origin: String): DeliveryHistory {
     require(stable.matches(origin))
     val response = gh("api", "--paginate", "--slurp", "repos/$REPO/commits/$origin/statuses?per_page=100")
+    return deliveryHistory(origin, response)
+}
+
+internal fun deliveryHistory(origin: String, response: String): DeliveryHistory {
     val pages = JsonSlurper().parseText(response) as List<*>
     require(pages.isNotEmpty()) { "Incomplete GitHub status response for $origin" }
     val statuses = pages.flatMap { it as List<*> }.map { it as Map<*, *> }
-    return Channel.entries.associateWith { channel ->
-        statuses.firstOrNull { it["context"] == "distribution/$origin/$channel" }?.let { it["state"] as String }
-    }
+    val prefix = "distribution/$origin/"
+    val states = statuses.filter { (it["context"] as String).startsWith(prefix) }
+        .distinctBy { it["context"] }
+        .associate {
+            val state = it["state"] as String
+            val deferred = state == "pending" && it["description"] == DEFERRAL
+            (it["context"] as String).removePrefix(prefix) to if (deferred) "deferred" else state
+        }
+    return DeliveryHistory(states)
 }

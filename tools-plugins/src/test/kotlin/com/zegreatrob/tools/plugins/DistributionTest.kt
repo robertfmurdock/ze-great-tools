@@ -55,4 +55,29 @@ class DistributionTest {
     } verify { result ->
         assertEquals("Missing Portal publishers: [example.missing]", result.exceptionOrNull()?.message)
     }
+
+    @Test
+    fun partialDeliveryOverridesDeferralOnlyForTheAttemptedItems() = setup(object {
+        val response = """
+            [[
+              {"context":"distribution/1.0.0/Portal/example","state":"success"},
+              {"context":"distribution/1.0.0/Central/group:app","state":"pending"},
+              {"context":"distribution/1.0.0/Central","state":"pending","description":"Deferred by Tools quota pause"},
+              {"context":"distribution/1.0.0/Portal","state":"pending","description":"Deferred by Tools quota pause"}
+            ],[
+              {"context":"distribution/1.0.0/Portal/example","state":"pending"}
+            ]]
+        """.trimIndent()
+    }) exercise {
+        val history = deliveryHistory("1.0.0", response)
+        listOf(
+            history.state(Channel.Portal, "example"),
+            history.state(Channel.Portal, "another"),
+            history.state(Channel.Central, "group:app"),
+            history.state(Channel.Central, "group:base"),
+            deliveryHistory("1.0.0", "[[]]").state(Channel.Central, "group:base"),
+        )
+    } verify { states ->
+        assertEquals(listOf("success", "deferred", "pending", "deferred", null), states)
+    }
 }
