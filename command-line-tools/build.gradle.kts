@@ -1,4 +1,5 @@
 import com.zegreatrob.tools.fingerprint.FingerprintTask
+import com.zegreatrob.tools.plugins.CLI_INPUT_SCHEMA
 import com.zegreatrob.tools.plugins.NpmCliExtension
 import com.zegreatrob.tools.plugins.configureRelativeKlibPaths
 import com.zegreatrob.tools.plugins.nativeCliTarget
@@ -195,14 +196,10 @@ fun Project.registerNativeDistributionTest(
 }
 
 if (providers.gradleProperty("nativeCli").orNull == "linuxX64") {
-    val schema = "cli-inputs-v2"
     val repo = rootDir.parentFile
-    val toolchain = tasks.register<WriteProperties>("cliToolchain") {
-        destinationFile.set(layout.buildDirectory.file("cli/toolchain.properties"))
-        property("gradle", gradle.gradleVersion)
-        property("kotlin", libs.versions.kotlin.get())
-        property("java", System.getProperty("java.runtime.version"))
-    }
+    val gradleVersion = gradle.gradleVersion
+    val kotlinVersion = libs.versions.kotlin
+    val javaVersion = providers.systemProperty("java.runtime.version")
     val shared = fileTree(repo) {
         include("LICENSE", "gradle/wrapper/gradle-wrapper.properties")
         include("command-line-tools/kotlin-js-store/yarn.lock")
@@ -214,23 +211,19 @@ if (providers.gradleProperty("nativeCli").orNull == "linuxX64") {
     val commands = subprojects.associate { module ->
         val command = module.name.removeSuffix("-cli")
         val suffix = module.name.split("-").joinToString("") { it.replaceFirstChar(Char::uppercase) }
-        val runtime by lazy {
-            listOf("jvmRuntimeClasspath", "jsRuntimeClasspath", "linuxX64CompileKlibraries")
-                .associateWith { module.configurations.getByName(it).incoming }
-        }
-        // Separate target directories preserve membership and names even for identical artifacts.
-        val dependencies = tasks.register<Sync>("stage${suffix}Dependencies") {
-            into(layout.buildDirectory.dir("cli/$command/dependencies"))
-            runtime.forEach { (path, graph) ->
-                from(graph.artifactView { componentFilter { it is ModuleComponentIdentifier } }.files) { into(path) }
-            }
-        }
         val fingerprint = tasks.register<FingerprintTask>("fingerprint$suffix") {
             buildName.set(command)
-            pluginVersion.set(schema)
+            pluginVersion.set(CLI_INPUT_SCHEMA)
             baseDir.set(repo)
-            sources.from(shared, toolchain, files(dependencies).asFileTree, module.mainInputs(), module.file("README.md"))
-            val graphs = runtime.values
+            sources.from(shared, module.mainInputs(), module.file("README.md"))
+            namedValues.put("gradle", gradleVersion)
+            namedValues.put("kotlin", kotlinVersion)
+            namedValues.put("java", javaVersion)
+            val graphs = listOf("jvmRuntimeClasspath", "jsRuntimeClasspath", "linuxX64CompileKlibraries").map { path ->
+                val graph = module.configurations.getByName(path).incoming
+                namedClasspath(path, graph.artifactView { componentFilter { it is ModuleComponentIdentifier } }.files)
+                graph
+            }
             sources.from(providers.provider {
                 graphs.flatMap { it.resolutionResult.allComponents }.mapNotNull { component ->
                     val id = component.id as? ProjectComponentIdentifier
@@ -259,7 +252,7 @@ if (providers.gradleProperty("nativeCli").orNull == "linuxX64") {
         outputs.file(output)
         doLast {
             output.get().asFile.printWriter().use { writer ->
-                writer.println("$schema\t$candidate")
+                writer.println("$CLI_INPUT_SCHEMA\t$candidate")
                 commands.forEach { (command, hash) ->
                     writer.println("$command\t${hash.get().asFile.readText()}")
                 }

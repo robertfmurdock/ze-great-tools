@@ -4,6 +4,8 @@ import groovy.json.JsonOutput
 import groovy.json.JsonSlurper
 import java.io.File
 
+private const val CURRENT_FORMAT = 3
+const val CLI_INPUT_SCHEMA = "cli-inputs-v$CURRENT_FORMAT"
 internal const val CLI_RECORD = "cli-versions.tsv"
 internal val npmPackages = mapOf("tagger" to "tagger-cli-js.tgz", "digger" to "digger-cli-js.tgz", "work-cards" to "work-cards-js.tgz")
 
@@ -16,8 +18,9 @@ class CliAssets(val command: String, version: String) {
 
 internal data class CliVersion(val origin: String, val fingerprint: String)
 
-internal data class CliPlan(val release: String, val commands: Map<String, CliVersion>, val legacy: Boolean = false) {
+internal data class CliPlan(val release: String, val commands: Map<String, CliVersion>, val format: Int = CURRENT_FORMAT) {
     init {
+        require(format in 1..CURRENT_FORMAT)
         require(stable.matches(release) && commands.keys == npmPackages.keys)
         commands.values.forEach {
             require(stable.matches(it.origin) && !newer(it.origin, release))
@@ -25,10 +28,11 @@ internal data class CliPlan(val release: String, val commands: Map<String, CliVe
         }
     }
 
+    val legacy = format != CURRENT_FORMAT
     val selected = commands.filterValues { it.origin == release }.keys
 
     fun record() = buildString {
-        appendLine("cli-versions-v${if (legacy) 1 else 2}\t$release")
+        appendLine("cli-versions-v$format\t$release")
         npmPackages.keys.forEach { name ->
             val (origin, hash) = commands.getValue(name)
             val action = if (name in selected) "selected" else "retained"
@@ -54,7 +58,8 @@ internal fun readCliPlan(release: String, text: String): CliPlan {
         require(fields.size == 5)
         fields.first() to CliVersion(fields[3], fields[4])
     }
-    return CliPlan(release, commands, legacy = text.startsWith("cli-versions-v1\t")).also { require(it.record() == text) { "Invalid CLI record for $release" } }
+    val format = text.substringBefore('\t').removePrefix("cli-versions-v").toInt()
+    return CliPlan(release, commands, format).also { require(it.record() == text) { "Invalid CLI record for $release" } }
 }
 
 internal fun cliPlan(candidate: String, inputs: Map<String, String>, previous: CliPlan?): CliPlan {
@@ -76,7 +81,7 @@ internal fun String.hasCliPlan(): Boolean {
 
 internal fun prepareCliPlan(candidate: String, comparison: String, inputs: File, previous: File?, temp: File): CliPlan {
     val rows = inputs.readLines()
-    require(rows.first() == "cli-inputs-v2\t$candidate" && rows.size == npmPackages.size + 1)
+    require(rows.first() == "$CLI_INPUT_SCHEMA\t$candidate" && rows.size == npmPackages.size + 1)
     val hashes = rows.drop(1).associate { it.substringBefore('\t') to it.substringAfter('\t') }
     val listing = previous?.resolve("release.json")?.takeIf { it.isFile }?.let {
         (JsonSlurper().parse(it) as List<*>).singleOrNull() as? Map<*, *>

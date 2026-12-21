@@ -4,6 +4,8 @@ Follow the [agent tool dogfooding guidance](context/WORK_CHECKLIST.md#agent-tool
 
 ## Covering the release graph
 
+- **2026-12-21** — In the [TOOL-188](work_completed/TOOL-188-named-fingerprint-inputs.md) 9.9.6 linuxX64 rehearsal, changing the Java runtime input changed all three command hashes. Digger’s direct manifest diff showed just the Java value changing from `22+36-FR` to `changed`. The staged manifest required opening the generated properties file to identify the setting.
+
 - **2026-12-20** — For [TOOL-187](work_completed/TOOL-187-reuse-fingerprint-for-cli-inputs.md), the default project report put Digger’s native Launcher.kt under `@build`. Registering one FingerprintTask per consumer in a separate two-consumer build kept the same fallback but identified the consumer in the build column. Its manifests isolated private.txt to east and shared.jar to east and west. This avoided a new plugin API.
 
 - **2026-12-20** — For [TOOL-180](work_completed/TOOL-180-defer-release-fingerprint-reports.md), replaying the 5.15.1 default-target comparisons with a missing project TSV still identified both changed POMs in the Maven report. The separate CLI help edit left all 50 coordinates unchanged. The project report pinpointed the source file and changed artifacts without reading the entire manifest diff.

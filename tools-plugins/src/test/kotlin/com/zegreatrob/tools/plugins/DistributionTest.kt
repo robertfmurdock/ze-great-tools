@@ -21,7 +21,7 @@ class DistributionTest {
         val registry = mutableSetOf<String>()
     }) {
         directory.resolve("cli-versions.tsv").writeText(
-            "cli-versions-v2\t2.0.0\n" +
+            "cli-versions-v3\t2.0.0\n" +
                 "tagger\tretained\t1.0.0\t1.0.0\t${"a".repeat(64)}\n" +
                 "digger\tselected\t2.0.0\t2.0.0\t${digger.fingerprint}\n" +
                 "work-cards\tselected\t2.0.0\t2.0.0\t${"c".repeat(64)}\n",
@@ -157,6 +157,21 @@ class DistributionTest {
         cliPlan("9.9.6", legacy.commands.mapValues { it.value.fingerprint }, legacy)
     } verify { plan ->
         assertEquals(setOf("tagger", "digger", "work-cards"), plan.selected)
+    }
+
+    @Test
+    fun stagedV2HashesRemainReadableForRetryButCannotAuthorizeReuse() = setup(object {
+        val record = "cli-versions-v2\t9.9.6\n" +
+            "tagger\tselected\t9.9.6\t9.9.6\t7f4a8723fff1f5d6d65e667be836eb0db3924f441769ea0009f7e7798f239810\n" +
+            "digger\tselected\t9.9.6\t9.9.6\t0d6c8901fd4a33dfe743df823d4d8a15f078834fce8e9ec80c0a4f851a7d471f\n" +
+            "work-cards\tselected\t9.9.6\t9.9.6\taef37df684c157cf83e0856dc6604983de3419807c9f4c6b354b9780727ccd39\n"
+    }) exercise {
+        val staged = readCliPlan("9.9.6", record)
+        staged.record() to cliPlan("9.9.7", staged.commands.mapValues { it.value.fingerprint }, staged)
+    } verify { (retry, next) ->
+        assertEquals(record, retry)
+        assertEquals(setOf("tagger", "digger", "work-cards"), next.selected)
+        assertEquals("cli-versions-v3\t9.9.7", next.record().lineSequence().first())
     }
 
     @Test
