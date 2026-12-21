@@ -771,12 +771,12 @@ interface CurrentContributionTestSpec : SetupWithOverrides {
     }
 
     @Test
-    fun generatedDiggerFileKeepsDefaultBehavior() = defaultBehaviorWithFile(".digger") {
+    fun generatedDiggerFileKeepsDefaultCreditAndLeavesGitRevertsDisabled() = defaultBehaviorWithFile(".digger") {
         generatedSettings(ConventionTool.DIGGER, ".digger", diggerDefaults)
     }
 
     @Test
-    fun sharedFileGeneratedByTaggerThenDiggerKeepsDefaultBehavior() = defaultBehaviorWithFile(".zgt") {
+    fun sharedFileGeneratedByTaggerThenDiggerKeepsDefaultCreditAndLeavesGitRevertsDisabled() = defaultBehaviorWithFile(".zgt") {
         val taggerFile = generatedSettings(ConventionTool.TAGGER, ".zgt", taggerDefaults)
         generatedSettings(ConventionTool.DIGGER, ".zgt", diggerDefaults, existing = taggerFile)
     }
@@ -785,7 +785,8 @@ interface CurrentContributionTestSpec : SetupWithOverrides {
         val settings = contents()
     }) {
         setupWithDefaults()
-        initializeGitRepo(commits = listOf("init", "[MINOR] improve login -3-", "[Patch] [TICKET-75] fix login"))
+        val git = initializeGitRepo(commits = listOf("init", "[Patch] [TICKET-75] fix login", "[MINOR] improve login -3-"))
+        git.addCommitWithMessage("[none] undo login improvement\n\nThis reverts commit ${git.headCommitId()}.")
     } exercise {
         val withoutFile = runCurrentContributionData()
         writeConventionFile(fileName, settings)

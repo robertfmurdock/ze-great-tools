@@ -14,6 +14,8 @@ class VersionIncrementTest {
         unified = null,
     )
 
+    private val withReverts = versionRegex.copy(revertRegex = Regex("^Undo: (?<commitId>.+)$"))
+
     @Test
     fun versionMarkersInTheCommitBodyAreIgnored() {
         val commits = listOf(commit("[patch] document versioning\n\nChanging stdout format is [major]."))
@@ -51,19 +53,31 @@ class VersionIncrementTest {
     }
 
     @Test
-    fun onlyAnUnmarkedRevertGetsImplicitPatchAfterCancellation() {
-        val pattern = versionRegex.copy(revertRegex = Regex("^Undo: (?<commitId>.+)$"))
+    fun unmarkedRevertUsesTheConfiguredFallback() {
+        val commits = revertedMajor("Revert \"[major] remove API\"")
+
+        val enabled = findAppropriateIncrement(commits, implicitPatch = true, withReverts)
+        val disabled = findAppropriateIncrement(commits, implicitPatch = false, withReverts)
+
+        assertEquals(ChangeType.Patch, enabled)
+        assertEquals(ChangeType.None, disabled)
+    }
+
+    @Test
+    fun neitherACancelledMajorNorItsExplicitNoneRevertTriggersImplicitPatch() {
+        val commits = revertedMajor("[none] Revert \"[major] remove API\"")
+
+        val enabled = findAppropriateIncrement(commits, implicitPatch = true, withReverts)
+        val disabled = findAppropriateIncrement(commits, implicitPatch = false, withReverts)
+
+        assertEquals(ChangeType.None, enabled)
+        assertEquals(ChangeType.None, disabled)
+    }
+
+    private fun revertedMajor(subject: String): List<CommitRef> {
         val original = commit("[major] remove API").copy(id = "a".repeat(40))
-        val undo = commit("Revert \"[major] remove API\"\n\nUndo: ${original.id}")
-            .copy(id = "b".repeat(40), parents = listOf(original.id))
-        val none = undo.copy(fullMessage = "[none] ${undo.fullMessage}")
-
-        fun increments(revert: CommitRef) = listOf(false, true).map { implicitPatch ->
-            findAppropriateIncrement(listOf(revert, original), implicitPatch, pattern)
-        }
-
-        assertEquals(listOf(ChangeType.None, ChangeType.Patch), increments(undo))
-        assertEquals(listOf(ChangeType.None, ChangeType.None), increments(none))
+        val revert = commit("$subject\n\nUndo: ${original.id}").copy(id = "b".repeat(40), parents = listOf(original.id))
+        return listOf(revert, original)
     }
 
     private fun commit(message: String) = CommitRef(

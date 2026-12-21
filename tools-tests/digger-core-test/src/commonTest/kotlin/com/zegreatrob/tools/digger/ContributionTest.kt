@@ -11,6 +11,26 @@ import kotlin.time.Instant
 
 @OptIn(ExperimentalTime::class)
 class ContributionTest {
+    private val original = commit("a".repeat(40), "[major] remove API")
+    private val undo = commit("b".repeat(40), "[none] restore API\n\nUndo: ${original.id}").copy(parents = listOf(original.id))
+    private val withReverts = MessageDigger(revertRegex = Regex("^Undo: (?<commitId>.+)$"))
+
+    @Test
+    fun anUnmarkedRevertLeavesNoExplicitSignal() = setup(object {
+        val revert = undo.copy(fullMessage = "Revert \"[major] remove API\"\n\nUndo: ${original.id}")
+    }) exercise {
+        withReverts.contribution(listOf(revert, original))
+    } verify { credit ->
+        credit.semver.assertIsEqualTo(null)
+    }
+
+    @Test
+    fun anExplicitNoneRemainsVisibleAfterCancellation() = setup(object {}) exercise {
+        withReverts.contribution(listOf(undo, original))
+    } verify { credit ->
+        credit.semver.assertIsEqualTo("None")
+    }
+
     @Test
     fun storyIdsAreListedInOrderOfFirstAppearanceFromOldestCommit() = setup(object {
         val newestFirstCommits = listOf(

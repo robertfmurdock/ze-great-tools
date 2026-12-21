@@ -6,7 +6,7 @@ import com.zegreatrob.tools.adapter.git.GitStatus
 import com.zegreatrob.tools.adapter.git.TagRef
 import com.zegreatrob.tools.digger.core.InvalidRevert
 import com.zegreatrob.tools.digger.core.SemverType
-import com.zegreatrob.tools.digger.core.resolveReverts
+import com.zegreatrob.tools.digger.core.WindowClassifier
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
@@ -115,44 +115,31 @@ internal fun findAppropriateIncrement(
 ): ChangeType? {
     if (commits.isEmpty()) return null
 
-    val classifier = versionRegex.classifier
-    val fallback = if (implicitPatch) ChangeType.Patch else null
-    val versionMessage = commits.resolveReverts(versionRegex.revertRegex, warn)
-    val changeTypes = commits.asSequence().mapNotNull(versionMessage).map { classifier.classify(it)?.toChangeType() ?: fallback }
-    val highest = changeTypes.fold(null, ::highestPriority)
-    return highest ?: if (implicitPatch) ChangeType.Patch else ChangeType.None
+    val window = WindowClassifier(versionRegex.classifier, commits, versionRegex.revertRegex, warn)
+    val fallback = if (implicitPatch) SemverType.Patch else null
+    return commits.maxOf { window.classify(it, unmarked = fallback) ?: SemverType.None }.toChangeType()
 }
 
-private fun highestPriority(
-    left: ChangeType?,
-    right: ChangeType?,
-) = when {
-    left == null -> right
-    right == null -> left
-    left.priority > right.priority -> left
-    else -> right
-}
-
-internal enum class ChangeType(val priority: Int) {
-    Major(3) {
+internal enum class ChangeType {
+    Major {
         override fun increment(components: List<Int>): String {
             val (major) = components
             return "${major + 1}.0.0"
         }
     },
-    Minor(2) {
+    Minor {
         override fun increment(components: List<Int>): String {
             val (major, minor) = components
             return "$major.${minor + 1}.0"
         }
     },
-    Patch(1) {
+    Patch {
         override fun increment(components: List<Int>): String {
             val (major, minor, patch) = components
             return "$major.$minor.${patch + 1}"
         }
     },
-    None(0) {
+    None {
         override fun increment(components: List<Int>): String {
             val (major, minor, patch) = components
             return "$major.$minor.$patch"

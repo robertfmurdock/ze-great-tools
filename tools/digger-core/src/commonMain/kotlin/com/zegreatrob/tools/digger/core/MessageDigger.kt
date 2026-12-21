@@ -38,7 +38,7 @@ class MessageDigger(
         val easeRegex = Regex("-(?<ease>[1-5])-")
     }
 
-    private val classifier = CommitSubjectClassifier(majorRegex, minorRegex, patchRegex, noneRegex, versionRegex, versionRegexScope)
+    internal val classifier = CommitSubjectClassifier(majorRegex, minorRegex, patchRegex, noneRegex, versionRegex, versionRegexScope)
 
     private val unifiedTokenRegex = if (classifier.matchFullMessage) {
         classifier.unifiedPattern
@@ -58,11 +58,13 @@ class MessageDigger(
         TokenKind.CoAuthor to coAuthorRegex,
     )
 
-    fun digIntoMessage(input: String, versionMessage: String? = input): MessageDigResult {
+    fun digIntoMessage(input: String) = digIntoMessage(input, classifier.classify(input))
+
+    internal fun digIntoMessage(input: String, semver: SemverType?): MessageDigResult {
         val tokens = tokens(input)
         return MessageDigResult(
             coauthors = tokens.values(TokenKind.CoAuthor, "coAuthors").toList(),
-            semver = versionMessage?.let(classifier::classify),
+            semver = semver,
             storyIds = tokens.values(TokenKind.StoryId, "storyId").distinct().toList(),
             ease = tokens.values(TokenKind.Ease, "ease").firstOrNull()?.toIntOrNull(),
         )
