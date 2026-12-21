@@ -211,6 +211,41 @@ class TagCommandTest : TagTestSpec {
     }
 
     @Test
+    fun dryRunRejectsVersionThatDoesNotMatchCalculation() = setup(object {
+        val origin = createTempDirectory()
+    }) {
+        trackingRelease(origin)
+        calculate().assertIsOfType<TestResult.Success>()
+    } exercise {
+        cli().test(listOf("-q", "tag", projectDir, "--version=1.3.1", "--dry-run=true"))
+    } verifyAnd { result ->
+        result.statusCode.assertIsEqualTo(1, result.output)
+        result.output.contains("Expected 1.3.0").assertIsEqualTo(true, result.output)
+        result.output.contains("got 1.3.1").assertIsEqualTo(true, result.output)
+        GitAdapter(projectDir).listAllTagNames().assertIsEqualTo(listOf("1.2.0"))
+        GitAdapter(origin).listAllTagNames().assertIsEqualTo(emptyList())
+    } teardown {
+        removeDirectory(origin)
+    }
+
+    @Test
+    fun dryRunReportsSkippedPushWhenTagAlreadyExistsLocally() = setup(object {
+        val origin = createTempDirectory()
+    }) {
+        val git = trackingRelease(origin)
+        calculate().assertIsOfType<TestResult.Success>()
+        git.newAnnotatedTag("1.3.0", "HEAD", "Test", "test@example.org")
+    } exercise {
+        cli().test(listOf("-q", "tag", projectDir, "--version=1.3.0", "--dry-run=true"))
+    } verifyAnd { result ->
+        result.statusCode.assertIsEqualTo(0, result.output)
+        result.stdout.contains("Would skip push").assertIsEqualTo(true, result.output)
+        GitAdapter(origin).listAllTagNames().assertIsEqualTo(emptyList())
+    } teardown {
+        removeDirectory(origin)
+    }
+
+    @Test
     fun emptyPushDefaultDoesNotFallBackToOriginForRequestedTag() = setup(object {
         val origin = createTempDirectory()
     }) {
@@ -246,10 +281,8 @@ class TagCommandTest : TagTestSpec {
         val origin = createTempDirectory()
         val releases = createTempDirectory()
         val args = listOf("-q", "tag", projectDir, "--version=1.3.0") + options
-        lateinit var before: List<String>
-        fun refs() = listOf(projectDir, origin, releases).map {
-            runProcess(listOf("git", "for-each-ref", "--format=%(refname) %(objectname) %(*objectname)"), it)
-        }
+        lateinit var before: Refs
+        fun snapshot() = Refs(refs(projectDir), refs(origin), refs(releases))
     }) {
         val git = trackingRelease(origin)
         runProcess(listOf("git", "init", "--bare"), releases)
@@ -258,29 +291,50 @@ class TagCommandTest : TagTestSpec {
         git.config("push.followTags", "true")
         calculate().assertIsOfType<TestResult.Success>()
         git.newAnnotatedTag("private-note", "HEAD~1", "Test", "test@example.org")
-        before = refs()
+        before = snapshot()
     } exercise {
-        val preview = cli().test(args + "--dry-run=true")
-        Triple(preview, refs(), cli().test(args))
-    } verifyAnd { (preview, afterPreview, live) ->
+        object {
+            val preview = cli().test(args + "--dry-run=true")
+            val afterPreview = snapshot()
+            val live = cli().test(args)
+        }
+    } verifyAnd { result ->
+        val preview = result.preview
         preview.statusCode.assertIsEqualTo(0, preview.output)
         preview.stdout.contains("Would create annotated tag '1.3.0'").assertIsEqualTo(true)
         preview.stdout.contains(policy).assertIsEqualTo(true)
         preview.stdout.contains("Git selects the push destination").assertIsEqualTo(true)
         preview.stdout.contains("no changes made").assertIsEqualTo(true)
-        afterPreview.assertIsEqualTo(before)
-        live.statusCode.assertIsEqualTo(0, live.output)
-        val (local, unchangedOrigin, receiver) = refs()
-        val tag = local.lines().single { it.startsWith("refs/tags/1.3.0 ") }
-        tag.endsWith(" " + GitAdapter(projectDir).headCommitId()).assertIsEqualTo(true)
-        local.lines().filterNot { it == tag }.assertIsEqualTo(before.first().lines())
-        unchangedOrigin.assertIsEqualTo(before[1])
-        val published = receiver.trim().lines()
-        published.map { it.substringBefore(" ").removePrefix("refs/tags/") }.toSet().assertIsEqualTo(expectedTags)
-        published.assertIsEqualTo(local.lines().filter { it.substringBefore(" ").removePrefix("refs/tags/") in expectedTags })
+        result.afterPreview.assertIsEqualTo(before)
+
+        result.live.statusCode.assertIsEqualTo(0, result.live.output)
+        val after = snapshot()
+        val requested = "refs/tags/1.3.0"
+        val tag = after.local.getValue(requested)
+        tag.peeled.assertIsEqualTo(GitAdapter(projectDir).headCommitId())
+        (after.local - requested).assertIsEqualTo(before.local)
+        after.origin.assertIsEqualTo(before.origin)
+        val expectedRefs = expectedTags.map { "refs/tags/$it" }.associateWith { after.local.getValue(it) }
+        after.releases.assertIsEqualTo(expectedRefs)
     } teardown {
         removeDirectory(origin)
         removeDirectory(releases)
+    }
+
+    private data class Ref(val objectId: String, val peeled: String)
+
+    private data class Refs(
+        val local: Map<String, Ref>,
+        val origin: Map<String, Ref>,
+        val releases: Map<String, Ref>,
+    )
+
+    private fun refs(directory: String) = runProcess(
+        listOf("git", "for-each-ref", "--format=%(refname) %(objectname) %(*objectname)"),
+        directory,
+    ).lineSequence().filter(String::isNotBlank).associate {
+        val (name, id, peeled) = it.split(" ")
+        name to Ref(id, peeled)
     }
 
     @Test

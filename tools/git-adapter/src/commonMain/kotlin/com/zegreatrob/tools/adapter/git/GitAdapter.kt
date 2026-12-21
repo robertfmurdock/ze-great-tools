@@ -92,17 +92,19 @@ class GitAdapter @InternalToolsApi constructor(
     }
 
     @InternalToolsApi
-    fun pushRemote(branch: String): String? {
-        val remotes = remoteNames()
-        val fallback = remotes.singleOrNull() ?: remotes.find { it == "origin" }.orEmpty()
-        val keys = if (branch == "HEAD" || branch.startsWith("(detached")) {
-            listOf("remote.pushDefault")
-        } else {
-            listOf("branch.$branch.remote", "remote.pushDefault", "branch.$branch.pushRemote")
-        }
-        return keys.fold(fallback) { default, key ->
-            runProcess(listOf("git", "config", "--default=$default", "--get", key)).trimEnd('\n', '\r')
-        }.ifEmpty { null }
+    fun pushRemote(branch: String?): String? {
+        val destination = branch?.let { configValue("branch.$it.pushRemote") }
+            ?: configValue("remote.pushDefault")
+            ?: branch?.let { configValue("branch.$it.remote") }
+            ?: remoteNames().let { it.singleOrNull() ?: it.find { name -> name == "origin" } }
+        return destination?.ifEmpty { null }
+    }
+
+    // An explicitly empty value stops lookup. Only an absent key permits fallback.
+    private fun configValue(key: String): String? = try {
+        runProcess(listOf("git", "config", "--get", key)).removeSuffix("\n")
+    } catch (error: GitException) {
+        if (error.exitCode == 1 && error.stderr.isEmpty()) null else throw error
     }
 
     @InternalToolsApi
