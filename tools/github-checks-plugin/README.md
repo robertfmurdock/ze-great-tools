@@ -118,10 +118,20 @@ expired credentials or lost response can leave a missing or open check.
 In the local checkout, a rejected live or final update produces a warning such as
 `GitHub Checks stopped (HTTP 429), check run 12345.` A rejected create has no run ID.
 
-1. Find the warning in the finished Gradle invocation's log. Confirm the build outcome in that job.
-2. Look up the numeric check run ID in the target repository. Match its commit SHA and owning app
-   to the invocation. Several checks named **Gradle** can share a commit, even after a rerun.
-3. Confirm the check is still in progress and its invocation has stopped. Only then use the owning
-   app to complete that exact ID. If you cannot identify the run with certainty, leave it alone.
+The warnings `GitHub Checks request timed out.` and
+`GitHub Checks timed out waiting for the final result.` give no run ID. The first can occur
+during creation, a live update or completion. Even if a slow live update delayed completion,
+GitHub may have applied the final update before Gradle stopped waiting.
+
+1. Confirm the build outcome in the finished invocation's log. Find the numeric run ID in a
+   rejection warning or an independent record tied to that invocation, such as a trace of its
+   PATCH request. If the create response was lost, the plugin has no ID to use for updates.
+2. If you have no exact match, leave the checks alone. Concurrent **Gradle** checks can share
+   a name, commit and owning app. Neither timestamps nor the random external ID shown by GitHub
+   can identify the job from the plugin log alone.
+3. Look up the exact ID in the target repository. Verify the commit SHA and owning app.
+   If the check is already complete, take no action.
+4. Confirm the check is still in progress and its invocation has stopped. Only then use the owning
+   app to complete that exact ID.
 
 Rerunning Gradle creates a separate check and leaves the old one open.
