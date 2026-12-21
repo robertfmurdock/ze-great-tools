@@ -6,7 +6,7 @@ Anchor a rollup on each contribution. Describe the increment made in that contri
 
 For example, one contribution might document a migration for story A and add a preview for B. The next might withdraw the preview and fix a migration example. Reopening A later changes neither account. A reviewer who caught the migration issue deserves credit for that help without being credited for the preview. A report grouped by story could show both increments while counting each contribution once in the overall total.
 
-[TOOL-168](work/TOOL-168-digger-contribution-impact.md) asks what evidence can keep those accounts attached to the right work. The following possibilities are open. No capture mechanism, storage format, tracker integration or release gate has been chosen.
+[TOOL-168](work_completed/TOOL-168-digger-contribution-impact.md) asks what evidence can keep those accounts attached to the right work. The following possibilities are open. No capture mechanism, storage format, tracker integration or release gate has been chosen.
 
 ## Where could the account come from?
 

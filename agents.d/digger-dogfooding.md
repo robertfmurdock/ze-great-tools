@@ -4,6 +4,8 @@ Follow the [agent tool dogfooding guidance](context/WORK_CHECKLIST.md#agent-tool
 
 ## Commit evidence in a contribution
 
+- **2026-12-21** — For [TOOL-168](work_completed/TOOL-168-digger-contribution-impact.md), local JVM `all-contribution-data` found adjacent windows sharing TOOL-134. Replaying `current-contribution-data` at 69f0b100 and comparing with 5.11.2 showed the same story IDs. Git showed why the draft still needed revision. The later change at 58ff161b exempted snapshots from the publishing pause.
+
 - **2026-12-09** — Ran the locally installed JVM build with `--show-commands current-contribution-data . --format=json` while evaluating Digger for agent workflows. It summarized three commits and returned the first and last SHAs. An agent that needs the complete SHA list would have to query Git over the selected range.
 - **Desired outcome** — Request the complete SHA list per contribution when the task needs commit-level evidence. Keep the default summary compact.
 - **Related finding** — The CLI README's JSON example shows a `commits` array. The current serializer and observed output expose aggregate fields and endpoint SHAs. See the [CLI README](../command-line-tools/digger-cli/README.md) and [serializer](../tools/digger-json/src/commonMain/kotlin/com/zegreatrob/tools/digger/json/ContributionDataJson.kt).
