@@ -18,7 +18,7 @@ Start with willConsiderThePathWithTheMostTagsTheTrunk. Compare tied timestamps a
 
 ## Outcome
 
-No wait is needed to order these release boundaries. Twelve separate a reported tag date from its target commit date. Keep those distinctions and relevant commit dates explicit if replacing the pauses. The [worked example](../context/TESTING.md#worked-example--git-release-boundaries) is available to fixture authors. RoB retains the adoption decision in [TOOL-196](../work/TOOL-196-digger-fixture-dates.md).
+No wait is needed to order these release boundaries. Twelve separate a reported tag date from its target commit date. Keep those distinctions and relevant commit dates explicit if replacing the pauses. The [worked example](../context/TESTING.md#worked-example--git-release-boundaries) is available to fixture authors. RoB retains the adoption decision in [TOOL-196](TOOL-196-digger-fixture-dates.md).
 
 ## Execution log
 

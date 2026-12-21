@@ -16,11 +16,9 @@ import com.zegreatrob.tools.test.git.initializeGitRepo
 import com.zegreatrob.tools.test.git.mergeInBranch
 import com.zegreatrob.tools.test.git.removeDirectory
 import com.zegreatrob.tools.test.git.switchToNewBranch
-import kotlinx.coroutines.delay
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
-import kotlin.time.Duration.Companion.seconds
 
 interface AllContributionTestSpec : SetupWithOverrides {
     data class AllContributionDataResult(
@@ -227,7 +225,7 @@ interface AllContributionTestSpec : SetupWithOverrides {
     }
 
     @Test
-    fun willConsiderThePathWithTheMostTagsTheTrunk() = longAsyncSetup(object {
+    fun willExcludeTheTaggedBranchCommitFromTheNewestMergeWindow() = longAsyncSetup(object {
         lateinit var firstCommit: CommitRef
         lateinit var firstRelease: TagRef
         lateinit var secondCommit: CommitRef
@@ -242,19 +240,18 @@ interface AllContributionTestSpec : SetupWithOverrides {
         gitAdapter.config("user.email", "Test")
 
         firstCommit = gitAdapter.show("HEAD")!!
-        firstRelease = gitAdapter.addTag("release1")
-        delay(1.1.seconds)
+        val writes = GitWriteClock(projectDir, firstCommit.dateTime)
+        firstRelease = writes.next().addTag("release1")
         gitAdapter.switchToNewBranch("branch")
 
-        secondCommit = gitAdapter.addCommitWithMessage("second")
-        midRelease = gitAdapter.addTag("release1-5")
-        delay(1.1.seconds)
+        secondCommit = writes.next().addCommitWithMessage("second")
+        midRelease = writes.next().addTag("release1-5")
         gitAdapter.checkout("master")
 
-        thirdCommit = gitAdapter.addCommitWithMessage("third")
+        thirdCommit = writes.next().addCommitWithMessage("third")
 
-        mergeCommit = gitAdapter.mergeInBranch("branch", "merge")
-        release2 = gitAdapter.addTag("release-2")
+        mergeCommit = writes.next().mergeInBranch("branch", "merge")
+        release2 = writes.next().addTag("release-2")
     } exercise {
         runAllContributionData()
     } verify { result ->
@@ -285,7 +282,7 @@ interface AllContributionTestSpec : SetupWithOverrides {
     }
 
     @Test
-    fun willHandleNormalMergeIntoBranchThenBackCaseWell() = longAsyncSetup(object {
+    fun willCountBothMergesWhenMainIsMergedIntoABranchAndBack() = longAsyncSetup(object {
         lateinit var firstCommit: CommitRef
         lateinit var firstRelease: TagRef
         lateinit var secondCommit: CommitRef
@@ -298,23 +295,23 @@ interface AllContributionTestSpec : SetupWithOverrides {
         gitAdapter.config("user.email", "Test")
 
         firstCommit = gitAdapter.show("HEAD")!!
-        firstRelease = gitAdapter.addTag("release")
+        val writes = GitWriteClock(projectDir, firstCommit.dateTime)
+        firstRelease = writes.next().addTag("release")
 
         gitAdapter.switchToNewBranch("branch")
-        secondCommit = gitAdapter.addCommitWithMessage("second")
+        secondCommit = writes.next().addCommitWithMessage("second")
 
         gitAdapter.checkout("master")
-        gitAdapter.addCommitWithMessage("third")
+        writes.next().addCommitWithMessage("third")
 
         gitAdapter.checkout("branch")
-        gitAdapter.addCommitWithMessage("fourth")
-        gitAdapter.mergeInBranch("master", "merge-to-branch")
+        writes.next().addCommitWithMessage("fourth")
+        writes.next().mergeInBranch("master", "merge-to-branch")
 
         gitAdapter.checkout("master")
 
-        mergeToMainCommit = gitAdapter.mergeInBranch("branch", "merge-to-main")
-        delay(1.1.seconds)
-        release2 = gitAdapter.addTag("release-2")
+        mergeToMainCommit = writes.next().mergeInBranch("branch", "merge-to-main")
+        release2 = writes.next().addTag("release-2")
     } exercise {
         runAllContributionData()
     } verify { result ->
@@ -338,7 +335,7 @@ interface AllContributionTestSpec : SetupWithOverrides {
     }
 
     @Test
-    fun willHandleNormalMergeIntoBranchThenFfBackCase() = longAsyncSetup(object {
+    fun willExcludeTaggedMainCommitAfterFastForwardToMergedBranch() = longAsyncSetup(object {
         lateinit var firstCommit: CommitRef
         lateinit var firstRelease: TagRef
         lateinit var secondCommit: CommitRef
@@ -353,25 +350,24 @@ interface AllContributionTestSpec : SetupWithOverrides {
         gitAdapter.config("user.email", "Test")
 
         firstCommit = gitAdapter.show("HEAD")!!
-        firstRelease = gitAdapter.addTag("release-1")
+        val writes = GitWriteClock(projectDir, firstCommit.dateTime)
+        firstRelease = writes.next().addTag("release-1")
 
         gitAdapter.switchToNewBranch("branch")
-        secondCommit = gitAdapter.addCommitWithMessage("second")
+        secondCommit = writes.next().addCommitWithMessage("second")
 
         gitAdapter.checkout("master")
-        thirdCommit = gitAdapter.addCommitWithMessage("third")
-        delay(1.1.seconds)
-        secondRelease = gitAdapter.addTag("release-2")
+        thirdCommit = writes.next().addCommitWithMessage("third")
+        secondRelease = writes.next().addTag("release-2")
 
         gitAdapter.checkout("branch")
-        gitAdapter.addCommitWithMessage("fourth")
-        mergeInBranchCommit = gitAdapter.mergeInBranch("master", "merge-to-branch")
+        writes.next().addCommitWithMessage("fourth")
+        mergeInBranchCommit = writes.next().mergeInBranch("master", "merge-to-branch")
 
         gitAdapter.checkout("master")
 
         gitAdapter.ffOnlyInBranch("branch")
-        delay(1.1.seconds)
-        thirdRelease = gitAdapter.addTag("release-3")
+        thirdRelease = writes.next().addTag("release-3")
     } exercise {
         runAllContributionData()
     } verify { result ->
@@ -402,7 +398,7 @@ interface AllContributionTestSpec : SetupWithOverrides {
     }
 
     @Test
-    fun willHandleMergeBranches() = longAsyncSetup(object {
+    fun willIncludeBranchCommitsSinceThePreviousMainRelease() = longAsyncSetup(object {
         lateinit var firstCommit: CommitRef
         lateinit var firstRelease: TagRef
         lateinit var secondCommit: CommitRef
@@ -417,22 +413,21 @@ interface AllContributionTestSpec : SetupWithOverrides {
         gitAdapter.config("user.email", "Test")
 
         firstCommit = gitAdapter.show("HEAD")!!
+        val writes = GitWriteClock(projectDir, firstCommit.dateTime)
 
-        firstRelease = gitAdapter.addTag("release")
+        firstRelease = writes.next().addTag("release")
         gitAdapter.switchToNewBranch("branch1")
-        secondCommit = gitAdapter.addCommitWithMessage("second")
+        secondCommit = writes.next().addCommitWithMessage("second")
 
         gitAdapter.checkout("master")
-        thirdCommit = gitAdapter.addCommitWithMessage("third")
+        thirdCommit = writes.next().addCommitWithMessage("third")
 
-        delay(1.1.seconds)
-        secondRelease = gitAdapter.addTag("release2")
+        secondRelease = writes.next().addTag("release2")
         gitAdapter.checkout("branch1")
-        gitAdapter.addCommitWithMessage("fourth")
+        writes.next().addCommitWithMessage("fourth")
         gitAdapter.checkout("master")
-        mergeCommit = gitAdapter.mergeInBranch("branch1", "merge")
-        delay(1.1.seconds)
-        thirdRelease = gitAdapter.addTag("release3")
+        mergeCommit = writes.next().mergeInBranch("branch1", "merge")
+        thirdRelease = writes.next().addTag("release3")
     } exercise {
         runAllContributionData()
     } verify { result ->
@@ -476,22 +471,21 @@ interface AllContributionTestSpec : SetupWithOverrides {
         gitAdapter.config("user.email", "Test")
 
         firstCommit = gitAdapter.show("HEAD")!!
+        val writes = GitWriteClock(projectDir, firstCommit.dateTime)
 
-        firstRelease = gitAdapter.addTag("v1.2.8")
+        firstRelease = writes.next().addTag("v1.2.8")
         gitAdapter.switchToNewBranch("branch1")
-        secondCommit = gitAdapter.addCommitWithMessage("second")
+        secondCommit = writes.next().addCommitWithMessage("second")
 
         gitAdapter.checkout("master")
-        gitAdapter.addCommitWithMessage("third")
+        writes.next().addCommitWithMessage("third")
 
-        delay(1.1.seconds)
-        gitAdapter.addTag("unrelated-tag")
+        writes.next().addTag("unrelated-tag")
         gitAdapter.checkout("branch1")
-        gitAdapter.addCommitWithMessage("fourth")
+        writes.next().addCommitWithMessage("fourth")
         gitAdapter.checkout("master")
-        mergeCommit = gitAdapter.mergeInBranch("branch1", "merge")
-        delay(1.1.seconds)
-        thirdRelease = gitAdapter.addTag("v20.176.37")
+        mergeCommit = writes.next().mergeInBranch("branch1", "merge")
+        thirdRelease = writes.next().addTag("v20.176.37")
     } exercise {
         runAllContributionData()
     } verify { result ->
@@ -515,7 +509,7 @@ interface AllContributionTestSpec : SetupWithOverrides {
     }
 
     @Test
-    fun willHandleMergeCommitsOnMergedBranchesCorrectly() = longAsyncSetup(object {
+    fun willCountBothMergesAndAllFiveCommitsAcrossNestedBranches() = longAsyncSetup(object {
         lateinit var firstCommit: CommitRef
         lateinit var firstRelease: TagRef
         lateinit var secondCommit: CommitRef
@@ -528,27 +522,27 @@ interface AllContributionTestSpec : SetupWithOverrides {
         gitAdapter.config("user.email", "Test")
 
         firstCommit = gitAdapter.show("HEAD")!!
+        val writes = GitWriteClock(projectDir, firstCommit.dateTime)
 
-        firstRelease = gitAdapter.addTag("release")
+        firstRelease = writes.next().addTag("release")
         gitAdapter.switchToNewBranch("branch2")
-        secondCommit = gitAdapter.addCommitWithMessage("second")
+        secondCommit = writes.next().addCommitWithMessage("second")
 
         gitAdapter.switchToNewBranch("branch1")
-        gitAdapter.addCommitWithMessage("third")
+        writes.next().addCommitWithMessage("third")
 
         gitAdapter.checkout("branch2")
-        gitAdapter.addCommitWithMessage("fourth")
+        writes.next().addCommitWithMessage("fourth")
         gitAdapter.checkout("branch1")
-        gitAdapter.addCommitWithMessage("fifth")
+        writes.next().addCommitWithMessage("fifth")
 
-        gitAdapter.mergeInBranch("branch2", "merge1")
+        writes.next().mergeInBranch("branch2", "merge1")
 
         gitAdapter.checkout("master")
-        gitAdapter.addCommitWithMessage("sixth")
+        writes.next().addCommitWithMessage("sixth")
 
-        merge2Commit = gitAdapter.mergeInBranch("branch1", "merge2")
-        delay(1.1.seconds)
-        thirdRelease = gitAdapter.addTag("release3")
+        merge2Commit = writes.next().mergeInBranch("branch1", "merge2")
+        thirdRelease = writes.next().addTag("release3")
     } exercise {
         runAllContributionData()
     } verify { result ->
@@ -588,23 +582,22 @@ interface AllContributionTestSpec : SetupWithOverrides {
         gitAdapter.config("user.email", "Test")
 
         firstCommit = gitAdapter.show("HEAD")!!
-        firstRelease = gitAdapter.addTag("release")
+        val writes = GitWriteClock(projectDir, firstCommit.dateTime)
+        firstRelease = writes.next().addTag("release")
 
         gitAdapter.switchToNewBranch("branch1")
-        secondCommit = gitAdapter.addCommitWithMessage("second")
+        secondCommit = writes.next().addCommitWithMessage("second")
 
         gitAdapter.checkout("master")
-        gitAdapter.addCommitWithMessage("third")
-        merge1Commit = gitAdapter.mergeInBranch("branch1", "merge1")
-        delay(1.1.seconds)
-        secondRelease = gitAdapter.addTag("release2")
+        writes.next().addCommitWithMessage("third")
+        merge1Commit = writes.next().mergeInBranch("branch1", "merge1")
+        secondRelease = writes.next().addTag("release2")
 
         gitAdapter.checkout("branch1")
-        fourthCommit = gitAdapter.addCommitWithMessage("fourth")
+        fourthCommit = writes.next().addCommitWithMessage("fourth")
         gitAdapter.checkout("master")
-        merge2Commit = gitAdapter.mergeInBranch("branch1", "merge2")
-        delay(1.1.seconds)
-        thirdRelease = gitAdapter.addTag("release3")
+        merge2Commit = writes.next().mergeInBranch("branch1", "merge2")
+        thirdRelease = writes.next().addTag("release3")
     } exercise {
         runAllContributionData()
     } verify { result ->
