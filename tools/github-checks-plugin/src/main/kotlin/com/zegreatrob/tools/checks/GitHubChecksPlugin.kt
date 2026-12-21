@@ -28,7 +28,9 @@ abstract class GitHubChecksPlugin @Inject constructor(
     private val results: FlowProviders,
 ) : Plugin<Project> {
     override fun apply(project: Project) {
-        val service = project.gradle.sharedServices.registerIfAbsent("githubChecks", ChecksService::class.java) {}
+        val service = project.gradle.sharedServices.registerIfAbsent("githubChecks", ChecksService::class.java) {
+            it.parameters.updateIntervalMillis.convention(10_000L)
+        }
         events.onTaskCompletion(service)
         project.gradle.taskGraph.whenReady { graph ->
             graph.observeBuilds(service)
@@ -77,10 +79,14 @@ internal class FinishCheck : FlowAction<FinishCheck.Parameters> {
 }
 
 internal abstract class ChecksService :
-    BuildService<BuildServiceParameters.None>,
+    BuildService<ChecksService.Parameters>,
     OperationCompletionListener,
     AutoCloseable {
-    private val reporter = ChecksClient.fromEnvironment()?.let(::Reporter)
+    interface Parameters : BuildServiceParameters {
+        val updateIntervalMillis: Property<Long>
+    }
+
+    private val reporter = ChecksClient.fromEnvironment()?.let { Reporter(it, parameters.updateIntervalMillis.get()) }
 
     fun started(path: String) {
         reporter?.activity?.started(path)

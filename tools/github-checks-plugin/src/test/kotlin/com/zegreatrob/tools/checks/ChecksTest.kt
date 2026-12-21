@@ -1,5 +1,6 @@
 package com.zegreatrob.tools.checks
 
+import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import com.zegreatrob.minassert.assertIsEqualTo
 import com.zegreatrob.testmints.setup
@@ -23,17 +24,13 @@ class ChecksTest {
     @Test
     fun firstTaskIsVisibleOnCacheReuseWithoutChangingOtherOutcomes() = setup(object {
         val api = ChecksApi()
-        val build = consumer(dir, api).withArguments("--configuration-cache", "first", "empty", "skipMe", "generate")
+        val build = liveConsumer(dir, api).withArguments("--configuration-cache", "first", "empty", "skipMe", "generate")
         init {
             dir.resolve("build.gradle").appendText(
                 """
                 |
                 |tasks.register('first') {
-                |    def marker = file('warm')
-                |    doLast {
-                |        if (marker.exists()) Thread.sleep(12500)
-                |        marker.text = 'ready'
-                |    }
+                |    doLast { ${api.awaitUpdate(waiting = 1, finished = 0)} }
                 |}
                 |tasks.register('empty') { mustRunAfter 'first' }
                 |tasks.register('skipMe') {
@@ -55,9 +52,13 @@ class ChecksTest {
         build.build()
     } verifyAnd { result ->
         result.output.contains("Reusing configuration cache").assertIsEqualTo(true)
-        val live = api.requests.single { it.route == "PATCH /3" && it.field("status") == "in_progress" }
-        live.running().assertIsEqualTo(setOf(":first"))
-        live.summary().substringAfter("\n\n").substringBefore(" · ").assertIsEqualTo("0 tasks finished")
+        api.checks.size.assertIsEqualTo(2)
+        api.checks.forEach { check ->
+            val live = check.snapshots.single()
+            live.route.assertIsEqualTo("PATCH /${check.id}")
+            live.running().assertIsEqualTo(setOf(":first"))
+            live.summary().substringAfter("\n\n").substringBefore(" · ").assertIsEqualTo("0 tasks finished")
+        }
         result.task(":empty")?.outcome.assertIsEqualTo(TaskOutcome.UP_TO_DATE)
         result.task(":skipMe")?.outcome.assertIsEqualTo(TaskOutcome.SKIPPED)
         result.task(":generate")?.outcome.assertIsEqualTo(TaskOutcome.UP_TO_DATE)
@@ -188,7 +189,7 @@ class ChecksTest {
     @Test
     fun parallelCompositeShowsOnlyTasksStillRunning() = setup(object {
         val api = ChecksApi()
-        val build = consumer(dir, api).withArguments("--configuration-cache", "--parallel", "--max-workers=3", "work")
+        val build = liveConsumer(dir, api).withArguments("--configuration-cache", "--parallel", "--max-workers=3", "work")
         init {
             dir.resolve("settings.gradle").appendText("\ninclude 'left', 'right'\nincludeBuild 'other'")
             val other = dir.resolve("other").apply { mkdir() }
@@ -202,9 +203,11 @@ class ChecksTest {
                 |    tasks.register('work') {
                 |        dependsOn 'begin', gradle.includedBuild('other').task(':prepare')
                 |        doLast {
-                |            println "started " + path + " " + System.currentTimeMillis()
-                |            Thread.sleep(path == ':left:work' ? 12500 : 22500)
-                |            println "ended " + path + " " + System.currentTimeMillis()
+                |            if (path == ':left:work') {
+                |                ${api.awaitUpdate(waiting = 2, finished = 3)}
+                |            } else {
+                |                ${api.awaitUpdate(waiting = 1, finished = 4)}
+                |            }
                 |        }
                 |    }
                 |}
@@ -214,23 +217,17 @@ class ChecksTest {
         }
     }) exercise {
         build.build()
-    } verifyAnd { result ->
-        val live = api.requests.filter { it.route == "PATCH /1" && it.field("status") == "in_progress" }
-        live.size.assertIsEqualTo(2)
-        val update = live.first()
-        listOf(":left:work", ":right:work").forEach { task ->
-            val start = result.output.substringAfter("started $task ").lineSequence().first().toLong()
-            val end = result.output.substringAfter("ended $task ").lineSequence().first().toLong()
-            (update.received in start..end).assertIsEqualTo(true)
-            (live.last().received in start..end).assertIsEqualTo(task == ":right:work")
-        }
+    } verifyAnd {
+        val (update, survivor) = api.checks.single().snapshots
+        update.route.assertIsEqualTo("PATCH /1")
+        survivor.route.assertIsEqualTo("PATCH /1")
         val summary = update.summary()
         listOf(":left:begin", ":right:begin", ":other:prepare").forEach {
             summary.contains("$it — executed").assertIsEqualTo(true)
         }
         update.running().assertIsEqualTo(setOf(":left:work", ":right:work"))
-        live.last().running().assertIsEqualTo(setOf(":right:work"))
-        live.last().summary().contains(":left:work — executed").assertIsEqualTo(true)
+        survivor.running().assertIsEqualTo(setOf(":right:work"))
+        survivor.summary().contains(":left:work — executed").assertIsEqualTo(true)
         api.requests.last().running().assertIsEqualTo(emptySet())
         val final = api.requests.last().summary()
         final.contains("5 tasks finished").assertIsEqualTo(true)
@@ -242,15 +239,11 @@ class ChecksTest {
     @Test
     fun includedWorkSharesOneCheckWithSameNamedRootWorkOnFreshAndReusedGraphs() = setup(object {
         val api = ChecksApi()
-        val build = consumer(dir, api).withArguments("--configuration-cache", "--parallel", "--max-workers=3", "allWork")
+        val build = liveConsumer(dir, api).withArguments("--configuration-cache", "--parallel", "--max-workers=3", "allWork")
 
-        fun work(path: String, duration: Int) = """
+        fun work(waiting: Int, finished: Int) = """
             tasks.register('work') {
-                doLast {
-                    println "started $path " + System.currentTimeMillis()
-                    Thread.sleep($duration)
-                    println "ended $path " + System.currentTimeMillis()
-                }
+                doLast { ${api.awaitUpdate(waiting, finished)} }
             }
         """.trimIndent()
 
@@ -258,9 +251,9 @@ class ChecksTest {
             dir.resolve("settings.gradle").appendText("\nincludeBuild 'other'")
             val other = dir.resolve("other").apply { mkdir() }
             other.resolve("settings.gradle").writeText("rootProject.name='other'")
-            other.resolve("build.gradle").writeText(work(":other:work", 12500))
+            other.resolve("build.gradle").writeText(work(waiting = 2, finished = 0))
             dir.resolve("build.gradle").appendText(
-                "\n" + work(":work", 22500) +
+                "\n" + work(waiting = 1, finished = 1) +
                     "\ntasks.register('allWork') { dependsOn 'work', gradle.includedBuild('other').task(':work') }",
             )
         }
@@ -268,18 +261,14 @@ class ChecksTest {
         listOf(build.build(), build.build())
     } verifyAnd { results ->
         results.last().output.contains("Reusing configuration cache").assertIsEqualTo(true)
-        api.requests.size.assertIsEqualTo(8)
-        results.forEachIndexed { index, result ->
-            val requests = api.requests.chunked(4)[index]
-            val patch = "PATCH /${index * 4 + 1}"
-            requests.map { it.route }.assertIsEqualTo(listOf("POST ", patch, patch, patch))
-            val (_, overlap, survivor, final) = requests
-            listOf(":work", ":other:work").forEach { path ->
-                val start = result.output.substringAfter("started $path ").lineSequence().first().toLong()
-                val end = result.output.substringAfter("ended $path ").lineSequence().first().toLong()
-                (overlap.received in start..end).assertIsEqualTo(true)
-                (survivor.received in start..end).assertIsEqualTo(path == ":work")
-            }
+        api.checks.size.assertIsEqualTo(2)
+        api.checks.forEach { check ->
+            check.updates.map { it.route }.distinct().assertIsEqualTo(listOf("PATCH /${check.id}"))
+            check.snapshots.size.assertIsEqualTo(2)
+            val (overlap, survivor) = check.snapshots
+            val final = check.updates.last()
+            final.field("status").assertIsEqualTo("completed")
+            check.updates.dropLast(1).all { it.field("status") == "in_progress" }.assertIsEqualTo(true)
             overlap.running().assertIsEqualTo(setOf(":work", ":other:work"))
             survivor.running().assertIsEqualTo(setOf(":work"))
             survivor.summary().contains(":other:work — executed").assertIsEqualTo(true)
@@ -311,6 +300,10 @@ class ChecksTest {
 
 private val sha = "a".repeat(40)
 
+private fun liveConsumer(dir: File, api: ChecksApi) = consumer(dir, api).also {
+    dir.resolve("build.gradle").appendText("\ngradle.sharedServices.registrations.getByName('githubChecks').parameters.updateIntervalMillis.set(50L)")
+}
+
 private fun consumer(dir: File, api: ChecksApi): GradleRunner {
     dir.resolve("settings.gradle").writeText("rootProject.name='consumer'")
     dir.resolve("build.gradle").writeText("plugins { id 'com.zegreatrob.tools.github-checks' }")
@@ -320,7 +313,7 @@ private fun consumer(dir: File, api: ChecksApi): GradleRunner {
 }
 
 private data class Request(val route: String, val body: JsonObject, val authorized: Boolean) {
-    val received = System.currentTimeMillis()
+    fun finished() = summary().lineSequence().first { it.matches(Regex("""\d+ tasks? finished .*""")) }.substringBefore(" ").toInt()
     fun running() = summary().substringAfter("### Running now\n", "").substringBefore("\n\n")
         .lines().filter { it.startsWith("- `") }.map { it.substringAfter('`').substringBefore('`') }.toSet()
 
@@ -328,11 +321,19 @@ private data class Request(val route: String, val body: JsonObject, val authoriz
     fun field(name: String) = body.getValue(name).jsonPrimitive.content
 }
 
+private class RecordedCheck(val id: Int) {
+    val updates = CopyOnWriteArrayList<Request>()
+    val snapshots = CopyOnWriteArrayList<Request>()
+}
+
 private class ChecksApi(rejectPost: Int? = null, rejectPatch: Int? = null, holdResponse: Boolean = false) {
     private val release = CountDownLatch(if (holdResponse) 1 else 0)
 
     @Volatile var responseReleased = false
     val requests = CopyOnWriteArrayList<Request>()
+    val checks = CopyOnWriteArrayList<RecordedCheck>()
+    private val tasks = mutableMapOf<String, HttpExchange>()
+    private var skipInFlightUpdate = false
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
     val url = "http://127.0.0.1:${server.address.port}"
     val environment = mapOf(
@@ -343,18 +344,31 @@ private class ChecksApi(rejectPost: Int? = null, rejectPatch: Int? = null, holdR
         "GRADLE_CHECKS_API" to url,
     )
 
+    fun awaitUpdate(waiting: Int, finished: Int) = """
+        new URL('$url/await/$waiting/$finished').getText(connectTimeout: 5000, readTimeout: 5000)
+    """.trimIndent()
+
     init {
+        server.createContext("/await/") { exchange ->
+            tasks[exchange.requestURI.path] = exchange
+            skipInFlightUpdate = true
+        }
         val path = "/repos/example/project/check-runs"
         server.createContext(path) { exchange ->
             val method = exchange.requestMethod
             val body = Json.parseToJsonElement(exchange.requestBody.reader().readText()).jsonObject
-            requests.add(
-                Request(
-                    "$method ${exchange.requestURI.path.removePrefix(path)}",
-                    body,
-                    exchange.requestHeaders.getFirst("Authorization") == "Bearer fixture-token",
-                ),
+            val request = Request(
+                "$method ${exchange.requestURI.path.removePrefix(path)}",
+                body,
+                exchange.requestHeaders.getFirst("Authorization") == "Bearer fixture-token",
             )
+            requests.add(request)
+            if (method == "POST") {
+                checks.add(RecordedCheck(requests.size))
+            } else {
+                checks.last().updates.add(request)
+                if (tasks.isNotEmpty() && request.field("status") == "in_progress") releaseTask(request)
+            }
             release.await(10, TimeUnit.SECONDS)
             responseReleased = true
             val rejection = if (method == "POST") rejectPost else rejectPatch
@@ -363,6 +377,18 @@ private class ChecksApi(rejectPost: Int? = null, rejectPatch: Int? = null, holdR
             exchange.responseBody.use { it.write(response) }
         }
         server.start()
+    }
+
+    private fun releaseTask(update: Request) {
+        // The first PATCH after a task arrives may already have been in flight.
+        if (skipInFlightUpdate) {
+            skipInFlightUpdate = false
+            return
+        }
+        val task = tasks.remove("/await/${tasks.size}/${update.finished()}") ?: return
+        checks.last().snapshots.add(update)
+        task.sendResponseHeaders(200, -1)
+        task.close()
     }
 
     fun close() {

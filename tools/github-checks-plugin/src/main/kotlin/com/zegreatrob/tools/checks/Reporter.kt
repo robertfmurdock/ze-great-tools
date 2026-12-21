@@ -4,7 +4,7 @@ import org.gradle.api.logging.Logging
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
-internal class Reporter(client: ChecksClient) {
+internal class Reporter(client: ChecksClient, updateIntervalMillis: Long) {
     val activity = Activity()
     private val logger = Logging.getLogger(Reporter::class.java)
     private val worker = Executors.newSingleThreadScheduledExecutor { Thread(it, "GitHub Checks").apply { isDaemon = true } }
@@ -14,7 +14,8 @@ internal class Reporter(client: ChecksClient) {
         worker.execute { run.create() }
     }
 
-    private val updates = worker.scheduleWithFixedDelay({ run.update() }, 10, 10, TimeUnit.SECONDS)
+    private val interval = updateIntervalMillis.coerceAtLeast(50L)
+    private val updates = worker.scheduleWithFixedDelay({ run.update() }, interval, interval, TimeUnit.MILLISECONDS)
 
     fun close() {
         worker.shutdownNow()
