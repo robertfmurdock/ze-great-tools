@@ -86,18 +86,23 @@ interface CurrentContributionTestSpec : SetupWithOverrides {
     @Test
     fun clonedLightweightV1DividesCreditsUnlessAnnotatedOnlyEvenWithVerification() = longAsyncSetup(object {
         val root = createTempDirectory()
-        val bob = Triple("v2", listOf("bob@example.org"), listOf("TOOL-2"))
-        val both = Triple("v2", listOf("ada@example.org", "bob@example.org"), listOf("TOOL-1", "TOOL-2"))
+        val bob = ReleaseCredit("v2", listOf("bob@example.org"), listOf("TOOL-2"), hasTagDate = true)
+        val both = ReleaseCredit("v2", listOf("ada@example.org", "bob@example.org"), listOf("TOOL-1", "TOOL-2"), hasTagDate = true)
     }) {
-        cloneReleases(root, projectDir)
+        cloneReleases(root, projectDir, lightweight = true)
     } exercise {
-        releaseReports(projectDir) { listOfNotNull(parseContribution(runCurrentContributionData().data)) }
-    } verifyAnd { reports ->
-        reports.forEach { (case, rows) ->
-            val expected = if (case.lightweight && case.annotatedOnly == true) listOf(both) else listOf(bob)
-            rows.map { Triple(it.tagName, it.authors, it.storyIds) }
-                .assertIsEqualTo(expected, case.toString())
-        }
+        fun reports() = localAndVerifiedReports(projectDir) { listOfNotNull(parseContribution(runCurrentContributionData().data)) }
+        val lightweight = reports()
+        replaceLightweightV1WithAnnotationAtSameCommit(projectDir)
+        lightweight to reports()
+    } verifyAnd { (lightweight, annotated) ->
+        val split = listOf(bob)
+        lightweight.assertBoth(
+            ReleaseReports(defaults = split, explicitFalseOverTrue = split, explicitTrueOverFalse = listOf(both)),
+        )
+        annotated.assertBoth(
+            ReleaseReports(defaults = split, explicitFalseOverTrue = split, explicitTrueOverFalse = split),
+        )
     } teardown {
         removeDirectory(root)
     }

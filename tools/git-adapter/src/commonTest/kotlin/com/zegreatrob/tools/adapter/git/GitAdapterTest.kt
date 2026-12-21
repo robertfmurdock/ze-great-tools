@@ -27,6 +27,22 @@ class GitAdapterTest {
     }
 
     @Test
+    fun historyPagesContinueAtTheNextCommitAndStopAfterAPartialPage() = setup(object {
+        val repo = initializeGitRepo(projectDir, remoteUrl = null, addFileNames = emptySet())
+        val first = repo.addCommitWithMessage("first").id
+        val second = repo.addCommitWithMessage("second").id
+        val head = repo.addCommitWithMessage("head").id
+        val commands = mutableListOf<String>()
+        val git = GitAdapter(projectDir, commandLogger = { commands.add(it) })
+    }) exercise {
+        // Read one past the expected end so a repeated page fails without looping forever.
+        git.historyIds(head, pageSize = 2).take(4).toList()
+    } verify { ids ->
+        ids.assertIsEqualTo(listOf(head, second, first))
+        commands.size.assertIsEqualTo(2, commands.toString())
+    }
+
+    @Test
     fun stalledPublisherStopsBeforeItsTransportCompletes() = setup(object {
         val git = GitAdapter(projectDir)
     }) {

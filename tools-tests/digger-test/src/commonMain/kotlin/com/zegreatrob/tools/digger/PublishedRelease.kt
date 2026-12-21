@@ -1,5 +1,6 @@
 package com.zegreatrob.tools.digger
 
+import com.zegreatrob.minassert.assertIsEqualTo
 import com.zegreatrob.tools.adapter.git.GitAdapter
 import com.zegreatrob.tools.adapter.git.runProcess
 import com.zegreatrob.tools.cli.writeToFile
@@ -42,25 +43,46 @@ private fun publish(origin: String, projectDir: String, lightweight: Boolean) {
     runProcess(listOf("git", "push", "publisher", "--tags", "HEAD"), projectDir)
 }
 
-internal data class ReleaseCase(val lightweight: Boolean, val annotatedOnly: Boolean?, val verify: Boolean)
-
-internal fun SetupWithOverrides.releaseReports(
-    projectDir: String,
-    report: () -> List<Contribution>,
-): Map<ReleaseCase, List<Contribution>> = buildMap {
-    fun collect(lightweight: Boolean) {
-        listOf(null, false, true).forEach { annotatedOnly ->
-            setupWithOverrides(annotatedTagsOnly = annotatedOnly)
-            listOf(false, true).forEach { verify ->
-                val opposite = annotatedOnly?.let { ""","annotatedTagsOnly":${!it}""" }.orEmpty()
-                """{"requireFreshTags":$verify$opposite}""".writeToFile("$projectDir/.digger")
-                put(ReleaseCase(lightweight, annotatedOnly, verify), report())
-            }
-        }
-    }
-    collect(lightweight = true)
+internal fun replaceLightweightV1WithAnnotationAtSameCommit(projectDir: String) {
     runProcess(listOf("git", "tag", "-d", "v1"), projectDir)
     GitAdapter(projectDir).newAnnotatedTag("v1", "HEAD^", "Ada", "ada@example.org")
     runProcess(listOf("git", "push", "origin", "+refs/tags/v1"), projectDir)
-    collect(lightweight = false)
+}
+
+internal data class ReleaseCredit(val tag: String?, val authors: List<String>, val stories: List<String>, val hasTagDate: Boolean)
+
+internal data class ReleaseReports(
+    val defaults: List<ReleaseCredit>,
+    val explicitFalseOverTrue: List<ReleaseCredit>,
+    val explicitTrueOverFalse: List<ReleaseCredit>,
+)
+
+internal data class ReleaseComparison(val local: ReleaseReports, val verified: ReleaseReports) {
+    fun assertBoth(expected: ReleaseReports) {
+        local.assertIsEqualTo(expected, "Local tags")
+        verified.assertIsEqualTo(expected, "Verified tags")
+    }
+}
+
+internal fun SetupWithOverrides.localAndVerifiedReports(projectDir: String, report: () -> List<Contribution>) = ReleaseComparison(
+    local = reportsByTagSetting(projectDir, verify = false, report),
+    verified = reportsByTagSetting(projectDir, verify = true, report),
+)
+
+private fun SetupWithOverrides.reportsByTagSetting(
+    projectDir: String,
+    verify: Boolean,
+    report: () -> List<Contribution>,
+): ReleaseReports {
+    fun credits(fileSetting: Boolean?, explicit: Boolean?): List<ReleaseCredit> {
+        val setting = fileSetting?.let { ""","annotatedTagsOnly":$it""" }.orEmpty()
+        """{"requireFreshTags":$verify$setting}""".writeToFile("$projectDir/.digger")
+        setupWithOverrides(annotatedTagsOnly = explicit)
+        return report().map { ReleaseCredit(it.tagName, it.authors, it.storyIds, it.tagDateTime != null) }
+    }
+    return ReleaseReports(
+        defaults = credits(fileSetting = null, explicit = null),
+        explicitFalseOverTrue = credits(fileSetting = true, explicit = false),
+        explicitTrueOverFalse = credits(fileSetting = false, explicit = true),
+    )
 }

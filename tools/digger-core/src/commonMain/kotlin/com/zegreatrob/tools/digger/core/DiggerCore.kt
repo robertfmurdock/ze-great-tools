@@ -30,9 +30,8 @@ class DiggerCore(
         warnIfShallow()
         if (tags.isEmpty()) return@with contribution(null, log())
         val head = headCommitId()
-        val current = tags.firstOrNull { it.commitId == head }
-        val previous = tags.inHistory(historyIds(head)).firstOrNull { it.commitId != head }
-        contribution(current, currentContributionCommits(previous))
+        val boundaries = tags.releaseBoundaries(head, historyIds(head))
+        contribution(boundaries.head, currentContributionCommits(boundaries.previous.firstOrNull()))
     }
 
     fun allContributionData() = with(gitWrapper) {
@@ -54,7 +53,15 @@ class DiggerCore(
     }
 }
 
-internal fun List<ReleaseTag>.inHistory(ids: Sequence<String>): Sequence<ReleaseTag> {
+internal data class ReleaseBoundaries(val head: ReleaseTag?, val previous: Sequence<ReleaseTag>)
+
+internal fun List<ReleaseTag>.releaseBoundaries(head: String, history: Sequence<String>): ReleaseBoundaries {
+    // Git lists aliases in preference order. Keep the first eligible name for each commit.
     val byCommit = distinctBy { it.commitId }.associateBy { it.commitId }
-    return ids.mapNotNull(byCommit::get)
+    val previous = if (byCommit.keys.all { it == head }) {
+        emptySequence()
+    } else {
+        history.filterNot { it == head }.mapNotNull(byCommit::get)
+    }
+    return ReleaseBoundaries(byCommit[head], previous)
 }

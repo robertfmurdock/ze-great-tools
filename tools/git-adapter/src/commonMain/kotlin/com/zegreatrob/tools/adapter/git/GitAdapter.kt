@@ -19,9 +19,10 @@ class GitAdapter @InternalToolsApi constructor(
     fun repositoryDepth(): RepositoryDepth = repositoryDepth { runProcess(listOf("git") + it) }
 
     @InternalToolsApi
-    fun historyIds(head: String): Sequence<String> = sequence {
-        // Bound each process result even when the last release is far behind HEAD.
-        val pageSize = 8192
+    fun historyIds(head: String): Sequence<String> = historyIds(head, pageSize = 8192)
+
+    internal fun historyIds(head: String, pageSize: Int): Sequence<String> = sequence {
+        require(pageSize > 0)
         var skip = 0
         do {
             val page = runProcess(listOf("git", "rev-list", "--date-order", "--skip=$skip", "--max-count=$pageSize", head))

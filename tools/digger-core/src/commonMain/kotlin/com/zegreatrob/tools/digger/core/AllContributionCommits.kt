@@ -9,15 +9,15 @@ internal fun GitAdapter.allContributionCommits(
     fullLog: List<CommitRef>,
 ): List<Pair<ReleaseTag?, List<CommitRef>>> {
     if (fullLog.isEmpty()) return emptyList()
-    val commits = if (tagRefs.isEmpty()) emptyMap() else fullLog.associateBy(CommitRef::id)
-    val tags = tagRefs.inHistory(fullLog.asSequence().map(CommitRef::id)).toList()
-    if (tags.isEmpty()) return listOf(null to fullLog.alwaysLeftParent())
+    val head = fullLog.first().id
+    val releases = tagRefs.releaseBoundaries(head, fullLog.asSequence().map(CommitRef::id))
+    val boundaries = listOf(releases.head) + releases.previous.toList()
+    if (boundaries.all { it == null }) return listOf(null to fullLog.alwaysLeftParent())
 
-    val untaggedHead: ReleaseTag? = null
+    val commits = fullLog.associateBy(CommitRef::id)
     val beginningOfHistory: ReleaseTag? = null
-    val boundaries = listOf(untaggedHead) + tags + beginningOfHistory
-    return boundaries.zipWithNext { tag, previous ->
-        val includedId = tag?.commitId ?: fullLog.first().id
+    return (boundaries + beginningOfHistory).zipWithNext { tag, previous ->
+        val includedId = tag?.commitId ?: head
         val excludedId = previous?.commitId
         tag to (commits.linearRange(includedId, excludedId) ?: gitRange(includedId, excludedId))
     }.filter { it.second.isNotEmpty() }
