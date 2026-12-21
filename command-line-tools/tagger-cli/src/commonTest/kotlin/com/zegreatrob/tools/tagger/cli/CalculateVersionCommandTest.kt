@@ -33,6 +33,14 @@ class CalculateVersionCommandTest : CalculateVersionConventionFileTestSpec {
     }
 
     @Test
+    fun invalidRevertPatternNamesTheOption() = setup(object {}) exercise {
+        cli().test(listOf("calculate-version", "--revert-regex=[", projectDir))
+    } verify { result ->
+        result.statusCode.assertIsEqualTo(1)
+        result.output.contains("revertRegex").assertIsEqualTo(true, result.output)
+    }
+
+    @Test
     fun helpTextDocumentsEverySnapshotReasonEnum() = setup(object {
         val command = cli()
     }) exercise {

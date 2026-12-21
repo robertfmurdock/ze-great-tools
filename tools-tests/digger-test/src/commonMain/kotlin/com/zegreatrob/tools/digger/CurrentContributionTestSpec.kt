@@ -800,6 +800,33 @@ interface CurrentContributionTestSpec : SetupWithOverrides {
     }
 
     @Test
+    fun sharedRevertCancelsOnlyTheVersionSignalKeepingAllCredit() = longAsyncSetup(object {
+        lateinit var first: CommitRef
+        lateinit var last: CommitRef
+    }) {
+        setupWithDefaults()
+        val git = initializeGitRepo(listOf("initial"))
+        git.newAnnotatedTag("1.2.3", "HEAD", "Ada", "ada@example.org")
+        first = git.addCommitWithMessage("[minor] add API [T-1] -1-")
+        git.commit("[major] remove API [T-2] -5-", "Ada", "ada@example.org", "Ada", "ada@example.org")
+        val target = git.headCommitId()
+        git.commit("[none] restore API [T-3] -2-\n\nUndo: $target", "Bob", "bob@example.org", "Bob", "bob@example.org")
+        last = git.show("HEAD") ?: error("Missing revert")
+        writeConventionFile(".zgt", """{"revertRegex":"^Undo: (?<commitId>.+)$"}""")
+    } exercise {
+        runCurrentContributionData()
+    } verify { result ->
+        val credit = parseContribution(result.data)
+        credit?.semver.assertIsEqualTo("Minor")
+        credit?.authors.assertIsEqualTo(listOf("ada@example.org", "bob@example.org") + defaultAuthors)
+        credit?.storyIds.assertIsEqualTo(listOf("T-1", "T-2", "T-3"))
+        credit?.commitCount.assertIsEqualTo(3)
+        credit?.firstCommit.assertIsEqualTo(first.id)
+        credit?.lastCommit.assertIsEqualTo(last.id)
+        credit?.ease.assertIsEqualTo(5)
+    }
+
+    @Test
     fun sharedFileConfiguresCommitConventions() = longAsyncSetup(object {}) {
         setupWithDefaults()
         initializeGitRepo(commits = listOf("feat: improve login"))

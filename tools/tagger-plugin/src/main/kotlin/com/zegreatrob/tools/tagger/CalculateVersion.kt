@@ -60,6 +60,10 @@ abstract class CalculateVersion : DefaultTask() {
 
     @get:Input
     @get:Optional
+    abstract val revertRegex: Property<Regex>
+
+    @get:Input
+    @get:Optional
     abstract val versionRegexScope: Property<String>
 
     @get:Input
@@ -106,6 +110,7 @@ abstract class CalculateVersion : DefaultTask() {
                 minor = minorRegex.get(),
                 major = majorRegex.get(),
                 unified = versionRegex.orNull?.also { it.validateVersionRegex() },
+                revertRegex = revertRegex.orNull,
                 versionRegexScope = versionRegexScope.orNull,
             ),
             allowDetachedHead = resolveAllowDetachedHead(),

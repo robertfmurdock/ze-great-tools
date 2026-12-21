@@ -79,6 +79,14 @@
             "null"
           ]
         },
+        "revertRegex": {
+          "description": "Optional multiline regex matching a revert message with the full target ID in group commitId. Disabled by default.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^(?=[\\s\\S]*\\?<commitId>)"
+        },
         "versionRegexScope": {
           "description": "Input to versionRegex: subject (default) or fullMessage. Full-message matching requires versionRegex.",
           "type": [
@@ -121,6 +129,7 @@
         "easeRegex": true,
         "tagRegex": true,
         "label": true,
+        "revertRegex": true,
         "versionRegexScope": true,
         "annotatedTagsOnly": true,
         "requireFreshTags": true,

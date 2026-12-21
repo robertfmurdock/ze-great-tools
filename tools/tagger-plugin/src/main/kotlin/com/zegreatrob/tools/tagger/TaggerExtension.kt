@@ -93,6 +93,9 @@ open class TaggerExtension(
 
     val showCommands = objectFactory.property(Boolean::class.java).convention(false)
 
+    val revertRegex = objectFactory.property(Regex::class.java)
+        .convention(mergedConfig.map { it.revertRegex?.let(::Regex) })
+
     val versionRegexScope = objectFactory.property(String::class.java)
         .convention(mergedConfig.map { it.versionRegexScope })
 
@@ -143,6 +146,7 @@ open class TaggerExtension(
         minor = minorRegex.get(),
         major = majorRegex.get(),
         unified = versionRegex.orNull?.also { it.validateVersionRegex() },
+        revertRegex = revertRegex.orNull,
         versionRegexScope = versionRegexScope.orNull,
     )
 

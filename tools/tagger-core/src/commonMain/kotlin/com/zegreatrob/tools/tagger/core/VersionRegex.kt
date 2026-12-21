@@ -13,6 +13,7 @@ data class VersionRegex(
     val major: Regex,
     val unified: Regex?,
     val versionRegexScope: String? = null,
+    val revertRegex: Regex? = null,
 ) {
     internal val classifier = CommitSubjectClassifier(major, minor, patch, none, unified, versionRegexScope)
 

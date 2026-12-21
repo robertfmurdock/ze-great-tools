@@ -80,6 +80,11 @@ Use the same version rules in Digger and Tagger through a shared convention file
 Conventional Commits header and footer rules together when `versionRegexScope` is set to `fullMessage`. Digger reads
 story IDs, ease, and co-authors from the full message under their own extraction rules.
 
+Set [`revertRegex`](why-tagger.md#cancelling-a-version-bump-before-release) to cancel a reverted commit’s version
+signal within a contribution window. It is disabled by default. Current and all reports keep both commits’ credit,
+stories and ease. Each window is resolved separately, including when replaying a tagged release. Use the same
+tag boundaries and conventions as Tagger when comparing results.
+
 ## Failure Modes
 
 ### Most observed failures

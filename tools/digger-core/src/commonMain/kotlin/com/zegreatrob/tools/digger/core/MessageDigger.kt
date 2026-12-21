@@ -12,6 +12,7 @@ class MessageDigger(
     easeRegex: Regex = Defaults.easeRegex,
     versionRegex: Regex? = null,
     versionRegexScope: String? = null,
+    internal val revertRegex: Regex? = null,
 ) {
     init {
         if (!storyIdRegex.pattern.contains("?<storyId>")) {
@@ -57,11 +58,11 @@ class MessageDigger(
         TokenKind.CoAuthor to coAuthorRegex,
     )
 
-    fun digIntoMessage(input: String): MessageDigResult {
+    fun digIntoMessage(input: String, versionMessage: String? = input): MessageDigResult {
         val tokens = tokens(input)
         return MessageDigResult(
             coauthors = tokens.values(TokenKind.CoAuthor, "coAuthors").toList(),
-            semver = classifier.classify(input),
+            semver = versionMessage?.let(classifier::classify),
             storyIds = tokens.values(TokenKind.StoryId, "storyId").distinct().toList(),
             ease = tokens.values(TokenKind.Ease, "ease").firstOrNull()?.toIntOrNull(),
         )

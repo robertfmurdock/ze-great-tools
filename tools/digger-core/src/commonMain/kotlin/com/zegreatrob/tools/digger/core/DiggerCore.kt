@@ -40,7 +40,7 @@ class DiggerCore(
         allContributionCommits(tags, if (tags.isEmpty()) log() else releaseHistory()).map { (tag, commits) -> contribution(tag, commits) }
     }
 
-    private fun contribution(tag: ReleaseTag?, commits: List<CommitRef>) = messageDigger.contribution(commits).copy(
+    private fun contribution(tag: ReleaseTag?, commits: List<CommitRef>) = messageDigger.contribution(commits, warn).copy(
         label = label,
         tagName = tag?.ref?.name,
         tagDateTime = tag?.dateTime,

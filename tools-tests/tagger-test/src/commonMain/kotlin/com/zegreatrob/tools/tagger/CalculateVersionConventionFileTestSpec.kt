@@ -3,6 +3,7 @@ package com.zegreatrob.tools.tagger
 import com.zegreatrob.minassert.assertIsEqualTo
 import com.zegreatrob.testmints.setup
 import com.zegreatrob.tools.cli.writeToFile
+import com.zegreatrob.tools.test.git.addCommitWithMessage
 import com.zegreatrob.tools.test.git.conventionalCommitConfig
 import kotlin.test.Test
 
@@ -16,6 +17,33 @@ interface CalculateVersionConventionFileTestSpec : CalculateVersionTestSpec {
     )
 
     private fun TestResult.version() = (this as? TestResult.Success)?.message ?: this
+
+    @Test
+    fun defaultNullRevertPatternKeepsMajorEvenWhenNoneRevertNamesIt() = setup(object {}) {
+        configureWithDefaults()
+        val git = initializeGitRepo(listOf("initial", "[minor] add API", "[major] remove API"), initialTag = "1.2.3")
+        git.addCommitWithMessage("[none] restore API\n\nThis reverts commit ${git.headCommitId()}.")
+        git.fetch()
+    } exercise {
+        execute()
+    } verify { result ->
+        result.version().assertIsEqualTo("2.0.0")
+    }
+
+    @Test
+    fun sharedRevertPatternCancelsMajorAndItsQuotedMarkerLeavingMinor() = setup(object {}) {
+        configureWithDefaults()
+        val git = initializeGitRepo(listOf("initial", "[minor] add API", "[major] remove API"), initialTag = "1.2.3")
+        val target = git.headCommitId()
+        writeConventionFile(".zgt", """{"revertRegex":"^This reverts commit (?<commitId>[0-9a-f]+)[.]$"}""")
+        git.add(".zgt")
+        git.addCommitWithMessage("Revert \"[major] remove API\"\n\nThis reverts commit $target.")
+        git.fetch()
+    } exercise {
+        execute()
+    } verify { result ->
+        result.version().assertIsEqualTo("1.3.0")
+    }
 
     @Test
     fun sharedConventionalConfigPrioritizesBreakingFeatureHeader() = setup(object {}) {

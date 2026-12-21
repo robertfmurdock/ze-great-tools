@@ -131,6 +131,28 @@ interface AllContributionTestSpec : SetupWithOverrides {
     }
 
     @Test
+    fun replaysCancellationAndWarnsWhenALaterRevertTargetsARelease() = longAsyncSetup(object {
+        lateinit var feature: CommitRef
+    }) {
+        setupWithDefaults()
+        val git = initializeGitRepo(listOf("initial"))
+        git.newAnnotatedTag("1.2.3", "HEAD", "Ada", "ada@example.org")
+        feature = git.addCommitWithMessage("[minor] add API")
+        val breaking = git.addCommitWithMessage("[major] remove API")
+        git.addCommitWithMessage("[none] restore API\n\nUndo: ${breaking.id}")
+        git.newAnnotatedTag("1.3.0", "HEAD", "Ada", "ada@example.org")
+        git.addCommitWithMessage("Revert \"[minor] add API\"\n\nUndo: ${feature.id}")
+        """{"revertRegex":"^Undo: (?<commitId>.+)$"}""".writeToFile("$projectDir/.zgt")
+    } exercise {
+        runAllContributionData()
+    } verify { result ->
+        parseContributions(result.data)
+            .map { Triple(it.tagName, it.semver, it.commitCount) }
+            .assertIsEqualTo(listOf(Triple(null, "Minor", 1), Triple("1.3.0", "Minor", 3), Triple("1.2.3", null, 1)))
+        result.output.contains("${feature.id} is outside this window").assertIsEqualTo(true, result.output)
+    }
+
+    @Test
     fun diggerFileConfiguresAllContributions() = longAsyncSetup(object {}) {
         setupWithDefaults()
         initializeGitRepo(commits = listOf("feat: improve login TICKET-75"))

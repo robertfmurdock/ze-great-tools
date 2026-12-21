@@ -50,6 +50,22 @@ class VersionIncrementTest {
         assertEquals(ChangeType.Patch, increment)
     }
 
+    @Test
+    fun onlyAnUnmarkedRevertGetsImplicitPatchAfterCancellation() {
+        val pattern = versionRegex.copy(revertRegex = Regex("^Undo: (?<commitId>.+)$"))
+        val original = commit("[major] remove API").copy(id = "a".repeat(40))
+        val undo = commit("Revert \"[major] remove API\"\n\nUndo: ${original.id}")
+            .copy(id = "b".repeat(40), parents = listOf(original.id))
+        val none = undo.copy(fullMessage = "[none] ${undo.fullMessage}")
+
+        fun increments(revert: CommitRef) = listOf(false, true).map { implicitPatch ->
+            findAppropriateIncrement(listOf(revert, original), implicitPatch, pattern)
+        }
+
+        assertEquals(listOf(ChangeType.None, ChangeType.Patch), increments(undo))
+        assertEquals(listOf(ChangeType.None, ChangeType.None), increments(none))
+    }
+
     private fun commit(message: String) = CommitRef(
         id = message,
         authorEmail = "author@example.test",

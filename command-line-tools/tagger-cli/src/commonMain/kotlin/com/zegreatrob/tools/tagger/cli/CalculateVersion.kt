@@ -66,6 +66,7 @@ class CalculateVersion : CliktCommand() {
     private val minorRegex by option().default(VersionRegex.Defaults.minor.pattern)
     private val patchRegex by option().default(VersionRegex.Defaults.patch.pattern)
     private val noneRegex by option().default(VersionRegex.Defaults.none.pattern)
+    private val revertRegex by option(help = "Match revert messages with a named commitId group (disabled by default).")
     private val versionRegexScope by option(help = "Input to versionRegex: subject (default) or fullMessage.")
     private val versionRegex by option().check(
         message = VersionRegex.MISSING_GROUP_ERROR,
@@ -173,6 +174,12 @@ class CalculateVersion : CliktCommand() {
         echo(jsonOutput)
     }
 
+    private fun parseRevertRegex(pattern: String) = try {
+        Regex(pattern)
+    } catch (error: Throwable) {
+        throw CliktError("Invalid revertRegex: ${error.message}")
+    }
+
     private fun buildVersionRegex() = try {
         VersionRegex(
             none = Regex(noneRegex),
@@ -180,6 +187,7 @@ class CalculateVersion : CliktCommand() {
             minor = Regex(minorRegex),
             major = Regex(majorRegex),
             unified = versionRegex?.let(::Regex),
+            revertRegex = revertRegex?.let(::parseRevertRegex),
             versionRegexScope = versionRegexScope,
         )
     } catch (exception: IllegalArgumentException) {

@@ -10,6 +10,7 @@ val sharedConventionFileNames = listOf(".ze-great-tools", ".zegreattools", ".zgt
 @InternalToolsApi
 object CommitConventionDescriptions {
     const val MAJOR = "Regex matching commit subjects that trigger a major version bump."
+    const val REVERT = "Optional multiline regex matching a revert message with the full target ID in group commitId. Disabled by default."
     const val VERSION_SCOPE =
         "Input to versionRegex: subject (default) or fullMessage. Full-message matching requires versionRegex."
     const val MINOR = "Regex matching commit subjects that trigger a minor version bump."

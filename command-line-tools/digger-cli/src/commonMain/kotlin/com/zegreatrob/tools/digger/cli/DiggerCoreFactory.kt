@@ -34,6 +34,7 @@ private fun DiggerConfig.messageDigger() = MessageDigger(
     storyIdRegex = storyIdRegex.toConventionRegex("storyIdRegex", MessageDigger.Defaults.storyIdRegex),
     easeRegex = easeRegex.toConventionRegex("easeRegex", MessageDigger.Defaults.easeRegex),
     versionRegex = versionRegex?.toConventionRegex("versionRegex"),
+    revertRegex = revertRegex?.toConventionRegex("revertRegex"),
     versionRegexScope = versionRegexScope,
 )
 

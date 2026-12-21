@@ -30,6 +30,8 @@ data class DiggerConfig(
     val tagRegex: String? = null,
     @ConventionSetting("Label recorded on contribution data; defaults to the repository directory name.")
     val label: String? = null,
+    @ConventionSetting(CommitConventionDescriptions.REVERT, requiredGroups = ["commitId"])
+    val revertRegex: String? = null,
     @ConventionSetting(CommitConventionDescriptions.VERSION_SCOPE)
     val versionRegexScope: String? = null,
     @ConventionSetting("Use only annotated release tags. By default lightweight tags also divide contributions.")
@@ -94,6 +96,7 @@ private fun DiggerConfig.commitConventions() = DiggerConfig(
     patchRegex = patchRegex,
     noneRegex = noneRegex,
     versionRegex = versionRegex,
+    revertRegex = revertRegex,
     versionRegexScope = versionRegexScope,
 )
 
@@ -103,6 +106,7 @@ fun DiggerConfig.orElse(fallback: DiggerConfig) = DiggerConfig(
     patchRegex = patchRegex ?: fallback.patchRegex,
     noneRegex = noneRegex ?: fallback.noneRegex,
     versionRegex = versionRegex ?: fallback.versionRegex,
+    revertRegex = revertRegex ?: fallback.revertRegex,
     versionRegexScope = versionRegexScope ?: fallback.versionRegexScope,
     storyIdRegex = storyIdRegex ?: fallback.storyIdRegex,
     easeRegex = easeRegex ?: fallback.easeRegex,

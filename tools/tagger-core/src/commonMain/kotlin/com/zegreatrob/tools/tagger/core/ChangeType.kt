@@ -4,7 +4,9 @@ import com.zegreatrob.tools.InternalToolsApi
 import com.zegreatrob.tools.adapter.git.CommitRef
 import com.zegreatrob.tools.adapter.git.GitStatus
 import com.zegreatrob.tools.adapter.git.TagRef
+import com.zegreatrob.tools.digger.core.InvalidRevert
 import com.zegreatrob.tools.digger.core.SemverType
+import com.zegreatrob.tools.digger.core.resolveReverts
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
@@ -31,6 +33,8 @@ fun TaggerCore.calculateNextVersion(
         }
     }
     result
+} catch (error: InvalidRevert) {
+    VersionResult.Failure(emptyList(), error.message)
 } catch (error: Exception) {
     if (provenance == "disabled") throw error
     VersionResult.Failure(emptyList(), error.message ?: "Calculation failed")
@@ -61,7 +65,8 @@ private fun TaggerCore.calculateAt(
         ?: return VersionResult.Failure(listOf(FailureVersionReasons.VersionMissingElements))
 
     val commits = adapter.logWithRange(ref, "^$lastTagDescription")
-    val incrementComponent = findAppropriateIncrement(commits, implicitPatch, versionRegex)
+    val revertWarnings = mutableListOf<String>()
+    val incrementComponent = findAppropriateIncrement(commits, implicitPatch, versionRegex, revertWarnings::add)
     val currentVersionNumber = incrementComponent?.increment(previousVersionComponents) ?: previousVersionNumber
 
     val reasonsToUseSnapshot = snapshotReasons(
@@ -75,6 +80,7 @@ private fun TaggerCore.calculateAt(
     val shouldSnapshot = reasonsToUseSnapshot.isNotEmpty()
 
     val warnings = buildList {
+        addAll(revertWarnings)
         if (allowDetachedHead && gitStatus.upstream.isEmpty() && gitStatus.head == releaseBranch) {
             add("⚠️  Running with allowDetachedHead on release branch. Without upstream tracking, stable version may trigger unintended releases.")
         }
@@ -105,12 +111,14 @@ internal fun findAppropriateIncrement(
     commits: List<CommitRef>,
     implicitPatch: Boolean,
     versionRegex: VersionRegex,
+    warn: (String) -> Unit = {},
 ): ChangeType? {
     if (commits.isEmpty()) return null
 
     val classifier = versionRegex.classifier
     val fallback = if (implicitPatch) ChangeType.Patch else null
-    val changeTypes = commits.map { classifier.classify(it.fullMessage)?.toChangeType() ?: fallback }
+    val versionMessage = commits.resolveReverts(versionRegex.revertRegex, warn)
+    val changeTypes = commits.asSequence().mapNotNull(versionMessage).map { classifier.classify(it)?.toChangeType() ?: fallback }
     val highest = changeTypes.fold(null, ::highestPriority)
     return highest ?: if (implicitPatch) ChangeType.Patch else ChangeType.None
 }

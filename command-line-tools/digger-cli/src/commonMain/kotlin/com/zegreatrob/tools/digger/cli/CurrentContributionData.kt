@@ -21,6 +21,7 @@ class CurrentContributionData : CliktCommand() {
     private val minorRegex by option()
     private val patchRegex by option()
     private val noneRegex by option()
+    private val revertRegex by option(help = "Match revert messages with a named commitId group (disabled by default).")
     private val versionRegexScope by option(help = "Input to versionRegex: subject (default) or fullMessage.")
     private val versionRegex by option()
     private val storyIdRegex by option()
@@ -43,6 +44,7 @@ class CurrentContributionData : CliktCommand() {
             patchRegex = patchRegex,
             noneRegex = noneRegex,
             versionRegex = versionRegex,
+            revertRegex = revertRegex,
             versionRegexScope = versionRegexScope,
             storyIdRegex = storyIdRegex,
             easeRegex = easeRegex,

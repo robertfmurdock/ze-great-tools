@@ -71,6 +71,39 @@ in one expression. Set
 and the highest-priority named group wins. Teams can try the expression against complete example messages in a regex
 tester and commit it in a shared convention file so Tagger and Digger use the same release rules.
 
+### Cancelling a version bump before release
+
+Upgrade both Tagger and Digger before enabling cancellation. Older versions may ignore the setting and report the
+original bump. By default, `revertRegex` is unset and every commit is classified as usual, including a revert whose
+subject quotes a version marker.
+
+To recognize Git’s standard single-parent revert message, add this setting to `.zgt` at the repository root.
+
+```json
+{
+  "revertRegex": "^This reverts commit (?<commitId>[^. ]+)[.]$"
+}
+```
+
+You can also set `revertRegex` in `.tagger` and `.digger`, use `--revert-regex` on the CLI, or set the Gradle
+extensions’ `revertRegex` property to a Kotlin `Regex`. The expression scans the full message with multiline anchors,
+independently of `versionRegexScope`. A matching line pasted into prose counts too. For explicit control, use
+`^Tagger-Reverts: (?<commitId>.+)$` instead and append `Tagger-Reverts: <full commit ID>` only for complete reverts.
+The tools trust the message and never compare diffs. For partial reverts, remove the matching line and mark the
+remaining impact yourself.
+
+With a release at 1.2.3, an independent `[minor]` addition and a `[major]` removal, reverting the removal gives 1.3.0.
+The target must be an ancestor in the same window. The tools ignore the target’s version signal and the copied subject
+inside `Revert "original subject"` in the revert subject. Other markers on the revert still count. If only the pair
+remains, an unmarked revert leaves Digger with no signal. Tagger returns 1.2.4 with `implicitPatch` enabled and
+1.2.3-SNAPSHOT with it disabled. An explicit `[none]` gives 1.2.3-SNAPSHOT either way and Digger reports `None`.
+
+If the target is unknown or already released, both tools warn and keep ordinary classification. Check the full
+history and tag boundaries. Tagger’s `warningsAsErrors` can make this fatal. A matched instruction must capture
+one full hexadecimal ID in `commitId`. Multiple matches, duplicate cancellations, non-ancestors in the window and
+cancelling another cancellation fail. Correct the message before sharing it. For published history, narrow the
+expression to exclude invalid instructions or disable it. Lines that do not match have no effect.
+
 ### "Why split `calculate version` and `tag` into two steps?"
 
 It isolates read-only computation from side effects. Tradeoff: it lowers the risk of premature tagging, but teams must

@@ -3,10 +3,11 @@ package com.zegreatrob.tools.digger.core
 import com.zegreatrob.tools.adapter.git.CommitRef
 import com.zegreatrob.tools.digger.model.Contribution
 
-fun MessageDigger.contribution(commitRefs: List<CommitRef>): Contribution {
+fun MessageDigger.contribution(commitRefs: List<CommitRef>, warn: (String) -> Unit = {}): Contribution {
+    val versionMessage = commitRefs.resolveReverts(revertRegex, warn)
     val messageDigResults =
         commitRefs.map { commit ->
-            commit.commitInspectionResult(digIntoMessage(commit.fullMessage))
+            commit.commitInspectionResult(digIntoMessage(commit.fullMessage, versionMessage(commit)))
         }
 
     val lastCommit = commitRefs.firstOrNull()

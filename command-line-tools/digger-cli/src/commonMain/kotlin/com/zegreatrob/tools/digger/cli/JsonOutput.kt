@@ -3,6 +3,7 @@ package com.zegreatrob.tools.digger.cli
 import com.github.ajalt.clikt.core.CliktCommand
 import com.github.ajalt.clikt.core.CliktError
 import com.github.ajalt.clikt.core.ProgramResult
+import com.zegreatrob.tools.digger.core.InvalidRevert
 import com.zegreatrob.tools.digger.core.TagVerificationFailure
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -28,7 +29,13 @@ fun errorResponse(message: String, code: String): String = Json.encodeToString(E
 internal fun CliktCommand.report(format: OutputFormat, produce: () -> String): String = try {
     produce()
 } catch (failure: TagVerificationFailure) {
-    if (format == OutputFormat.TEXT) throw CliktError(failure.message)
-    echo(errorResponse(failure.message, failure.code))
+    reportFailure(format, failure.message, failure.code)
+} catch (failure: InvalidRevert) {
+    reportFailure(format, failure.message, "INVALID_REVERT")
+}
+
+private fun CliktCommand.reportFailure(format: OutputFormat, message: String, code: String): Nothing {
+    if (format == OutputFormat.TEXT) throw CliktError(message)
+    echo(errorResponse(message, code))
     throw ProgramResult(1)
 }

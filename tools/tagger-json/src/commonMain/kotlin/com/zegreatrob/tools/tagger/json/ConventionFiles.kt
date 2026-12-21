@@ -26,6 +26,7 @@ fun TaggerConfig.orElse(fallback: TaggerConfig) = TaggerConfig(
     patchRegex = patchRegex ?: fallback.patchRegex,
     noneRegex = noneRegex ?: fallback.noneRegex,
     versionRegex = versionRegex ?: fallback.versionRegex,
+    revertRegex = revertRegex ?: fallback.revertRegex,
     versionRegexScope = versionRegexScope ?: fallback.versionRegexScope,
     userName = userName ?: fallback.userName,
     userEmail = userEmail ?: fallback.userEmail,
@@ -38,6 +39,7 @@ private fun TaggerConfig.commitConventions() = TaggerConfig(
     patchRegex = patchRegex,
     noneRegex = noneRegex,
     versionRegex = versionRegex,
+    revertRegex = revertRegex,
     versionRegexScope = versionRegexScope,
 )
 
