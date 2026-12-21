@@ -96,6 +96,19 @@ class AllContributionDataTest : AllContributionTestSpec {
     }
 
     @Test
+    fun explicitFalseKeepsAllCreditsLocalWithAnUnavailablePublisher() = setup(object {}) {
+        initializeGitRepo(listOf("first")).addRemote("offline", "$projectDir/unavailable")
+        """{"requireFreshTags":false,"tagRemote":"offline"}""".writeToFile("$projectDir/.digger")
+    } exercise {
+        cli().test(listOf("--show-commands", "all-contribution-data", projectDir, "--format=json"))
+    } verify { result ->
+        result.statusCode.assertIsEqualTo(0, result.output)
+        result.stderr.contains("ls-remote").assertIsEqualTo(false)
+        val response = Json.parseToJsonElement(result.stdout).jsonObject
+        response["data"]?.jsonArray?.size.assertIsEqualTo(1)
+    }
+
+    @Test
     fun unavailablePublisherFailsAsJsonWithoutCredits() = setup(object {}) {
         initializeGitRepo(listOf("first")).addRemote("offline", "$projectDir/unavailable")
         """{"requireFreshTags":true,"tagRemote":"offline"}""".writeToFile("$projectDir/.digger")
@@ -104,8 +117,8 @@ class AllContributionDataTest : AllContributionTestSpec {
     } verify { result ->
         result.statusCode.assertIsEqualTo(1)
         val response = Json.parseToJsonElement(result.stdout).jsonObject
-        response["code"]?.jsonPrimitive?.content.assertIsEqualTo("TAG_VERIFICATION_FAILED")
-        response["error"]?.jsonPrimitive?.content?.contains("publisher access").assertIsEqualTo(true)
+        response["code"]?.jsonPrimitive?.content.assertIsEqualTo("TAG_PUBLISHER_UNAVAILABLE")
+        response["error"]?.jsonPrimitive?.content?.contains("offline").assertIsEqualTo(true)
         response["data"].assertIsEqualTo(null)
     }
 

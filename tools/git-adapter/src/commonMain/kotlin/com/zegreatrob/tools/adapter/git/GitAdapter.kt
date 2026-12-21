@@ -75,13 +75,23 @@ class GitAdapter @InternalToolsApi constructor(
     fun remoteNames() = runProcess(listOf("git", "remote")).lines().filter(String::isNotEmpty)
 
     @InternalToolsApi
-    fun advertisedTags(remote: String): Map<String, String> = runProcess(
-        listOf("git", "ls-remote", "--tags", "--refs", "--", remote),
-        mapOf("GIT_TERMINAL_PROMPT" to "0", "GIT_ASKPASS" to "false", "SSH_ASKPASS" to "false", "GCM_INTERACTIVE" to "never"),
-    ).lineSequence().filter(String::isNotEmpty).associate { line ->
-        val (id, ref) = line.split('\t')
-        require(ref.startsWith("refs/tags/") && id.isNotBlank())
-        ref.removePrefix("refs/tags/") to id
+    fun advertisedTags(remote: String, timeoutMillis: Int = 30_000): Map<String, String> {
+        val args = listOf("git", "ls-remote", "--tags", "--refs", "--", remote)
+        commandLogger?.invoke(args.joinToString(" "))
+        val nonInteractive = env + mapOf(
+            "GIT_TERMINAL_PROMPT" to "0",
+            "GIT_ASKPASS" to "false",
+            "GCM_INTERACTIVE" to "never",
+            "SSH_ASKPASS_REQUIRE" to "never",
+            "GIT_SSH_COMMAND" to "ssh -o BatchMode=yes -o StrictHostKeyChecking=yes",
+            "LC_ALL" to "C",
+        )
+        val output = runPublisher(args, workingDirectory, nonInteractive, timeoutMillis)
+        return output.lineSequence().filter(String::isNotEmpty).associate { line ->
+            val (id, ref) = line.split('\t')
+            require(ref.startsWith("refs/tags/") && id.isNotBlank())
+            ref.removePrefix("refs/tags/") to id
+        }
     }
 
     @InternalToolsApi

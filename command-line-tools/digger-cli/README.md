@@ -98,6 +98,10 @@ The CLI command remains `digger` - no changes needed to your scripts or workflow
 
 ## Commands
 
+Both contribution commands use local tags by default. Add `--require-fresh-tags` to verify release tags against
+the sole configured Git remote. With multiple remotes, choose the publisher with `--tag-remote=origin`.
+Verification needs noninteractive access and times out after 30 seconds.
+
 Patterns and the label can also be set in a `.digger` file or a shared `.ze-great-tools`/`.zegreattools`/`.zgt` file
 in the repository; see the [Digger Guide](../../tools/digger-guide/src/commonMain/resources/help/digger-guide.md) for
 precedence, and the [convention file schemas](../../docs/convention-file-schemas.md) for editor validation.
@@ -158,9 +162,11 @@ The `--show-commands` flag prints all git commands to stderr before execution, p
 audits and troubleshooting:
 
 ```bash
-digger --show-commands current-contribution-data $(pwd)
+digger --show-commands current-contribution-data $(pwd) --require-fresh-tags
+# stderr output: git remote
+# stderr output: git for-each-ref --sort=-taggerdate ...
+# stderr output: git ls-remote --tags --refs -- origin
 # stderr output: git --no-pager log --format=%H%n%ae%n...
-# stderr output: git --no-pager tag --list --sort=-taggerdate...
 # stdout: Data written to currentContributionData.json
 ```
 

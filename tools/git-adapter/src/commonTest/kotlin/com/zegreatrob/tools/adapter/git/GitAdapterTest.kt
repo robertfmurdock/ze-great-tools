@@ -2,6 +2,7 @@ package com.zegreatrob.tools.adapter.git
 
 import com.zegreatrob.minassert.assertIsEqualTo
 import com.zegreatrob.testmints.async.asyncSetup
+import com.zegreatrob.testmints.setup
 import com.zegreatrob.tools.test.git.addCommitWithMessage
 import com.zegreatrob.tools.test.git.createTempDirectory
 import com.zegreatrob.tools.test.git.delayLongEnoughToAffectGitDate
@@ -23,6 +24,22 @@ class GitAdapterTest {
     @AfterTest
     fun teardown() {
         removeDirectory(projectDir)
+    }
+
+    @Test
+    fun stalledPublisherStopsBeforeItsTransportCompletes() = setup(object {
+        val git = GitAdapter(projectDir)
+    }) {
+        git.init()
+        git.config("protocol.ext.allow", "always")
+        git.addRemote("stall", "ext::sleep 3")
+    } exercise {
+        val start = kotlin.time.TimeSource.Monotonic.markNow()
+        val failure = runCatching { git.advertisedTags("stall", timeoutMillis = 200) }.exceptionOrNull()
+        failure to start.elapsedNow()
+    } verify { (failure, elapsed) ->
+        failure?.message.assertIsEqualTo("Publisher query timed out")
+        (elapsed.inWholeMilliseconds in 150..1999).assertIsEqualTo(true, "Waited $elapsed")
     }
 
     @Test

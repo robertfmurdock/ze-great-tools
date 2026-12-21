@@ -16,6 +16,11 @@ plugins {
 
 ```
 
+Both contribution tasks and extension methods use local tags by default. To verify them, set
+`digger { requireFreshTags.set(true) }` and configure noninteractive credentials. With multiple Git remotes,
+select the trusted publisher with `tagRemote.set("origin")` in the same block.
+The publisher query times out after 30 seconds. A failed check stops the report before output or export.
+
 ## Read and write contributions in Kotlin
 
 The `com.zegreatrob.tools:digger-json` library supports Kotlin/JVM and Kotlin/JS consumers of contribution files.

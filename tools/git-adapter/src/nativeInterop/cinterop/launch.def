@@ -6,15 +6,24 @@ package = com.zegreatrob.tools.adapter.git.launch
 extern char **environ;
 
 // Keep all child setup in libc. Running Kotlin after fork can deadlock on runtime locks.
-static inline int launchProcess(char **argv, int output, int errors) {
+static inline int launchProcess(char **argv, int output, int errors, int isolated) {
     posix_spawn_file_actions_t actions;
     pid_t pid;
     if (posix_spawn_file_actions_init(&actions)) return -1;
-    int failed = posix_spawn_file_actions_adddup2(&actions, output, STDOUT_FILENO)
+    posix_spawnattr_t attrs;
+    if (posix_spawnattr_init(&attrs)) {
+        posix_spawn_file_actions_destroy(&actions);
+        return -1;
+    }
+    int failed = (isolated && (posix_spawnattr_setflags(&attrs, POSIX_SPAWN_SETPGROUP)
+            || posix_spawnattr_setpgroup(&attrs, 0)
+            || posix_spawn_file_actions_addopen(&actions, STDIN_FILENO, "/dev/null", 0, 0)))
+        || posix_spawn_file_actions_adddup2(&actions, output, STDOUT_FILENO)
         || posix_spawn_file_actions_adddup2(&actions, errors, STDERR_FILENO)
         || posix_spawn_file_actions_addclose(&actions, output)
         || posix_spawn_file_actions_addclose(&actions, errors)
-        || posix_spawn(&pid, "/usr/bin/env", &actions, NULL, argv, environ);
+        || posix_spawn(&pid, "/usr/bin/env", &actions, &attrs, argv, environ);
+    posix_spawnattr_destroy(&attrs);
     posix_spawn_file_actions_destroy(&actions);
     return failed ? -1 : pid;
 }

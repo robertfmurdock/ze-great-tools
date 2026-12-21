@@ -15,7 +15,7 @@ Do not use Digger when:
 
 Prerequisites:
 
-- Git tags must mark version boundaries consistently.
+- Git tags must mark version boundaries consistently. Optional tag verification needs publisher access.
 - Full git history required for all-contribution-data; at least back to last tag for current-contribution-data.
 - Automated build environments must not use shallow clones that truncate tag history.
 
@@ -33,33 +33,36 @@ First-run workflow:
 
 Checking release tags
 
-A full history can still lack an earlier release tag. That can move credit into a later release. To check the tags
-before either report, run `digger current-contribution-data . --require-fresh-tags --tag-remote=origin` or use the same
-options with `all-contribution-data`. Confirm the publisher with `git remote -v`. Omit the name only if the repository
-has exactly one configured remote and you trust it. A remote name alone does not enable verification.
+A missing tag can move credit to a later release even in a full clone. Both reports use local tags by default.
+To verify release tags, run `digger current-contribution-data . --require-fresh-tags --tag-remote=origin` or use
+the same options with `all-contribution-data`. Confirm the publisher with `git remote -v`. Omit the name only
+when you trust the sole configured remote. A remote name alone does not enable verification.
 
 Set `{"requireFreshTags":true,"tagRemote":"origin"}` in the target repository's `.digger` or use
-`digger { requireFreshTags.set(true); tagRemote.set("origin") }` in Gradle. Flags and extension settings override the
-file. This major version checks only when enabled. Use `--no-require-fresh-tags` or explicit false for local reporting.
-The next major version is planned to check by default. Review publisher access and any explicit false settings before
-upgrading.
+`digger { requireFreshTags.set(true) }` in Gradle. With multiple remotes, include `tagRemote.set("origin")`
+in that block. Flags and extension settings override the file. Explicit false or `--no-require-fresh-tags`
+keeps the report local.
 
-Each checked report reads the publisher once without fetching. Both sides must have the same tag names matching
-`tagRegex` and the same object IDs, even when both sets are empty. Reannotating a tag can change its ID without moving
+Each verified report reads the publisher once without fetching. Both sides must have the same tag names matching
+`tagRegex` and the same object IDs. Two empty sets agree. Reannotating a tag can change its ID without moving
 credit. Agreement covers advertised refs only. It cannot detect hidden tags, guarantee full history or prevent
-concurrent
-changes. Configure noninteractive credentials and a job timeout. Digger disables Git terminal prompts but external
-helpers
-and SSH can still wait.
+concurrent changes.
 
-On failure, discard any previous output. Both commands exit unsuccessfully and `--format=json` returns an error code
-without data. Gradle stops before writing or exporting credits.
+The publisher query has a 30-second deadline. Configure Git credentials for unattended use. For SSH, Digger
+runs OpenSSH in batch mode with strict host key checking. Configure identities and proxies in SSH config
+or load keys into an agent. The query overrides `GIT_SSH_COMMAND` and `core.sshCommand`. Verify and install
+host keys in `known_hosts` before running Digger.
 
-- For `TAG_VERIFICATION_FAILED`, check the remote selection, connectivity and credentials. Retry
-  `git ls-remote --tags --refs origin` with the trusted remote.
-- For `TAG_MISMATCH`, compare that listing with `git show-ref --tags`. Review local-only or changed refs with the
-  publisher before replacing anything. To restore a missing v1, run `git fetch --no-tags origin tag v1`. Rerun the
-  report after resolving the differences.
+On failure, discard any previous output. Both commands exit unsuccessfully and `--format=json` returns an error
+code without data. Gradle stops before writing or exporting credits.
+
+- For `TAG_VERIFICATION_FAILED`, check the local refs and publisher selection.
+- For `TAG_AUTHENTICATION_FAILED` or `TAG_HOST_KEY_FAILED`, check credentials or the trusted SSH host key.
+- For `TAG_PUBLISHER_TIMEOUT` or `TAG_PUBLISHER_UNAVAILABLE`, check the URL, connectivity, permissions and
+  credential helpers. Retry `git ls-remote --tags --refs origin` with the trusted remote.
+- For `TAG_MISMATCH`, compare that listing with `git show-ref --tags`. Review local-only or changed refs with
+  the publisher before replacing anything. To restore a missing v1, run `git fetch --no-tags origin tag v1`.
+  Rerun the report after resolving the differences.
 
 Best practices:
 

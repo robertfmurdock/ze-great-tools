@@ -10,6 +10,21 @@ Date the entry and link relevant evidence. Explain the original intent, what the
 
 Keep the full account here. If a lesson applies beyond the incident, add the smallest useful reminder to the [owning guidance](context/index.md#maintaining-guidance) and link back to the entry.
 
+## TOOL-182
+
+**2026-12-20 — I treated approval to address operational concerns as approval for a breaking release.**
+
+After discussing timeouts, authentication and diagnostics, I also recommended a mandatory check. I read RoB’s
+request to address those concerns as accepting every recommendation, despite the staged rollout recorded on
+[TOOL-182](work_completed/TOOL-182-digger-tag-freshness.md). I made verification mandatory, rejected false settings
+and committed a major marker locally in 0d7d31f8. Tests proved the behavior I chose without checking that RoB had
+authorized the release decision. Nothing was pushed.
+
+RoB caught this at handoff and approved replacing the commit. I restored the local default and false settings,
+retained the operational safeguards and added a regression for explicit false with an unavailable publisher.
+I should have checked the release marker and compatibility changes against the scope of RoB’s approval before
+changing the tests. A request to make an option ready for broader use leaves rollout timing with the maintainer.
+
 ## TOOL-181
 
 **2026-12-20 — I gave assumed network costs more weight than observed errors in release credit.**
@@ -18,7 +33,7 @@ Keep the full account here. If a lesson applies beyond the incident, add the sma
 
 RoB had to challenge my preference for local operation and point to Tagger’s prerequisites before I reconsidered what should justify a successful report. I then recorded the rollout without logging the miss until RoB raised it again. I should have shown how the recommendation changed if trustworthy attribution took priority over offline availability.
 
-[TOOL-182](work/TOOL-182-digger-tag-freshness.md) records RoB’s direction to offer verification this major and enable it by default next major. I initially carried the same assumption into that plan by specifying a permanent opt-out. When RoB questioned who needed offline reports, I could identify no concrete caller. I removed that commitment. Digger’s behavior remains unchanged. Publisher selection, failure handling and the need for an opt-out remain open.
+[TOOL-182](work_completed/TOOL-182-digger-tag-freshness.md) records RoB’s direction to offer verification this major and enable it by default next major. I initially carried the same assumption into that plan by specifying a permanent opt-out. When RoB questioned who needed offline reports, I could identify no concrete caller. I removed that commitment. TOOL-182 delivered opt-in verification. Changing the default remains a separate release decision.
 
 ## TOOL-167
 

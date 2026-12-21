@@ -77,6 +77,24 @@ class CurrentContributionDataTest : CurrentContributionTestSpec {
     override fun runCurrentContributionDataExpectingFailure(): String = cli().test(arguments).stderr
 
     @Test
+    fun authenticationFailureExplainsCredentialsWithoutEchoingSensitiveGitOutput() = setup(object {
+        val sensitive = "private-url-placeholder"
+    }) {
+        val git = initializeGitRepo(listOf("first"))
+        git.config("protocol.ext.allow", "always")
+        val transport = "echo Authentication failed for $sensitive >&2".replace(" ", "% ")
+        git.addRemote("denied", "ext::sh -c $transport")
+    } exercise {
+        cli().test(listOf("current-contribution-data", projectDir, "--require-fresh-tags", "--tag-remote=denied", "--format=json"))
+    } verify { result ->
+        result.statusCode.assertIsEqualTo(1)
+        val response = Json.parseToJsonElement(result.stdout).jsonObject
+        response["code"]?.jsonPrimitive?.content.assertIsEqualTo("TAG_AUTHENTICATION_FAILED")
+        response["error"]?.jsonPrimitive?.content?.contains("noninteractive Git credentials").assertIsEqualTo(true)
+        result.output.contains(sensitive).assertIsEqualTo(false)
+    }
+
+    @Test
     fun reannotatedAndLocalOnlyTagsFailAsJsonEvenAtSameCommit() = setup(object {
         val publisher = createTempDirectory()
     }) {

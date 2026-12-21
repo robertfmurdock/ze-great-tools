@@ -106,6 +106,11 @@ Creates a git tag and optionally pushes it to the remote.
 
 ## Digger CLI
 
+Both reports exit unsuccessfully and return an error envelope without `data` when optional tag verification fails.
+The `code` distinguishes `TAG_MISMATCH`, `TAG_AUTHENTICATION_FAILED`, `TAG_HOST_KEY_FAILED`,
+`TAG_PUBLISHER_TIMEOUT`, and `TAG_PUBLISHER_UNAVAILABLE`. Other verification errors, including ambiguous
+remote selection, return `TAG_VERIFICATION_FAILED`.
+
 ### current-contribution-data
 
 The CLI puts one contribution in `data`. When HEAD is tagged, this covers the contribution ending at that tag.

@@ -5,6 +5,9 @@ external interface NodeChildProcess {
 }
 
 external interface SpawnSyncOptions {
+    var timeout: Int
+    var killSignal: String
+    var detached: Boolean
     var cwd: String?
     var maxBuffer: Number?
     var env: dynamic
@@ -24,6 +27,7 @@ external interface SpawnSyncReturns {
 }
 
 external interface NodeProcess {
+    fun kill(pid: Int, signal: String)
     val env: dynamic
 }
 

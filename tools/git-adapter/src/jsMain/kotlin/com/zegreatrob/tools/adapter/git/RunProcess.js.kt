@@ -5,7 +5,11 @@ import kotlin.js.Json
 import kotlin.js.json
 
 @InternalToolsApi
-actual fun runProcess(args: List<String>, workingDirectory: String, env: Map<String, String>): String {
+actual fun runProcess(args: List<String>, workingDirectory: String, env: Map<String, String>): String = spawnProcess(args, workingDirectory, env, null)
+
+internal actual fun runPublisher(args: List<String>, directory: String, env: Map<String, String>, timeoutMillis: Int) = spawnProcess(args, directory, env, timeoutMillis)
+
+private fun spawnProcess(args: List<String>, workingDirectory: String, env: Map<String, String>, timeoutMillis: Int?): String {
     require(args.isNotEmpty()) { "Cannot run process with empty arguments list" }
     val program = args.first()
     require(program.isNotBlank()) { "Executable program name cannot be blank" }
@@ -20,6 +24,11 @@ actual fun runProcess(args: List<String>, workingDirectory: String, env: Map<Str
         this.env = mergedEnv
         shell = false
         windowsHide = true
+        if (timeoutMillis != null) {
+            timeout = timeoutMillis
+            killSignal = "SIGKILL"
+            detached = true
+        }
     }
 
     val spawn = childProcess.spawnSync(
@@ -28,6 +37,11 @@ actual fun runProcess(args: List<String>, workingDirectory: String, env: Map<Str
         options = options,
     )
 
+    if (spawn.error?.asDynamic()?.code == "ETIMEDOUT") {
+        // Git may have left an SSH or credential helper in its process group.
+        if (spawn.pid > 0) runCatching { process.kill(-spawn.pid, "SIGKILL") }
+        throw PublisherTimeout()
+    }
     if (spawn.status != 0) {
         val stderr = spawn.stderr?.toString("utf8").unsafeCast<String?>() ?: ""
         val exitCode = spawn.status ?: -1
