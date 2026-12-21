@@ -32,6 +32,8 @@ Local evidence under `/tmp/tool186` (Detroit time, Dec 20) showed `9.9.2.portal`
 
 **2026-12-21 — Containment verified.** With RoB’s authorization, Codex deleted exactly those six versions. The Portal confirmed each deletion. Independent anonymous checks found 5.11.1 as latest on all six pages and HTTP 404 for all six deleted marker POMs and all six implementation JARs. Removal cannot recall cached copies. Downstream use remains unknown.
 
+**2026-12-21 — Local credentials removed.** RoB removed the publishing properties. Codex verified that neither the user nor repository Gradle properties file defines either Portal credential. This closes the observed local credential path. Portal key revocation was not verified.
+
 Corrected the rehearsal record. The current delivery path rejects offline publication. Before exercising any publisher, verify isolation independently of Gradle and exclude real credentials, including user-level Gradle properties.
 
 **2026-12-20 — Overlapping Gradle retries invalidated test results.**
