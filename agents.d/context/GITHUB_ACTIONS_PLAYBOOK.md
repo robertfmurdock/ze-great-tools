@@ -142,6 +142,15 @@ The combined command tags and publishes when run without `--dry-run`. Supply cre
 
 The tag waits for verification and assembly. Each destination stages after GitHub publication. With `--continue`, an upload failure leaves other branches eligible. Actions records npm and Dashboard outcomes. Gradle records Central and Tools Portal history at each origin. The standalone `release` command publishes to GitHub. To distribute all channels again from the tagged checkout, run `stagePortal` before `distributeRelease` with the same version.
 
+### Verify published CLI downloads
+
+Use a published stable tag after distribution. To check reuse, look for a `retained` row in `cli-versions.tsv`. Prefer a tag with both selected and retained commands. No release or retry is needed.
+
+1. Read the notes and asset list with `gh api "repos/robertfmurdock/ze-great-tools/releases/tags/$TAG" --jq '.body, (.assets[] | [.name, .digest])'`. Compare the notes with the attached `cli-downloads.md` and each command's version and origin in the TSV. Repeat the lookup at each origin. Its TSV must select that command with the same version, origin and fingerprint. Check that only selected commands have ZIPs, sidecars and npm tarballs on the sampled tag.
+2. Follow the actual notes links with `curl -fsSLO "$URL"` in an empty directory. For each JVM and Linux x64 ZIP, compare the first field of `shasum -a 256 "$ZIP"` with the bare hex in `$ZIP.sha256` and the origin asset digest after removing `sha256:`. Check the tarball against its GitHub digest too. Compare `sha512-$(openssl dgst -sha512 -binary "$TGZ" | openssl base64 -A)` with `dist.integrity` from `curl -fsSL "https://registry.npmjs.org/@continuous-excellence%2f$COMMAND/$VERSION" | jq -r .dist.integrity`. Stop before executing mismatched files.
+3. Use a clean environment without release credentials, with a temporary HOME, npm prefix and cache. Install the exact npm pins from the notes. Unzip each archive separately. Run each JVM distribution's `bin/$COMMAND` with Java 21, each Linux binary on Linux amd64 and each npm launcher from the temporary prefix. Use explicit paths to avoid an existing installation.
+4. Check each `--version` against its command row. Run `tagger generate-settings-file` and `digger generate-settings-file` without file flags and check the JSON defaults and versioned schema URLs. From a scratch workspace containing a known card in `agents.d/work/`, run `work-cards explain ID --section Goal` with its real ID and compare the returned text. Record the tag, origins, platforms and any gaps. Separate unavailable evidence (network, permissions, missing runtime) from a confirmed missing file, digest mismatch or failing command.
+
 ### Dashboard version policy assessment
 
 Dashboard currently advances with every stable tag. Retaining verified unchanged versions could reduce downstream catalog updates and save up to eight Portal submissions in the nine releases examined. It would require origin verification.
