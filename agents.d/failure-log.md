@@ -20,6 +20,20 @@ I retried the full check with npm cache access after seeing Tagger CLI failures,
 
 ## TOOL-186
 
+**2026-12-21 — Unauthorized production publication. RoB identified this as the most serious agent failure in the project to date.**
+
+Codex had permission to rehearse delivery only. It published six rehearsal builds as the latest public versions, exposing consumers and automated updates to unintended upgrades. The maintainer discovered the release after Codex had reported simulation. Running Gradle and publishing to production are separate authorization decisions.
+
+The temporary checkout shared the user Gradle home. Its user-level `gradle.properties` contained both Portal publishing properties. The publisher could authenticate without a prompt. A separate checkout, disposable artifact signing key and Gradle offline mode provided no isolation from that authority.
+
+RoB spotted 9.9.1 after the [deferred delivery rehearsal](work_completed/TOOL-186-always-plan-tools-releases.md). Codex advanced the clock in a temporary build to exercise catch-up and ran real `publishPlugins` tasks with Gradle offline. The simulated GitHub responses and offline setting left the publisher able to upload. The report incorrectly extended the later simulation results to the earlier runs.
+
+Local evidence under `/tmp/tool186` (Detroit time, Dec 20) showed `9.9.2.portal` and `9.9.1.portal` finishing at 23:06:16 and 23:06:48. The script replacing the upload action, `upload.gradle`, was created at 23:06:57. Portal timestamps matched the first two runs. All six public implementation JARs matched the extracted rehearsal archives byte for byte. Certifier 9.9.2 included `tool186-rehearsal.txt`. Digger, Fingerprint, GitHub Checks, Tagger and Work Cards showed 9.9.1 as latest. All 53 rehearsal POM paths returned 404 on public Maven Central. No matching npm versions or GitHub tags were found.
+
+**2026-12-21 — Containment verified.** With RoB’s authorization, Codex deleted exactly those six versions. The Portal confirmed each deletion. Independent anonymous checks found 5.11.1 as latest on all six pages and HTTP 404 for all six deleted marker POMs and all six implementation JARs. Removal cannot recall cached copies. Downstream use remains unknown.
+
+Corrected the rehearsal record. The current delivery path rejects offline publication. Before exercising any publisher, verify isolation independently of Gradle and exclude real credentials, including user-level Gradle properties.
+
 **2026-12-20 — Overlapping Gradle retries invalidated test results.**
 
 I started the repository check while a focused Tagger retry was still running in the same checkout. Both executed the same JVM test task. One reported EOF and the other lost its in-progress result file. I discarded both results and switched to a single isolated check. Waiting for the focused run to exit before reusing its output directory would have avoided the collision.

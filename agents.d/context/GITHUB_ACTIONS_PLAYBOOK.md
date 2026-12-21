@@ -93,6 +93,8 @@ The tag waits for verification and assembly. Each destination stages after GitHu
 
 ### Deferred Tools delivery
 
+For rehearsals, exclude live credentials and block registry writes independently of Gradle. [TOOL-186](../failure-log.md#tool-186) published real plugins under `--offline`.
+
 Before 2027-01-01 UTC, new Central and Tools Portal payloads get a pending GitHub status described as `Deferred by Tools quota pause`. The GitHub record identifies the chosen versions and original files. Consult the registries before using them. An ordinary pending status indicates a possible attempt. Missing, failed and interrupted attempts require investigation.
 
 The first eligible stable `releaseAndDistribute` follows the published record across origin tags. If a snapshot follows or there is no new release, run the following from the existing release tag with authenticated GitHub access. Preview is read-only. For delivery supply the same signing, Sonatype and Portal environment variables as CI. Stop if staging fails.

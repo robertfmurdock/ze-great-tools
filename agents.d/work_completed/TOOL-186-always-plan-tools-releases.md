@@ -38,6 +38,8 @@ Stable releases always use the plan. Run `:tools:previewCatchUp --release=X.Y.Z`
 
 ## Execution log
 
+- 2026-12-21 — Correction to the Dec 20 simulation report. The first two Portal runs published six real plugin versions before the upload action was replaced. See the [incident record](../failure-log.md#tool-186).
+
 - 2026-12-20 — Maintainer requested permanent selective planning before the unpause and identified GitHub as the build record. The current pause also suppresses archive creation and planned version generation. Retention currently requires registry success, which would block the second paused release even after removing those guards.
 
 - 2026-12-20 — 72435f83 added the read-only resolver and preview. A local release fixture exercised all 50 coordinates and six plugins. RoB authorized restoring two Digger README examples required by the repository check.
