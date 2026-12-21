@@ -18,7 +18,17 @@ Start the test review from the final suite's test names. Repeat the [test review
 - Scan across slices for repeated decisions, inconsistent names, overlapping or misplaced tests, and obsolete abstractions, scaffolding, wiring or tooling.
 - Fix in-scope findings through normal slice validation; give distinct outcomes their own cards. Record which reviews ran, what they changed (finding nothing is valid), justified exceptions, and gaps.
 
-Keep it proportionate; don't manufacture refactors.
+Keep it proportionate. Don't manufacture refactors.
+
+## After a review fix
+
+When a finding changes the patch, reopen the affected reviews before committing or archiving. Read the final diff in context, including changes made after an independent review.
+
+- Trace the revised path through its callers. Check whether the fix duplicated a decision or changed who owns it.
+- Ask what can now fail because of the fix itself. For each credible regression, identify the input that exposes it and the assertion that would fail. For example, a paging fix needs a case that crosses a page boundary.
+- Repeat the [test review](TESTING.md#test-review) for affected scenarios, including unchanged tests relied on as evidence. Read each test before its helpers to check that the decisive setup, action and expected outcome are visible.
+
+Repeat after further fixes until the final patch has passed the affected reviews and validation.
 
 ## Delegation
 
