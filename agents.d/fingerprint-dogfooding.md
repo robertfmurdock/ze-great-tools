@@ -199,6 +199,38 @@ The core stack also showed its CLI caller at 27:101. The two NextWorkCard.kt fil
 
 **Package limits** — Extract outside the project and repeat via `package/kotlin/bin/work-cards` or the root runner JS. Packaged JS matched K. The 415,784-byte tarball always omitted maps, so both pauses and stack frames stayed in JS. Both JARs shipped all 13 maps matching K. The runner still mapped to Main.kt:5, but even off, six parent traversals from the extraction directory missed the checkout. On, lookup failed under the extraction directory instead. Rebasing restored the original failure and JAR size (95,952 → 95,959 bytes). Standalone consumers still need matching sources and path mapping, plus maps for the CLI.
 
+#### Compiler settings for local Tools maps
+
+**2026-12-21** — [TOOL-217](work_completed/TOOL-217-kotlin-js-compiler-source-maps.md). Yes for both local Kotlin reads and reproducible bytes. The successful configuration also changed unrelated dependency mappings, so it misses [TOOL-218’s preservation requirement](work/TOOL-218-restore-local-kotlin-js-debugging.md).
+
+**Reproduce** — Repeat the [Tools build and Inspector procedure above](#debug-kotlin-across-checkouts) at `87011536` in fresh archive roots of different lengths. Same Gradle 9.9.4 tasks and flags, Kotlin 2.5.0, Corretto 22+36, macOS arm64, Node 26.15.1, default targets and production CommonJS. K is `command-line-tools/work-cards-cli/build/compileSync/js/main/productionExecutable/kotlin`. Save an unmodified control. For both candidate trees make only these changes before building.
+
+1. In [KlibPaths.kt](../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/KlibPaths.kt) set `val base = rootDir.parentFile`. Both included builds now pass the checkout to `-Xklib-relative-path-base`. In the CLI and core KLIBs, `default/ir/strings.knt` retains `command-line-tools/work-cards-cli/src/…` and `tools/work-cards-core/src/…` respectively.
+2. Append this to [work-cards-cli/build.gradle.kts](../command-line-tools/work-cards-cli/build.gradle.kts). The linker keeps those paths in each map’s `sources` and sets `sourceRoot` to the eight parent steps from K to the checkout. Moving the output would require revisiting the prefix.
+
+```kotlin
+tasks.named<org.jetbrains.kotlin.gradle.tasks.Kotlin2JsCompile>("compileProductionExecutableKotlinJs") {
+    compilerOptions.sourceMapPrefix.set("../../../../../../../../")
+}
+```
+
+**Isolation probes** — Apply each separately to the control.
+
+| Change | First limitation |
+| --- | --- |
+| None | Both KLIBs and maps start the target paths at `src/commonMain/`. Node looks under K and misses both files. |
+| Checkout base only | Node looks for both producer directories under K. |
+| Prefix only, six parent steps to the CLI project | CLI read matches. The separate core map also points into the CLI project and misses. |
+| Link task `compilerOptions.freeCompilerArgs.add("-source-map-base-dirs=$rootDir:$projectDir")` | The command-line-tools and CLI directories leave both target entries at `src/commonMain/…`. |
+| Link task `compilerOptions.sourceMapEmbedSources.set(org.jetbrains.kotlin.gradle.dsl.JsSourceMapEmbedMode.SOURCE_MAP_SOURCE_CONTENT_ALWAYS)` | Same paths, neither file readable and no nonempty embedded text across the maps. |
+| K as KLIB base (`rootDir.parentFile.resolve` with K’s checkout-relative path) | Both reads work but both KLIBs retain absolute checkout paths in IR. |
+
+**Combined result** — In both candidate roots `next` returned TOOL-219. Generated stops at CLI 912:12 and core 2358:16 mapped to their respective NextWorkCard.kt files at 27:13 and 6:19. The core stack included the CLI caller at 27:101. Both resolved file URLs yielded full checkout contents with no overrides. All 40 producer-prefixed entries across CLI, core, cli-tools and git-adapter resolved to files. No nonempty source text appeared in any map.
+
+Raw bytes matched across roots for both KLIBs, all 17 JS/map pairs and the tarball. Neither loose files nor decompressed entries contained the checkout root. Against the control, CLI KLIB grew 61,713 → 61,738 bytes (SHA-256 prefix `66270464d431`), core 111,174 → 111,195 (`36278255be8d`). JS and the 415,784-byte tarball (`841d82e66e37`, no maps) stayed identical.
+
+All 17 maps changed (1,316,371 → 1,291,220 bytes total). In `mordant-mordant.js.map`, a runner path ending in `internal/JsCompat.kt` and a bare `JsCompat.kt` became one bare entry. Source count fell from 70 to 69 and mappings changed. TOOL-216’s selective rebasing preserved unrelated entries and the original relative KLIBs. These probes establish the tradeoff for this linker configuration only. Adoption remains with Tools maintainers.
+
 ## Explaining differences across checkouts
 
 - **2026-12-19** — For [TOOL-153](work_completed/TOOL-153-reproducible-publication-files.md), comparing fresh 5.11.1 default-target builds with the build cache disabled confirmed all 50 coordinates unchanged after the producer fixes. The same baseline isolated the Work Cards edit to three core coordinates. Inspecting decompressed KLIB entries separately established that the checkout paths were gone.

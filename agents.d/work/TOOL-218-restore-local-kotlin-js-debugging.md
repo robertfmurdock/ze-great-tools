@@ -25,5 +25,5 @@ The earlier relocation check compared bytes and scanned for absolute paths. Two 
 
 ## Plan
 
-1. Reproduce the failure and establish the linked-output check. Review [the compiler investigation](TOOL-217-kotlin-js-compiler-source-maps.md) if available. Choose the simplest verified approach, using TOOL-216’s producer-relative rebasing as the fallback.
+1. Reproduce the failure and establish the linked-output check. Account for the dependency mapping changes in [the compiler investigation](../work_completed/TOOL-217-kotlin-js-compiler-source-maps.md). Choose the simplest verified approach, using TOOL-216’s producer-relative rebasing as the fallback.
 2. Deliver the shared fix with its regression check and repeat the debugger, packaging and relocation comparisons.
