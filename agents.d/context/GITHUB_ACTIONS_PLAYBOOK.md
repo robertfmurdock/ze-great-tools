@@ -60,6 +60,33 @@ Report for each workflow change:
 
 Put every ordinary release prerequisite in the Build step's Gradle `check` graph. This is the invocation monitored by GitHub Checks and included in test reporting. Verify that `check` selects the work even without dashboard reporting tasks. Keep publication side effects in the release and distribution steps.
 
+## Diagnosing Build cache reuse
+
+A restored Gradle home leaves substantial work. In the Dec 21, 2026 sample, fewer task hits coincided with slower checks in both stable pairs. The logs identify recurring work but cannot rank misses by seconds saved.
+
+Use `gh run view RUN_ID --json jobs` for job and step timestamps and `gh api repos/robertfmurdock/ze-great-tools/actions/jobs/JOB_ID/logs` for the matching job log. Use the post-action summary's **Restored Key** (the request can name the current revision). Sum reported sizes once per restored or saved Gradle entry, including the home index and its separate archives. Setup and post step seconds include overhead and concurrent transfers. Job seconds include cleanup and exclude queueing.
+
+The [original five runs](../work_completed/TOOL-200-cli-release-reuse.md#hosted-comparison) plus the next two completed runs through #1598 used Ubuntu 26.04 x64 image 20261214.36.1, Zulu 21.0.13+1.2, Gradle 9.9.4 and setup-node v24.24.0. Links open job logs. Keys abbreviate the source SHA of the fallback `gradle-home-v2|Linux-X64|build-job[27df40b80d25f4e0c5be504ed712742e]` and the hash of `gradle-build-cache-v2`. Transfer columns show decimal MB rounded from bytes and step seconds. A dash means no Gradle save.
+
+| Run and path | Revision / version | Home / build cache | Restore MB / s | Save MB / post s | Check s | Job s | Check E/F/U | Release E/F/U |
+|---|---|---|---|---|---:|---:|---|---|
+| [1589 update snapshot](https://github.com/robertfmurdock/ze-great-tools/actions/runs/50740488476/job/156574286938) | df4c2c97 / 5.16.1-SNAPSHOT | db42286d / 50f2ff64 | 1859 / 15 | — / 1 | 462 | 846 | 442/197/88 | 473/4/579 |
+| [1595 main snapshot](https://github.com/robertfmurdock/ze-great-tools/actions/runs/50862123350/job/156986456321) | 7af02272 / 5.18.1-SNAPSHOT | 0ee507a2 / b87a111d | 2042 / 23 | 1021 / 47 | 1052 | 1692 | 590/43/88 | 474/0/582 |
+| [1593 main stable](https://github.com/robertfmurdock/ze-great-tools/actions/runs/50839390691/job/156907212980) | 124f228f / 5.18.0 | 33cd16f2 / 71d5c95f | 1935 / 19 | 908 / 14 | 476 | 869 | 885/131/121 | 372/20/643 |
+| [1594 main stable](https://github.com/robertfmurdock/ze-great-tools/actions/runs/50854396174/job/156959430336) | 0ee507a2 / 5.18.1 | 124f228f / c0875e38 | 1989 / 15 | 961 / 31 | 697 | 1175 | 931/85/121 | 278/7/700 |
+| [1596 main stable](https://github.com/robertfmurdock/ze-great-tools/actions/runs/50870042660/job/157014199218) | faeadfcd / 5.18.2 | 7af02272 / cba083fc | 2103 / 30 | 1045 / 23 | 342 | 636 | 358/188/182 | 232/6/743 |
+| [1598 main stable](https://github.com/robertfmurdock/ze-great-tools/actions/runs/50883329050/job/157060368897) | efcae5cb / 5.18.3 | faeadfcd / 99864c63 | 2127 / 17 | 1109 / 30 | 633 | 1035 | 502/44/182 | 233/0/740 |
+
+Read E/F/U from each Gradle actionable summary (executed, FROM-CACHE, UP-TO-DATE). Earlier quiet comparisons obscure their own outcomes. Version already reported 17 executed and 80 up-to-date in all six jobs. Stable preparation moved from after check (#1593–94, 1,137 actionable check tasks each) to before it (#1596 and #1598, 728 each). Snapshot skips preparation and has only one observation per branch type. Release inherits checkout outputs. For example, after the CLI target and planning changes all six CLI JVM and Node tests were up-to-date in release on #1595, #1596 and #1598. Executions include work such as [:dashboardTestSummary](../../tools-plugins/dashboard-test-summary/src/main/kotlin/com/zegreatrob/tools/dashboard/DashboardTestSummaryTasks.kt) whose current-context report disables caching by default.
+
+**Closest stable comparison.** From #1596 to #1598 (Tagger asset listing to CLI verification wiring changes), the job grew 399s. Check accounts for 291s, staging the previous digest for 62s (25→87), and combined Gradle setup and post **fell** 6s. Within check, 147 distinct FROM-CACHE paths appeared without an outcome suffix next time, including 73 lintKotlin tasks and 16 compileKotlinLinuxX64 tasks. Search for `:tools:git-adapter:compileKotlinLinuxX64` and `:tools:convention-config:linkDebugTestLinuxX64`. This is a count of changed log labels. The net drop was 144 hits. Changed inputs, missing entries and eligibility cannot be distinguished from these logs.
+
+**Recurring work.** All six checks logged compileKotlinLinuxX64, linkReleaseExecutableLinuxX64, linkDebugTestLinuxX64 and linuxX64Test without reuse labels under each of `:command-line-tools:{digger,tagger,work-cards}-cli`. All downloaded GCC/sysroot, LLDB, LLVM and libffi under ~/.konan. First download to final extraction start spanned 6.4–24.7s (6.4→18.5s in the closest pair). This interval excludes final extraction and overlaps other tasks. Other dependency fetch costs are unknown.
+
+**Control.** The [three #1597 probe jobs](../work_completed/TOOL-203-native-dependency-cache.md) ran check alone on cad8b014 at 0.0.203-SNAPSHOT with the same Gradle keys as #1598, read-only. Seed, cold and warm restored 2127 MB each in 21/31/27s with post steps under one second at timestamp resolution. Checks took 344/364/405s and jobs 395/413/458s. Seed reported 493/227/1. Cold and warm had matching task path and outcome sets (472/248/1), yet removing all four downloads coincided with a 41s longer check. A single pair cannot estimate typical noise or a cache penalty.
+
+All nine check scans required activation. Parallel log timestamps give no critical path. To validate a future change, compare repeated matched runs with the same source, version, toolchain, release path and initial cache. Confirm the targeted paths switch to FROM-CACHE or downloads disappear, then compare check and whole-job spread including transfers. Preserve main-only Gradle writes and native, archive, version and release verification.
+
 ## Planned Tools publication
 
 Every stable release requires a plan. The planner selects the full set when no reusable baseline exists, including the legacy all-unknown Tools record. It can retain everything. A failed download or inconsistent version record blocks release. Snapshot builds and ordinary checks run without deployment inputs.
