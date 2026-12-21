@@ -48,7 +48,7 @@ Follow [compatibility rules](../context/PLAYBOOK_CODE_STYLE.md#backward-compatib
 
 [TOOL-182 implementation](../work_completed/TOOL-182-digger-tag-freshness.md) · [TOOL-190 consumer trial](../work_completed/TOOL-190-digger-rollout-evidence.md) · [Recovery guide](../../tools/digger-guide/src/commonMain/resources/help/digger-guide.md)
 
-**Decision pending.** On 2026-12-20 RoB prioritized accurate release credit and proposed opt-in now and verification by default next major. Preserve omission and explicit false this major. RoB still decides when to switch the implicit local default and, separately, whether callers may continue to disable verification. No concrete offline caller was identified. No change or removal is approved. Keep explicit settings and their coverage separate from omission checks.
+**Approved for the January 2027 major release.** When verification is unspecified, both CLI and Gradle must verify release tags for current and all reports. On major candidates, check that omission matches the Required column below in all three cases. Preserve local reporting for omission and explicit false throughout the current major. RoB left permanent opt-out support open. No concrete offline caller was identified. Retain explicit settings and their coverage unless RoB separately approves removal.
 
 **Earliest verified consumers (2026-12-21).** Ran `@continuous-excellence/digger@5.16.0` from npm on Node 26 and the [5.16.0 JVM and Linux x64 downloads](https://github.com/robertfmurdock/ze-great-tools/releases/tag/5.16.0) (Linux under Docker). The Gradle consumer loaded local plugin classes at 5a8c7d53. The [Plugin Portal](https://plugins.gradle.org/plugin/com.zegreatrob.tools.digger) lists 5.11.1, predating verification. After the [publishing pause](../work_completed/TOOL-136-pause-maven-publishing.md), install the first public plugin supporting verification and record its version. Skipped releases will not be backfilled. Repeat the comparison on that plugin and all major candidates before switching.
 
@@ -56,7 +56,7 @@ Follow [compatibility rules](../context/PLAYBOOK_CODE_STYLE.md#backward-compatib
 
 - Run `digger current-contribution-data . --format=json` and `digger all-contribution-data . --format=json`. Repeat with `--no-require-fresh-tags`, then with `--require-fresh-tags --tag-remote=origin`.
 - With the Gradle plugin applied, run `./gradlew currentContributionData allContributionData --continue` unconfigured, then with `digger { requireFreshTags.set(false) }`, then with `digger { requireFreshTags.set(true); tagRemote.set("origin") }`. Read fresh successes in `build/digger/current.json` and `all.json`. Discard stale files on failure.
-- Both adapters accept `{"requireFreshTags":true,"tagRemote":"origin"}` in the target repository’s `.digger`. Flags and extension values override the file. Naming a remote alone leaves verification off by default.
+- Both adapters accept `{"requireFreshTags":true,"tagRemote":"origin"}` in the target repository’s `.digger`. Flags and extension values override the file. On the current major, naming a remote alone leaves verification off by default.
 
 **Observed at fixed v2 HEAD** across all four consumers. The publisher had v0, v1 and v2. Each of the last two releases added one commit.
 
@@ -73,3 +73,4 @@ CLI failures exited 1 with no data. Both Gradle tasks failed with the correspond
 ## Execution log
 
 - 2026-12-21 — The register separates removal candidates from possible default changes. RoB approved the TOOL-195 default switch for the next major. Delivery evidence is pending.
+- 2026-12-21 — After reviewing TOOL-190, RoB approved enabling Digger release tag verification by default in the January 2027 major. Public Gradle and major candidate checks remain pending.
