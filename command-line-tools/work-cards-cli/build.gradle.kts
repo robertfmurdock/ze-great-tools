@@ -112,6 +112,7 @@ val installNodeCli = tasks.register<Exec>("installNodeCli") {
 
 kotlin.js().nodejs {
     testTask {
+        useMocha { timeout = "10s" }
         inputs.files(installNodeCli)
         val launcher = nodeConsumer.map { it.file("node_modules/.bin/work-cards").asFile.absolutePath }
         doFirst { environment("WORK_CARDS_LAUNCHER", launcher.get()) }

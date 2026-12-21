@@ -16,6 +16,8 @@ Enforce TDD discipline, TestMints patterns, and consistent test structure.
 
 ## Critical Facts
 
+**Intermittent failures are evidence.** Investigate whether the subject under test behaves unpredictably before concluding that the test is unreliable. Prefer fixing production nondeterminism over accommodating it in tests. When relaxing a test constraint, establish why that constraint is incidental to the behavior being verified.
+
 ### Tests and temporary experiments
 
 Before writing a temporary experiment, ask whether it would verify behavior we intend to preserve. If so, start by adding or extending a test at the boundary that owns the behavior. Consider the [recurring cost](GIT_WORKFLOW.md#feedback-time) when choosing the smallest test that can catch the regression.
