@@ -3,10 +3,13 @@ package com.zegreatrob.tools.digger.cli
 import com.github.ajalt.clikt.testing.test
 import com.zegreatrob.minassert.assertIsEqualTo
 import com.zegreatrob.testmints.setup
+import com.zegreatrob.tools.adapter.git.runProcess
 import com.zegreatrob.tools.cli.readFromFile
 import com.zegreatrob.tools.cli.writeToFile
 import com.zegreatrob.tools.digger.CurrentContributionTestSpec
 import com.zegreatrob.tools.digger.core.SemverType
+import com.zegreatrob.tools.test.git.createTempDirectory
+import com.zegreatrob.tools.test.git.removeDirectory
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
@@ -72,6 +75,57 @@ class CurrentContributionDataTest : CurrentContributionTestSpec {
     }
 
     override fun runCurrentContributionDataExpectingFailure(): String = cli().test(arguments).stderr
+
+    @Test
+    fun reannotatedAndLocalOnlyTagsFailAsJsonEvenAtSameCommit() = setup(object {
+        val publisher = createTempDirectory()
+    }) {
+        val git = initializeGitRepo(listOf("first"))
+        git.newAnnotatedTag("v1", "HEAD", "Ada", "ada@example.org")
+        runProcess(listOf("git", "clone", "--bare", ".", publisher), projectDir)
+        git.addRemote("releases", publisher)
+        runProcess(listOf("git", "tag", "-d", "v1"), projectDir)
+        git.newAnnotatedTag("v1", "HEAD", "Bob", "bob@example.org")
+        runProcess(listOf("git", "tag", "v2"), projectDir)
+        """{"requireFreshTags":false,"tagRemote":"origin"}""".writeToFile("$projectDir/.digger")
+    } exercise {
+        cli().test(listOf("current-contribution-data", projectDir, "--format=json", "--require-fresh-tags", "--tag-remote=releases"))
+    } verifyAnd { result ->
+        result.statusCode.assertIsEqualTo(1, result.output)
+        val response = Json.parseToJsonElement(result.stdout).jsonObject
+        response["status"]?.jsonPrimitive?.content.assertIsEqualTo("error")
+        response["code"]?.jsonPrimitive?.content.assertIsEqualTo("TAG_MISMATCH")
+        response["data"].assertIsEqualTo(null)
+        val message = response["error"]?.jsonPrimitive?.content
+        message?.contains("different tag objects: v1").assertIsEqualTo(true)
+        message?.contains("local only: v2").assertIsEqualTo(true)
+    } teardown {
+        removeDirectory(publisher)
+    }
+
+    @Test
+    fun multipleRemotesRequirePublisherSelectionBeforeContact() = setup(object {}) {
+        initializeGitRepo(listOf("first")).addRemote("other", "$projectDir/unavailable")
+    } exercise {
+        cli().test(listOf("--show-commands", "current-contribution-data", projectDir, "--require-fresh-tags", "--format=json"))
+    } verify { result ->
+        result.statusCode.assertIsEqualTo(1)
+        val response = Json.parseToJsonElement(result.stdout).jsonObject
+        response["code"]?.jsonPrimitive?.content.assertIsEqualTo("TAG_VERIFICATION_FAILED")
+        response["error"]?.jsonPrimitive?.content?.contains("--tag-remote").assertIsEqualTo(true)
+        result.stderr.contains("ls-remote").assertIsEqualTo(false)
+    }
+
+    @Test
+    fun disablingConfiguredVerificationAvoidsRemoteAccess() = setup(object {}) {
+        initializeGitRepo(listOf("first"))
+        """{"requireFreshTags":true}""".writeToFile("$projectDir/.digger")
+    } exercise {
+        cli().test(listOf("--show-commands", "current-contribution-data", projectDir, "--no-require-fresh-tags", "--format=json"))
+    } verify { result ->
+        result.statusCode.assertIsEqualTo(0, result.output)
+        result.stderr.contains("ls-remote").assertIsEqualTo(false)
+    }
 
     @Test
     fun withFormatJsonOutputsValidJson() = setup(object {

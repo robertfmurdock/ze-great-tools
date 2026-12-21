@@ -58,6 +58,15 @@ open class DiggerExtension(private val objectFactory: ObjectFactory) {
     var tagRegex: Property<Regex> = regexProperty("tagRegex", DiggerCore.Defaults.tagRegex) { it.tagRegex }
 
     @Input
+    val requireFreshTags: Property<Boolean> = objectFactory.property(Boolean::class.java)
+        .convention(fileConfig.map { it.requireFreshTags ?: DiggerCore.Defaults.REQUIRE_FRESH_TAGS })
+
+    @Optional
+    @Input
+    val tagRemote: Property<String> = objectFactory.property(String::class.java)
+        .convention(fileConfig.map { it.tagRemote })
+
+    @Input
     val showCommands: Property<Boolean> = objectFactory.property(Boolean::class.java).convention(false)
 
     var logger: ((String) -> Unit)? = null
@@ -71,6 +80,8 @@ open class DiggerExtension(private val objectFactory: ObjectFactory) {
         get() = DiggerCore(
             label = label.get().ifBlank { null },
             tagRegex = tagRegex.get(),
+            requireFreshTags = requireFreshTags.get(),
+            tagRemote = tagRemote.orNull,
             gitWrapper = gitWrapper,
             warn = { Logging.getLogger(DiggerExtension::class.java).quiet(it) },
             messageDigger = MessageDigger(

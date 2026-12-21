@@ -33,6 +33,7 @@ interface AllContributionTestSpec : SetupWithOverrides {
 
     fun setupWithDefaults()
     fun runAllContributionData(): AllContributionDataResult
+    fun runAllContributionDataExpectingFailure(): String
     fun verifyOutput(result: AllContributionDataResult) = Unit
     private fun <C : Any> longAsyncSetup(
         context: C,
@@ -56,6 +57,30 @@ interface AllContributionTestSpec : SetupWithOverrides {
     @AfterTest
     fun tearDown() {
         removeDirectory(projectDir)
+    }
+
+    @Test
+    fun missingReleaseBlocksAllUntilRestoringOnlyV1() = longAsyncSetup(object {
+        val origin = createTempDirectory()
+    }) {
+        setupWithDefaults()
+        publishReleasesAndRemoveLocalV1(origin, projectDir)
+    } exercise {
+        val failure = runAllContributionDataExpectingFailure()
+        restoreV1(projectDir)
+        failure to runAllContributionData()
+    } verifyAnd { (failure, restored) ->
+        failure.contains("missing locally: v1").assertIsEqualTo(true, failure)
+        parseContributions(restored.data)
+            .map { Triple(it.tagName, it.authors, it.storyIds) }
+            .assertIsEqualTo(
+                listOf(
+                    Triple("v2", listOf("bob@example.org"), listOf("TOOL-2")),
+                    Triple("v1", listOf("ada@example.org"), listOf("TOOL-1")),
+                ),
+            )
+    } teardown {
+        removeDirectory(origin)
     }
 
     @Test
@@ -808,6 +833,7 @@ interface AllContributionTestSpec : SetupWithOverrides {
     } exercise {
         runAllContributionData()
     } verify { result ->
+        result.output.contains("ls-remote").assertIsEqualTo(false)
         parseAll(result.data).map { it.tagName to it.commitCount }
             .assertIsEqualTo(listOf(null to 1, "release" to 2))
         Regex("""git (?:--no-pager )?(tag|rev-parse --is-shallow-repository|log)\b""").findAll(result.output)

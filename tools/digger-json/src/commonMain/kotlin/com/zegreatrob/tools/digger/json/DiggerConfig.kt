@@ -32,6 +32,10 @@ data class DiggerConfig(
     val label: String? = null,
     @ConventionSetting(CommitConventionDescriptions.VERSION_SCOPE)
     val versionRegexScope: String? = null,
+    @ConventionSetting("Require matching local and advertised release tags before reporting.")
+    val requireFreshTags: Boolean? = null,
+    @ConventionSetting("Configured Git remote publishing releases. Required for verification with multiple remotes.")
+    val tagRemote: String? = null,
 )
 
 val diggerDefaultConfig = DiggerConfig(
@@ -102,4 +106,6 @@ fun DiggerConfig.orElse(fallback: DiggerConfig) = DiggerConfig(
     easeRegex = easeRegex ?: fallback.easeRegex,
     tagRegex = tagRegex ?: fallback.tagRegex,
     label = label ?: fallback.label,
+    requireFreshTags = requireFreshTags ?: fallback.requireFreshTags,
+    tagRemote = tagRemote ?: fallback.tagRemote,
 )

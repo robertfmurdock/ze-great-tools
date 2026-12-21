@@ -83,6 +83,26 @@ interface CurrentContributionTestSpec : SetupWithOverrides {
     }
 
     @Test
+    fun missingReleaseBlocksCurrentUntilRestoringOnlyV1() = longAsyncSetup(object {
+        val origin = createTempDirectory()
+    }) {
+        setupWithDefaults()
+        publishReleasesAndRemoveLocalV1(origin, projectDir)
+    } exercise {
+        val failure = runCurrentContributionDataExpectingFailure()
+        restoreV1(projectDir)
+        failure to runCurrentContributionData()
+    } verifyAnd { (failure, restored) ->
+        failure.contains("missing locally: v1").assertIsEqualTo(true, failure)
+        val current = parseContribution(restored.data)
+        current?.tagName.assertIsEqualTo("v2")
+        current?.authors.assertIsEqualTo(listOf("bob@example.org"))
+        current?.storyIds.assertIsEqualTo(listOf("TOOL-2"))
+    } teardown {
+        removeDirectory(origin)
+    }
+
+    @Test
     fun shallowReleaseWarnsOnceUntilFetchingHistoryRestoresStoryAndCredit() = longAsyncSetup(object {
         val origin = createTempDirectory()
     }) {
@@ -983,6 +1003,7 @@ interface CurrentContributionTestSpec : SetupWithOverrides {
     } exercise {
         runCurrentContributionData()
     } verify { result ->
+        result.output.contains("ls-remote").assertIsEqualTo(false)
         result.output.lines().count { it == "git rev-parse --is-shallow-repository" }
             .assertIsEqualTo(1, result.output)
         parseContribution(result.data)?.commitCount.assertIsEqualTo(1)

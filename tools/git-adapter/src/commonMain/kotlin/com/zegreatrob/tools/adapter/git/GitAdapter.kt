@@ -71,6 +71,33 @@ class GitAdapter @InternalToolsApi constructor(
         runProcess(listOf("git", "push", "--tags"))
     }
 
+    @InternalToolsApi
+    fun remoteNames() = runProcess(listOf("git", "remote")).lines().filter(String::isNotEmpty)
+
+    @InternalToolsApi
+    fun advertisedTags(remote: String): Map<String, String> = runProcess(
+        listOf("git", "ls-remote", "--tags", "--refs", "--", remote),
+        mapOf("GIT_TERMINAL_PROMPT" to "0", "GIT_ASKPASS" to "false", "SSH_ASKPASS" to "false", "GCM_INTERACTIVE" to "never"),
+    ).lineSequence().filter(String::isNotEmpty).associate { line ->
+        val (id, ref) = line.split('\t')
+        require(ref.startsWith("refs/tags/") && id.isNotBlank())
+        ref.removePrefix("refs/tags/") to id
+    }
+
+    @InternalToolsApi
+    fun tagObjects(): Map<TagRef, String> = runProcess(
+        listOf(
+            "git",
+            "for-each-ref",
+            "--sort=-taggerdate",
+            "--format=%(refname:strip=2)%09%(*objectname)%09%(creatordate:iso-strict)%09%(objectname)",
+            "refs/tags/",
+        ),
+    ).lineSequence().filter(String::isNotEmpty).associate { line ->
+        val (name, commit, date, id) = line.split('\t')
+        TagRef(name, commit, Instant.parse(date)) to id
+    }
+
     fun listTags(): List<TagRef> = parseTagRefs(
         runProcess(
             listOf(

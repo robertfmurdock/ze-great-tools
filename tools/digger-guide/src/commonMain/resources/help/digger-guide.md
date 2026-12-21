@@ -31,6 +31,36 @@ First-run workflow:
 4. Integrate into build scripts using --format=json for advanced automation with explicit status envelopes.
 5. Pipe output to downstream tools (e.g., Coupling for visualization and statistics).
 
+Checking release tags
+
+A full history can still lack an earlier release tag. That can move credit into a later release. To check the tags
+before either report, run `digger current-contribution-data . --require-fresh-tags --tag-remote=origin` or use the same
+options with `all-contribution-data`. Confirm the publisher with `git remote -v`. Omit the name only if the repository
+has exactly one configured remote and you trust it. A remote name alone does not enable verification.
+
+Set `{"requireFreshTags":true,"tagRemote":"origin"}` in the target repository's `.digger` or use
+`digger { requireFreshTags.set(true); tagRemote.set("origin") }` in Gradle. Flags and extension settings override the
+file. This major version checks only when enabled. Use `--no-require-fresh-tags` or explicit false for local reporting.
+The next major version is planned to check by default. Review publisher access and any explicit false settings before
+upgrading.
+
+Each checked report reads the publisher once without fetching. Both sides must have the same tag names matching
+`tagRegex` and the same object IDs, even when both sets are empty. Reannotating a tag can change its ID without moving
+credit. Agreement covers advertised refs only. It cannot detect hidden tags, guarantee full history or prevent
+concurrent
+changes. Configure noninteractive credentials and a job timeout. Digger disables Git terminal prompts but external
+helpers
+and SSH can still wait.
+
+On failure, discard any previous output. Both commands exit unsuccessfully and `--format=json` returns an error code
+without data. Gradle stops before writing or exporting credits.
+
+- For `TAG_VERIFICATION_FAILED`, check the remote selection, connectivity and credentials. Retry
+  `git ls-remote --tags --refs origin` with the trusted remote.
+- For `TAG_MISMATCH`, compare that listing with `git show-ref --tags`. Review local-only or changed refs with the
+  publisher before replacing anything. To restore a missing v1, run `git fetch --no-tags origin tag v1`. Rerun the
+  report after resolving the differences.
+
 Best practices:
 
 - Keep commit metadata consistent so output stays reliable.
@@ -52,7 +82,8 @@ Extraction conventions:
   story IDs come from the commit subject; ease, co-authors, and story IDs from a replaced `storyIdRegex` come from the
   whole message. To limit a replaced pattern to the subject, start it with `(?<!\n[^\n]{0,100000})`; keep that bounded
   `[^\n]` form, because an unbounded lookbehind is unreliable on the JVM. Digger reports every story ID a commit
-  matches, and a contribution lists them in order of first appearance, starting from its oldest commit. Message matching is case-insensitive and multiline,
+  matches, and a contribution lists them in order of first appearance, starting from its oldest commit. Message matching
+  is case-insensitive and multiline,
   including overrides, and Gradle `Regex` values keep their other options. Wrap the part that must match exact case in
   `(?-i:...)`, for example `(?-i:FEAT):`. Semver markers take precedence over story IDs at the same position.
 - A `versionRegex` replaces the four semver patterns, as in Tagger: it may match anywhere in the commit subject, and
@@ -93,7 +124,7 @@ Workflow philosophy:
 - Commit content provides semver, story, and ease classification.
 - Tag boundaries define the current contribution window.
 - Output is designed for downstream tooling, not manual transcription.
-- Digger is non-judgmental: extraction only, no validation or enforcement.
+- Digger extracts commit signals without enforcing a commit message policy.
 
 For command details and integration examples:
 <https://github.com/robertfmurdock/ze-great-tools/tree/main/command-line-tools/digger-cli>

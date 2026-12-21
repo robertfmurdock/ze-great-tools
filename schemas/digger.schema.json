@@ -85,6 +85,20 @@
             "string",
             "null"
           ]
+        },
+        "requireFreshTags": {
+          "description": "Require matching local and advertised release tags before reporting.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "tagRemote": {
+          "description": "Configured Git remote publishing releases. Required for verification with multiple remotes.",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       }
     },
@@ -100,7 +114,9 @@
         "easeRegex": true,
         "tagRegex": true,
         "label": true,
-        "versionRegexScope": true
+        "versionRegexScope": true,
+        "requireFreshTags": true,
+        "tagRemote": true
       }
     }
   },

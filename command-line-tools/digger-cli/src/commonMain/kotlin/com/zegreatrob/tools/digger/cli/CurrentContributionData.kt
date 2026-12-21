@@ -5,6 +5,7 @@ import com.github.ajalt.clikt.core.Context
 import com.github.ajalt.clikt.parameters.arguments.argument
 import com.github.ajalt.clikt.parameters.options.default
 import com.github.ajalt.clikt.parameters.options.option
+import com.github.ajalt.clikt.parameters.options.switch
 import com.github.ajalt.clikt.parameters.types.enum
 import com.zegreatrob.tools.cli.loadHelpResource
 import com.zegreatrob.tools.cli.writeToFile
@@ -25,6 +26,9 @@ class CurrentContributionData : CliktCommand() {
     private val storyIdRegex by option()
     private val easeRegex by option()
     private val tagRegex by option()
+    private val requireFreshTags by option(help = "Verify release tags against the publisher before reporting.")
+        .switch("--require-fresh-tags" to true, "--no-require-fresh-tags" to false)
+    private val tagRemote by option(help = "Configured Git remote to verify when fresh tags are required.")
     private val format by option("--format", help = "Output format: text (writes to file, default) or json (stdout)")
         .enum<OutputFormat> { it.name.lowercase() }
         .default(OutputFormat.TEXT)
@@ -41,6 +45,8 @@ class CurrentContributionData : CliktCommand() {
             storyIdRegex = storyIdRegex,
             easeRegex = easeRegex,
             tagRegex = tagRegex,
+            requireFreshTags = requireFreshTags,
+            tagRemote = tagRemote,
             label = label.ifBlank { null },
         ),
     )
@@ -52,7 +58,7 @@ class CurrentContributionData : CliktCommand() {
     """.trimIndent()
 
     override fun run() {
-        val jsonString = createCore().currentContributionData().toJsonString()
+        val jsonString = report(format) { createCore().currentContributionData().toJsonString() }
         when (format) {
             OutputFormat.JSON -> {
                 val dataElement = Json.parseToJsonElement(jsonString)

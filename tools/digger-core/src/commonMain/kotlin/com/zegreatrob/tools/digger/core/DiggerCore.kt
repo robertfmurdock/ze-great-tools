@@ -13,8 +13,14 @@ class DiggerCore(
     private val messageDigger: MessageDigger,
     private val warn: (String) -> Unit,
     private val tagRegex: Regex = Defaults.tagRegex,
+    private val requireFreshTags: Boolean = Defaults.REQUIRE_FRESH_TAGS,
+    private val tagRemote: String? = null,
 ) {
-    private fun matchingTags() = gitWrapper.listTags().filter { tagRegex.matches(it.name) }
+    private fun matchingTags() = if (requireFreshTags) {
+        gitWrapper.verifiedTags(tagRegex, tagRemote)
+    } else {
+        gitWrapper.listTags().filter { tagRegex.matches(it.name) }
+    }
 
     private fun warnIfShallow() {
         if (gitWrapper.repositoryDepth() == RepositoryDepth.SHALLOW) {
@@ -55,6 +61,7 @@ class DiggerCore(
     )
 
     object Defaults {
+        const val REQUIRE_FRESH_TAGS = false
         val tagRegex: Regex = Regex(".*")
     }
 }

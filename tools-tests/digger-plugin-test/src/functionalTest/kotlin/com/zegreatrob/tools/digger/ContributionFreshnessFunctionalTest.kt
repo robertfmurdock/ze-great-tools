@@ -8,6 +8,7 @@ import com.zegreatrob.tools.test.git.createTempDirectory
 import com.zegreatrob.tools.test.git.initializeGitRepo
 import com.zegreatrob.tools.test.git.removeDirectory
 import org.gradle.testkit.runner.GradleRunner
+import org.gradle.testkit.runner.TaskOutcome
 import java.io.File
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -29,6 +30,37 @@ class ContributionFreshnessFunctionalTest {
 
     @AfterTest
     fun cleanup() = removeDirectory(projectDir)
+
+    @Test
+    fun extensionRequiresPublisherBeforeEitherTaskExportsCredits() = setup(object {
+        val envFile = File(projectDir, "github-env")
+    }) {
+        git.addRemote("releases", "$projectDir/unavailable")
+        File(projectDir, "build.gradle.kts").appendText(
+            """
+
+            digger {
+                requireFreshTags.set(true)
+                tagRemote.set("releases")
+            }
+            """.trimIndent(),
+        )
+        envFile.writeText("existing")
+    } exercise {
+        runner()
+            .withArguments("currentContributionData", "allContributionData", "--continue", "-PexportToGithub")
+            .withEnvironment(System.getenv() + ("GITHUB_ENV" to envFile.absolutePath))
+            .buildAndFail()
+    } verify { result ->
+        result.task(":currentContributionData")
+            ?.outcome
+            .assertIsEqualTo(TaskOutcome.FAILED)
+        result.task(":allContributionData")
+            ?.outcome
+            .assertIsEqualTo(TaskOutcome.FAILED)
+        result.output.contains("Cannot verify release tags").assertIsEqualTo(true, result.output)
+        envFile.readText().assertIsEqualTo("existing")
+    }
 
     @Test
     fun allContributionDataReflectsChangedLabel() = setup(object {

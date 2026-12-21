@@ -6,6 +6,7 @@ import com.zegreatrob.testmints.setup
 import com.zegreatrob.tools.cli.readFromFile
 import com.zegreatrob.tools.cli.writeToFile
 import com.zegreatrob.tools.digger.AllContributionTestSpec
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -59,6 +60,8 @@ class AllContributionDataTest : AllContributionTestSpec {
         )
     }
 
+    override fun runAllContributionDataExpectingFailure(): String = cli().test(arguments).stderr
+
     override fun runAllContributionData(): AllContributionTestSpec.AllContributionDataResult {
         val output = cli()
             .test(arguments)
@@ -71,6 +74,39 @@ class AllContributionDataTest : AllContributionTestSpec {
 
     override fun verifyOutput(result: AllContributionTestSpec.AllContributionDataResult) {
         result.output.assertIsEqualTo("Data written to ${outputFile}\n")
+    }
+
+    @Test
+    fun untaggedPublisherAllowsAllCreditsAfterOneQuery() = setup(object {}) {
+        initializeGitRepo(listOf("first"))
+    } exercise {
+        cli().test(listOf("--show-commands", "all-contribution-data", projectDir, "--require-fresh-tags", "--format=json"))
+    } verify { result ->
+        result.statusCode.assertIsEqualTo(0, result.output)
+        result.stderr.lines().count { "git ls-remote" in it }.assertIsEqualTo(1)
+        val response = Json.parseToJsonElement(result.stdout).jsonObject
+        response["data"]
+            ?.jsonArray
+            ?.single()
+            ?.jsonObject
+            ?.get("commitCount")
+            ?.jsonPrimitive
+            ?.int
+            .assertIsEqualTo(1)
+    }
+
+    @Test
+    fun unavailablePublisherFailsAsJsonWithoutCredits() = setup(object {}) {
+        initializeGitRepo(listOf("first")).addRemote("offline", "$projectDir/unavailable")
+        """{"requireFreshTags":true,"tagRemote":"offline"}""".writeToFile("$projectDir/.digger")
+    } exercise {
+        cli().test(listOf("all-contribution-data", projectDir, "--format=json"))
+    } verify { result ->
+        result.statusCode.assertIsEqualTo(1)
+        val response = Json.parseToJsonElement(result.stdout).jsonObject
+        response["code"]?.jsonPrimitive?.content.assertIsEqualTo("TAG_VERIFICATION_FAILED")
+        response["error"]?.jsonPrimitive?.content?.contains("publisher access").assertIsEqualTo(true)
+        response["data"].assertIsEqualTo(null)
     }
 
     @Test

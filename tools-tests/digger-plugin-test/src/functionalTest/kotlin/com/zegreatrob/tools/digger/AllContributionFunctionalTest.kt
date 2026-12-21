@@ -73,6 +73,13 @@ class AllContributionFunctionalTest : AllContributionTestSpec {
 
     private var enableTransparency: Boolean = false
 
+    override fun runAllContributionDataExpectingFailure(): String = GradleRunner.create()
+        .withPluginClasspath()
+        .withArguments("allContributionData", "-q")
+        .withProjectDir(File(projectDir))
+        .buildAndFail()
+        .output
+
     override fun runAllContributionData(): AllContributionTestSpec.AllContributionDataResult {
         val args = if (enableTransparency) listOf("allContributionData") else listOf("allContributionData", "-q")
         val output = GradleRunner.create()
