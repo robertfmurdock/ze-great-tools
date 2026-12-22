@@ -45,9 +45,11 @@ Revisit extraction after observing real selective releases here and finding a se
 
 ## Should release fingerprinting become a shared plugin?
 
-**Recommendation for adoption, 2026-12-21.** Offer one opt-in release comparison task in Fingerprint. A customer should be able to ask “does this checkout match that release, and if it differs, what changed?” without learning the asset filenames, download order, partial-file rules, comparison flags or log paths. Start with digest and log. Enable both inventories from the same entry point. Keep the existing local comparison tasks. The proposals below are estimates for a consumer trial. Neither distribution nor a client migration has been approved.
+**Recommendation for adoption, 2026-12-21.** Offer one opt-in release comparison task in Fingerprint. A customer should be able to ask “does this checkout match that release, and if it differs, what changed?” without learning the asset filenames, download order, partial-file rules, comparison flags or log paths. Start with digest and log. Enable both inventories from the same entry point. Keep the existing local comparison tasks. The [consumer trial](#consumer-trial-at-2294b47d) separates measured patches from the original estimates below. Neither distribution nor a client migration has been approved.
 
 ### Customer code before and after
+
+See the [measured patches](#consumer-patches) and [expanded counts](#what-the-customer-maintains) for the later trial. The following estimates assume a distributed task.
 
 Count nonblank lines in the release workflow and root build, including YAML scaffolding and braces. The count covers only the selected integration lines. Keep existing formatting. Exclude the plugin implementation, catalog pins, credentials, per-project producer selection, unrelated Tagger setup, planning and distribution. Count mixed lines once. Tools at `7648b2cc` and Jsmints at `afb9729d` give these baselines.
 
@@ -87,6 +89,167 @@ tasks.aggregateFingerprints { publicationManifest.set(inventory) }
 ```
 
 The larger adoption benefit is the **four-line increase** from 25 to 29 within the measured Jsmints files. Outside that count, a consumer still needs compatible versions across the composite, project and publication selection, and a coverage audit. A new customer with an existing Tagger build would need the comparison step, false default, snapshot flag on calculation, aggregate configuration and a way to attach the generated files. The task cannot infer which artifacts the customer ships.
+
+### Consumer trial at 2294b47d
+
+**Finding, 2026-12-21.** For one Java publication the current plugin needed one plugin line and one additional line to cover Maven files. In a composite, deciding *which* files ship was the harder part. For comparison, moving the shell logic into each customer's build **increased** the selected code in all three trials. Sharing the same implementation could remove that duplication. The earlier 36/11/55 reductions are design estimates. This trial exercised two task names in one invocation and a simulated transport. No shared release task ships with Fingerprint.
+
+#### Start with a saved digest
+
+From Tools at `2294b47d` run `./gradlew :tools:fingerprint-plugin:jar -Pversion=9.221.0`. This is a local label. In an empty directory use the Tools wrapper by absolute path (shown as `./gradlew` below), substituting the absolute JAR directory. The six plugin-management lines are local resolution scaffolding. With a compatible published marker use its version and keep just the stable root name.
+
+`settings.gradle.kts`
+
+```kotlin
+pluginManagement {
+    resolutionStrategy.eachPlugin {
+        if (requested.id.id == "com.zegreatrob.tools.fingerprint") useModule("local:fingerprint-plugin:9.221.0")
+    }
+    repositories { flatDir { dirs("/absolute/path/to/tools/fingerprint-plugin/build/libs") } }
+}
+rootProject.name = "sample"
+```
+
+`build.gradle.kts`
+
+```kotlin
+plugins {
+    java
+    `maven-publish`
+    id("com.zegreatrob.tools.fingerprint") version "9.221.0"
+}
+group = "example"
+publishing {
+    publications.create<MavenPublication>("main") {
+        from(components["java"])
+        pom.description.set("one")
+    }
+    repositories.maven { name = "trial"; url = uri(layout.buildDirectory.dir("repo")) }
+}
+```
+
+Put `one` with a newline in `src/main/resources/value`. That leaves 12 existing build lines and one settings line, seven local additions, zero deletions. No catalog, credentials, Git history, explicit targets or included builds. Use a fresh directory outside build outputs for each baseline. Stop on failed generation.
+
+```sh
+./gradlew aggregateFingerprints -Pversion=1.2.3
+d=$(mktemp -d)
+cp build/aggregate-fingerprint.txt build/aggregate-fingerprint-manifest.log "$d/"
+./gradlew -q compareAggregateFingerprints -Pversion=1.2.3 -PfingerprintCompareToFile="$d/aggregate-fingerprint.txt"
+```
+
+Unchanged printed `FINGERPRINT_MATCH=true`. Changing the resource to `two` printed false and failed the task. Restoring the resource and changing only the POM description to `two` matched. Restore both and append this **one** line. The project TSV already comes from the aggregate. The Maven provider selects its producer and adds the inventory to the digest.
+
+```kotlin
+tasks.aggregateFingerprints { publicationManifest.set(tasks.generatePublicationFingerprints.flatMap { it.manifest }) }
+```
+
+```sh
+./gradlew aggregateFingerprints preparePublicationAudit -Pversion=1.2.3
+./gradlew publish --dry-run --no-configuration-cache -I build/publication-audit.gradle -PfingerprintRepository=trial -Pversion=1.2.3
+d=$(mktemp -d)
+cp build/aggregate-fingerprint* build/project-fingerprints.tsv build/publication-fingerprints.tsv "$d/"
+# After each independent edit
+./gradlew -q --continue -Pversion=1.2.3 compareAggregateFingerprints -PfingerprintCompareToFile="$d/aggregate-fingerprint.txt" \
+  compareProjectFingerprints --baseline="$d/project-fingerprints.tsv" \
+  comparePublicationFingerprints --baseline="$d/publication-fingerprints.tsv"
+```
+
+The [audit](../tools/fingerprint-plugin/README.md#audit-maven-publication-coverage) verified one publication and three files at default targets. Both edits now failed aggregate comparison. The resource changed the project source and JAR, plus Maven JAR and module metadata. The description changed only the POM and left project rows unchanged. This command always requests both reports. A proposed `compareRelease --directory="$d" --reports=all` at the same version could defer them, saving two command lines here. It cannot remove the audit or choose the repository. An automatic Maven switch would save one setup line here and still need a way to select Tools' included producer.
+
+#### Consumer patches
+
+Use full local clones of Tools `2294b47d` and Jsmints `afb9729d`. Each wrapper's `previousVersion` returned `6.19.14` and `5.18.2` respectively. Run `:aggregateFingerprints` at that exact `-Pversion`, default targets, with `--offline --no-scan --no-configuration-cache` as in the trial. Save the two aggregate files above and, where available, both TSVs. Tools' Maven file comes from `tools/build`. The baselines were generated from these checkouts at those versions, without fetching release assets. Keep a separate baseline for each configuration.
+
+These are replacement hunks from disposable copies. The comparison task names below require the temporary helper described under [execution](#comparison-execution). Only the Gradle calls and isolated retry body ran locally. Keep the surrounding YAML at the pinned revisions.
+
+**Tools** — In the [workflow](../.github/workflows/main.yml) keep 57–70 including the first-release export and fresh directory. Replace 72–113 with
+
+```yaml
+      - name: Compare release fingerprints
+        if: ${{ env.PREVIOUS_ASSETS != '' }}
+        continue-on-error: true
+        run: ./gradlew -q -Pversion="$PREVIOUS_VERSION" --continue --no-configuration-cache :readyRelease :compareRelease -Preports=all
+```
+
+Replace line 121's alias with `run: |` and move 93–100 under it verbatim. Delete [the six-line success hook](../build.gradle.kts#L164-L169). Retain the standalone Maven comparator, target provider and candidate save. No change to Linux preparation or release asset validation.
+
+**Jsmints** — Insert `FINGERPRINT_MATCHES_PREVIOUS: 'false'` in the job env. Replace workflow 58–75 with
+
+```yaml
+      - name: Compare release fingerprints
+        continue-on-error: true
+        run: |
+          previous=$(./gradlew -q previousVersion)
+          if [[ "$previous" == null ]]; then
+            tags=$(git tag --list)
+            [[ -z "$tags" ]] || exit 1
+            exit 0
+          fi
+          [[ "$previous" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          assets=$(mktemp -d "$RUNNER_TEMP/release.XXXXXXXX")
+          PREVIOUS_ASSETS="$assets" ./gradlew -q -Pversion="$previous" --continue --no-configuration-cache :readyRelease :compareRelease -Preports=log
+```
+
+This keeps Fingerprint 5.11.1 for generation. For four files change `log` to `all`, insert the following before upload line 107, and apply the Gradle edits below. Keep `continue-on-error`, `--clobber`, the calculated tag, detached-head policy and separate release step. The existing assemble dependency regenerates at the candidate version. Keep comparison outputs separate from the candidate.
+
+```yaml
+            build/project-fingerprints.tsv \
+            build/publication-fingerprints.tsv \
+```
+
+```diff
+# gradle/libs.versions.toml in root, libraries and plugins
+-com-zegreatrob-tools-fingerprint = "com.zegreatrob.tools.fingerprint:5.11.1"
++com-zegreatrob-tools-fingerprint = "com.zegreatrob.tools.fingerprint:9.221.0"
+# Insert the four inner pluginManagement lines from sample settings in each existing block.
+# build.gradle.kts
++tasks.aggregateFingerprints { publicationManifest.set(tasks.generatePublicationFingerprints.flatMap { it.manifest }) }
+# libraries/build.gradle.kts
++fingerprintConfig { publicationProjects.set(includedProjects.map { it + setOf("wrapper-processor","jsmints-bom","dependency-bom") }) }
+# libraries/dependency-bom/build.gradle.kts inside plugins
++    alias(libs.plugins.com.zegreatrob.tools.fingerprint)
+# at file scope
++fingerprintConfig { publicationNames.set(setOf("bom")) }
+```
+
+The [Jsmints audit](fingerprint-dogfooding.md#jsmints-coverage-audit) explains why all publications would overcount. Repeating `:preparePublicationAudit` and the documented Sonatype dry run of `:libraries:publish :plugins:publish` at 5.18.2 verified 31 publications and 140 files. Root publication remains subject to the pause. An inventory of the intended graph cannot prove delivery.
+
+#### What the customer maintains
+
+Count nonblank lines including comments and braces. Use Git diff alignment within each file (it aligns Tools' retry loop across steps). Columns are **retained / removed / added** against each shipped checkout. Setup includes existing root build integration, producer selection, credentials and checkout. Workflow covers recurring release logic. The helper column includes all additional root code for the runnable comparison. The last column moves only that helper out of the customer build, holding behavior fixed.
+
+| Consumer | Setup | Workflow | Helper added | Before → local → helper supplied |
+| --- | ---: | ---: | ---: | ---: |
+| Tools | 128 / 6 / 0 | 28 / 38 / 8 | 59 | 200 → 223 → 164 |
+| Jsmints two | 40 / 0 / 0 | 13 / 16 / 11 | 48 | 69 → 112 → 64 |
+| Jsmints four | 37 / 3 / 19 | 13 / 16 / 13 | 59 | 69 → 141 → 82 |
+
+Recount from the earlier root ranges (44 and 7) and workflows (60 and 29). Include Tools workflow 116–121 for the versions retry. Additional setup lines are
+
+- Tools workflow 25–26 and 28–31 (6), settings root 8–9, 41, 43–44, 46, tools 2, 34, command-line-tools 2, 34–35, tools-plugins 11 and tools-verification 13 (13), bootstrap [build](../tools-verification/fingerprint-bootstrap/build.gradle.kts) (12), tools build 18, 26–49, 51–53, 87–100 (41), tools-plugins 8, 18–23 (6), command-line-tools 22, 60–62, 81–88 (12). No external Fingerprint pin.
+- Jsmints workflow 17–19 and 34–36 (6), settings root 12, 14–15, libraries 13 and plugins 1 (5), three Fingerprint pins and root Tagger pin (4), libraries 9, 54–69 and plugins 8 (18). Tagger stays on 5.11.0.
+- Count direct integration only. Exclude publication declarations, generic build infrastructure, unrelated signing and distribution, Tagger policy outside the above ranges and the experiment driver. The four-file increment over two is 29 local lines, including 12 temporary resolver lines, 11 helper lines, four build lines and two upload paths. With a compatible published helper and marker the remaining increment would be six lines plus three pin replacements and the report choice. No four-file Jsmints workflow shipped to delete. Only the local → supplied comparison isolates identical behavior. The shipped paths have different safety and coverage.
+
+#### Comparison execution
+
+The temporary root helper used 46 nonblank lines for readiness, staging, comparison, export and unified log diff, two for a request guard and eleven more for TSV finalizers. The guard limited the helper to explicit `:compareRelease` requests so unrelated configuration needed no staging environment. Reproduce the experiment with the following sequence.
+
+1. Register `readyRelease` depending on the aggregate. Set a per-build success property only in its final action. Request it and an independent `compareRelease` ordered with `mustRunAfter` and `--continue`. A failed dependency would skip a single consuming action. Use aggregate output providers only with that success marker.
+2. Copy the saved digest to a unique part in fresh `PREVIOUS_ASSETS`, promoting on success. Check a trimmed 64-character lowercase hex value against fresh output. Only equality appended true to a scratch `GITHUB_ENV` initialized false. On a non-match copy the requested siblings separately, run `diff -u` on fresh logs and gate existing TSV comparator finalizers on successful production and a non-match. Set their baselines to the staged paths. Leave the caller's required calculation and snapshot override unchanged.
+3. For transport failures a separate 58-line disposable Gradle driver replayed local reads and simulated two attempts per name. It logged requests and outcomes, discarded failed parts and checked log line differences. It used the same readiness rule. The matrix below combines those runs with direct comparator and finalizer runs.
+
+| Input in each copy | Observed flag and evidence |
+| --- | --- |
+| Trusted saved files or simulated equal digest | True. No local transfer, only the digest staged in the download simulation. |
+| Replace saved digest with 64 zeros and append one old log line | False. Unified diff removed that line. Unmodified inventories explained no change (75 unchanged rows across both Tools reports, 45 in Jsmints). Two-file Jsmints staged only digest and log. |
+| Confirmed first release supplied to driver | False, zero requests. Empty tag listing and Tools absence export checked in workflow source only. |
+| Different digest, first report missing twice | False. Two-file path had no log. Both four-file paths retained Maven and log despite missing project data. |
+| Digest failed twice, or second attempt interrupted after writing matching bytes | False, unavailable. Neither part promoted. All selected reports survived. A short digest also stayed false. |
+| Force aggregate failure before its action with prior outputs still present | Nonzero build, false even with matching saved digest. Both task arrangements retained all selected baselines. No stale log diff or current TSV conclusions. |
+
+With the missing-project stage, [comparePreviewInputs](../build.gradle.kts#L176-L192) wrote a complete report for 50 unchanged coordinates while project comparison reported a missing baseline. A Gradle Exec replay of the preserved versions loop with a stubbed gh left partial bytes at attempt one and promoted only attempt two's complete file. Jsmints' upload list was inspected only. A synthetic GH_TOKEN was absent from driver output and staged results.
+
+**Limits.** The file copy stands in for authenticated transport. The driver injected failures, including interrupted writes, without killing a runner. No live tokens, GitHub requests, hosted Actions, configuration-cache proof, Tagger calculation, publication or client changes. The caller still owns trusted provenance, exact version and targets, first-release policy, fresh staging, false default, tolerant comparison, required calculation and candidate regeneration. A shared task would also need sanitized errors, independent retries on real I/O failures and a way to preserve retrieval if production fails. A configuration failure can prevent the entire graph. The two-task result leaves the single-task proposal and distribution decision open.
 
 ### Proposed comparison contract
 
@@ -167,4 +330,4 @@ Compare the same four files and leave upload policy fixed. Steps and launches be
 | Fingerprint task | Tools 68 lines, Jsmints 29. Neither names incoming assets or translates comparator failures. Each retains lookup, one report choice, snapshot policy and upload | Tools 3 / 3 → 3 / 3, Jsmints 2 / 3 → 2 / 3 |
 | Separate integration plugin | Same task and counts plus at least one plugin declaration per root and a compatible version to manage. Isolates GitHub dependencies but adds another marker, publication and compatibility matrix | Same as Fingerprint |
 
-A separate integration could also resolve Tagger's version. That still requires a handoff before configuring the build at that version. Tools needs the tag, first-release status and directory for other readers. Start with the existing Fingerprint plugin because both consumers already apply it and the release comparison can work with a version supplied by any caller. Revisit isolation if GitHub support would burden ordinary file-only consumers. Runtime and migration costs remain unmeasured.
+A separate integration could also resolve Tagger's version. That still requires a handoff before configuring the build at that version. Tools needs the tag, first-release status and directory for other readers. Start with the existing Fingerprint plugin because both consumers already apply it and the release comparison can work with a version supplied by any caller. Revisit isolation if GitHub support would burden ordinary file-only consumers. Hosted runtime and migration costs remain unmeasured.

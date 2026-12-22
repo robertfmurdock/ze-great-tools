@@ -20,7 +20,7 @@ Judge adoption primarily by the code and decisions a customer must supply and ma
 
 ## Outcome
 
-The [customer comparison](../selective-publication-ideas.md#customer-code-before-and-after) recommends an opt-in Fingerprint task for retrieval, comparison and deferred explanations. Keep version and upload policy local. The recommendation supersedes the earlier advice to keep all wiring local. [TOOL-221](../work/TOOL-221-fingerprint-release-consumer-trial.md) would test the estimated reductions before a public commitment. Adoption and distribution remain with the maintainer.
+The [customer comparison](../selective-publication-ideas.md#customer-code-before-and-after) recommends an opt-in Fingerprint task for retrieval, comparison and deferred explanations. Keep version and upload policy local. The recommendation supersedes the earlier advice to keep all wiring local. [TOOL-221](TOOL-221-fingerprint-release-consumer-trial.md) would test the estimated reductions before a public commitment. Adoption and distribution remain with the maintainer.
 
 ## Execution log
 

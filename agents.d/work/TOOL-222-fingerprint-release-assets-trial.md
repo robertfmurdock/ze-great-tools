@@ -10,7 +10,7 @@ How much customer code can disappear when handing candidate fingerprints to a re
 
 1. Start at a calculated candidate version and known target selection. In a disposable Gradle consumer, use the [existing providers](../../tools/fingerprint-plugin/README.md#archive-fingerprints) to collect digest and log, then include the project and Maven TSVs. Stage the files locally without Tagger. Show the equivalent handoff to Tagger's release asset collection.
 2. Trace the [Tools build](../../build.gradle.kts) from its included Maven producer through the saved uniform candidate, validation and draft asset selection. Rehearse Jsmints' separate best-effort upload list with two and four files. Compare a smaller configuration with the same behavior for each.
-3. Inspect the exact files a publisher would receive. Feed that set to existing local comparators as the next release's baseline. [TOOL-221](TOOL-221-fingerprint-release-consumer-trial.md) independently covers generation setup and remote comparison. Use current producers without waiting for a new comparison task.
+3. Inspect the exact files a publisher would receive. Feed that set to existing local comparators as the next release's baseline. [TOOL-221](../work_completed/TOOL-221-fingerprint-release-consumer-trial.md) independently covers generation setup and remote comparison. Use current producers without waiting for a new comparison task.
 
 ## Constraints and acceptance evidence
 
