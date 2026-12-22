@@ -12,6 +12,71 @@ class PublicationEvidenceTest {
     lateinit var directory: File
 
     @Test
+    fun `fresh checkout recovers approved files and pushes only the missing candidate tag`() = setup(object {
+        val origin = directory.resolve("origin.git")
+        val producer = directory.resolve("first/checkout")
+        val runner = directory.resolve("second/checkout")
+        val stage = directory.resolve("stage")
+        val approved = directory.resolve("approved")
+        val ring = directory.resolve("trusted.gpg")
+        val outputs = producer.resolve("build")
+        val id = Coordinate("sample", "lib")
+        val assignment = Assignment(PublicationOwner(":libraries", ":lib", "main"), "2", PublicationAction.ADVANCE, "changed")
+
+        fun File.attempt() = SelectiveAttempt(this, resolve("build"), approved, stage, ring, setOf("libraries"), "1", "same toolchain")
+
+        fun File.git(vararg args: String): String {
+            val process = ProcessBuilder("git", *args).directory(this).redirectErrorStream(true).start()
+            val output = process.inputStream.bufferedReader().readText()
+            check(process.waitFor() == 0) { output }
+            return output.trim()
+        }
+
+        fun File.contents() = walkTopDown().filter { it.isFile }.associate { it.relativeTo(this).path to it.readText() }
+    }) {
+        origin.mkdirs()
+        origin.git("init", "--bare")
+        producer.mkdirs()
+        producer.git("init")
+        producer.git("remote", "add", "origin", origin.path)
+        producer.git("-c", "user.name=Test", "-c", "user.email=test@example.org", "commit", "--no-gpg-sign", "--allow-empty", "-m", "candidate")
+        producer.git("push", "origin", "HEAD:main")
+        ring.writeText("trusted")
+        stage.mavenDirectory(id, "2").apply { mkdirs() }.resolve("lib-2.jar").writeText("staged")
+        listOf(
+            "candidate/aggregate-fingerprint.txt", "candidate/aggregate-fingerprint-manifest.log",
+            "verified/release.record", "verified/delivery.tsv",
+            "selective/plan.tsv", "selective/prerequisites.txt", "selective/destinations.tsv", "selective/staging.txt",
+            "selective/local/sample/lib/2/candidate", "selective/local/sample/lib/2/metadata",
+        ).forEach { name ->
+            val file = outputs.resolve(name)
+            file.parentFile.mkdirs()
+            file.writeText("approved $name")
+        }
+        val inventory = libraryInventory().copyTo(outputs.resolve("selective/libraries.tsv"))
+        outputs.resolve("selective/release.record").writeReleaseRecord("2", mapOf(id to assignment), mapOf("libraries" to inventory))
+        runner.mkdirs()
+        runner.git("clone", "-b", "main", origin.path, ".")
+        runner.git("tag", "2")
+        runner.git("tag", "unrelated")
+    } exercise {
+        val original = outputs.contents()
+        producer.attempt().save("2")
+        check(producer.deleteRecursively())
+        val recovery = runner.attempt()
+        recovery.verify("2", restore = true)
+        recovery.ensurePushed("2")
+        val firstPush = origin.git("rev-parse", "refs/tags/2")
+        recovery.ensurePushed("2")
+        original to firstPush
+    } verify { (original, firstPush) ->
+        firstPush.assertIsEqualTo(runner.git("rev-parse", "HEAD"))
+        runner.resolve("build").contents().assertIsEqualTo(original)
+        origin.git("tag", "--list").assertIsEqualTo("2")
+        origin.git("rev-parse", "refs/tags/2").assertIsEqualTo(firstPush)
+    }
+
+    @Test
     fun `uniform plugin capture requires Portal evidence even with complete Maven delivery`() = setup(object {
         val marker = Coordinate("sample", "sample.gradle.plugin")
         val owner = PublicationOwner(":plugins", ":${marker.artifact}", "main")

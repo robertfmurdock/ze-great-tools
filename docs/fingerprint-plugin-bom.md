@@ -606,6 +606,84 @@ From fresh sources at the original path run `compareAggregateFingerprints` with
 Expect a match and an identical manifest. If the checkout moved, inspect the manifest
 for real changes such as embedded paths in KLIBs. Keep the original bytes.
 
+### Recover an approved stage in a different checkout
+
+Use this opt-in only in an isolated file rehearsal. Use a trusted checkout with a single
+absolute local path as the push URL of `origin`, a configured Git tag identity, simulated
+published releases, and file-only publishing tasks. Disable all hosted publishing and
+repository initialization. Protected delivery skips Tagger's ordinary tag and GitHub
+Exec tasks. It cannot disable arbitrary finalizers. Keep ordinary releases on the existing
+declaration.
+
+Mount the same persistent storage at the same absolute paths on each runner. Give only
+the release owner write access and serialize attempts. Keep the authorized public keyring,
+signing keys and credentials separate. Configure the composite once, including the same
+stage path for producer dependency resolution.
+
+```kotlin
+val store = file("/mnt/rehearsal")
+selectivePublication(
+    githubTag = providers.gradleProperty("previousTag").orElse("unspecified").get(),
+    repository = store.resolve("stage"),
+    destinations = mapOf("central" to store.resolve("central"), "@portal" to store.resolve("portal")),
+    protectedStorage = store.resolve("attempts"),
+)
+```
+
+Publish the original signed uniform files directly into `stage`. Obtain the Central and
+Portal snapshots independently. Never populate them from the stage. Before publishing the
+uniform draft, run `captureUniformRelease --uniform-version=1 -Pversion=1` with
+`-PselectiveDeliveryKeyring=/keys/trusted.gpg`. Save the original aggregate digest and
+manifest, `build/uniform.record` as `release.record`, and `build/delivery.tsv` on the
+simulated release. Keep the stage mounted. Each later plan reads assigned versions from
+the published tag and verifies retained files in place.
+
+For a new candidate, use the stable verification and export above with the saved aggregate
+pair. Keep the export and plan hooks. Replace the example's `if (approved)` verification
+block with the protected checks built into the plugin. During restore, the files do not
+exist until the task runs. Attach the saved pair and selective record and proof only to
+the simulated draft. Use a fresh checkout and both cache flags on every request.
+
+```shell
+./gradlew --no-configuration-cache --no-build-cache planSelectivePublication --candidate=2 \
+  -PpreviousTag=1 -Pversion="${FINGERPRINT_COMPARISON_VERSION:?}" -PselectiveDeliveryKeyring=/keys/trusted.gpg
+# After approval, in the same verified job with VERIFIED_AGGREGATE still set
+./gradlew --no-configuration-cache --no-build-cache stageSelectivePublication \
+  -PpreviousTag=1 -Pversion="${FINGERPRINT_COMPARISON_VERSION:?}" -PselectiveDeliveryKeyring=/keys/trusted.gpg \
+  -PselectiveDelivery=approved
+```
+
+Successful staging saves `attempts/2` before tagging. Its `approval` starts with the decision,
+candidate, source commit and previous tag. It binds the local origin, storage, public keyring,
+Gradle, running JVM, plugin JAR, aggregate pair, downloaded baseline, plan, inventories,
+receipts and staged candidate files. Protect this directory against replacement. The hashes
+detect changes only while the approval itself is trusted.
+
+After an interruption, select that attempt explicitly. Check out its recorded commit, restore
+the same toolchain and external inputs, and obtain the current approval decision from trusted
+CI. Skip version calculation, export and planning. Run the first request only in a fresh
+checkout. It restores the files needed before Gradle configures the included builds.
+
+```shell
+./gradlew --no-configuration-cache --no-build-cache restoreSelectiveAttempt \
+  -PpreviousTag=1 -Pversion=2 -PselectiveDeliveryKeyring=/keys/trusted.gpg -PselectiveDelivery=approved
+./gradlew --no-configuration-cache --no-build-cache release \
+  -PpreviousTag=1 -Pversion=2 -PselectiveDeliveryKeyring=/keys/trusted.gpg -PselectiveDelivery=approved
+```
+
+A pause or missing approval stops recovery. Release rechecks the plan and signed files,
+reuses a matching remote tag, or pushes only the missing candidate ref to the local origin.
+A conflicting ref stops the run. Replaying release checks completed file deliveries again.
+Stop for owner reconciliation on missing or conflicting evidence. Never edit a receipt.
+
+Budget one bootstrap capture, one additional staging request per approved plan and one
+restore per replacement checkout. Export and planning still use two status queries and
+three downloads in addition to aggregate reads. Restore and release read local storage
+and Git without downloading release assets. Keep all four assets per published version,
+all referenced Maven versions and the original keyring. After independent verification
+of the completed draft and the next plan, retire closed attempts and abandoned
+`.saving-*` directories under the writer lock. Keep unresolved attempts intact.
+
 ### What changed in the TestMints rehearsal
 
 | Area                       | Before                                                               | Selective setup                                                                                                                                                                                                                |

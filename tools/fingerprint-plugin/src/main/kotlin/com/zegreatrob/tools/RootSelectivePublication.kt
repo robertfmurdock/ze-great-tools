@@ -30,12 +30,15 @@ fun Project.selectivePublication(previous: File, repository: File, destinations:
 
 fun Project.selectivePublication(githubTag: String, repository: File, destinations: Map<String, File>) = configureSelectivePublication(layout.buildDirectory.file("verified/release.record").get().asFile, repository, null, destinations, githubTag)
 
+fun Project.selectivePublication(githubTag: String, repository: File, destinations: Map<String, File>, protectedStorage: File) = configureSelectivePublication(layout.buildDirectory.file("verified/release.record").get().asFile, repository, null, destinations, githubTag, protectedStorage)
+
 private fun Project.configureSelectivePublication(
     previous: File,
     repository: File,
     uniformVersion: String?,
     destinations: Map<String, File>?,
     githubTag: String?,
+    storage: File? = null,
 ) {
     val builds = extensions.getByType(FingerprintExtension::class.java).includedBuilds.get()
     registerPublicationPlan(builds.toList(), previous, repository, uniformVersion, destinations, githubTag)
@@ -47,22 +50,79 @@ private fun Project.configureSelectivePublication(
     val requested = gradle.startParameter.taskNames
     val release = gradle.startParameter.stageBeforeTag()
     val staging = release || requested.requests(STAGE)
-    if (!staging && !requested.requests(PLAN)) return
+    val restore = requested.requests("restoreSelectiveAttempt")
+    val protectedRelease = storage != null && requested.requests("release") && "SNAPSHOT" !in version.toString()
+    if (!staging && !requested.requests(PLAN) && !restore && !protectedRelease) return
     require(!(staging && requested.requests(PLAN))) { "Run $PLAN separately before staging or release" }
     val records = layout.buildDirectory.dir("selective").get().asFile
     val receipt = records.resolve("staging.txt")
     val roots = builds.sorted().associateWith { gradle.includedBuild(it).projectDir }
-    val inputs = StagingInputs(rootDir, roots, previous, repository, uniformVersion, destinations, githubTag)
+    val attempt = storage?.let {
+        require(githubTag != null && destinations != null && destinations.values.all { file -> !file.canonicalFile.startsWith(rootDir.canonicalFile) })
+        if (staging || restore || protectedRelease) {
+            require(gradle.startParameter.deliveryPolicy() == "approved") { "Selective recovery requires current approval" }
+        }
+        SelectiveAttempt(
+            rootDir,
+            layout.buildDirectory.get().asFile,
+            it,
+            repository,
+            requireNotNull(gradle.startParameter.deliveryKeyring()),
+            roots.keys,
+            githubTag,
+            listOf(gradle.gradleVersion, System.getProperty("java.runtime.version"), System.getProperty("java.vendor"), File(FingerprintExtension::class.java.protectionDomain.codeSource.location.toURI()).fileDigest()).joinToString(),
+        )
+    }
+    val inputs = StagingInputs(rootDir, roots, previous, repository, uniformVersion, destinations, githubTag, attempt)
+    val expected = providers.environmentVariable("VERIFIED_AGGREGATE")
     val requestedVersion = providers.gradleProperty("version").orNull.orEmpty()
+    if (restore) {
+        require(requested.size == 1 && attempt != null)
+        tasks.register("restoreSelectiveAttempt") { task ->
+            task.group = "publishing"
+            task.description = "Recover a protected signed selective attempt in a fresh checkout"
+            task.doLast {
+                attempt.verify(requestedVersion, restore = true)
+                val saved = receipt.readLines()
+                require(saved == inputs.receipt(records, saved[2], requestedVersion)) { "Stale selective publication plan" }
+            }
+        }
+        return
+    }
+
     if (release && gradle.startParameter.deliveryPolicy() != null) Files.deleteIfExists(records.resolve("delivery.tsv").toPath())
     if (staging) {
         require(receipt.isFile && records.resolve("plan.tsv").isFile) { "Missing selective publication plan. Run planSelectivePublication first." }
         val saved = receipt.readLines()
         val comparison = if (release) saved.getOrNull(2).orEmpty() else requestedVersion
         val candidate = if (release) requestedVersion else saved.getOrNull(3).orEmpty()
-        require(saved == inputs.receipt(records, comparison, candidate)) { "Stale selective publication plan. Run planSelectivePublication again." }
+        fun verifyPlan() = require(saved == inputs.receipt(records, comparison, candidate)) { "Stale selective publication plan. Run planSelectivePublication again." }
+        verifyPlan()
         val keyring = gradle.startParameter.deliveryKeyring()
         if (destinations != null) previous.verifyDelivery(previous.readReleaseRecord(), destinations, repository, keyring)
+        if (attempt != null) {
+            if (release) {
+                attempt.verify(candidate)
+                tasks.named { it == "tag" }.configureEach { it.enabled = false }
+                tasks.withType(org.gradle.api.tasks.Exec::class.java).named { it.startsWith("githubRelease") }.configureEach { it.enabled = false }
+                tasks.named { it == "release" }.configureEach { task ->
+                    task.doLast {
+                        verifyPlan()
+                        attempt.ensurePushed(candidate)
+                    }
+                }
+            } else {
+                attempt.verifyAggregate(candidate, expected.orNull)
+                require(!attempt.checkTag(candidate)) { "Candidate already tagged" }
+                stage.configure { task ->
+                    task.doLast {
+                        attempt.verifyAggregate(candidate, expected.orNull)
+                        verifyPlan()
+                        attempt.save(candidate)
+                    }
+                }
+            }
+        }
         if (release) {
             gradle.startParameter.deliveryPolicy()?.let { policy ->
                 configureDelivery(records, repository, requireNotNull(destinations), policy, keyring)
@@ -77,6 +137,7 @@ private fun Project.configureSelectivePublication(
         Files.deleteIfExists(receipt.toPath())
         tasks.named(PLAN, PlanSelectivePublication::class.java).configure { task ->
             task.doLast {
+                attempt?.verifyAggregate(task.candidate.get(), expected.orNull)
                 records.resolve("destinations.tsv").writeText(destinations.orEmpty().entries.joinToString("\n") { "${it.key}\t${it.value.absolutePath}" })
                 receipt.writeText(inputs.receipt(records, requestedVersion, task.candidate.get()).joinToString("\n"))
             }
@@ -123,15 +184,22 @@ private class StagingInputs(
     val uniform: String?,
     val destinations: Map<String, File>?,
     val githubTag: String?,
+    val attempt: SelectiveAttempt?,
 ) {
     fun receipt(records: File, comparison: String, candidate: String): List<String> {
         val digest = MessageDigest.getInstance("SHA-256")
-        digest.update(listOf(builds, previous, repository, uniform, comparison, candidate, destinations?.toSortedMap(), githubTag).toString().toByteArray())
+        fun path(file: File) = if (attempt != null && file.startsWith(root)) "./" + file.relativeTo(root).path else file.absolutePath
+        val context = listOf(builds.mapValues { path(it.value) }, path(previous), repository, uniform, comparison, candidate, destinations?.toSortedMap(), githubTag)
+        digest.update(context.toString().toByteArray())
+        attempt?.let {
+            digest.update(it.identity().toString().toByteArray())
+            destinations?.toSortedMap()?.values?.forEach { destination -> digest.update(destination.canonicalPath.toByteArray()) }
+        }
         val inputs = (builds.values + root).distinct().flatMap { it.productionFiles() }
         val recordFiles = (builds.keys + "plan").flatMap { listOf(records.resolve("$it.tsv"), previous.resolve("$it.tsv")) }
         val proof = if (destinations == null) emptyList() else listOf(previous.resolveSibling("delivery.tsv"))
-        (inputs + proof + recordFiles + previous + records.resolve("release.record") + records.resolve("prerequisites.txt") + records.resolve("destinations.tsv")).distinct().sorted().forEach { file ->
-            digest.update(file.absolutePath.toByteArray())
+        (inputs + proof + recordFiles + previous + records.resolve("release.record") + records.resolve("prerequisites.txt") + records.resolve("destinations.tsv")).distinct().sortedBy(::path).forEach { file ->
+            digest.update(path(file).toByteArray())
             digest.update(0)
             if (file.isFile) {
                 val content = MessageDigest.getInstance("SHA-256")
