@@ -48,6 +48,24 @@ private fun Project.configureSelectivePublication(
         builds.forEach { task.dependsOn(gradle.includedBuild(it).task(":$STAGE")) }
     }
     val requested = gradle.startParameter.taskNames
+    val central = gradle.startParameter.centralDelivery()
+    if (central != null && requested.requests("release") && "SNAPSHOT" !in version.toString()) {
+        require(requested.size == 1 && gradle.startParameter.deliveryPolicy() != null) { "Run release alone with selectiveDelivery=approved or paused" }
+    }
+    if (requested.requests("resumeSelectiveCentral")) {
+        require(requested.size == 1 && central != null && destinations?.keys == setOf("central"))
+        require(gradle.startParameter.deliveryPolicy() == "approved") { "Central recovery requires approval" }
+        val ring = requireNotNull(gradle.startParameter.deliveryKeyring())
+        val record = layout.buildDirectory.file("selective/release.record")
+        val candidate = gradle.startParameter.projectProperties.getValue("version")
+        val snapshot = requireNotNull(destinations).getValue("central")
+        tasks.register("resumeSelectiveCentral") { task ->
+            task.group = "publishing"
+            task.description = "Reconcile a signed Central attempt and recover verified delivery evidence"
+            task.doLast { central.resume(candidate, record.get().asFile, repository, snapshot, ring) }
+        }
+        return
+    }
     val release = gradle.startParameter.stageBeforeTag()
     val staging = release || requested.requests(STAGE)
     val restore = requested.requests("restoreSelectiveAttempt")
@@ -73,7 +91,7 @@ private fun Project.configureSelectivePublication(
             listOf(gradle.gradleVersion, System.getProperty("java.runtime.version"), System.getProperty("java.vendor"), File(FingerprintExtension::class.java.protectionDomain.codeSource.location.toURI()).fileDigest()).joinToString(),
         )
     }
-    val inputs = StagingInputs(rootDir, roots, previous, repository, uniformVersion, destinations, githubTag, attempt)
+    val inputs = StagingInputs(rootDir, roots, previous, repository, uniformVersion, destinations, githubTag, attempt, central)
     val expected = providers.environmentVariable("VERIFIED_AGGREGATE")
     val requestedVersion = providers.gradleProperty("version").orNull.orEmpty()
     if (restore) {
@@ -125,7 +143,12 @@ private fun Project.configureSelectivePublication(
         }
         if (release) {
             gradle.startParameter.deliveryPolicy()?.let { policy ->
-                configureDelivery(records, repository, requireNotNull(destinations), policy, keyring)
+                if (central != null) {
+                    require(destinations?.keys == setOf("central"))
+                    configureCentral(central, records, repository, requireNotNull(destinations).getValue("central"), requireNotNull(keyring), policy, ::verifyPlan)
+                } else {
+                    configureDelivery(records, repository, requireNotNull(destinations), policy, keyring)
+                }
             }
             tasks.named { it == "release" || it == "tag" }.configureEach {
                 require(version.toString() == candidate) { "Root version $version differs from planned candidate $candidate" }
@@ -163,7 +186,10 @@ internal fun Project.participateInStaging() {
         val keyring = deliveryKeyring ?: parent.startParameter.projectProperties["selectiveKeyring"]?.let { File(it) }
         val staging = StagingPlan(records, keyring)
         stagePublications(staging, repository)
-        if (policy != null) guardDelivery(staging, repository, policy, deliveryKeyring)
+        if (policy != null) {
+            val hosted = parent.startParameter.centralDelivery() != null
+            guardDelivery(staging, repository, if (hosted) "paused" else policy, deliveryKeyring)
+        }
         upstreamTasks(records, parent).forEach { (target, prerequisites) ->
             val (producer, stagingTask) = target
             producer.tasks.named { stagingTask == null || it == stagingTask }.configureEach { it.dependsOn(prerequisites) }
@@ -185,11 +211,13 @@ private class StagingInputs(
     val destinations: Map<String, File>?,
     val githubTag: String?,
     val attempt: SelectiveAttempt?,
+    val central: CentralDelivery?,
 ) {
     fun receipt(records: File, comparison: String, candidate: String): List<String> {
         val digest = MessageDigest.getInstance("SHA-256")
         fun path(file: File) = if (attempt != null && file.startsWith(root)) "./" + file.relativeTo(root).path else file.absolutePath
         val context = listOf(builds.mapValues { path(it.value) }, path(previous), repository, uniform, comparison, candidate, destinations?.toSortedMap(), githubTag)
+        central?.let { digest.update(it.toString().toByteArray()) }
         digest.update(context.toString().toByteArray())
         attempt?.let {
             digest.update(it.identity().toString().toByteArray())

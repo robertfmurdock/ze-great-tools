@@ -11,7 +11,7 @@ internal fun StartParameter.deliveryPolicy() = projectProperties["selectiveDeliv
     require(it == "approved" || it == "paused") { "Expected selectiveDelivery=approved or paused" }
 }
 
-private fun Task.completedRelease() = state.executed && !state.skipped && state.failure == null
+internal fun Task.completedRelease() = state.executed && !state.skipped && state.failure == null
 
 internal fun Project.blockUnplannedDelivery() {
     allprojects { producer ->

@@ -27,7 +27,7 @@ Give RoB a go or hold decision for moving the [local selective workflow](../sele
 
 - [TOOL-263](TOOL-263-portal-marker-evidence.md) — Verify hosted plugin markers independently.
 - [TOOL-264](TOOL-264-restore-selective-release.md) — Restore a signed baseline and interrupted candidate.
-- [TOOL-265](../work/TOOL-265-central-selective-resume.md) — Resume selected Central deployments by attempt.
+- [TOOL-265](TOOL-265-central-selective-resume.md) — Resume selected Central deployments by attempt.
 - [TOOL-266](../work/TOOL-266-portal-selective-resume.md) — Resume Portal publication after Central delivery.
 - [TOOL-267](../work/TOOL-267-verify-release-draft.md) — Verify GitHub draft contents before promotion.
 - [TOOL-268](../work/TOOL-268-hosted-selective-verification.md) — Verify hosted selective recovery with a release owner.

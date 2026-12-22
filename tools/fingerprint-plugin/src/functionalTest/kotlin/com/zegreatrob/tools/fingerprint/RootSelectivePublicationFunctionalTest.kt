@@ -14,6 +14,93 @@ import java.security.MessageDigest
 
 class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
     @Test
+    fun `central resumes the second build after lost replies without repeating writes`() = setup(SignedRelease()) {
+        prepareCentral("bom")
+        service.interruptSecond = true
+    } exercise {
+        runRoot("release", "-Pversion=2", "-PselectiveDelivery=paused", *trust, *centralOptions)
+        val paused = service.transitions.toList() to service.uploads.toList()
+        val interrupted = release(*centralOptions, failure = true)
+        val resumed = projectDir("runner")
+        listOf("plugins/plugin", "libraries/bom", "libraries/other").forEach { resumed.resolve(it).mkdirs() }
+        listOf("settings.gradle.kts", "build.gradle.kts", "libraries/settings.gradle.kts", "plugins/settings.gradle.kts", "keys/trusted.gpg").forEach {
+            fileUnderProject(it).copyTo(resumed.resolve(it))
+        }
+        fun resume(failure: Boolean) = GradleRunner.create().withProjectDir(resumed)
+            .withPluginClasspath(listOf(File(System.getProperty("fingerprint.jar"))))
+            .withArguments("resumeSelectiveCentral", "-Pversion=2", "-PselectiveDelivery=approved", "-PselectiveDeliveryKeyring=${resumed.resolve("keys/trusted.gpg")}", *centralOptions, "--no-watch-fs")
+            .let { if (failure) it.buildAndFail() else it.build() }
+        fun stopped(reason: String): Boolean {
+            val result = resume(true)
+            return result.output.contains(reason) && !resumed.resolve("build/selective/delivery.tsv").exists()
+        }
+        service.ambiguous = true
+        val ambiguous = stopped("found 2")
+        service.ambiguous = false
+        val upload = stopped("Inspect Central :plugins")
+        service.conflicting = true
+        val conflict = stopped("Conflicting upload")
+        service.conflicting = false
+        val close = stopped("Inspect Central :plugins")
+        service.failedValidation = true
+        val rejected = stopped("expected closed")
+        service.failedValidation = false
+        val promote = stopped("Inspect Central :plugins")
+        service.delayed = true
+        val delayed = stopped("404")
+        service.delayed = false
+        val stops = mapOf(
+            "initialize" to interrupted.output.contains("Inspect Central :plugins"),
+            "ambiguous" to ambiguous,
+            "upload" to upload,
+            "conflict" to conflict,
+            "close" to close,
+            "validation" to rejected,
+            "promote" to promote,
+            "public read" to delayed,
+        )
+        resume(false)
+        Triple(paused, stops, resumed)
+    } verifyAnd { (paused, stops, resumed) ->
+        paused.assertIsEqualTo(emptyList<String>() to emptyList<String>())
+        stops.filterValues { !it }.keys.assertIsEqualTo(emptySet())
+        service.transitions.assertIsEqualTo(listOf("start", "close", "promote", "start", "close", "promote"))
+        val proof = resumed.resolve("build/selective/delivery.tsv").readLines().drop(1).map { it.split('\t')[1] }
+        val advances = proof.filter { "/2/" in it }
+        advances.map { it.split('/')[1] }.distinct().sorted().assertIsEqualTo(listOf("bom", "plugin"))
+        service.uploads.sorted().assertIsEqualTo(advances.flatMap { listOf(it, "$it.asc", "$it.md5", "$it.sha1") }.sorted())
+    } teardown {
+        service.stop()
+    }
+
+    @Test
+    fun `central delivers only signed library advances and the next plan retains them`() = setup(SignedRelease()) {
+        prepareCentral("other")
+    } exercise {
+        release(*centralOptions)
+        val proof = fileUnderProject("build/selective/delivery.tsv")
+        proof.resolveSibling("release.record").copyTo(fileUnderProject("assets/release.record"), overwrite = true)
+        val saved = proof.copyTo(fileUnderProject("assets/delivery.tsv"), overwrite = true)
+        runRoot("planSelectivePublication", "--candidate=3", *trust, *centralOptions)
+        saved
+    } verifyAnd { proof ->
+        service.transitions.assertIsEqualTo(listOf("start", "close", "promote"))
+        val expected = listOf("module", "pom").flatMap { role ->
+            listOf("", ".asc", ".md5", ".sha1").map { "sample/other/2/other-2.$role$it" }
+        }
+        service.uploads.sorted().assertIsEqualTo(expected.sorted())
+        expected.forEach { path ->
+            fileUnderProject("public/$path").sha256().assertIsEqualTo(fileUnderProject("repo/$path").sha256())
+        }
+        proof.readLines().drop(1).map { it.split('\t')[1] }.sorted()
+            .assertIsEqualTo(service.reads.filterNot { it.endsWith(".asc") }.sorted())
+        fileUnderProject("build/selective/plan.tsv").readLines().drop(1).map { it.split('\t')[2] }
+            .assertIsEqualTo(listOf("retain", "retain", "retain"))
+    } teardown {
+        service.stop()
+    }
+
+    @Test
     fun `local verification rejects a retained artifact replaced between planning and staging`() = setup(object {
         val assets = projectDir("assets")
     }) {
@@ -113,6 +200,36 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
     }
 
     private inner class SignedRelease(verifyDelivery: Boolean = true) {
+        lateinit var service: LocalCentral
+        val centralOptions get() = arrayOf("-PselectiveCentralProfile=sample", "-PselectiveCentralJournal=${testProjectDir.resolve("journal")}", "-PselectiveCentralTestPort=${service.port}")
+
+        fun prepareCentral(change: String) {
+            prepareKeys()
+            changePlatformAfterUniformRelease(portable = true, changed = null, signing = this)
+            projectDir("repo").copyRecursively(projectDir("central"))
+            projectDir("repo").copyRecursively(projectDir("public"))
+            optIn("""selectivePublication(file("assets/release.record"), file("repo"), mapOf("central" to file("central")))""")
+            localReleaseTasks()
+            buildFile.appendText(
+                """
+                val initialize = tasks.register("initializeSonatypeStagingRepository") { doLast { error("unplanned initialization") } }
+                val close = tasks.register("closeAndReleaseSonatypeStagingRepository") { doLast { error("unplanned close") } }
+                val bulk = tasks.register("publish") { dependsOn(initialize); finalizedBy(close); doLast { error("bulk publish") } }
+                val github = tasks.register("githubRelease") {
+                    val proof = file("build/selective/delivery.tsv")
+                    doLast { check(proof.isFile) }
+                }
+                tasks.named("release") { finalizedBy(bulk, github) }
+                """,
+            )
+            runRoot("captureUniformRelease", "--uniform-version=1", *trust)
+            fileUnderProject("build/uniform.record").copyTo(fileUnderProject("assets/release.record"))
+            fileUnderProject("build/delivery.tsv").copyTo(fileUnderProject("assets/delivery.tsv"))
+            fileUnderProject("libraries/$change/build.gradle.kts").appendText("\ndependencies { constraints { api(\"sample:external:1\") } }")
+            service = LocalCentral(projectDir("public"))
+            runRoot("planSelectivePublication", "--candidate=2", *trust, *centralOptions)
+        }
+
         val keys = projectDir("keys")
         val ring = keys.resolve("trusted.gpg")
         val trust = if (verifyDelivery) arrayOf("-PselectiveDeliveryKeyring=$ring") else emptyArray()

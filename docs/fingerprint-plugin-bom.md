@@ -421,6 +421,74 @@ difference persists, stop promotion. Never substitute the Central copy or drop t
 
 This option also enables the staging retry checks below. Use one keyring option per run.
 
+### Deliver a signed Maven-only composite to Central
+
+This opt-in uses the Sonatype staging profile and the existing `SONATYPE_USERNAME`
+and `SONATYPE_PASSWORD` Portal token pair. Use a single publishing account. Start
+with the signed baseline above and configure one destination for the public snapshot.
+
+```kotlin
+selectivePublication(
+    file("assets/release.record"),
+    file("repo"),
+    mapOf("central" to file("central"))
+)
+```
+
+Keep the stage, public snapshot and journal separate. Mount a protected persistent
+directory with file locking and atomic rename support at the journal path. Give only
+the release job write access. Keep one journal per composite across all runners.
+Use a stable candidate, a Maven-only inventory without plugin markers, and the
+ordinary root `release` task. Leave custom publishing dependencies and Sonatype
+finalizers off this path. The plugin replaces the ordinary `publish` finalizer with
+`deliverSelectiveCentral` and gates Tagger's GitHub tasks on its success.
+
+```bash
+central=(
+  --no-configuration-cache
+  -PselectiveCentralProfile="$STAGING_PROFILE_ID"
+  -PselectiveCentralJournal=/protected/central
+  -PselectiveDeliveryKeyring=/protected/release.gpg
+)
+./gradlew "${central[@]}" -Pversion="$COMPARISON" planSelectivePublication --candidate="$CANDIDATE"
+# Review build/selective/plan.tsv before approving.
+./gradlew "${central[@]}" -Pversion="$CANDIDATE" -PselectiveDelivery=approved release
+```
+
+Use `paused` in place of `approved` to stage without submitting. Keep the same options
+for a separate staging invocation. Each advancing build gets a dedicated repository.
+Only its assigned payloads, detached signatures and payload MD5 and SHA-1 checksums
+are uploaded. Central's own validation and propagation may outlast the invocation.
+
+After interruption, use the same configuration, journal, candidate and trusted
+keyring in a fresh checkout. Supply current approval. This command only reconciles
+Central and restores the stage, snapshot and evidence. It does not tag or publish a
+GitHub release.
+
+```bash
+./gradlew "${central[@]}" -Pversion="$CANDIDATE" -PselectiveDelivery=approved resumeSelectiveCentral
+```
+
+Inspect the candidate directory under the journal. Its manifest binds the profile,
+release record, keyring and signed stage. Each group records its unique start description,
+repository ID when known, upload paths and transition intents. Never delete an intent
+to force a retry.
+
+- A lost start needs a single matching repository in the profile. Check the account,
+  description and repository ID if discovery fails.
+- Open repositories require matching bytes for every attempted PUT on resume.
+  If staging reads are unavailable or differ, stop and reconcile the paths and hashes
+  with Sonatype support. A missing file does not authorize another PUT.
+- After close, wait for a stable closed repository before promotion. After promotion,
+  wait for released status. Check validation errors and deployment history in the
+  Portal if the transition fails or the repository disappears. Escalate unresolved
+  identity or state to Sonatype support before taking further action.
+- Wait for public availability and resume again if a read is delayed. Investigate
+  mismatched bytes or signatures before continuing. Never overwrite a published version.
+  Only after fresh public reads verify every assignment, including retained versions,
+  save `build/selective/release.record` and `build/selective/delivery.tsv` together
+  as the next baseline.
+
 ### Retry after Gradle signs again
 
 For signed composite staging, add `-PselectiveKeyring=/absolute/path/release.gpg` to the
