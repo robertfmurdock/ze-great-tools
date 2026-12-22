@@ -1,12 +1,15 @@
 package com.zegreatrob.tools.fingerprint
 
 import com.zegreatrob.minassert.assertIsEqualTo
+import com.zegreatrob.minassert.assertIsNotEqualTo
 import com.zegreatrob.testmints.setup
 import org.gradle.testkit.runner.BuildResult
 import org.gradle.testkit.runner.GradleRunner
 import org.gradle.testkit.runner.TaskOutcome
 import org.junit.jupiter.api.Test
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.attribute.PosixFilePermissions
 import java.security.MessageDigest
 
 class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
@@ -109,14 +112,150 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
         fileUnderProject("build/selective/delivery.tsv").exists().assertIsEqualTo(false)
     }
 
+    private inner class SignedRelease {
+        val keys = projectDir("keys")
+        val ring = keys.resolve("trusted.gpg")
+        val staged = testProjectDir.resolve("repo/sample/bom/2")
+        val generated = fileUnderProject("libraries/bom/build/publications/main/pom-default.xml")
+        val interrupt = fileUnderProject("interrupt")
+        fun release(vararg options: String, failure: Boolean = false) = runRoot(
+            "release",
+            "-Pversion=2",
+            "-PselectiveDelivery=approved",
+            "-PselectiveKeyring=$ring",
+            "--stacktrace",
+            *options,
+            failure = failure,
+        )
+        fun verifySignature(payload: File) = ProcessBuilder("gpgv", "--keyring", ring.path, "$payload.asc", payload.path).start().waitFor()
+
+        fun snapshot() = staged.listFiles()!!.associate { it.name to (it.readBytes().toList() to it.lastModified()) }
+
+        fun prepare() {
+            Files.setPosixFilePermissions(keys.toPath(), PosixFilePermissions.fromString("rwx------"))
+            signingKey(keys, "release", ring)
+            deliveryProject("bom", signed = true)
+        }
+    }
+
+    @Test
+    fun `signed replay rejects staged signature edits, changed producer payloads and an unauthorized signer`() = setup(SignedRelease()) {
+        prepare()
+        signingKey(keys, "other", keys.resolve("other.gpg"))
+        release()
+    } exercise {
+        val signature = staged.resolve("bom-2.pom.asc")
+        val original = signature.readBytes()
+        signature.appendText("\n")
+        check(verifySignature(staged.resolve("bom-2.pom")) == 0)
+        val edited = release(failure = true)
+        signature.writeBytes(original)
+        val changed = release("-PchangePom=true", failure = true)
+        keys.resolve("other.asc").copyTo(keys.resolve("release.asc"), overwrite = true)
+        val unauthorized = release(failure = true)
+        Triple(edited, changed, unauthorized)
+    } verify { (edited, changed, unauthorized) ->
+        edited.assertRefused("Candidate evidence mismatch for sample:bom:2")
+        changed.assertRefused("Signed producer inputs differ")
+        unauthorized.assertRefused("Invalid or untrusted signature for")
+    }
+
+    @Test
+    fun `regenerated signatures resume interrupted staging and deliver once without rewriting the platform`() = setup(SignedRelease()) {
+        prepare()
+        interrupt.createNewFile()
+        val failure = release(failure = true)
+        check("interrupted signed plugin" in failure.output) { failure.output }
+        interrupt.delete()
+        staged.listFiles()!!.forEach { check(it.setLastModified(1000000L)) }
+        val signature = File("$generated.asc")
+        val signingSecond = signature.lastModified() / 1000
+        check(signature.delete())
+        Thread.sleep(((signingSecond + 1) * 1000 - System.currentTimeMillis()).coerceIn(0L, 1000L))
+    } exercise {
+        val original = snapshot()
+        val retry = release()
+        val replay = release()
+        object {
+            val before = original
+            val uploads = retry.uploads()
+            val repeated = replay.uploads()
+            val staging = replay.tasks.filter { "ToSelectiveRepository" in it.path }.map { it.outcome }
+        }
+    } verify { result ->
+        snapshot().assertIsEqualTo(result.before)
+        val pom = staged.resolve("bom-2.pom")
+        generated.readText().assertIsEqualTo(pom.readText())
+        File("$generated.asc").readText().assertIsNotEqualTo(File("$pom.asc").readText())
+        result.uploads.sorted().assertIsEqualTo(
+            listOf(
+                ":libraries:bom:publishMainPublicationToInitialRepository",
+                ":plugins:plugin:publishExamplePluginMarkerMavenPublicationToInitialRepository",
+                ":plugins:plugin:publishPluginMavenPublicationToInitialRepository",
+                ":plugins:plugin:publishPlugins",
+            ),
+        )
+        result.repeated.assertIsEqualTo(emptyList())
+        result.staging.assertIsEqualTo(List(3) { TaskOutcome.SKIPPED })
+        val delivered = fileUnderProject("draft/delivery.tsv").readLines().filter { "/2/" in it }.map {
+            val (destination, path) = it.split('\t')
+            fileUnderProject(destination.removePrefix("@") + "/" + path)
+        }
+        delivered.size.assertIsEqualTo(10)
+        (delivered + generated + pom).forEach { payload ->
+            verifySignature(payload).assertIsEqualTo(0, payload.path)
+        }
+    }
+
+    private fun BuildResult.assertRefused(reason: String) {
+        output.contains(reason).assertIsEqualTo(true, output)
+        uploads().assertIsEqualTo(emptyList())
+    }
+
+    private fun signingKey(home: File, name: String, ring: File) {
+        fun gpg(vararg args: String) {
+            val process = ProcessBuilder("gpg", "--homedir", home.path, "--batch", "--pinentry-mode", "loopback", "--passphrase", "", *args)
+                .redirectErrorStream(true).start()
+            val output = process.inputStream.bufferedReader().readText()
+            check(process.waitFor() == 0) { output }
+        }
+        gpg("--quick-generate-key", name, "rsa2048", "sign", "0")
+        gpg("--output", ring.path, "--export", name)
+        gpg("--armor", "--output", home.resolve("$name.asc").path, "--export-secret-keys", name)
+    }
+
     private fun BuildResult.uploads() = tasks.filter {
         ("ToInitialRepository" in it.path || it.path.endsWith(":publishPlugins")) && it.outcome == TaskOutcome.SUCCESS
     }.map { it.path }
 
     private fun releaseDelivery(policy: String = "approved", failure: Boolean = false) = runRoot("release", "-Pversion=2", "--stacktrace", "-PselectiveDelivery=$policy", failure = failure)
 
-    private fun deliveryProject(changed: String) {
+    private fun deliveryProject(changed: String, signed: Boolean = false) {
         changePlatformAfterUniformRelease(portable = true, changed = changed, marker = true)
+        if (signed) {
+            for (path in listOf("libraries/bom", "plugins/plugin")) {
+                fileUnderProject("$path/build.gradle.kts").appendText(
+                    """
+
+                    if (hasProperty("changePom")) publishing.publications.withType<MavenPublication>().configureEach { pom.name.set("changed") }
+                    apply(plugin = "signing")
+                    extensions.configure<SigningExtension> {
+                        useInMemoryPgpKeys(file("../../keys/release.asc").readText(), "")
+                        sign(publishing.publications)
+                    }
+                    """,
+                )
+            }
+            fileUnderProject("plugins/plugin/build.gradle.kts").appendText(
+                """
+
+                tasks.withType<org.gradle.api.publish.maven.tasks.PublishToMavenRepository>().configureEach {
+                    val signal = file("../../interrupt")
+                    doFirst { if (signal.exists()) error("interrupted signed plugin") }
+                }
+                """,
+            )
+        }
         for (build in listOf("libraries", "plugins")) {
             val script = fileUnderProject("$build/build.gradle.kts")
             script.writeText(script.readText().replace("../../repo", "../../central") + "\ntasks.register(\"publish\") { dependsOn(subprojects.map { it.path + \":publish\" }) }")

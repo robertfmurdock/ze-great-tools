@@ -20,7 +20,7 @@ Decide whether a release owner can keep ordinary Gradle publication signing enab
 
 ## Outcome and decision
 
-RoB approved opt-in [signature verification](../work/TOOL-258-signed-delivery-evidence.md) and [retry after re-signing](../work/TOOL-259-signed-staging-retry.md). Trusted-key configuration and verification work replace a recurring manual audit. Recovery also removes dependence on Gradle retaining exact signing outputs. Both are delivery work. Until then, follow the [local procedure and stop conditions](../selective-publication-ideas.md#signed-selective-release). Unsigned defaults remain unchanged.
+RoB approved opt-in [signature verification](../work/TOOL-258-signed-delivery-evidence.md) and [retry after re-signing](TOOL-259-signed-staging-retry.md). Trusted-key configuration and verification work replace a recurring manual audit. Recovery also removes dependence on Gradle retaining exact signing outputs. Both are delivery work. Until then, follow the [local procedure and stop conditions](../selective-publication-ideas.md#signed-selective-release). Unsigned defaults remain unchanged.
 
 ## Component map and evidence walkthrough
 

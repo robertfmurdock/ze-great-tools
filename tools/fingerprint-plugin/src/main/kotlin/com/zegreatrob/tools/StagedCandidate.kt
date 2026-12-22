@@ -31,7 +31,7 @@ internal class StagedCandidate(
         val previous = state.listFiles().orEmpty().singleOrNull { it.name.startsWith(".selective-") }
         if (Files.exists(target.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
             require(!Files.isSymbolicLink(target.toPath()))
-            require(proof.isFile && proof.readText() == evidence(inputs, target))
+            require(proof.isFile && proof.readText() == evidence(inputs, target)) { "Candidate evidence mismatch for $id:$version" }
             if (previous != null) finishIndex(previous)
             return false
         }
@@ -97,10 +97,20 @@ internal class StagedCandidate(
 
     private fun evidence(inputs: Set<File>, directory: File): String {
         val staged = requireNotNull(directory.listFiles()).sorted()
-        return (staging.inputs + inputs.sorted() + staged).joinToString("\n") { file ->
+        val producers = inputs.sorted()
+        val hashes = (staging.inputs + producers + staged).associateWith { file ->
             require(file.isFile && !Files.isSymbolicLink(file.toPath()))
-            "${file.name}\t${file.fileDigest()}"
+            file.fileDigest()
         }
+        val signatures = staging.keyring?.let { ring ->
+            val payloads = staging.inventory.getValue(id).files.keys.map { directory.requireArtifact(id, version, it) }
+            ring.verifiedSignatures(payloads, inputs, hashes)
+        }.orEmpty()
+        fun exact(file: File) = "${file.name}\t${hashes.getValue(file)}"
+        val producerEvidence = producers.map { file ->
+            signatures[file]?.let { "${file.name}\t$it" } ?: exact(file)
+        }
+        return (staging.inputs.map(::exact) + producerEvidence + staged.map(::exact)).joinToString("\n")
     }
 }
 

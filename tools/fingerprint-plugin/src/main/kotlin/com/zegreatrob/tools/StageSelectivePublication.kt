@@ -17,7 +17,7 @@ fun Project.publicationDependency(coordinate: String): String {
 
 fun Project.stageSelectivePublication(records: File, repository: File): Map<String, String> = stagePublications(StagingPlan(records), repository)
 
-internal class StagingPlan(val records: File) {
+internal class StagingPlan(val records: File, val keyring: File? = null) {
     val plan = records.resolve("plan.tsv").decisions()
     val inventory = records.validatedInventories(plan)
     val versions = plan.mapValues { it.value.version }

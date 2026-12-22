@@ -91,7 +91,8 @@ internal fun Project.participateInStaging() {
     val repository = File(receipt.first())
     // Included roots can run before the composite script. Apply after their defaults, before children.
     afterEvaluate {
-        val staging = StagingPlan(records)
+        val keyring = parent.startParameter.projectProperties["selectiveKeyring"]?.let { File(it) }
+        val staging = StagingPlan(records, keyring)
         stagePublications(staging, repository)
         if (policy != null) guardDelivery(staging, repository, policy)
         upstreamTasks(records, parent).forEach { (target, prerequisites) ->

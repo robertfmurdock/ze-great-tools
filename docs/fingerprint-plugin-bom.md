@@ -374,6 +374,25 @@ Use the draft assets as the next baseline only after publication. The rehearsal 
 file-backed Maven delivery and simulated services. It does not verify hosted credentials,
 Sonatype close and release, Portal review or visibility, or GitHub asset transfer.
 
+### Retry after Gradle signs again
+
+For signed composite staging, add `-PselectiveKeyring=/absolute/path/release.gpg` to the
+first staging or approved release command and every retry. Install `gpgv` on PATH.
+Export only the authorized public signing key with `gpg --export FINGERPRINT > release.gpg`
+and keep that file outside the repositories. Sign all advancing Maven publications with
+Gradle, including descriptors and plugin markers.
+
+Keep the workspace, plan and local evidence under `build/selective`, staging repository,
+destinations, previous release assets, keyring and signing configuration intact.
+Repeat the same request after fixing the interruption. Gradle can regenerate detached
+signatures. The plugin verifies the producer and staged pairs and requires the same
+signer and payloads. Every staged file must still match its original hash. Stop on a
+conflict or missing evidence. Never overwrite a completed version to force a retry.
+
+This option covers advancing candidates. Independently verify destination and retained
+signatures before accepting a release. The delivery report covers payload hashes only.
+Without the option, retry requires exact producer files, including any signatures.
+
 ### Run the composite release from a clean checkout
 
 Keep the build list and the producer declarations in step 6. Use one root call after
