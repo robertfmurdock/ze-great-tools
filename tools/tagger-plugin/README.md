@@ -155,8 +155,8 @@ from `.tagger` when unset. Use `all` to override a narrower setting. Git’s pus
 destination, which can differ from the tracking remote. A matching local tag skips the push, so confirm
 delivery on the receiver.
 
-This will only occur if the version is not a "snapshot", and must run after all 'check' and 'publish' tasks are
-complete (if they are scheduled).
+Pass the calculated stable version to the build. When scheduled together, `tag` runs after `check`.
+`release` depends on both `assemble` and `tag`. That alone does not order assembly before tagging.
 
 Usage:
 
@@ -164,54 +164,63 @@ Usage:
 ./gradlew release check -Pversion=${{ env.TAGGER_VERSION }} --scan
 ```
 
-It can also be configured to publish a GitHub release.
+### Required GitHub assets
+
+With GitHub releases enabled, Tagger checks configured paths before upload. By then it can already have pushed
+the tag and created the release. The default creates a public release immediately. With `githubReleaseDraft`
+enabled, `release` creates a draft, uploads the assets and runs `githubReleasePublish` automatically.
+
+If all required files can be built before tagging, make validation a prerequisite of `tag`. For example, given
+a task named `report` that produces `build/dist/report.txt`, configure the root build as follows.
 
 ```kotlin
+val asset = layout.buildDirectory.file("dist/report.txt")
+val report = tasks.named("report")
+
 tagger {
+    releaseBranch = "main"
     githubReleaseEnabled.set(true)
-}
-```
-
-By default, GitHub releases are **published immediately**. For enhanced supply chain security, you can configure
-releases to be created as drafts first using the `githubReleaseDraft` property:
-
-```kotlin
-tagger {
-    githubReleaseEnabled.set(true)
-
-    // Publish immediately (default) - simpler workflow
-    githubReleaseDraft.set(false)  // Can be omitted, this is the default
-
-    // OR: Draft-first - recommended for supply chain security
     githubReleaseDraft.set(true)
+    githubReleaseAssets.from(files(asset).builtBy(report))
+}
+
+if (tagger.githubReleaseEnabled.get() && !version.toString().contains("SNAPSHOT")) {
+    tasks.named("tag") { dependsOn(tasks.named("validateGithubReleaseAssets")) }
 }
 ```
 
-When `githubReleaseDraft` is `false` (the default), releases are published immediately without requiring an extra step.
+Use an explicit path for each required file. A file tree can omit a missing file. `builtBy` schedules the producer
+even when you run `tag` directly. The dependency makes validation run and succeed before tagging. The guard avoids
+adding producers to a standalone tag when GitHub releases are disabled or the version is a snapshot.
+Validation checks existence only and runs once in the graph. Keep the files unchanged through upload, use unique
+filenames and handle best-effort attachments separately.
 
-When `githubReleaseDraft` is `true`, releases are created as drafts. Your workflow must include an additional step to
-publish the release:
+Run `./gradlew calculateVersion` in a clean tracking checkout. For a stable result such as `1.0.1`, run
+`./gradlew build -Pversion=1.0.1`, then `./gradlew release -Pversion=1.0.1` after the build succeeds.
+If validation lists a missing path, Tagger has made no release writes with this setup. Fix the producer or its
+inputs, calculate again and repeat the build and release with the resulting stable version.
 
-```bash
-gh release edit $version --draft=false
-```
+#### When a producer needs the tag or draft
+
+Move the dependency to the earliest step that can wait for **all** configured assets. An earlier dependency
+would create a task cycle.
+
+- If a producer requires the tag, replace `tasks.named("tag")` in the guard with `tasks.named("githubRelease")`.
+  Keep the producer's dependency on `tag`. A missing file can leave a pushed tag, but no GitHub release.
+- If a producer requires the draft, enable drafts and omit the guard block entirely. Have the producer depend
+  on `githubRelease`. The built-in upload check can leave the tag and draft, but blocks upload and publication.
+
+After a tag was pushed, a fresh calculation can return a snapshot. Verify the remote tag points to the intended
+commit, check out that revision with its tags and inspect the release for that version. Restore the inputs and
+rebuild the required files for that exact revision. For a missing release or a matching draft, resume the draft
+workflow with `./gradlew githubReleasePublish -Pversion=1.0.1`, substituting the original tag. This runs the
+GitHub tasks without replaying unrelated `release` finalizers. Tagger reuses the release and skips existing asset
+names, so verify their contents before resuming. Stop on mismatched tags or assets. If the release is already
+public, check whether uploads are allowed before using `githubReleaseUpload` with the original version.
 
 ### Supply Chain Security
 
-When `githubReleaseEnabled` is true and `githubReleaseDraft` is true, tagger creates **immutable releases**
-following GitHub's supply chain security best practices:
-
-- **Tag immutability**: Git tags cannot be deleted or moved once the release is published
-- **Asset protection**: Release assets cannot be modified or deleted after publication
-- **Release attestations**: GitHub automatically generates cryptographic verification records
-- **Draft-first workflow**: All assets are uploaded to a draft release before atomic publication
-
-This prevents supply chain attacks where an attacker might modify published artifacts. Once published, your release is
-permanently locked.
-
-When `githubReleaseDraft` is false (the default), releases are published immediately upon creation. While simpler, this
-workflow loses the immutability protection benefits of the draft-first pattern since the tag and release become public
-before all assets are uploaded.
+Draft mode lets Tagger upload files before publication. It does not enable repository immutability settings.
 
 For more information,
 see [GitHub's Immutable Releases documentation](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases).

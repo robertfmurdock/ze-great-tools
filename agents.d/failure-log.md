@@ -28,7 +28,7 @@ RoB asked when we would apply the findings. I initially offered another runnable
 
 RoB clarified that investigations should pursue new questions themselves. A further investigation is exceptional when a controversial choice needs his review. The [protocol](context/WORK_CHECKLIST.md#investigations) and [worked example](context/WORK_CARD_EXAMPLE.md#investigation-variant) now reflect that. [TOOL-242](work_completed/TOOL-242-stage-selective-plugin-update.md) calls for packaged opt-in planning and staging, with a first run and replay.
 
-**For later review** — Compare the original stopping conditions with what the next caller could actually use. [TOOL-237](work/TOOL-237-fingerprint-publication-selection.md) allowed a recommendation and [TOOL-239](work/TOOL-239-tagger-asset-validation.md) allowed a local example. Both now require verified caller workflows. These were risks caught in active cards, not additional observed closeout failures. Check whether the wording of the original goal, acceptance evidence or closeout review let the agent defer the same unanswered question.
+**For later review** — Compare the original stopping conditions with what the next caller could actually use. [TOOL-237](work/TOOL-237-fingerprint-publication-selection.md) allowed a recommendation and [TOOL-239](work_completed/TOOL-239-tagger-asset-validation.md) allowed a local example. Both now require verified caller workflows. These were risks caught in active cards, not additional observed closeout failures. Check whether the wording of the original goal, acceptance evidence or closeout review let the agent defer the same unanswered question.
 
 ## TOOL-236
 

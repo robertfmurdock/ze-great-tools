@@ -807,6 +807,8 @@ The [reader probe](#partial-replacement) changed a tracked POM input while holdi
 
 ##### Required draft
 
+Use the [Tagger guide](../tools/tagger-plugin/README.md#required-github-assets) for required paths. In the [TOOL-239 rehearsal](work_completed/TOOL-239-tagger-asset-validation.md#test-walkthrough), a successful build omitted a declared file. With only producer wiring, release pushed the tag and requested a draft before validation failed. A fresh clone calculated a snapshot. With Tools' dependency on validation from `tag`, the same failure left the version available and the repaired retry created, uploaded and published once against a recording gh. If assets need the tag, gate `githubRelease` instead. If they need a draft, keep the upload check and resume only after verifying the existing tag and draft. These checks cover existence, leaving receipt and digest verification necessary here.
+
 Start at the calculated stable version with the [Tools selection](#from-a-trusted-tag-to-the-next-baseline). Call the winning candidate B and an earlier attempt at the same tag A. The three aggregate outputs and the deferred single file from tools form one set. The explicit included task dependency still matters. Here is the entire optional customer edit to follow the aggregate's selected input even if the selection later changes.
 
 ```diff
