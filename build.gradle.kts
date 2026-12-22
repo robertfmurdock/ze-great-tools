@@ -161,13 +161,6 @@ tasks.generatePublicationVersions {
     }
 }
 
-tasks.compareAggregateFingerprints {
-    val githubEnv = providers.environmentVariable("GITHUB_ENV")
-    doLast {
-        githubEnv.orNull?.let { File(it).appendText("FINGERPRINT_MATCHES_PREVIOUS=true\n") }
-    }
-}
-
 tasks.comparePublicationFingerprints {
     dependsOn(toolsManifest.buildDependencies)
     candidate.convention(publicationManifestFile)

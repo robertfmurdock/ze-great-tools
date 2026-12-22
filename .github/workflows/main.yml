@@ -54,7 +54,7 @@ jobs:
         continue-on-error: true
         run: |
           ./gradlew --version
-      - name: Stage previous release digest
+      - name: Resolve previous release
         continue-on-error: true
         run: |
           previous=$(./gradlew previousVersion -q)
@@ -68,28 +68,21 @@ jobs:
           assets=$(mktemp -d "$RUNNER_TEMP/release.XXXXXXXX")
           echo "PREVIOUS_VERSION=$previous" >> "$GITHUB_ENV"
           echo "PREVIOUS_ASSETS=$assets" >> "$GITHUB_ENV"
-
-          gh release download "$previous" -p aggregate-fingerprint.txt -O "$assets/digest.part"
-          mv "$assets/digest.part" "$assets/aggregate-fingerprint.txt"
-      - name: Compare aggregate fingerprints
+      - name: Compare release fingerprints
+        id: compare
         if: ${{ env.PREVIOUS_ASSETS != '' }}
         continue-on-error: true
         run: >-
-          ./gradlew -q -Pversion="$PREVIOUS_VERSION"
-          -PfingerprintCompareToFile="$PREVIOUS_ASSETS/aggregate-fingerprint.txt"
-          compareAggregateFingerprints
-      - name: Stage previous project fingerprints
-        if: &needsReports ${{ env.PREVIOUS_ASSETS != '' && env.FINGERPRINT_MATCHES_PREVIOUS == 'false' }}
-        continue-on-error: true
-        run: |
-          gh release download "$PREVIOUS_VERSION" -p project-fingerprints.tsv -O "$PREVIOUS_ASSETS/projects.part"
-          mv "$PREVIOUS_ASSETS/projects.part" "$PREVIOUS_ASSETS/project-fingerprints.tsv"
-      - name: Stage previous Maven fingerprints
-        if: *needsReports
+          ./gradlew -q --continue -Pversion="$PREVIOUS_VERSION"
+          :compareRelease --github --directory="$PREVIOUS_ASSETS" --reports=all --export-match
+      - name: Version
+        run: ./gradlew calculateVersion -PexportToGithub=true -PtaggerForceSnapshot=${{ steps.compare.outcome == 'success' && env.FINGERPRINT_MATCHES_PREVIOUS == 'true' }} --scan
+      - name: Stage previous publication versions
+        if: &stableWithPrevious ${{ env.PREVIOUS_ASSETS != '' && !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
         continue-on-error: true
         env:
-          ASSET: publication-fingerprints.tsv
-        run: &downloadPublicationAsset |
+          ASSET: publication-versions.tsv
+        run: |
           for attempt in 1 2; do
             part="$PREVIOUS_ASSETS/$ASSET.$attempt.part"
             if gh release download "$PREVIOUS_VERSION" -p "$ASSET" -O "$part"; then
@@ -98,27 +91,6 @@ jobs:
             fi
           done
           exit 1
-      - name: Compare release inventories
-        if: *needsReports
-        continue-on-error: true
-        run: >-
-          ./gradlew -q --continue -Pversion="$PREVIOUS_VERSION"
-          compareProjectFingerprints --baseline="$PREVIOUS_ASSETS/project-fingerprints.tsv"
-          comparePublicationFingerprints --baseline="$PREVIOUS_ASSETS/publication-fingerprints.tsv"
-      - name: Diff Fingerprint Manifest 📂
-        if: *needsReports
-        continue-on-error: true
-        run: |
-          gh release download "$PREVIOUS_VERSION" -p aggregate-fingerprint-manifest.log -D "$PREVIOUS_ASSETS"
-          diff -u "$PREVIOUS_ASSETS/aggregate-fingerprint-manifest.log" build/aggregate-fingerprint-manifest.log
-      - name: Version
-        run: ./gradlew calculateVersion -PexportToGithub=true -PtaggerForceSnapshot=${{ env.FINGERPRINT_MATCHES_PREVIOUS }} --scan
-      - name: Stage previous publication versions
-        if: &stableWithPrevious ${{ env.PREVIOUS_ASSETS != '' && !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
-        continue-on-error: true
-        env:
-          ASSET: publication-versions.tsv
-        run: *downloadPublicationAsset
       - name: Confirm previous release and asset sizes
         if: *stableWithPrevious
         continue-on-error: true

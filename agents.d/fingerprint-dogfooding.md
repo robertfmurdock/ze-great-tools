@@ -4,6 +4,8 @@ Follow the [agent tool dogfooding guidance](context/WORK_CHECKLIST.md#agent-tool
 
 ## Covering the release graph
 
+- **2026-12-21** — [TOOL-228](selective-publication-ideas.md#tools-adoption-at-tool-228), Tools 9.9.6, default targets. Against a saved aggregate, changing only the BOM POM description via a temporary init script let `:compareRelease --reports=all --export-match` identify the changed POM in the same launch as the digest difference. The log and project rows alone showed no change.
+
 - **2026-12-21** — [TOOL-226](selective-publication-ideas.md#partial-replacement), Java sample 1.2.4, default targets, local plugin 9.221.0. With the released digest and an older inventory, `compareRelease --reports=all --export-match` reported a difference while every report said unchanged. Comparing the two candidate inventories directly located the changed POM.
 
 - **2026-12-21** — [TOOL-225](selective-publication-ideas.md#release-cycle-review), Tools `ad93324c`. At Tagger’s calculated 5.19.0 with default targets, `compareRelease --directory="$PWD/build/candidate" --reports=all --export-match` read the saved handoff directly and exported true. No file remapping was needed. I still had to inspect the TSV headers separately to verify the saved version and target.
