@@ -18,15 +18,25 @@ internal abstract class KlibWarnings : BuildService<KlibWarnings.Parameters> {
     }
 
     private val inspected = ConcurrentHashMap.newKeySet<File>()
+    private var adviceReported = false
 
     fun inspect(file: File, owner: () -> String) {
         if (file.extension != "klib" || !inspected.add(file)) return
         val root = parameters.root.get().asFile.invariantSeparatorsPath
         if (file.containsKotlinSourceUnder(root)) {
-            Logging.getLogger(KlibWarnings::class.java).warn(
-                "KLIB checkout path in ${owner()} ${file.name} ($KLIB_STRINGS). Moving the checkout may change the bytes. " +
-                    "Investigate -Xklib-relative-path-base and check source-map resolution if adopted.",
-            )
+            report("KLIB checkout path in ${owner()} ${file.name} ($KLIB_STRINGS).")
         }
+    }
+
+    @Synchronized
+    private fun report(finding: String) {
+        val advice = if (adviceReported) {
+            ""
+        } else {
+            " Moving the checkout may change the bytes. " +
+                "Investigate -Xklib-relative-path-base and check source-map resolution if adopted."
+        }
+        Logging.getLogger(KlibWarnings::class.java).warn(finding + advice)
+        adviceReported = true
     }
 }

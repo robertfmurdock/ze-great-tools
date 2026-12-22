@@ -10,7 +10,7 @@ import java.util.zip.ZipOutputStream
 
 class KlibWarningFunctionalTest : FingerprintFunctionalTestBase() {
     @Test
-    fun `project and Maven routes warn once per producer with the original build name`() = setup(object {}) {
+    fun `parallel project and Maven routes name each producer once and give advice once per build`() = setup(object {}) {
         writeProject(
             "sample%build",
             """
@@ -30,12 +30,15 @@ class KlibWarningFunctionalTest : FingerprintFunctionalTestBase() {
         writeKlibWithCheckoutPath(project)
         listOf("publication", "shared", "dependency").forEach { project.copyTo(fileUnderProject("$it.klib")) }
     } exercise {
-        gradle(testProjectDir, "aggregateFingerprints", "generatePublicationFingerprints", "--isolated-projects")
+        gradle(testProjectDir, "aggregateFingerprints", "generatePublicationFingerprints", "--isolated-projects", "--parallel")
     } verify { result ->
-        result.output.lines().filter { "KLIB checkout path" in it }.sorted().assertIsEqualTo(
+        val warnings = result.output.lines().filter { "KLIB checkout path" in it }
+        val advice = " Moving the checkout may change the bytes. " +
+            "Investigate -Xklib-relative-path-base and check source-map resolution if adopted."
+        warnings.count { it.endsWith(advice) }.assertIsEqualTo(1, result.output)
+        warnings.map { it.removeSuffix(advice) }.sorted().assertIsEqualTo(
             listOf("project", "publication", "shared").map {
-                "KLIB checkout path in sample%build : $it.klib (default/ir/strings.knt). Moving the checkout may change the bytes. " +
-                    "Investigate -Xklib-relative-path-base and check source-map resolution if adopted."
+                "KLIB checkout path in sample%build : $it.klib (default/ir/strings.knt)."
             },
         )
     }
