@@ -258,6 +258,40 @@ pass the previous selective output directory as the first argument. For an initi
 `libraries.tsv` and `plugins.tsv` from the verified uniform release, also pass `uniformVersion = "1.2.3"`.
 Omit that argument for a record or a directory containing `plan.tsv`.
 
+### Verify a GitHub release before planning
+
+For a trusted GitHub release whose tag equals the candidate version, replace the root
+`selectivePublication` call with the following. Supply the same previous tag from release policy
+on both requests. Keep the comparison version from the previous example.
+
+```kotlin
+selectivePublication(
+    githubTag = providers.gradleProperty("previousTag").get(),
+    repository = file("../repo"),
+    destinations = mapOf("central" to file("../central")),
+)
+```
+
+Planning uses authenticated `gh` in the checkout to check that the release is published and
+download `release.record` and `delivery.tsv`. To use trusted local assets instead, replace
+`githubTag` with `previous = file("../verified/release.record")` and keep both files together.
+Each named destination must be a file-backed Maven repository or a trusted snapshot of one.
+The staging repository needs the same prior artifacts. Planning and staging verify every recorded
+artifact at its assigned version, including versions retained across several tags.
+
+The delivery owner supplies `delivery.tsv` only after all required deliveries succeed. Use UTF-8
+with tab-separated fields. The first line contains `delivered-v1` and the lowercase SHA-256 of
+the complete record file. Each following line contains a destination name, a slash-separated
+Maven path such as `sample/lib/1/lib-1.jar`, and the lowercase SHA-256 of the delivered file.
+Include every inventory role for every required destination. Replicas must agree. Use the bytes
+actually delivered, including versioned descriptors. Comparison fingerprints can differ.
+This check relies on trusted assets and snapshots. It does not query live registries or verify
+Plugin Portal delivery.
+
+If a release is paused, missing evidence or inaccessible, restore access or complete and verify
+delivery before retrying. Release policy can explicitly select the last complete tag. Planning
+never searches older tags. For a first migration use the verified uniform capture above.
+
 ### Rehearse staging before a local tag
 
 Use a disposable checkout with a local Git remote and local destinations only. The root must already

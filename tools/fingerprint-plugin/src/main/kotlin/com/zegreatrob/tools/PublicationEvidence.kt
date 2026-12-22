@@ -12,8 +12,10 @@ internal fun planFromInventories(
     uniformVersion: String?,
     next: String,
     repository: File,
+    destinations: Map<String, File>? = null,
 ): PublicationPlan {
     val record = if (baseline.isFile) baseline.readReleaseRecord() else null
+    if (destinations != null) baseline.verifyDelivery(requireNotNull(record) { "Expected a release record" }, destinations, repository)
     if (record != null) {
         require(uniformVersion == null) { "A release record already supplies assignments" }
         require(next != record.candidate) { "Expected a fresh candidate version" }
@@ -92,9 +94,13 @@ private fun File.checkDestinations(plan: Map<Coordinate, Assignment>, publicatio
 
 internal fun File.mavenDirectory(id: Coordinate, version: String) = resolve("${id.group.replace('.', '/')}/${id.artifact}/$version")
 
-internal fun File.requireArtifact(id: Coordinate, version: String, role: Role): File {
+internal fun File.artifact(id: Coordinate, version: String, role: Role): File {
     val suffix = role.classifier.takeIf { it.isNotEmpty() }?.let { "-$it" }.orEmpty()
-    val artifact = resolve("${id.artifact}-$version$suffix.${role.extension}")
+    return resolve("${id.artifact}-$version$suffix.${role.extension}")
+}
+
+internal fun File.requireArtifact(id: Coordinate, version: String, role: Role): File {
+    val artifact = artifact(id, version, role)
     require(artifact.isFile) { "Missing artifact $artifact" }
     return artifact
 }

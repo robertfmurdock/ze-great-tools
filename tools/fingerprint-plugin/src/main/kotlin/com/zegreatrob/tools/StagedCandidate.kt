@@ -49,7 +49,7 @@ internal class StagedCandidate(
         val updates = pending.parentFile.listFiles().orEmpty().filter { it.name.startsWith("maven-metadata.xml") }
         metadata.writeText(
             updates.joinToString("\n") { file ->
-                "${file.name}\t${target.parentFile.resolve(file.name).digest()}\t${file.digest()}"
+                "${file.name}\t${target.parentFile.resolve(file.name).fileDigest()}\t${file.fileDigest()}"
             },
         )
         // Save recovery evidence before the version becomes visible. A retry can finish just the index.
@@ -73,9 +73,9 @@ internal class StagedCandidate(
             require(name.startsWith("maven-metadata.xml") && File(name).name == name)
             val destination = target.parentFile.resolve(name)
             val update = directory.resolve(name)
-            val current = destination.digest()
+            val current = destination.fileDigest()
             if (current != after) {
-                require(current == before && update.digest() == after) { "Conflicting metadata for $id:$version" }
+                require(current == before && update.fileDigest() == after) { "Conflicting metadata for $id:$version" }
                 Files.move(update.toPath(), destination.toPath(), ATOMIC_MOVE)
             }
         }
@@ -99,12 +99,12 @@ internal class StagedCandidate(
         val staged = requireNotNull(directory.listFiles()).sorted()
         return (staging.inputs + inputs.sorted() + staged).joinToString("\n") { file ->
             require(file.isFile && !Files.isSymbolicLink(file.toPath()))
-            "${file.name}\t${file.digest()}"
+            "${file.name}\t${file.fileDigest()}"
         }
     }
 }
 
-private fun File.digest(): String {
+internal fun File.fileDigest(): String {
     if (!exists()) return "-"
     val digest = MessageDigest.getInstance("SHA-256")
     inputStream().use { it.copyTo(DigestOutputStream(OutputStream.nullOutputStream(), digest)) }

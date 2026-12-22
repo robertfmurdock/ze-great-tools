@@ -5,8 +5,84 @@ import com.zegreatrob.testmints.setup
 import org.gradle.testkit.runner.GradleRunner
 import org.gradle.testkit.runner.TaskOutcome
 import org.junit.jupiter.api.Test
+import java.io.File
+import java.security.MessageDigest
 
 class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
+    @Test
+    fun `local verification rejects a retained artifact replaced between planning and staging`() = setup(object {
+        val assets = projectDir("assets")
+    }) {
+        changePlatformAfterUniformRelease(portable = true)
+        deliveredUniformRelease(assets)
+        optIn("""selectivePublication(file("assets/release.record"), file("repo"), mapOf("central" to file("repo")))""")
+        runRoot("planSelectivePublication", "--candidate=4")
+        fileUnderProject("repo/sample/other/1/other-1.pom").appendText("\n<!-- substituted -->")
+    } exercise {
+        runRoot("stageSelectivePublication", failure = true)
+    } verify { result ->
+        result.output.contains("Delivery mismatch at central for sample:other:1 (pom)").assertIsEqualTo(true, result.output)
+        result.tasks.assertIsEqualTo(emptyList())
+    }
+
+    private fun deliveredUniformRelease(assets: File) {
+        fun File.hash() = MessageDigest.getInstance("SHA-256").digest(readBytes()).toHexString()
+        val record = fileUnderProject("previous.record").copyTo(assets.resolve("release.record"))
+        val repo = projectDir("repo")
+        assets.resolve("delivery.tsv").writeText(
+            repo.walk().filter { it.extension in setOf("pom", "module", "jar") }
+                .joinToString("\n", "delivered-v1\t${record.hash()}\n") { "central\t${it.relativeTo(repo)}\t${it.hash()}" },
+        )
+    }
+
+    @Test
+    fun `GitHub planning accepts published evidence and invalidates the plan on draft or failed download`() = setup(object {
+        val bin = projectDir("bin")
+        val plan = fileUnderProject("build/selective/plan.tsv")
+        val assets = projectDir("assets")
+        fun planFrom(tag: String, task: String = "planSelectivePublication") = GradleRunner.create().withProjectDir(testProjectDir)
+            .withPluginClasspath(listOf(File(System.getProperty("fingerprint.jar"))))
+            .withEnvironment(System.getenv() + mapOf("GH_TOKEN" to "test", "PATH" to "$bin:${System.getenv("PATH")}"))
+            .withArguments(task, "--candidate=4", "-Pprevious=$tag")
+    }) {
+        changePlatformAfterUniformRelease(portable = true)
+        deliveredUniformRelease(assets)
+        writeProjectFile(
+            "bin/gh",
+            """
+            #!/bin/sh
+            test "${'$'}GH_TOKEN" = test || exit 1
+            case "$2:$3" in
+              view:2) echo true ;;
+              view:1|view:3) echo false ;;
+              download:1) cp "assets/$5" "$7" ;;
+              download:3) cp "assets/$5" "$7"; echo attempt >> attempts; exit 1 ;;
+              *) exit 1 ;;
+            esac
+            """,
+        ).setExecutable(true)
+        optIn("""selectivePublication(property("previous").toString(), file("repo"), mapOf("central" to file("repo")))""")
+    } exercise {
+        planFrom("1").build()
+        val decisions = plan.readLines()
+        val draft = planFrom("2", "planSelectivePub").buildAndFail()
+        val stale = plan.exists()
+        val failed = planFrom("3").buildAndFail()
+        object {
+            val assignments = decisions
+            val draftOutput = draft.output
+            val planSurvivedDraft = stale
+            val failedOutput = failed.output
+        }
+    } verify { result ->
+        result.assignments.any { it.startsWith("sample:other\t1\tretain") }.assertIsEqualTo(true, result.assignments.toString())
+        result.draftOutput.contains("Release 2 is not published").assertIsEqualTo(true, result.draftOutput)
+        result.planSurvivedDraft.assertIsEqualTo(false)
+        result.failedOutput.contains("3 release.record unavailable after two attempts").assertIsEqualTo(true, result.failedOutput)
+        fileUnderProject("attempts").readLines().size.assertIsEqualTo(2)
+        plan.exists().assertIsEqualTo(false)
+    }
+
     @Test
     fun `root version override cannot tag a different version from the staged candidate`() = setup(object {}) {
         changePlatformAfterUniformRelease()

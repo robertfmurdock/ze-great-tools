@@ -12,6 +12,52 @@ class PublicationEvidenceTest {
     lateinit var directory: File
 
     @Test
+    fun `tag 2 cannot retain substituted bytes at version 1`() = rejectedDelivery("Delivery mismatch at central for sample:lib:1 (jar)") { jar, _ -> jar.writeText("replaced") }
+
+    @Test
+    fun `tag 2 cannot retain a missing version 1 JAR`() = rejectedDelivery("Delivery mismatch at central for sample:lib:1 (jar)") { jar, _ -> check(jar.delete()) }
+
+    @Test
+    fun `a populated mirror still needs its own proof of delivery`() = rejectedDelivery("Missing delivery at mirror for sample:lib:1 (pom)", mirror = true) { _, _ -> }
+
+    @Test
+    fun `destinations must agree on the retained JAR even with individually matching receipts`() = rejectedDelivery("Conflicting delivery at central, mirror for sample:lib:1 (jar)", mirror = true) { jar, proof ->
+        jar.writeText("different")
+        proof.appendText(
+            "mirror\tsample/lib/1/lib-1.pom\t${jar.resolveSibling("lib-1.pom").evidence().digest}\n" +
+                "mirror\tsample/lib/1/lib-1.jar\t${jar.evidence().digest}\n",
+        )
+    }
+
+    private fun rejectedDelivery(expected: String, mirror: Boolean = false, change: (File, File) -> Unit) = setup(object {
+        val inputs = mapOf("libraries" to libraryInventory())
+        val record = directory.resolve("release.record")
+        val repository = directory.resolve("repo")
+        val retained = Assignment(PublicationOwner(":libraries", ":lib", "main"), "1", PublicationAction.RETAIN, "unchanged")
+        val jar = repository.resolve("sample/lib/1/lib-1.jar")
+        val proof = directory.resolve("delivery.tsv")
+        val replica = directory.resolve("mirror")
+        val destinations = if (mirror) mapOf("central" to repository, "mirror" to replica) else mapOf("central" to repository)
+    }) {
+        record.writeReleaseRecord("2", mapOf(Coordinate("sample", "lib") to retained), inputs)
+        jar.parentFile.mkdirs()
+        jar.resolveSibling("lib-1.pom").writeText("<project/>")
+        jar.writeText("original")
+        proof.writeText(
+            "delivered-v1\t${record.evidence().digest}\n" +
+                "central\tsample/lib/1/lib-1.pom\t${jar.resolveSibling("lib-1.pom").evidence().digest}\n" +
+                "central\tsample/lib/1/lib-1.jar\t${jar.evidence().digest}\n",
+        )
+        if (mirror) repository.copyRecursively(replica)
+        change(if (mirror) replica.resolve(jar.relativeTo(repository)) else jar, proof)
+    } exercise {
+        runCatching { planFromInventories(inputs, record, null, "3", repository, destinations) }
+    } verify { result ->
+        result.exceptionOrNull()?.message
+            .assertIsEqualTo(expected)
+    }
+
+    @Test
     fun `module redirects and version constraints supply references absent from the POM`() = setup(object {
         val root = Coordinate("sample", "root")
         val jvm = Coordinate("sample", "root-jvm")

@@ -21,7 +21,17 @@ import org.gradle.work.DisableCachingByDefault
 import java.io.File
 import java.nio.file.Files
 
-fun Project.planSelectivePublication(builds: List<String>, previous: File, repository: File, uniformVersion: String? = null) {
+fun Project.planSelectivePublication(builds: List<String>, previous: File, repository: File, uniformVersion: String? = null) = registerPublicationPlan(builds, previous, repository, uniformVersion, null, null)
+
+internal fun Project.registerPublicationPlan(
+    builds: List<String>,
+    previous: File,
+    repository: File,
+    uniformVersion: String?,
+    destinations: Map<String, File>?,
+    githubTag: String?,
+) {
+    require(destinations == null || destinations.isNotEmpty()) { "Specify required delivery destinations" }
     require(builds.isNotEmpty() && "plan" !in builds) { "Select included builds with names distinct from plan.tsv" }
     val destination = layout.buildDirectory.dir("selective")
     if (gradle.startParameter.taskNames.requests(PLAN)) destination.get().asFile.invalidatePlan(previous)
@@ -40,7 +50,23 @@ fun Project.planSelectivePublication(builds: List<String>, previous: File, repos
     tasks.register(PLAN, PlanSelectivePublication::class.java) { task ->
         task.configureInventories()
         task.description = "Plan local Maven additions from included build inventories"
-        if (previous.isFile) task.releaseRecord.set(previous) else task.previous.set(previous)
+        task.destinations.set(destinations?.mapValues { it.value.absolutePath })
+        when {
+            githubTag != null -> {
+                task.githubTag.set(githubTag)
+                task.checkout.set(rootDir)
+                task.downloads.set(previous.parentFile)
+            }
+
+            destinations != null -> {
+                task.releaseRecord.set(previous)
+                task.inputs.file(previous.resolveSibling("delivery.tsv"))
+            }
+
+            previous.isFile -> task.releaseRecord.set(previous)
+
+            else -> task.previous.set(previous)
+        }
         task.repository.set(repository)
         task.uniformVersion.set(uniformVersion)
         task.output.set(destination)
@@ -95,6 +121,17 @@ abstract class PlanSelectivePublication : InventoryTask() {
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val releaseRecord: RegularFileProperty
 
+    @get:Optional @get:Input
+    abstract val destinations: MapProperty<String, String>
+
+    @get:Optional @get:Input
+    abstract val githubTag: Property<String>
+
+    @get:Internal abstract val checkout: DirectoryProperty
+
+    @get:Optional @get:OutputDirectory
+    abstract val downloads: DirectoryProperty
+
     @get:Internal abstract val repository: DirectoryProperty
 
     @get:OutputDirectory abstract val output: DirectoryProperty
@@ -106,13 +143,33 @@ abstract class PlanSelectivePublication : InventoryTask() {
     @get:Option(option = "candidate", description = "Fresh Maven version")
     abstract val candidate: Property<String>
 
+    private fun download(tag: String, baseline: File) {
+        val scratch = Files.createTempDirectory(temporaryDir.toPath(), "release-").toFile()
+        try {
+            val record = GitHubRelease(tag, checkout.get().asFile, scratch).publishedRecord()
+            scratch.resolve("delivery.tsv").copyTo(baseline.resolveSibling("delivery.tsv"), overwrite = true)
+            record.copyTo(baseline, overwrite = true)
+        } finally {
+            scratch.deleteRecursively()
+        }
+    }
+
     @TaskAction
     fun plan() {
         val destination = output.get().asFile
-        val baseline = listOfNotNull(previous.orNull?.asFile, releaseRecord.orNull?.asFile).single()
+        val baseline = listOfNotNull(previous.orNull?.asFile, releaseRecord.orNull?.asFile, downloads.orNull?.file("release.record")?.asFile).single()
         destination.invalidatePlan(baseline)
+        githubTag.orNull?.let { download(it, baseline) }
         val inputs = manifests()
-        val (assignments, prerequisites) = planFromInventories(inputs, baseline, uniformVersion.orNull, candidate.get(), repository.get().asFile)
+        val required = destinations.orNull?.takeIf { it.isNotEmpty() }?.mapValues { File(it.value) }
+        val (assignments, prerequisites) = planFromInventories(
+            inputs,
+            baseline,
+            uniformVersion.orNull,
+            candidate.get(),
+            repository.get().asFile,
+            required,
+        )
         inputs.forEach { (name, file) -> file.copyTo(destination.resolve("$name.tsv"), overwrite = true) }
         destination.resolve("prerequisites.txt").writeText(prerequisites.joinToString("\n"))
         destination.resolve("release.record").writeReleaseRecord(candidate.get(), assignments, inputs)

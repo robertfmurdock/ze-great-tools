@@ -36,16 +36,28 @@ internal class GitHubRelease(private val tag: String, private val checkout: File
         return null
     }
 
-    private fun download(name: String, part: File): Boolean {
+    fun publishedRecord(): File {
+        val published = runCatching {
+            gh("view", tag, "--json", "isDraft", "--jq", ".isDraft")?.trim() == "false"
+        }.getOrDefault(false)
+        require(published) { "Release $tag is not published or unavailable" }
+        val record = requireNotNull(read("release.record")) { "Missing release.record for $tag" }
+        require(record.readReleaseRecord().candidate == tag) { "Release record does not match $tag" }
+        requireNotNull(read("delivery.tsv")) { "Missing delivery.tsv for $tag" }
+        return record
+    }
+
+    private fun download(name: String, part: File) = gh("download", tag, "-p", name, "-O", part.path) != null
+
+    private fun gh(vararg args: String): String? {
         val gh = System.getenv("PATH").orEmpty().split(File.pathSeparator)
-            .map { File(it, "gh") }.firstOrNull { it.isAbsolute && it.canExecute() } ?: return false
-        val process = ProcessBuilder(gh.path, "release", "download", tag, "-p", name, "-O", part.path)
+            .map { File(it, "gh") }.firstOrNull { it.isAbsolute && it.canExecute() } ?: return null
+        val process = ProcessBuilder(gh.path, "release", *args)
             .directory(checkout)
-            .redirectOutput(ProcessBuilder.Redirect.DISCARD)
             .redirectError(ProcessBuilder.Redirect.DISCARD)
             .start()
         return try {
-            process.waitFor() == 0
+            process.inputStream.bufferedReader().use { it.readText() }.takeIf { process.waitFor() == 0 }
         } finally {
             if (process.isAlive) process.destroyForcibly()
         }

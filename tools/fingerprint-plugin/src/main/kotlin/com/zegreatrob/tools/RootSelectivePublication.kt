@@ -19,9 +19,21 @@ private fun StartParameter.stageBeforeTag() = taskNames.requests("release") &&
     projectProperties["stageBeforeTag"] == "true" &&
     "SNAPSHOT" !in projectProperties["version"].orEmpty()
 
-fun Project.selectivePublication(previous: File, repository: File, uniformVersion: String? = null) {
+fun Project.selectivePublication(previous: File, repository: File, uniformVersion: String? = null) = configureSelectivePublication(previous, repository, uniformVersion, null, null)
+
+fun Project.selectivePublication(previous: File, repository: File, destinations: Map<String, File>) = configureSelectivePublication(previous, repository, null, destinations, null)
+
+fun Project.selectivePublication(githubTag: String, repository: File, destinations: Map<String, File>) = configureSelectivePublication(layout.buildDirectory.file("verified/release.record").get().asFile, repository, null, destinations, githubTag)
+
+private fun Project.configureSelectivePublication(
+    previous: File,
+    repository: File,
+    uniformVersion: String?,
+    destinations: Map<String, File>?,
+    githubTag: String?,
+) {
     val builds = extensions.getByType(FingerprintExtension::class.java).includedBuilds.get()
-    planSelectivePublication(builds.toList(), previous, repository, uniformVersion)
+    registerPublicationPlan(builds.toList(), previous, repository, uniformVersion, destinations, githubTag)
     val stage = tasks.register(STAGE) { task ->
         task.group = "publishing"
         task.description = "Stage the planned publications from the selected builds"
@@ -35,7 +47,7 @@ fun Project.selectivePublication(previous: File, repository: File, uniformVersio
     val records = layout.buildDirectory.dir("selective").get().asFile
     val receipt = records.resolve("staging.txt")
     val roots = builds.sorted().associateWith { gradle.includedBuild(it).projectDir }
-    val inputs = StagingInputs(rootDir, roots, previous, repository, uniformVersion)
+    val inputs = StagingInputs(rootDir, roots, previous, repository, uniformVersion, destinations, githubTag)
     val requestedVersion = providers.gradleProperty("version").orNull.orEmpty()
     if (staging) {
         require(receipt.isFile && records.resolve("plan.tsv").isFile) { "Missing selective publication plan. Run planSelectivePublication first." }
@@ -43,6 +55,7 @@ fun Project.selectivePublication(previous: File, repository: File, uniformVersio
         val comparison = if (release) saved.getOrNull(2).orEmpty() else requestedVersion
         val candidate = if (release) requestedVersion else saved.getOrNull(3).orEmpty()
         require(saved == inputs.receipt(records, comparison, candidate)) { "Stale selective publication plan. Run planSelectivePublication again." }
+        if (destinations != null) previous.verifyDelivery(previous.readReleaseRecord(), destinations, repository)
         if (release) {
             tasks.named { it == "release" || it == "tag" }.configureEach {
                 require(version.toString() == candidate) { "Root version $version differs from planned candidate $candidate" }
@@ -89,13 +102,16 @@ private class StagingInputs(
     val previous: File,
     val repository: File,
     val uniform: String?,
+    val destinations: Map<String, File>?,
+    val githubTag: String?,
 ) {
     fun receipt(records: File, comparison: String, candidate: String): List<String> {
         val digest = MessageDigest.getInstance("SHA-256")
-        digest.update(listOf(builds, previous, repository, uniform, comparison, candidate).toString().toByteArray())
+        digest.update(listOf(builds, previous, repository, uniform, comparison, candidate, destinations?.toSortedMap(), githubTag).toString().toByteArray())
         val inputs = (builds.values + root).distinct().flatMap { it.productionFiles() }
         val recordFiles = (builds.keys + "plan").flatMap { listOf(records.resolve("$it.tsv"), previous.resolve("$it.tsv")) }
-        (inputs + recordFiles + previous + records.resolve("release.record") + records.resolve("prerequisites.txt")).distinct().sorted().forEach { file ->
+        val proof = if (destinations == null) emptyList() else listOf(previous.resolveSibling("delivery.tsv"))
+        (inputs + proof + recordFiles + previous + records.resolve("release.record") + records.resolve("prerequisites.txt")).distinct().sorted().forEach { file ->
             digest.update(file.absolutePath.toByteArray())
             digest.update(0)
             if (file.isFile) {
