@@ -12,6 +12,7 @@ Extend the [Java release](../../tools/fingerprint-plugin/README.md#work-through-
 
 ## Constraints and acceptance evidence
 
+- Show the current provider as a way to try Maven inclusion before the January 2027 major. Check [TOOL-232](TOOL-232-fingerprint-major-default.md) and the [release register](TOOL-156-january-major-removals.md) when writing. Label examples by supported version and use only available settings. If the default changes, show which line becomes redundant, how to retain production-only behavior and when to refresh the baseline. The current guide can ship independently.
 - Show permanent edits separately from local resolution. Explain when production selection suffices, how to override it, where to filter names and how target labels relate to actual targets.
 - Replay the documented steps in a disposable build. Unchanged inputs match. A selected POM edit changes the digest despite unchanged project diagnostics. Omitting an enabled publication from both inventories still matches but fails the dry-run audit. Restore coverage, verify counts and check both candidate headers.
 - Explain when to re-audit or replace a baseline and why custom producers need an inventory identity check. Preserve aggregate-only behavior. No publication, client edits or API changes.

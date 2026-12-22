@@ -20,7 +20,7 @@ Make the safest complete Fingerprint integration the easiest to adopt. How littl
 
 ## Outcome
 
-[Worked diffs and ranked advice](../selective-publication-ideas.md#declarative-adoption) recommend retaining explicit Maven selection and showing both checks in a composite guide. [TOOL-231](../work/TOOL-231-fingerprint-composite-guide.md) awaits maintainer approval. No API or default change recommended. [TOOL-230](../work/TOOL-230-fingerprint-safe-handoff.md) covers subsequent handoff.
+The [worked diffs](../selective-publication-ideas.md#declarative-adoption) showed how to verify explicit Maven selection. [TOOL-231](../work/TOOL-231-fingerprint-composite-guide.md) awaits maintainer approval. At closeout the recommendation was to keep the default. The [subsequent January review](../work/TOOL-232-fingerprint-major-default.md) reconsiders that advice after RoB clarified the incubation window. [TOOL-230](../work/TOOL-230-fingerprint-safe-handoff.md) covers subsequent handoff.
 
 ## Execution log
 

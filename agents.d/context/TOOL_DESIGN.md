@@ -14,6 +14,10 @@ brief: Kotlin Multiplatform defaults, adapter parity, CLI configuration, outside
 - Put shared logic in `commonMain`. Consume other modules through multiplatform dependencies. Isolate platform operations, including test fixture I/O, behind small `expect`/`actual` boundaries. Avoid importing another module's source directories.
 - Share scenarios across both adapters and platforms. Put reusable specs in `tools-tests/<tool>-test/src/commonMain` and their core and CLI implementations in `commonTest`. Verify that `jvmTest` and `jsNodeTest` each discover and run the shared scenarios, including direct core tests. A JVM harness launching Node checks the executable but cannot establish that the specs run on JS.
 
+## Designing for a major release
+
+When a major release is approaching, compare the preferred long-term contract with the current one. Treat [compatibility](PLAYBOOK_CODE_STYLE.md#backward-compatibility) as a constraint on what ships this major. Consider incubating the new behavior now through an existing explicit setting or a compatible opt-in. Show how callers can migrate before the switch, what omission will do after it and which costs remain. Record candidates in the release plan and distinguish incubation from approval to break compatibility.
+
 ## Supported API boundaries
 - When assessing reuse for adoption, show the [customer change](../failure-log.md#tool-152) for equivalent behavior. Count what disappears, what replaces it and what customers still have to decide or maintain.
 - Support an intermediate library API for direct use only when the project explicitly designates it as supported. Format APIs are the usual candidates. Publication, Kotlin `public` visibility and direct core tests alone establish no support commitment.
