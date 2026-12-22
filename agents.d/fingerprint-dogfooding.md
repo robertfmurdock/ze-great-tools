@@ -4,6 +4,8 @@ Follow the [agent tool dogfooding guidance](context/WORK_CHECKLIST.md#agent-tool
 
 ## Covering the release graph
 
+- **2026-12-21** — [TOOL-231](work_completed/TOOL-231-fingerprint-composite-guide.md), Fingerprint 5.20.0 at 1.2.3, default targets. With only main selected, compareRelease matched after editing the extra POM. The :lib:publish dry run named the missing coordinate and file even though the other three files were covered.
+
 - **2026-12-21** — [TOOL-233](work_completed/TOOL-233-fingerprint-maven-convention.md), local composite at version 3, default targets. Checking project-fingerprints.tsv membership alongside the selected Maven row exposed [TOOL-234](work_completed/TOOL-234-fingerprint-early-aggregate.md). Comparing project reports for equality alone missed the absent included build in both runs.
 
 - **2026-12-21** — [TOOL-232](selective-publication-ideas.md#january-maven-default), Java 1.2.3 default targets, local 9.232.0. With the simulated plugin version input changed to 10.0.0, `compareRelease --reports=all --export-match` isolated the version change in the log while both inventories reported unchanged. This separated upgrade churn from the cost of changing Maven scope.

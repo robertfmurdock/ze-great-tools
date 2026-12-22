@@ -17,7 +17,7 @@ Let Gradle callers adopt Maven coverage or pin production-only behavior now. Del
 - Start with the [measured examples](../selective-publication-ideas.md#january-maven-default). Verify omitted and cleared inputs yield the same digest and skip Maven producers. Explicit inclusion must detect a selected POM change, including through an included build with no Maven at root. Check empty inventories and missing producer failure.
 - Preserve custom provider precedence, dependencies, target labels and independent production and publication selection. Verify intentional exclusions and audit detection of enabled omissions. Reuse existing coverage and add focused tests for gaps.
 - Check ordinary lifecycle graphs. In a disposable [Tools](../../build.gradle.kts) consumer check assemble dry run and saveCandidateFingerprints for default and nativeCli selections. Keep all three production builds and only tools Maven evidence. Verify staged TSV identity.
-- Record the current-major build tested and any available shipped evidence. Keep examples runnable without a new switch or a major candidate. Coordinate with [TOOL-231](../work/TOOL-231-fingerprint-composite-guide.md) by reusing whichever example lands first.
+- Record the current-major build tested and any available shipped evidence. Keep examples runnable without a new switch or a major candidate. Coordinate with [TOOL-231](TOOL-231-fingerprint-composite-guide.md) by reusing whichever example lands first.
 
 ## Outcome
 

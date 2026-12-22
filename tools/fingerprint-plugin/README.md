@@ -221,6 +221,108 @@ digest can match the wrong checkout even alongside three fresh reports because a
 reports. Conversely, the correct digest can detect a POM change while a stale inventory makes
 the POM look unchanged. Verify the reports' origin before using them to explain a difference.
 
+### Verify a composite Java release
+
+Try the [5.x Maven opt-in](#include-maven-files-in-the-aggregate-digest) before the planned
+January 2027 default change. This rehearsal uses Fingerprint 5.20.0 and Gradle 9.9.4. Only the included
+build publishes. Run everything from the composite root in a disposable checkout.
+
+#### Configure the two builds
+
+Start fresh with the [Java example](#work-through-a-java-release). Move its `src` directory
+and `build.gradle.kts` into `lib/`. Keep the plugin in `lib`, but move the
+`tasks.aggregateFingerprints` block to the root as shown below. Set
+`rootProject.name = "lib"` in `lib/settings.gradle.kts` and add `includeBuild("lib")`
+to the existing root settings. Use this entire root `build.gradle.kts`.
+
+```kotlin
+plugins { id("com.zegreatrob.tools.fingerprint") version "5.20.0" }
+fingerprintConfig { includedBuilds.set(setOf("lib")) }
+tasks.aggregateFingerprints {
+    publicationManifest.set(tasks.generatePublicationFingerprints.flatMap { it.manifest })
+}
+```
+
+Pin the same plugin version in `lib/build.gradle.kts`. Each build resolves plugins separately.
+For a local replay with the release JAR, put the following temporary block first in **both**
+settings files. Point it at a directory containing `fingerprint-plugin-5.20.0.jar`.
+Skip this block when your plugin repository resolves the requested version.
+
+```kotlin
+pluginManagement {
+    repositories { flatDir { dirs("/absolute/path/to/jars") } }
+    resolutionStrategy.eachPlugin {
+        if (requested.id.id == "com.zegreatrob.tools.fingerprint") {
+            useModule("com.zegreatrob.tools:fingerprint-plugin:5.20.0")
+        }
+    }
+}
+```
+
+Gradle makes `lib` available through settings. Fingerprint selects it for production and Maven
+through `includedBuilds`. Within each build, keep the production selection if the same
+subprojects publish. Otherwise [override publicationProjects](#inventory-maven-publication-files)
+in that build and filter `publicationNames` in the publishing project. Keep the default targets
+here. For different targets, configure the actual builds first, then set matching
+`targetSelection` labels on the aggregate and inventory tasks across builds.
+
+#### Check the digest and the publish graph
+
+Define [save_candidate](#save-the-first-stable-candidate) in this shell. Save a simulated
+release and compare at its version without exporting a snapshot decision. Stop on any
+failed save so you never compare against an earlier directory.
+
+```sh
+save_candidate 1.2.3
+./gradlew -q -Pversion=1.2.3 compareRelease --directory="$saved" --reports=all
+```
+
+Expect a match. Change only the `main` POM description in `lib` from `one` to `two`.
+Repeat just the comparison. Expect a difference with `example:lib:1.2.3 changed | changed pom`.
+The log and both projects (`sample` and `:lib`) stay unchanged. The root provider brings
+the generated Maven files into the digest even though the root has no Maven publication.
+
+Independently check the entry point you intend to release. Run the dry run only after
+preparation succeeds. Expect one publication and three files.
+
+```sh
+./gradlew :preparePublicationAudit -Pversion=1.2.3
+./gradlew :lib:publish -Pversion=1.2.3 --dry-run --no-configuration-cache \
+    -I build/publication-audit.gradle -PfingerprintRepository=trial
+```
+
+To see what equality can miss, append this to `lib/build.gradle.kts`. It enables a second
+publication while keeping only `main` in the inventory.
+
+```kotlin
+publishing.publications.create<MavenPublication>("extra") {
+    artifactId = "lib-extra"
+    pom.description.set("first")
+}
+fingerprintConfig { publicationNames.set(setOf("main")) }
+```
+
+Run `save_candidate 1.2.3` again to create a deliberately incomplete baseline. Change
+`first` to `second` and repeat only the comparison. It matches because both inventories
+omit `extra`. Repeat both audit commands. The dry run should fail with
+`Missing :lib : extra example:lib-extra:1.2.3 pom`.
+
+Remove just the `publicationNames` filter and repeat both audit commands. Expect two
+publications and four files. [Re-audit](#audit-maven-publication-coverage) whenever selection
+or the intended graph changes. Preparation reads the standard root inventory directly.
+With a custom provider, verify that the aggregate consumes those same freshly audited bytes
+before relying on the result.
+
+Discard the incomplete baseline. Keep the snapshot override off until a trusted stable
+release covers the corrected scope. If normal calculation selects `1.2.4`, regenerate
+and check the [candidate files](#carry-the-candidate-into-the-next-release).
+
+```sh
+save_candidate 1.2.4 && head -n 1 "$saved/project-fingerprints.tsv" "$saved/publication-fingerprints.tsv"
+```
+
+Both headers should show `1.2.4` and `default`. The publication header also ends in `complete`.
+
 ## Investigate a KLIB checkout path warning
 
 During project or Maven fingerprint generation, a warning names the build, project, archive and
