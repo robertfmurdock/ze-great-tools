@@ -13,8 +13,14 @@ internal fun planFromInventories(
     next: String,
     repository: File,
 ): PublicationPlan {
-    val publications = compareBuilds(inputs, baseline)
-    val previous = baseline.previousVersions(uniformVersion, publications)
+    val record = if (baseline.isFile) baseline.readReleaseRecord() else null
+    if (record != null) {
+        require(uniformVersion == null) { "A release record already supplies assignments" }
+        require(next != record.candidate) { "Expected a fresh candidate version" }
+        require(record.inventories.keys == inputs.keys) { "Release record build selection mismatch" }
+    }
+    val publications = compareBuilds(inputs, baseline, record)
+    val previous = record?.assignments?.mapValues { it.value.version } ?: baseline.previousVersions(uniformVersion, publications)
     val candidates = publicationCandidates(publications, inputs)
     val plan = planPublications(candidates, previous, next)
     repository.checkDestinations(plan, publications)
@@ -30,20 +36,25 @@ internal fun planFromInventories(
 
 private data class ComparedPublication(val publication: Publication, val changedFiles: Set<Role>)
 
-private fun compareBuilds(inputs: Map<String, File>, baseline: File): Map<Coordinate, ComparedPublication> = buildMap {
+private fun compareBuilds(inputs: Map<String, File>, baseline: File, record: ReleaseRecord?): Map<Coordinate, ComparedPublication> = buildMap {
     for ((name, file) in inputs) {
         val previous = baseline.resolve("$name.tsv")
-        require(previous.isFile) { "Missing comparison inventory for $name: $previous" }
-        val before = parseManifest(previous.readLines(), "previous $name")
+        val before = record?.inventories?.getValue(name) ?: previous.previousManifest(name)
         val after = parseManifest(file.readLines(), "candidate $name")
         require(after.publications.isNotEmpty() && before.publications.keys == after.publications.keys) { "Inventory changed in $name" }
         for (finding in compareManifests(before, after)) {
             val publication = after.publications.getValue(finding.key)
             require(publication.owner.build == ":$name") { "Unexpected build in $name" }
+            if (record != null) require(publication.owner == before.publications.getValue(finding.key).owner) { "Producer mismatch for ${finding.key}" }
             require(finding.key !in this) { "Overlapping inventories at ${finding.key}" }
             put(finding.key, ComparedPublication(publication, finding.differences.keys))
         }
     }
+}
+
+private fun File.previousManifest(name: String): Manifest {
+    require(isFile) { "Missing comparison inventory for $name: $this" }
+    return parseManifest(readLines(), "previous $name")
 }
 
 private fun publicationCandidates(

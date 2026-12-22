@@ -23,7 +23,7 @@ Design for v6. Incubate as a compatible opt-in under [TOOL-156](TOOL-156-january
 ## Plan
 
 1. Deliver destination verification for a locally supplied record and file-backed destination using existing evidence where available. Specify the proof a destination must supply.
-2. Wire GitHub retrieval into the supported baseline choice. The portable asset path needs [TOOL-243](TOOL-243-selective-release-record.md) once its record round-trips. Document recovery when a tag lacks verified evidence.
+2. Wire GitHub retrieval into the supported baseline choice. Use the [portable release record](../work_completed/TOOL-243-selective-release-record.md) as the downloaded asset. Document recovery when a tag lacks verified evidence.
 
 ## Execution log
 

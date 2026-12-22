@@ -69,16 +69,100 @@ class PublicationEvidenceTest {
             .assertIsEqualTo("Missing artifact ${retained.resolve("lib-1.jar")}")
     }
 
-    private fun libraryInventory(): File {
-        val pom = directory.resolve("libraries/lib/build/publications/main/pom-default.xml")
+    @Test
+    fun `an all-retained release still consumes its candidate version`() = setup(object {
+        val inputs = mapOf("libraries" to libraryInventory())
+        val record = directory.resolve("previous.record")
+        val retained = Assignment(PublicationOwner(":libraries", ":lib", "main"), "1", PublicationAction.RETAIN, "unchanged")
+    }) {
+        record.writeReleaseRecord("2", mapOf(Coordinate("sample", "lib") to retained), inputs)
+    } exercise {
+        runCatching { planFromInventories(inputs, record, null, "2", directory.resolve("repo")) }
+    } verify { result ->
+        result.exceptionOrNull()?.message
+            .assertIsEqualTo("Expected a fresh candidate version")
+    }
+
+    @Test
+    fun `comparison versions stay with each build when both advance to the same candidate`() = setup(object {
+        val library = libraryInventory()
+        val client = libraryInventory("clients", "client", "2")
+        val record = directory.resolve("previous.record")
+        val assignments = listOf("libraries" to "lib", "clients" to "client").associate { (build, artifact) ->
+            Coordinate("sample", artifact) to Assignment(PublicationOwner(":$build", ":$artifact", "main"), "3", PublicationAction.ADVANCE, "files jar")
+        }
+    }) exercise {
+        record.writeReleaseRecord("3", assignments, mapOf("libraries" to library, "clients" to client))
+        listOf("libraries", "clients").associateWith(record::selectiveComparisonVersion)
+    } verify { versions ->
+        versions.assertIsEqualTo(mapOf("libraries" to "1", "clients" to "2"))
+    }
+
+    @Test
+    fun `a substituted inventory fails the record checksum`() = rejectedRecord(
+        "Selective release record checksum mismatch",
+    ) { record, _ -> record.writeText(record.readText().replace("a".repeat(64), "b".repeat(64))) }
+
+    @Test
+    fun `a future record format cannot supply assignments`() = rejectedRecord(
+        "Unsupported selective release record",
+    ) { record, _ -> record.writeText(record.readText().replace("selective-release-v1", "selective-release-v2")) }
+
+    @Test
+    fun `an extra included build changes the record scope`() = rejectedRecord(
+        "Release record build selection mismatch",
+    ) { _, inputs -> inputs["clients"] = libraryInventory("clients", "client") }
+
+    @Test
+    fun `a different target cannot reuse the comparison inventory`() = rejectedRecord(
+        "target mismatch (default vs linux)",
+    ) { _, inputs ->
+        val inventory = inputs.getValue("libraries")
+        inventory.writeText(inventory.readText().replace("default", "linux"))
+    }
+
+    private fun rejectedRecord(message: String, change: (File, MutableMap<String, File>) -> Unit) = setup(object {
+        val inputs = mutableMapOf("libraries" to libraryInventory())
+        val record = directory.resolve("previous.record")
+        val assignment = Assignment(PublicationOwner(":libraries", ":lib", "main"), "2", PublicationAction.ADVANCE, "files jar")
+    }) {
+        record.writeReleaseRecord("2", mapOf(Coordinate("sample", "lib") to assignment), inputs)
+        change(record, inputs)
+    } exercise {
+        runCatching { planFromInventories(inputs, record, null, "3", directory.resolve("repo")) }
+    } verify { result ->
+        result.exceptionOrNull()?.message.assertIsEqualTo(message)
+    }
+
+    @Test
+    fun `a previous directory still supplies assignments distinct from the comparison version`() = setup(object {
+        val previous = directory.resolve("previous")
+        val inputs = mapOf("libraries" to libraryInventory())
+        val repository = directory.resolve("repo")
+        val id = Coordinate("sample", "lib")
+        val owner = PublicationOwner(":libraries", ":lib", "main")
+    }) {
+        inputs.getValue("libraries").copyTo(previous.resolve("libraries.tsv"))
+        previous.resolve("plan.tsv").writeDecisions(mapOf(id to Assignment(owner, "2", PublicationAction.ADVANCE, "files jar")))
+        val retained = repository.resolve("sample/lib/2").apply { mkdirs() }
+        retained.resolve("lib-2.jar").createNewFile()
+        retained.resolve("lib-2.pom").createNewFile()
+    } exercise {
+        planFromInventories(inputs, previous, null, "3", repository)
+    } verify { plan ->
+        plan.assignments.assertIsEqualTo(mapOf(id to Assignment(owner, "2", PublicationAction.RETAIN, "unchanged")))
+    }
+
+    private fun libraryInventory(build: String = "libraries", artifact: String = "lib", version: String = "1"): File {
+        val pom = directory.resolve("$build/$artifact/build/publications/main/pom-default.xml")
         pom.parentFile.mkdirs()
         pom.writeText("<project/>")
         val digest = pom.evidence().digest
-        val prefix = ":libraries\t:lib\tmain\tsample\tlib\t1"
-        return directory.resolve("libraries/build/publication-fingerprints.tsv").apply {
+        val prefix = ":$build\t:$artifact\tmain\tsample\t$artifact\t$version"
+        return directory.resolve("$build/build/publication-fingerprints.tsv").apply {
             parentFile.mkdirs()
             writeText(
-                "publication-fingerprints-v1\t1\tdefault\tcomplete\n" +
+                "publication-fingerprints-v1\t$version\tdefault\tcomplete\n" +
                     "$prefix\tpom\t\t${pom.length()}\t$digest\n" +
                     "$prefix\tjar\t\t10\t${"a".repeat(64)}\n",
             )

@@ -11,9 +11,9 @@ import java.security.DigestOutputStream
 import java.security.MessageDigest
 
 private const val STAGE = "stageSelectivePublication"
-private const val PLAN = "planSelectivePublication"
+internal const val PLAN = "planSelectivePublication"
 
-private fun List<String>.requests(name: String) = any { it == name || it == ":$name" }
+internal fun List<String>.requests(name: String) = any { it == name || it == ":$name" }
 
 private fun StartParameter.stageBeforeTag() = taskNames.requests("release") &&
     projectProperties["stageBeforeTag"] == "true" &&
@@ -95,7 +95,7 @@ private class StagingInputs(
         digest.update(listOf(builds, previous, repository, uniform, comparison, candidate).toString().toByteArray())
         val inputs = (builds.values + root).distinct().flatMap { it.productionFiles() }
         val recordFiles = (builds.keys + "plan").flatMap { listOf(records.resolve("$it.tsv"), previous.resolve("$it.tsv")) }
-        (inputs + recordFiles + records.resolve("prerequisites.txt")).distinct().sorted().forEach { file ->
+        (inputs + recordFiles + previous + records.resolve("release.record") + records.resolve("prerequisites.txt")).distinct().sorted().forEach { file ->
             digest.update(file.absolutePath.toByteArray())
             digest.update(0)
             if (file.isFile) {

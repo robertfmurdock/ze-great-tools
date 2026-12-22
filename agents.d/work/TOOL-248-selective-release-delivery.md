@@ -24,7 +24,7 @@ Design for v6. Incubate as a compatible opt-in under [TOOL-156](TOOL-156-january
 
 1. Expose verified staged additions to ordinary Maven delivery with a per-destination result. Use the current plan and local staged files.
 2. Connect plugin selection and partial retry to the release graph. Reuse [Tools’ distribution experience](../context/GRADLE_PLUGIN_ARCHITECTURE.md#release-on-the-commit-workflow) without assuming Tools coordinates.
-3. Attach the portable [TOOL-243 record](TOOL-243-selective-release-record.md) when available and supply the evidence needed for [baseline verification](TOOL-247-verified-release-baseline.md).
+3. Attach the portable [TOOL-243 record](../work_completed/TOOL-243-selective-release-record.md) and supply the evidence needed for [baseline verification](TOOL-247-verified-release-baseline.md).
 
 ## Execution log
 

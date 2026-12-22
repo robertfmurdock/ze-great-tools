@@ -154,15 +154,22 @@ included root set `fingerprintConfig.publicationProjects` explicitly. For exampl
 such as `api(project(":action-processor"))` in the platform. Add the local Maven repository to the
 plugin build's dependency repositories so it can resolve the platform.
 
-Start with a trusted uniform release staged in `repo/` beside the checkout. Save each included build's
-`build/publication-fingerprints.tsv` from that release as `previous/libraries.tsv` and
-`previous/plugins.tsv` beside the checkout. In the composite root add this configuration.
+Start with a verified uniform release staged in `repo/` beside the checkout. In the composite
+root add this configuration.
 
 ```kotlin
 import com.zegreatrob.tools.selectivePublication
 
 // After plugins and the existing fingerprintConfig { includedBuilds.set(...) }
-selectivePublication(file("../previous"), file("../repo"), uniformVersion = "1.2.3")
+selectivePublication(file("../previous.record"), file("../repo"))
+```
+
+On the verified release checkout, capture the selected builds once with the original target flags.
+This runs their inventory producers and requires version 1.2.3 throughout.
+
+```shell
+./gradlew --no-configuration-cache -Pversion=1.2.3 captureUniformRelease --uniform-version=1.2.3
+cp build/uniform.record ../previous.record
 ```
 
 Keep ordinary version defaults in the included roots. Fingerprint assigns project versions after
@@ -228,12 +235,28 @@ for builds managing their own orchestration.
 Each staging task checks that the planned files exist and that internal references use the assigned
 versions. A missing dependency declaration still needs the discovery check in step 5.
 
-After the independent checks in step 5, replace `previous/` with the whole `build/selective/`
-directory. The inventories describe comparison bytes at 1.2.3. The plan records delivered versions.
-For the next run remove the `uniformVersion` argument, keep `-Pversion=1.2.3` and offer `--candidate=1.2.5`.
-Unchanged inputs retain every assignment and the same staging commands select no publications.
-Keep the records and repository together across checkouts. This workflow leaves hosted publication,
-signing and release approval with the owner.
+### Carry a release into the next plan
+
+After verifying delivery and the independent contracts in step 5, retain
+`build/selective/release.record` as the new `../previous.record` outside the build directory.
+Keep the populated Maven repository available. The record contains the candidate, assignments and
+matching comparison inventories. Its checksum detects accidental changes. Only accept records from
+trusted, verified deliveries. Planning alone produces a record even if staging never runs.
+
+In a fresh checkout, read each included build’s comparison version in the root Kotlin DSL with
+`file("../previous.record").selectiveComparisonVersion("libraries")` after importing
+`com.zegreatrob.tools.selectiveComparisonVersion`. In this example the result is still 1.2.3 even
+when some publications now use 1.2.4. Keep that comparison version for both commands.
+
+```shell
+./gradlew --no-configuration-cache -Pversion=1.2.3 planSelectivePublication --candidate=1.2.5
+./gradlew --no-configuration-cache -Pversion=1.2.3 stageSelectivePublication
+```
+
+Unchanged inputs retain every assignment and select no uploads. To keep using a directory instead,
+pass the previous selective output directory as the first argument. For an initial directory of
+`libraries.tsv` and `plugins.tsv` from the verified uniform release, also pass `uniformVersion = "1.2.3"`.
+Omit that argument for a record or a directory containing `plan.tsv`.
 
 ### Rehearse staging before a local tag
 

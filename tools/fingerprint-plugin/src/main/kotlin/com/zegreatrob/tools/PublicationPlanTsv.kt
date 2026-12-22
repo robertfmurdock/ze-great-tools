@@ -5,16 +5,22 @@ import java.io.File
 private const val PLAN_HEADER = "coordinate\tversion\taction\treason\tbuild\tproject\tpublication"
 
 internal fun File.writeDecisions(plan: Map<Coordinate, Assignment>) {
-    val rows = plan.map { (id, assignment) ->
+    writeText(plan.decisionText())
+}
+
+internal fun Map<Coordinate, Assignment>.decisionText(): String {
+    val rows = map { (id, assignment) ->
         val (owner, version, action, reason) = assignment
         listOf(id, version, action.name.lowercase(), reason, owner.build, owner.project, owner.publication).joinToString("\t")
     }
-    writeText(rows.sorted().joinToString("\n", prefix = "$PLAN_HEADER\n", postfix = "\n"))
+    return rows.sorted().joinToString("\n", prefix = "$PLAN_HEADER\n", postfix = "\n")
 }
 
-internal fun File.decisions(): Map<Coordinate, Assignment> {
-    val lines = readLines()
-    require(lines.firstOrNull() == PLAN_HEADER) { "Invalid publication plan header in $this" }
+internal fun File.decisions(): Map<Coordinate, Assignment> = readLines().decisions()
+
+internal fun List<String>.decisions(): Map<Coordinate, Assignment> {
+    val lines = this
+    require(lines.firstOrNull() == PLAN_HEADER) { "Invalid publication plan header" }
     return buildMap {
         lines.drop(1).forEachIndexed { index, line ->
             val fields = line.split('\t')

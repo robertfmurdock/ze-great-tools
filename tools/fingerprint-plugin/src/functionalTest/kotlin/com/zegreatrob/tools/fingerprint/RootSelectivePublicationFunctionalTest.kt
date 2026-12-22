@@ -76,11 +76,11 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
 
     @Test
     fun `advanced plugin publishes and injects the retained platform in an independent build`() = setup(object {}) {
-        changePlatformAfterUniformRelease()
+        changePlatformAfterUniformRelease(portable = true)
         runRoot("planSelectivePublication", "--candidate=2")
         runRoot("stageSelectivePublication")
-        fileUnderProject("build/selective").copyRecursively(fileUnderProject("previous"), overwrite = true)
-        optIn(uniformVersion = null)
+        fileUnderProject("build/selective/release.record").copyTo(fileUnderProject("previous.record"), overwrite = true)
+        check(fileUnderProject("build/selective").deleteRecursively())
         writeProjectFile("plugins/plugin/src/main/resources/bom.txt", "\$bom")
         writeProjectFile(
             "plugins/plugin/src/main/java/sample/Example.java",
@@ -272,7 +272,7 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
         projectDir("libraries/other")
     }
 
-    private fun changePlatformAfterUniformRelease() {
+    private fun changePlatformAfterUniformRelease(portable: Boolean = false) {
         compositeSettings()
         for (build in listOf("libraries", "plugins")) {
             writeProjectFile(
@@ -317,21 +317,27 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
             """,
         )
         runRoot(":libraries:bom:publish", ":libraries:other:publish")
-        runRoot(":libraries:generatePublicationFingerprints", ":plugins:generatePublicationFingerprints", ":plugins:plugin:publish")
-        for (build in listOf("libraries", "plugins")) {
-            fileUnderProject("$build/build/publication-fingerprints.tsv").copyTo(fileUnderProject("previous/$build.tsv"))
+        if (portable) {
+            optIn("""selectivePublication(file("previous.record"), file("repo"))""")
+            runRoot("captureUniformRelease", "--uniform-version=1", ":plugins:plugin:publish")
+            fileUnderProject("build/uniform.record").copyTo(fileUnderProject("previous.record"))
+        } else {
+            runRoot(":libraries:generatePublicationFingerprints", ":plugins:generatePublicationFingerprints", ":plugins:plugin:publish")
+            for (build in listOf("libraries", "plugins")) {
+                fileUnderProject("$build/build/publication-fingerprints.tsv").copyTo(fileUnderProject("previous/$build.tsv"))
+            }
+            optIn()
         }
         fileUnderProject("libraries/bom/build.gradle.kts").appendText("\ndependencies { constraints { api(\"sample:external:1\") } }")
-        optIn()
     }
 
-    private fun optIn(uniformVersion: String? = "1") {
+    private fun optIn(declaration: String = """selectivePublication(file("previous"), file("repo"), uniformVersion = "1")""") {
         writeBuild(
             """
             import com.zegreatrob.tools.selectivePublication
             plugins { id("com.zegreatrob.tools.fingerprint") }
             fingerprintConfig { includedBuilds.set(setOf("plugins", "libraries")) }
-            selectivePublication(file("previous"), file("repo"), uniformVersion = ${uniformVersion?.let { "\"$it\"" }})
+            $declaration
             """,
         )
     }
