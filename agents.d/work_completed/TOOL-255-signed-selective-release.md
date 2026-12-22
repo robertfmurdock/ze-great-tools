@@ -18,17 +18,18 @@ Decide whether a release owner can keep ordinary Gradle publication signing enab
 - Measure whether signing identical inputs again changes signatures, selection or retry. Compare payload, signature and proof separately. Vary signing time as a probe. Explain any mismatch before suggesting a change. Do not assume signatures must be byte-identical or safe to ignore.
 - Compare planned and delivered versions and requests against the [unsigned control](../selective-publication-ideas.md#planned-and-delivered-versions). Verify retained files and completed uploads survive retry untouched. Check a missing signature, a wrong signature and a changed payload separately. Identify the first gate that notices each and whether an invalid release can be accepted. A successful consumer build alone cannot prove authenticity.
 
-## Plan
+## Outcome and decision
 
-1. Await RoB's decision on supported signed delivery. [Local procedure and evidence](../selective-publication-ideas.md#signed-selective-release) cover direct delivery, interruption, regenerated signatures and unchanged replay.
-2. Record the decision here and reconcile the proposed cards before archiving.
+RoB approved opt-in [signature verification](../work/TOOL-258-signed-delivery-evidence.md) and [retry after re-signing](../work/TOOL-259-signed-staging-retry.md). Trusted-key configuration and verification work replace a recurring manual audit. Recovery also removes dependence on Gradle retaining exact signing outputs. Both are delivery work. Until then, follow the [local procedure and stop conditions](../selective-publication-ideas.md#signed-selective-release). Unsigned defaults remain unchanged.
 
-## Decision before archive
+## Component map and evidence walkthrough
 
-Recommend opt-in [signature verification](TOOL-258-signed-delivery-evidence.md) and [retry after re-signing](TOOL-259-signed-staging-retry.md). This adds trusted-key configuration and verification work but removes a repeated manual audit and dependence on Gradle retaining exact signing outputs. Verification alone still requires those outputs. Keeping today's path requires both an external audit and preserved outputs. No policy change approved.
+1. **Uniform baseline.** [Publication inventories](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/PublicationFingerprintsTask.kt) supply payload roles to [delivery verification](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/DeliveryEvidence.kt). Independent checks verified all 474 Central and 12 Portal pairs. Removing a signature still passed capture.
+2. **Processor change.** The [stable loop](../selective-publication-ideas.md#stable-release-loop) selected the same five advances as the unsigned control. Direct and resumed deliveries had identical proofs despite different signatures for all 18 new Central payloads.
+3. **Interruption and replay.** [Candidate reuse](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/StagedCandidate.kt) preserved the completed JVM upload with intact inputs. Re-signing unchanged payloads changed five signature hashes and prevented reuse. Unchanged replay made zero uploads. A missing or mismatched retained signature passed planning and delivery, while changing the JAR failed planning. [Local measurements](../selective-publication-ideas.md#what-the-checks-established) cover simulated destinations only.
 
 ## Execution log
 
-- 2026-12-22 — RoB requested conclusive investigations after [TOOL-254](../work_completed/TOOL-254-testmints-selective-release-rehearsal.md). Its partial staging retry succeeded with signing omitted.
-
+- 2026-12-22 — RoB requested conclusive investigations after [TOOL-254](TOOL-254-testmints-selective-release-rehearsal.md). Its partial staging retry succeeded with signing omitted.
 - 2026-12-22 — Reused the grouped TestMints fixture with ordinary signing restored and a disposable key. Checked the [107-coordinate plan and delivered signatures](../selective-publication-ideas.md#what-the-checks-established). Direct and intact retry deliveries matched, and unchanged replay made no uploads. Regenerating signatures blocked reuse. Missing and incorrect retained signatures passed delivery. Asked RoB which workflow to support.
+- 2026-12-22 — RoB accepted the recommendation in conversation. Both delivery cards are active. No change to hosted delivery or unsigned policy.

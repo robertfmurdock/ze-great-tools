@@ -4,7 +4,7 @@
 
 ## Goal
 
-Proposed compatible opt-in under [TOOL-156](TOOL-156-january-major-removals.md#compatible-additions). Let a release owner retry without restoring generated signing outputs by hand. Pending RoB's [workflow decision](TOOL-255-signed-selective-release.md). Preserve unsigned retry and ordinary publication.
+Compatible opt-in under [TOOL-156](TOOL-156-january-major-removals.md#compatible-additions). Let a release owner retry without restoring generated signing outputs by hand. Approved in RoB's [workflow decision](../work_completed/TOOL-255-signed-selective-release.md). Preserve unsigned retry and ordinary publication.
 
 ## Flow
 
@@ -18,8 +18,8 @@ Proposed compatible opt-in under [TOOL-156](TOOL-156-january-major-removals.md#c
 
 ## Plan
 
-1. Confirm the workflow with RoB. Exercise reuse and subsequent delivery together so the owner needs no manual copying or signing step.
+1. Exercise reuse and subsequent delivery together so the owner needs no manual copying or signing step.
 
 ## Execution log
 
-- 2026-12-22 — Proposed from TOOL-255. Loss of the plan or local candidate evidence remains out of scope.
+- 2026-12-22 — RoB approved this scope in TOOL-255. Loss of the plan or local candidate evidence remains out of scope.

@@ -4,7 +4,7 @@
 
 ## Goal
 
-Proposed opt-in for release owners under [TOOL-156](TOOL-156-january-major-removals.md#compatible-additions). Detect missing or invalid publication signatures without a separate manual audit. Preserve unsigned callers and ordinary publication. Pending RoB's [workflow decision](TOOL-255-signed-selective-release.md).
+Opt-in for release owners under [TOOL-156](TOOL-156-january-major-removals.md#compatible-additions). Detect missing or invalid publication signatures without a separate manual audit. Preserve unsigned callers and ordinary publication. Approved in RoB's [workflow decision](../work_completed/TOOL-255-signed-selective-release.md).
 
 ## Flow
 
@@ -18,8 +18,8 @@ Proposed opt-in for release owners under [TOOL-156](TOOL-156-january-major-remov
 
 ## Plan
 
-1. Confirm policy with RoB before implementation. Extend existing delivery verification and show the owner how to use it with ordinary Gradle signing.
+1. Extend existing delivery verification and show the owner how to use it with ordinary Gradle signing.
 
 ## Execution log
 
-- 2026-12-22 — Proposed from TOOL-255. Hosted visibility remains separate.
+- 2026-12-22 — RoB approved this scope in TOOL-255. Hosted visibility remains separate.
