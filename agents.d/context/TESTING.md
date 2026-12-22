@@ -88,6 +88,8 @@ Review readability and assertion strength independently. Both must pass. For eac
 4. **Assertion strength** — Trace the change through the implementation and helpers. At the boundary that owns the behavior, identify the observation that would differ and the assertion that would fail. If the test could still pass, strengthen the setup or assertion.
 5. **Design feedback** — Even when the test reads clearly and catches regressions, ask what makes it hard to arrange, run or observe. Does the behavior require that complexity, or does the production design impose it? Name what each real wait proves. If a wait, elaborate fixture or extensive mocking only helps reach a decision or transition, consider separating it from orchestration so the test can [exercise it directly](../failure-log.md#tool-173). Keep integration checks for interactions that matter.
 
+If a faster test makes the feature's value harder to see, question the narrower production interface. Can a caller express the same intent and recognize the outcome directly? If the test has to reconstruct a decision from implementation details, consider exposing that decision in the caller's vocabulary. Compare both tests and keep the distinct expectations just as clear.
+
 Prefer an observable event with a bounded timeout or a controlled clock over sleeping to guess when work has finished. Check [measured cost](GIT_WORKFLOW.md#feedback-time) even when the test has no explicit wait. See the [GitHub Checks review](../failure-log.md#tool-173).
 
 Recheck all five steps after fixes.
