@@ -73,6 +73,153 @@ on equality appends `FINGERPRINT_MATCHES_PREVIOUS=true` to `GITHUB_ENV`. Keep an
 on the comparison step. Run required version calculation separately, regenerate at the candidate
 version and upload the candidate files. No Tagger or Maven plugin is required for log comparison.
 
+### Work through a Java release
+
+Start with a Gradle wrapper, `rootProject.name = "sample"` in `settings.gradle.kts` and a file
+`src/main/resources/value` containing `one` and a newline. In `build.gradle.kts`, use your
+Fingerprint plugin version in place of the placeholder. Keep the default targets throughout.
+
+```kotlin
+plugins {
+    java
+    `maven-publish`
+    id("com.zegreatrob.tools.fingerprint") version "<your-version>"
+}
+group = "example"
+publishing {
+    publications.create<MavenPublication>("main") {
+        from(components["java"])
+        pom.description.set("one")
+    }
+    repositories.maven {
+        name = "trial"
+        url = uri(layout.buildDirectory.dir("repo"))
+    }
+}
+
+tasks.aggregateFingerprints {
+    publicationManifest.set(tasks.generatePublicationFingerprints.flatMap { it.manifest })
+}
+```
+
+#### Verify what you will publish
+
+The provider above includes the POM in the digest. Check the inventory against the intended
+publication tasks before relying on equality. Run these commands locally in order, stopping
+on failure. The second command only inspects the graph.
+
+```sh
+./gradlew preparePublicationAudit -Pversion=1.2.3
+./gradlew publish -Pversion=1.2.3 --dry-run --no-configuration-cache \
+    -I build/publication-audit.gradle -PfingerprintRepository=trial
+```
+
+Expect `Verified` for one publication and three files (JAR, POM and module metadata).
+Repeat the [coverage audit](#audit-maven-publication-coverage) when selection, targets,
+publications or publishing routes change. If both runs omit a new publication, equality can
+hide its changes. When you add Maven inputs or change the fingerprint scope, establish a
+new baseline from a stable release with that scope before using the override.
+
+#### Save the first stable candidate
+
+Resolve the previous tag from trusted release history. For example, run Tagger's
+`./gradlew -q previousVersion` with full history and verify the repository and tag.
+If it returns no version, confirm first release with a successful empty tag listing.
+For either a first release or uncertain history, skip comparison and pass
+`-PtaggerForceSnapshot=false` to normal version calculation.
+
+Suppose that calculation selects `1.2.3`. Run the following in one local shell.
+This temporary directory stands in for the four files you would retain through publication.
+Stop if generation or copying fails.
+
+```sh
+save_candidate() {
+    ./gradlew -q -Pversion="$1" aggregateFingerprints &&
+        saved=$(mktemp -d) &&
+        cp build/aggregate-fingerprint.txt build/aggregate-fingerprint-manifest.log \
+            build/project-fingerprints.tsv build/publication-fingerprints.tsv "$saved/"
+}
+save_candidate 1.2.3
+```
+
+#### Decide whether to force a snapshot
+
+Assume you released that candidate unchanged. Compare the current checkout at the **previous**
+version, `1.2.3`. This local helper prints the input to Tagger without running it. Each call
+starts with a fresh export file so a previous match cannot carry over.
+
+```sh
+compare_saved() {
+    force=false
+    result=$(mktemp) || return 1
+    if GITHUB_ENV="$result" ./gradlew -q --continue -Pversion="$1" compareRelease \
+        --directory="$2" --reports=all --export-match &&
+        grep -Fxq 'FINGERPRINT_MATCHES_PREVIOUS=true' "$result"
+    then
+        force=true
+    fi
+    echo "-PtaggerForceSnapshot=$force"
+}
+compare_saved 1.2.3 "$saved"
+```
+
+Expect `match` and `-PtaggerForceSnapshot=true`. A forced snapshot leaves the stable baseline
+at `1.2.3`. Now change only `pom.description.set("one")` to `pom.description.set("two")`.
+Compare again, then try a copy missing its digest.
+
+```sh
+compare_saved 1.2.3 "$saved"
+partial=$(mktemp -d)
+cp "$saved"/*.tsv "$saved"/*.log "$partial/"
+compare_saved 1.2.3 "$partial"
+```
+
+The first call reports `difference` and `changed pom` with unchanged log and project.
+The second reports `unavailable` and can still identify the POM. Both Gradle runs succeed
+and both print `-PtaggerForceSnapshot=false`. False lets normal policy choose stable or snapshot.
+
+In GitHub Actions, the equivalent steps might look like this. Have your workflow set
+`PREVIOUS_VERSION` only for a trusted baseline and leave it empty otherwise. This example
+assumes authenticated GitHub access and Tagger. Repeat the reset for every decision.
+
+```yaml
+- run: echo 'FINGERPRINT_MATCHES_PREVIOUS=false' >> "$GITHUB_ENV"
+- id: compare
+  if: env.PREVIOUS_VERSION != ''
+  continue-on-error: true
+  run: >
+    ./gradlew -q --continue -Pversion="$PREVIOUS_VERSION" compareRelease
+    --github --reports=all --export-match
+- run: >
+    ./gradlew calculateVersion -PexportToGithub=true
+    -PtaggerForceSnapshot=${{ steps.compare.outcome == 'success' && env.FINGERPRINT_MATCHES_PREVIOUS == 'true' }}
+```
+
+Checking the step outcome also guards against failure after export. Keep version calculation
+required and stop if it fails. Use its `TAGGER_VERSION` for candidate generation.
+
+#### Carry the candidate into the next release
+
+Suppose the POM change yields stable `1.2.4`. Regenerate at that version. Keep the saved
+directory intact even if later builds overwrite `build/`. Locally, simulate successful
+delivery by reading those exact bytes back as the next baseline. Expect a match.
+
+```sh
+save_candidate 1.2.4 && compare_saved 1.2.4 "$saved"
+```
+
+Your release workflow owns delivery. With required draft attachments, validate the four
+names and bytes and finish uploading them before publishing the draft. A failed check or
+upload blocks publication. With a separate best-effort upload after publication, the release
+stands even if the upload fails. Pass all four paths explicitly so a wildcard cannot silently
+omit a missing file.
+
+Retry with the preserved files for the candidate actually released. After a partial replacement,
+skip the override until you can verify the digest against that candidate. An earlier attempt's
+digest can match the wrong checkout even alongside three fresh reports because a match skips
+reports. Conversely, the correct digest can detect a POM change while a stale inventory makes
+the POM look unchanged. Verify the reports' origin before using them to explain a difference.
+
 ## Investigate a KLIB checkout path warning
 
 During project or Maven fingerprint generation, a warning names the build, project, archive and

@@ -19,11 +19,16 @@ Give a Gradle release maintainer one worked example in the [Fingerprint README](
 - Rehearse the published instructions in a disposable copy of the [Java sample](../selective-publication-ideas.md#start-with-a-saved-digest) using the current plugin. Verify an unchanged readback exports true, a POM-only change identifies the POM without exporting true, and an absent digest leaves the default false. Show the resulting input to version calculation in each case. A successful task exit alone cannot authorize an override.
 - Reuse the [candidate handoff evidence](../selective-publication-ideas.md#candidate-handoff-evidence) and [partial replacement results](../selective-publication-ideas.md#partial-replacement) for failure cases. Keep local observations separate from assumptions about remote upload order. Apply the [documentation checks](../context/DOCUMENTATION.md).
 
-## Plan
+## Outcome and walkthrough
 
-1. Trace the current README and public task options against the [worked release sequence](../selective-publication-ideas.md#from-a-trusted-tag-to-the-next-baseline). Write one continuous example, linking existing reference sections for detail.
-2. Follow the guide from a fresh directory through the next comparison. Correct gaps and record what was exercised locally.
+The [Java release guide](../../tools/fingerprint-plugin/README.md#work-through-a-java-release) takes a maintainer from one publication to the next baseline. Documentation only. No automated tests changed.
+
+1. The sample feeds the main publication inventory into the aggregate. The trial dry run verified one publication and three files.
+2. With the current local plugin JAR (trial label 9.221.0), `compare_saved` read the saved 1.2.3 candidate unchanged and printed `-PtaggerForceSnapshot=true`. Changing only the POM description produced `changed pom` with unchanged log and project. Omitting the digest produced `unavailable`. Both exited successfully and printed false. The helper shows the input only. The [worked release sequence](../selective-publication-ideas.md#from-a-trusted-tag-to-the-next-baseline) supplies prior Tagger evidence.
+3. With the POM edit retained, `save_candidate` regenerated all four files at 1.2.4. Reading that directory back at 1.2.4 matched and printed true.
+4. The linked handoff and replacement probes above support the retry guidance. The Actions example and remote delivery policies are illustrative. No hosted execution or upload order was tested.
 
 ## Execution log
 
 - 2026-12-21 — The maintainer requested this card after TOOL-226 showed that a surviving old digest could authorize the wrong snapshot override even with fresh reports.
+- 2026-12-21 — Rehearsed the README in a disposable Java build. Reviewed the full guide against the task options and prior probes, including the successful-step guard after export. IDEA formatting and inspections were clean. Verified local links with `checkMarkdownLinks`.
