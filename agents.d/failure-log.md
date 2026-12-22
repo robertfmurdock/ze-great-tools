@@ -12,6 +12,12 @@ Date the entry and link relevant evidence. Explain the original intent, what the
 
 Keep the full account here. If a lesson applies beyond the incident, add the smallest useful reminder to the [owning guidance](context/index.md#maintaining-guidance) and link back to the entry.
 
+## TOOL-242
+
+**2026-12-22 — I used a disposable rehearsal as the first check of known behavior.** [TOOL-242](work_completed/TOOL-242-stage-selective-plugin-update.md) already specified transitive advancement across builds, module redirects and constraints, and stopping when evidence is missing. Before implementation I chose a one-hop Java fixture and reserved those requirements for the TestMints trial. That bypassed [tests before experiments](context/TESTING.md#tests-and-temporary-experiments). The trial passed, but the committed suite could lose those behaviors and stay green.
+
+The gap surfaced when RoB asked about test quality. I first blamed closeout. RoB pointed out the earlier decision. At test design time I should have asked which outcomes were already required and written the smallest permanent examples first. The cost of a 35-coordinate rehearsal did not justify skipping inexpensive examples. The effect of relocating Kotlin archives was a genuine open question. The follow-up adds the missing regression coverage.
+
 ## TOOL-241
 
 **2026-12-22 — RoB flagged a recurring pattern of agents calling cards done before finding a strong ending point.** He plans to examine the pattern later. This is one observed sequence to revisit. Its frequency and causes across other work remain open.

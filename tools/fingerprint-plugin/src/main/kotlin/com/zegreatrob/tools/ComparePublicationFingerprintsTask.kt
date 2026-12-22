@@ -55,9 +55,9 @@ internal data class Role(val extension: String, val classifier: String) {
     override fun toString() = if (classifier.isEmpty()) extension else "$extension:$classifier"
 }
 
-internal data class Publication(val version: String, val files: Map<Role, Evidence>, val owner: List<String>)
+internal data class Publication(val version: String, val files: Map<Role, Evidence>, val owner: PublicationOwner)
 internal data class Evidence(val bytes: Long, val digest: String)
-internal data class Entry(val owner: List<String>, val coordinate: Coordinate, val version: String, val role: Role, val evidence: Evidence)
+internal data class Entry(val owner: PublicationOwner, val coordinate: Coordinate, val version: String, val role: Role, val evidence: Evidence)
 
 internal fun comparePublications(previous: List<String>, current: List<String>): String = compareManifests(parseManifest(previous, "baseline"), parseManifest(current, "candidate")).summary()
 
@@ -99,7 +99,7 @@ internal fun parseEntry(line: String, side: String, number: Int): Entry {
         fields.size == 10 && fields.take(7).none { it.isBlank() } && fields.none { invalidEscape.containsMatchIn(it) } &&
             size != null && size >= 0 && size.toString() == fields[8] && digestPattern.matches(fields[9]),
     ) { "invalid $side row $number" }
-    return Entry(fields.take(3), Coordinate(fields[3], fields[4]), fields[5], Role(fields[6], fields[7]), Evidence(size, fields[9]))
+    return Entry(PublicationOwner(fields[0], fields[1], fields[2]), Coordinate(fields[3], fields[4]), fields[5], Role(fields[6], fields[7]), Evidence(size, fields[9]))
 }
 
 private fun List<Entry>.publication(side: String, key: Coordinate): Publication {

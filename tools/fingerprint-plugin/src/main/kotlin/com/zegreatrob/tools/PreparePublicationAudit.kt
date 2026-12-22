@@ -58,8 +58,8 @@ internal abstract class PreparePublicationAudit @Inject constructor(private val 
     }
 }
 
-private data class PublicationFile(val owner: List<String>, val coordinate: Coordinate, val version: String, val role: Role) {
-    override fun toString() = "${owner.joinToString(" ")} $coordinate:$version $role"
+private data class PublicationFile(val owner: PublicationOwner, val coordinate: Coordinate, val version: String, val role: Role) {
+    override fun toString() = "$owner $coordinate:$version $role"
 }
 
 private fun coverageFindings(expected: List<PublicationFile>, selected: List<PublicationFile>): List<String> {
@@ -71,7 +71,7 @@ private fun coverageFindings(expected: List<PublicationFile>, selected: List<Pub
         if (expected.size != release.size) add("Duplicate release file")
         if (selected.size != inventory.size) add("Duplicate inventory file")
         (release + inventory).groupBy { it.coordinate to it.version }.forEach { (key, files) ->
-            val owners = files.map { it.owner }.distinct().map { it.joinToString(" ") }.sorted()
+            val owners = files.map { it.owner }.distinct().map { it.toString() }.sorted()
             if (owners.size > 1) add("Ambiguous ${key.first}:${key.second} owners: ${owners.joinToString()}")
         }
     }
@@ -82,7 +82,7 @@ private fun TaskExecutionGraph.expectedFiles(repository: String) = allTasks.filt
     .flatMap { task ->
         val build = task.project.rootProject.let { it.buildTreePath.takeUnless { path -> path == ":" } ?: it.name }
         val publication = task.publication
-        val owner = listOf(build, task.project.path, publication.name).map { row(it) }
+        val owner = PublicationOwner(row(build), row(task.project.path), row(publication.name))
         val coordinate = Coordinate(row(publication.groupId), row(publication.artifactId))
         roles(task).map { PublicationFile(owner, coordinate, row(publication.version), it) }
     }

@@ -1,0 +1,84 @@
+package com.zegreatrob.tools
+
+import com.zegreatrob.tools.fingerprint.toHex
+import java.io.File
+import java.security.MessageDigest
+
+internal fun planFromInventories(
+    inputs: Map<String, File>,
+    baseline: File,
+    uniformVersion: String?,
+    next: String,
+    repository: File,
+): Map<Coordinate, Assignment> {
+    val publications = compareBuilds(inputs, baseline)
+    val previous = baseline.previousVersions(uniformVersion, publications)
+    val plan = planPublications(publicationCandidates(publications, inputs), previous, next)
+    repository.checkDestinations(plan, publications)
+    return plan
+}
+
+private data class ComparedPublication(val publication: Publication, val changedFiles: Set<Role>)
+
+private fun compareBuilds(inputs: Map<String, File>, baseline: File): Map<Coordinate, ComparedPublication> = buildMap {
+    for ((name, file) in inputs) {
+        val previous = baseline.resolve("$name.tsv")
+        require(previous.isFile) { "Missing comparison inventory for $name: $previous" }
+        val before = parseManifest(previous.readLines(), "previous $name")
+        val after = parseManifest(file.readLines(), "candidate $name")
+        require(after.publications.isNotEmpty() && before.publications.keys == after.publications.keys) { "Inventory changed in $name" }
+        for (finding in compareManifests(before, after)) {
+            val publication = after.publications.getValue(finding.key)
+            require(publication.owner.build == ":$name") { "Unexpected build in $name" }
+            require(finding.key !in this) { "Overlapping inventories at ${finding.key}" }
+            put(finding.key, ComparedPublication(publication, finding.differences.keys))
+        }
+    }
+}
+
+private fun publicationCandidates(
+    publications: Map<Coordinate, ComparedPublication>,
+    inputs: Map<String, File>,
+): Map<Coordinate, Candidate> {
+    val versions = publications.mapValues { it.value.publication.version }
+    return publications.mapValues { (id, comparison) ->
+        val (publication, changedFiles) = comparison
+        val owner = publication.owner
+        val root = inputs.getValue(owner.build.removePrefix(":")).parentFile.parentFile
+        val project = root.resolve(owner.project.removePrefix(":").replace(':', '/'))
+        val directory = project.resolve("build/publications/${owner.publication}")
+        Candidate(owner, publication.references(id, directory, versions), changedFiles)
+    }
+}
+
+private fun File.previousVersions(uniformVersion: String?, publications: Map<Coordinate, ComparedPublication>): Map<Coordinate, String> {
+    val prior = resolve("plan.tsv")
+    if (uniformVersion == null) return prior.decisions().mapValues { it.value.version }
+    require(!prior.exists() && publications.values.all { it.publication.version == uniformVersion }) { "Expected a uniform release at $uniformVersion" }
+    return publications.mapValues { uniformVersion }
+}
+
+private fun File.checkDestinations(plan: Map<Coordinate, Assignment>, publications: Map<Coordinate, ComparedPublication>) {
+    plan.forEach { (id, assignment) ->
+        val version = assignment.version
+        val directory = mavenDirectory(id, version)
+        when (assignment.action) {
+            PublicationAction.RETAIN -> publications.getValue(id).publication.files.keys.forEach { directory.requireArtifact(id, version, it) }
+            PublicationAction.ADVANCE -> require(!directory.exists()) { "Already staged $id:$version" }
+        }
+    }
+}
+
+internal fun File.mavenDirectory(id: Coordinate, version: String) = resolve("${id.group.replace('.', '/')}/${id.artifact}/$version")
+
+internal fun File.requireArtifact(id: Coordinate, version: String, role: Role): File {
+    val suffix = role.classifier.takeIf { it.isNotEmpty() }?.let { "-$it" }.orEmpty()
+    val artifact = resolve("${id.artifact}-$version$suffix.${role.extension}")
+    require(artifact.isFile) { "Missing artifact $artifact" }
+    return artifact
+}
+
+internal fun File.checkedDescriptor(evidence: Evidence): File {
+    require(MessageDigest.getInstance("SHA-256").digest(readBytes()).toHex() == evidence.digest) { "Descriptor mismatch: $this" }
+    return this
+}

@@ -25,6 +25,7 @@ dependencies {
     testImplementation(kotlin("test-junit5", embeddedKotlinVersion))
     testImplementation(libs.testmints.minassert)
     testImplementation(libs.testmints.standard)
+    testRuntimeOnly(localGroovy())
     "functionalTestImplementation"(gradleTestKit())
     "functionalTestImplementation"(platform(libs.org.junit.junit.bom))
 }
