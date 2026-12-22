@@ -147,7 +147,7 @@ Shell still resolves history, reserves the shared directory, retries the separat
 
 #### Declarative adoption
 
-**TOOL-229, 2026-12-21.** **Revised advice for January 2027.** Investigate making selected Maven files part of the aggregate by default, with a production-only opt-out. RoB asked us to design for the approaching major and incubate changes now. The original ranking gave too much weight to retaining the current default. The safety gain is removing a silent omission even when the audit passes. The switch remains open pending [producer cost and migration evidence](work/TOOL-232-fingerprint-major-default.md). A maintainer needs two independent answers. Does the digest consume the intended inventory? Does that inventory cover the enabled release graph? Either check can pass while the other fails. The maintainer owns any adoption decision.
+**TOOL-229, 2026-12-21.** **Revised advice for January 2027.** Investigate making selected Maven files part of the aggregate by default, with a production-only opt-out. RoB asked us to design for the approaching major and incubate changes now. The original ranking gave too much weight to retaining the current default. The safety gain is removing a silent omission even when the audit passes. The [January assessment](#january-maven-default) now recommends a conditional switch. A maintainer needs two independent answers. Does the digest consume the intended inventory? Does that inventory cover the enabled release graph? Either check can pass while the other fails. The maintainer owns any adoption decision.
 
 ##### Minimum customer edits
 
@@ -241,7 +241,43 @@ For a content edit keep the previous baseline. Re-audit changes to projects, fil
 2. **Keep explicit wiring if the costs outweigh the safety gain.** Universal inclusion schedules inventory work even for nonpublishers and the current contribution changes the digest even for a header-only inventory. The Java trial establishes added tasks. It does not measure the cost on large multiplatform builds. Compare clean and incremental runs and verify that opting out avoids those producers.
 3. **Avoid a shorthand solely to save configuration.** Replacing one provider line with one boolean saves zero compact lines. A switch could still earn its place if callers need a stable way to choose behavior across the boundary. A shared label property would still require propagation to each build and actual target configuration.
 
-**Incubation and migration.** Today a compatible plugin with the explicit provider lets callers exercise Maven inclusion. Use the [two checks](work/TOOL-231-fingerprint-composite-guide.md) and establish a trusted baseline for any new scope. A possible incubation API is `fingerprintConfig { includeMaven.set(false) }` to pin production-only behavior before upgrading, with true selecting the standard producer. This syntax is hypothetical. Keep omission unchanged on the current major. On a major candidate compare omitted wiring with the previous explicit provider at identical inputs. Reuse a baseline only with equivalent scope and compatible evidence. Verify opt-out and custom inputs separately. [TOOL-156](work/TOOL-156-january-major-removals.md) tracks the decision and shipping evidence.
+##### January Maven default
+
+**TOOL-232, 2026-12-21. Advice for RoB.** Make the standard Maven producer a convention on the aggregate in January if the [upgrade checks](work/TOOL-233-fingerprint-maven-convention.md) pass. Keep omission production-only until then. Incubate with the existing property and worked examples now. A second switch would introduce conflicting settings without enabling another migration path. Even after everyone migrates, a new publisher can silently miss a POM edit under explicit wiring. The convention protects that caller, including one publishing only through an included build. Retaining explicit wiring saves inventory work and baseline disruption for unchanged production-only users. I favor the coverage gain given the measured cost and one-line escape. Defer if actual supported consumers cannot pin the old behavior or if larger release graphs show unacceptable producer costs. RoB retains the decision.
+
+**Measured cost of explicit wiring.** Tools `a1f3d365`, local JAR built as above with `-Pversion=9.232.0`. In each disposable build toggle only the [standard provider assignment](#minimum-customer-edits) with a Gradle property. Use the same directory, default label, version 1.2.3 and Gradle 9.9.4 offline with build and configuration caches off. Warm scripts and dependencies. Move root and included build output directories aside, run `:aggregateFingerprints`, then immediately repeat. Alternate order. Medians of five pairs in Gradle-reported milliseconds, omitted → explicit. For KMP I repeated the series separately after overlapping probes and a four-second repeat in the first series.
+
+| Consumer | Clean ms | Repeat ms | Actionable tasks | Executed on repeat |
+| --- | --- | --- | --- | --- |
+| Java with one resource, main publication | 345 → 343 | 337 → 340 | 4 → 8 | 0 → 1 |
+| Same Java inputs without Maven Publish | 343 → 343 | 338 → 335 | 4 → 6 | 0 → 0 |
+| Fingerprint-only root including lib, Kotlin 2.5.0 JVM and JS Node, one common class, three publications / 13 files | 576 → 594 | 408 → 408 | 15 → 29 | 2 → 7–8 |
+
+- Java added POM, module metadata, index and inventory. Only metadata reran. The nonpublisher added index and inventory. Its header alone changed the digest because the [aggregate](../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/fingerprint/AggregateFingerprintsTask.kt) contributes version and target even with zero rows. Preserve that rule for explicit parity.
+- KMP added three source archives, Kotlin tooling metadata, three POMs, three module metadata tasks and index and generation in both builds. On repeat the three module tasks, JVM and JS POMs and sometimes the included index ran again. Production already needed the binaries. Each shared producer ran once per graph. Separate comparison and candidate invocations pay again.
+- Sorted task paths for combined `assemble check --dry-run` were identical per pair (use `:lib:assemble :lib:check` in the composite). Callers that already depend on the aggregate inherit its work, including through lifecycle tasks. [Tools](../build.gradle.kts) wires assemble but explicitly selects only the tools manifest. Preserve that selection and its producer dependency independently of the three production builds.
+- Treat small timing differences as noise. KMP clean ranges overlapped (557–675 and 578–625 ms). These are local provider costs, with a checkout-path warning for the JS KLIB and file watching unavailable. They cannot predict cold CI, native targets, relocation, the [31-publication graph](fingerprint-dogfooding.md#jsmints-coverage-audit) or an actual major release.
+
+**Consumer migration.** These Kotlin DSL edits work on the trial build. For publishers add the line now, keep it across upgrade and optionally remove it once the convention ships. A caller already using a custom `set` keeps it and its producer wiring. Leave project selection, included builds, publication filters and actual target configuration intact.
+
+```diff
++tasks.aggregateFingerprints { publicationManifest.set(tasks.generatePublicationFingerprints.flatMap { it.manifest }) }
+```
+
+For production-only users with no explicit provider, apply this instead before upgrading and keep it. If moving from explicit inclusion remove that assignment too. Clearing a convention leaves explicit values alone.
+
+```diff
++tasks.aggregateFingerprints { publicationManifest.unsetConvention() }
+```
+
+Without edits the proposed major would start generating and hashing the selected inventory even for nonpublishers. The plugin would install the convention during task registration before consumer configuration. No root Maven detection. No fallback on producer failure. [Audit preparation](#what-the-declarations-control) still requests the standard generator separately even with an opt-out or custom input.
+
+**Migration checks.** In the disposable root replace the standard assignment's `set` with `convention` before consumer overrides to simulate the proposal. Use the [same commands](#reproduction-and-results) with `--export-match` on Java comparisons and a fresh empty `GITHUB_ENV` per run.
+
+- At 1.2.3 the simulated convention matched the explicit Java and KMP baselines. Java exported true. Clearing the convention with and without the simulated default matched the omitted baseline and skipped Maven producers. Against that same omitted baseline inclusion reported a difference and exported nothing. The selected Java description edit changed only the POM report and prevented export.
+- With only main selected, adding extra as above matched both with its trial publish task disabled and enabled. The independent dry run verified 1 / 3 when disabled and failed on the missing extra POM when enabled. The [unwired control](#reproduction-and-results) explains why both checks matter.
+- An explicit custom TSV copied from the baseline bypassed standard generation and exported true even after the POM edit. Require a fresh producer and verify the audited inventory is the one consumed. A nonexistent custom input failed aggregation. Redirecting lib's output away from the expected path with no old file failed the root merge and comparison reported unavailable. Never exclude producers or rely on stale outputs. With normal wiring the 1.2.4 KMP candidate regenerated both headers at 1.2.4.
+- **Gate the override before comparing.** Follow the [release decision](#from-a-trusted-tag-to-the-next-baseline) only for a trusted stable baseline with equivalent scope, compatible inputs and verified coverage. Otherwise keep force-snapshot false regardless of export, use ordinary version calculation and establish a fresh trusted stable baseline. A wiring-only change can preserve equality at fixed inputs. A real upgrade also changes [pluginVersion in the production digest](../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/fingerprint/FingerprintTask.kt). Simulating just that input with the test hook at 10.0.0 produced a difference and no export despite unchanged Java project and Maven reports. Never mask that input in release builds. No hosted override or publication ran.
 
 ### Original proposal
 

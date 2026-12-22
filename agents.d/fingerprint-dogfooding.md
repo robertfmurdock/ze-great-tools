@@ -4,6 +4,8 @@ Follow the [agent tool dogfooding guidance](context/WORK_CHECKLIST.md#agent-tool
 
 ## Covering the release graph
 
+- **2026-12-21** — [TOOL-232](selective-publication-ideas.md#january-maven-default), Java 1.2.3 default targets, local 9.232.0. With the simulated plugin version input changed to 10.0.0, `compareRelease --reports=all --export-match` isolated the version change in the log while both inventories reported unchanged. This separated upgrade churn from the cost of changing Maven scope.
+
 - **2026-12-21** — [TOOL-229](selective-publication-ideas.md#reproduction-and-results), local 9.229.0, Java 1.2.3 default targets. After a POM edit, audit verified all three files and `compareRelease --reports=all` matched with the aggregate provider absent in both runs. Checking the producer wiring explained why even a freshly generated Maven TSV gave no protection.
 
 - **2026-12-21** — [TOOL-228](selective-publication-ideas.md#tools-adoption-at-tool-228), Tools 9.9.6, default targets. Against a saved aggregate, changing only the BOM POM description via a temporary init script let `:compareRelease --reports=all --export-match` identify the changed POM in the same launch as the digest difference. The log and project rows alone showed no change.

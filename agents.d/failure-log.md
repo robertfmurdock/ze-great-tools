@@ -20,7 +20,7 @@ RoB wanted the safest complete integration to be the easiest to adopt. I [reprod
 
 I had compared the alternatives, but my review bundled the one-time baseline change with ongoing producer work. I had evidence of extra tasks in Java and no measure of their cost in a large composite. I never checked how the [January release plan](work/TOOL-156-january-major-removals.md) could let callers try the safer behavior before a switch. RoB had to remind me of that opportunity after closeout.
 
-Asking which default I would recommend once callers had migrated would have exposed the gap. The [revised findings](selective-publication-ideas.md#declarative-adoption) prioritize evaluating Maven inclusion by default. [TOOL-232](work/TOOL-232-fingerprint-major-default.md) covers producer cost, opt-out and migration evidence. The default remains undecided.
+Asking which default I would recommend once callers had migrated would have exposed the gap. The [revised findings](selective-publication-ideas.md#declarative-adoption) prioritize evaluating Maven inclusion by default. [TOOL-232](work_completed/TOOL-232-fingerprint-major-default.md) covers producer cost, opt-out and migration evidence. The default remains undecided.
 
 ## TOOL-152
 
