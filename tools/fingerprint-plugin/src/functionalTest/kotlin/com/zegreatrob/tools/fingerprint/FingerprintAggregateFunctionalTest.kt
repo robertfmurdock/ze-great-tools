@@ -10,6 +10,57 @@ import java.security.MessageDigest
 class FingerprintAggregateFunctionalTest : FingerprintFunctionalTestBase() {
 
     @Test
+    fun `early aggregate realization keeps only selected production changes in the digest without Maven`() = setup(object {
+        val app = projectDir("app")
+        val lib = projectDir("lib")
+        val api = writeProjectFile("lib/api/src/main/resources/value.txt", "api")
+        val other = writeProjectFile("lib/other/src/main/resources/value.txt", "other")
+        val digest = aggregateFingerprintFile(app)
+        val args = arrayOf(":aggregateFingerprints", "--isolated-projects", "--configuration-cache")
+    }) {
+        writeSettings(app, "app", "lib")
+        writeSettings(lib, "lib")
+        lib.resolve("settings.gradle.kts").appendText("\ninclude(\"api\", \"other\")")
+        writeProjectFile(
+            "app/build.gradle.kts",
+            """
+            plugins { id("com.zegreatrob.tools.fingerprint") }
+            if (providers.gradleProperty("early").isPresent) tasks.aggregateFingerprints.get()
+            fingerprintConfig { includedBuilds.add("lib") }
+            """,
+        )
+        writeProjectFile(
+            "lib/build.gradle.kts",
+            """
+            plugins { id("com.zegreatrob.tools.fingerprint") }
+            if (providers.gradleProperty("early").isPresent) tasks.generateFingerprint.get()
+            fingerprintConfig { includedProjects.add("api") }
+            """,
+        )
+        listOf("api", "other").forEach {
+            writeProjectFile("lib/$it/build.gradle.kts", """plugins { java; id("com.zegreatrob.tools.fingerprint") }""")
+        }
+    } exercise {
+        gradle(app, *args)
+        val ordinary = digest.readText()
+        gradle(app, *args, "-Pearly")
+        val early = digest.readText()
+        other.writeText("excluded edit")
+        gradle(app, *args, "-Pearly")
+        val excluded = digest.readText()
+        api.writeText("selected edit")
+        val result = gradle(app, *args, "-Pearly")
+        ProductionEdits(ordinary, early, excluded, digest.readText(), result.output)
+    } verify { result ->
+        result.early.assertIsEqualTo(result.ordinary)
+        result.excluded.assertIsEqualTo(result.early)
+        result.selected.assertIsNotEqualTo(result.excluded)
+        result.output.contains("Configuration cache entry reused").assertIsEqualTo(true, result.output)
+    }
+
+    private data class ProductionEdits(val ordinary: String, val early: String, val excluded: String, val selected: String, val output: String)
+
+    @Test
     fun `aggregateFingerprints combines hashes from included builds`() = aggregate(false)
 
     @Test

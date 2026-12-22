@@ -236,7 +236,7 @@ class PublicationFingerprintFunctionalTest : FingerprintFunctionalTestBase() {
     }
 
     @Test
-    fun `after early inventory realization a selected included POM changes the digest but not the project report`() = setup(object {
+    fun `after early task realization a selected included POM changes the digest but not the project report`() = setup(object {
         val app = projectDir("app")
         val lib = projectDir("lib")
     }) {
@@ -247,7 +247,7 @@ class PublicationFingerprintFunctionalTest : FingerprintFunctionalTestBase() {
             "app/build.gradle.kts",
             """
             plugins { id("com.zegreatrob.tools.fingerprint") }
-            tasks.generatePublicationFingerprints.get()
+            tasks.all { }
             fingerprintConfig { includedBuilds.add("lib") }
             tasks.aggregateFingerprints {
                 publicationManifest.set(tasks.generatePublicationFingerprints.flatMap { it.manifest })
@@ -258,7 +258,7 @@ class PublicationFingerprintFunctionalTest : FingerprintFunctionalTestBase() {
             "lib/build.gradle.kts",
             """
             plugins { id("com.zegreatrob.tools.fingerprint") }
-            tasks.generatePublicationFingerprints.get()
+            tasks.all { }
             fingerprintConfig { includedProjects.add("api") }
             """,
         )
@@ -286,7 +286,7 @@ class PublicationFingerprintFunctionalTest : FingerprintFunctionalTestBase() {
         gradle(app, *args, "-PpomText=two")
         digest to projects
     } verify { (digest, projects) ->
-        projects.contains(":lib\t:api\tproject").assertIsEqualTo(true, projects.toString())
+        projects.filter { it.startsWith(":lib\t") }.assertIsEqualTo(listOf(":lib\t:\tproject", ":lib\t:api\tproject"))
         app.resolve("build/project-fingerprints.tsv").readLines().assertIsEqualTo(projects)
         aggregateFingerprintFile(app).readText().assertIsNotEqualTo(digest)
         app.resolve("build/publication-fingerprints.tsv").readLines().assertIsEqualTo(

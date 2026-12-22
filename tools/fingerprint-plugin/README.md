@@ -242,10 +242,10 @@ Choose one in the root `build.gradle.kts`. The January 2027 major release is pla
 include the selected Maven inventory by default.
 
 **Include Maven files.** Use the standard producer even if only an included build publishes.
-Configure `fingerprintConfig.includedBuilds` before realizing `aggregateFingerprints` so the
-production report includes those builds. Keep your [publication selection](#inventory-maven-publication-files)
-in place. Gradle follows
-the provider to generate the inventory when you request the aggregate. A selected POM change
+Select builds with `fingerprintConfig.includedBuilds`. The production report includes them even
+if another plugin has already realized `aggregateFingerprints`. Keep your
+[publication selection](#inventory-maven-publication-files) in place. Gradle follows the provider
+to generate the inventory when you request the aggregate. A selected POM change
 then changes the digest even when the project report stays unchanged.
 
 ```kotlin

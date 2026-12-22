@@ -87,28 +87,30 @@ class FingerprintPlugin @Inject constructor(private val features: BuildFeatures)
     }
 
     private fun addProjectSources(task: FingerprintTask, project: Project, extension: FingerprintExtension) {
-        val included = extension.includedProjects.get()
-        if (project.isRoot() || included.isEmpty() || project.name in included) {
-            val local = FingerprintInputs(project.files(), project.files(), project.files())
-            configureProjectFingerprints(local, project)
-            task.classpath.from(local.classpath)
-            task.sources.from(local.sources)
-            task.publishedArtifacts.from(local.publishedArtifacts)
-            task.ownership.add(project.path)
-            local.index(task.ownership)
+        if (!project.isRoot()) {
+            val included = extension.includedProjects.get()
+            if (included.isNotEmpty() && project.name !in included) return
         }
-        if (project.isRoot()) {
-            val paths = project.selectedPaths(included)
-            if (paths.isEmpty()) return
-            val indexes = project.resolveInputs(paths, "fingerprint-inputs").elements.map { files -> files.flatMap { it.asFile.readLines() } }
-            task.ownership.addAll(indexes)
-            val entries = indexes.map { lines ->
-                lines.filter { '|' in it }.groupBy({ it.substringBefore('|') }, { File(URI(it.substringAfter('|'))) })
-            }
-            task.classpath.from(entries.map { it[InputKind.CLASSPATH.name].orEmpty() })
-            task.sources.from(entries.map { it[InputKind.SOURCE.name].orEmpty() })
-            task.publishedArtifacts.from(entries.map { it[InputKind.ARTIFACT.name].orEmpty() })
+        val local = FingerprintInputs(project.files(), project.files(), project.files())
+        configureProjectFingerprints(local, project)
+        task.classpath.from(local.classpath)
+        task.sources.from(local.sources)
+        task.publishedArtifacts.from(local.publishedArtifacts)
+        task.ownership.add(project.path)
+        local.index(task.ownership)
+        if (project.isRoot()) addSelectedProjectInputs(task, project, extension)
+    }
+
+    private fun addSelectedProjectInputs(task: FingerprintTask, project: Project, extension: FingerprintExtension) {
+        val selected = extension.includedProjects.map { project.resolveInputs(project.selectedPaths(it), "fingerprint-inputs") }
+        val indexes = project.files(selected).elements.map { files -> files.flatMap { it.asFile.readLines() } }
+        task.ownership.addAll(indexes)
+        val entries = indexes.map { lines ->
+            lines.filter { '|' in it }.groupBy({ it.substringBefore('|') }, { File(URI(it.substringAfter('|'))) })
         }
+        task.classpath.from(entries.map { it[InputKind.CLASSPATH.name].orEmpty() })
+        task.sources.from(entries.map { it[InputKind.SOURCE.name].orEmpty() })
+        task.publishedArtifacts.from(entries.map { it[InputKind.ARTIFACT.name].orEmpty() })
     }
 
     private fun registerRootTasks(project: Project, extension: FingerprintExtension) {
@@ -164,17 +166,15 @@ class FingerprintPlugin @Inject constructor(private val features: BuildFeatures)
     }
 
     private fun addIncludedBuilds(task: AggregateFingerprintsTask, project: Project, extension: FingerprintExtension) {
-        extension.includedBuilds.orElse(emptySet()).get().forEach { buildName ->
-            addIncludedBuild(task, project, buildName)
+        fun includedFiles(name: String) = extension.includedBuilds.orElse(emptySet()).map { names ->
+            names.map { buildName ->
+                val build = project.gradle.includedBuild(buildName)
+                project.files(build.projectDir.resolve("build/$name")).builtBy(build.task(":generateFingerprint"))
+            }
         }
-    }
-
-    private fun addIncludedBuild(task: AggregateFingerprintsTask, project: Project, buildName: String) {
-        val includedBuild = project.gradle.includedBuild(buildName)
-        val fingerprintTask = includedBuild.task(":generateFingerprint")
-        task.projectManifests.from(project.files(includedBuild.projectDir.resolve("build/local-project-fingerprints.tsv")).builtBy(fingerprintTask))
-        task.includedFingerprints.from(project.files(includedBuild.projectDir.resolve("build/fingerprint.txt")).builtBy(fingerprintTask))
-        task.includedManifests.from(project.files(includedBuild.projectDir.resolve("build/fingerprint-manifest.log")).builtBy(fingerprintTask))
+        task.projectManifests.from(includedFiles("local-project-fingerprints.tsv"))
+        task.includedFingerprints.from(includedFiles("fingerprint.txt"))
+        task.includedManifests.from(includedFiles("fingerprint-manifest.log"))
     }
 
     private fun registerCompareAggregateFingerprints(project: Project, extension: FingerprintExtension) {
