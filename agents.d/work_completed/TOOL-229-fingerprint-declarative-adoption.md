@@ -16,14 +16,20 @@ Make the safest complete Fingerprint integration the easiest to adopt. How littl
 
 - Compare the smallest working public configuration against plausible simplifications, including unchanged defaults. Show before and after snippets, nonblank customer lines by file, repeated decisions, commands, extra producer work and compatibility costs. Separate temporary resolution from permanent setup. Preserve intentional exclusions, aggregate-only users and differing production and publication scopes.
 - Check unchanged inputs, a selected POM edit and an enabled publication omitted from both inventories. Show what comparison misses and what the audit catches. Probe a target or publication selection change in the composite. Distinguish labels from actual target selection and graph coverage from execution-time delivery.
-- Reuse [prior coverage evidence](../work_completed/TOOL-220-fingerprint-pipeline-coverage.md) where applicable. Use disposable local builds for gaps. Label proposals separately from runnable configurations. No client edits, publication, permanent prototypes or API changes.
+- Reuse [prior coverage evidence](./TOOL-220-fingerprint-pipeline-coverage.md) where applicable. Use disposable local builds for gaps. Label proposals separately from runnable configurations. No client edits, publication, permanent prototypes or API changes.
 
-## Plan
+## Outcome
 
-1. Reconstruct the minimal current configurations and identify repeated choices and unsafe omissions.
-2. Evaluate alternatives at equivalent coverage and failure behavior. Rank by safety, customer effort and compatibility, including reasons to keep existing behavior.
-3. Before closing, create and link actionable work cards for every distinct warranted follow-up. Reuse matching active cards. Give each the supporting evidence, intended outcome, first action and acceptance checks. Flag decisions awaiting maintainer approval. If none are warranted, record why.
+[Worked diffs and ranked advice](../selective-publication-ideas.md#declarative-adoption) recommend retaining explicit Maven selection and showing both checks in a composite guide. [TOOL-231](../work/TOOL-231-fingerprint-composite-guide.md) awaits maintainer approval. No API or default change recommended. [TOOL-230](../work/TOOL-230-fingerprint-safe-handoff.md) covers subsequent handoff.
 
 ## Execution log
 
 - 2026-12-21 — Requested after the release guide made the setup reproducible. The question is which configuration can safely disappear.
+
+- 2026-12-21 — Replayed Java and a two-build composite at Tools `cbb3e709`. Reused the Jsmints graph measurements and TOOL-220 equality behavior. The audit can pass with the digest disconnected, and a connected digest can match despite a missing publication.
+
+## Closeout review
+
+- **Component map** — [Customer edits](../selective-publication-ideas.md#minimum-customer-edits) trace Java and composite selection into [generation, comparison and independent graph inspection](../selective-publication-ideas.md#what-the-declarations-control). Compared permanent edits and producer work at equal coverage. Automatic inclusion would also change aggregate-only baselines.
+- **Evidence walkthrough** — [Reproduction and results](../selective-publication-ideas.md#reproduction-and-results) follow the unchanged and edited POM controls through comparison, the filtered and restored publication through audit and the label-only mismatch through both reports. Verified next-version headers. Dry runs leave actual delivery open.
+- Reviewed the changes against the card, checked local links and separated runnable edits from proposals. No client, maintained build logic or test changes.

@@ -145,6 +145,102 @@ Shell still resolves history, reserves the shared directory, retries the separat
 2. **Check partial replacement before proposing upload changes.** A frozen copy or receipt could detect local drift, but cannot establish remote completeness. At equal coverage and failure policy the [attachment trial](#candidate-attachment-rehearsal) replaces one Tools source line with one, or adds four Gradle lines to Jsmints while retaining explicit paths. A local helper adds nine more. A shared staging API would commit to names and overwrite rules. Keep direct providers unless renamed outputs or demonstrated drift justify that cost. Moving Jsmints upload into Tagger changes failure policy.
 3. **Defer portable results for these callers.** Neither branches on difference versus unavailable. For a caller that does, the [optional file proposal](#portable-comparison-results) could replace console parsing or a Gradle writer with a token read. It still needs a fresh path and exit check and commits to a format and completion contract. No such API is needed for the example. Keep the existing comparison task over customer helpers. The earlier 59-line helpers also changed log presentation, so their size is not an exact equivalent-behavior saving.
 
+#### Declarative adoption
+
+**TOOL-229, 2026-12-21.** My recommendation is to keep the defaults and show the composite alongside the [Java release](../tools/fingerprint-plugin/README.md#work-through-a-java-release). A maintainer needs two independent answers. Does the digest consume the intended inventory? Does that inventory cover the enabled release graph? Either check can pass while the other fails. The maintainer owns any adoption decision.
+
+##### Minimum customer edits
+
+Count nonblank changed lines including braces, using compact blocks throughout. Assume existing stable build names, Java publication and repository. Keep existing release commands separate. The following is runnable Kotlin DSL with a compatible marker version substituted. For Java start with the guide minus Fingerprint and add two lines in `build.gradle.kts` (four with the guide's expanded provider block). No settings or catalog edits.
+
+```diff
+ plugins {
+     java
+     `maven-publish`
++    id("com.zegreatrob.tools.fingerprint") version "<version>"
+ }
++tasks.aggregateFingerprints { publicationManifest.set(tasks.generatePublicationFingerprints.flatMap { it.manifest }) }
+```
+
+For a composite, move the existing Java sample to build `lib`, keep its resource and name it lib. Start with an empty root build named sample that already has `includeBuild("lib")`. Make these additions instead.
+
+```diff
+# build.gradle.kts
++plugins { id("com.zegreatrob.tools.fingerprint") version "<version>" }
++fingerprintConfig { includedBuilds.set(setOf("lib")) }
++tasks.aggregateFingerprints { publicationManifest.set(tasks.generatePublicationFingerprints.flatMap { it.manifest }) }
+# lib/build.gradle.kts inside plugins
++    id("com.zegreatrob.tools.fingerprint") version "<version>"
+```
+
+Three root lines and one lib line. Both settings files unchanged. From an empty composite add the one settings include too. The plugin version appears twice because Gradle resolves each build separately. A shared catalog can own the pin if already imported. Settings makes lib available, Fingerprint opts it into both selections, and the independent publish command names it again. Including every settings build would also pull in unrelated build logic.
+
+For **Jsmints** at `afb9729d`, keep the existing root `includedBuilds = listOf("libraries", "plugins")`, three root applications and ten-name libraries production list. Apply this permanent subset of the [rehearsed patch](#consumer-patches) to the two-file setup.
+
+```diff
+# gradle/libs.versions.toml in each of root, libraries and plugins
+-com-zegreatrob-tools-fingerprint = "com.zegreatrob.tools.fingerprint:5.11.1"
++com-zegreatrob-tools-fingerprint = "com.zegreatrob.tools.fingerprint:<compatible-version>"
+# build.gradle.kts
++tasks.aggregateFingerprints { publicationManifest.set(tasks.generatePublicationFingerprints.flatMap { it.manifest }) }
+# libraries/build.gradle.kts
++fingerprintConfig { publicationProjects.set(includedProjects.map { it + setOf("wrapper-processor","jsmints-bom","dependency-bom") }) }
+# libraries/dependency-bom/build.gradle.kts inside plugins
++    alias(libs.plugins.com.zegreatrob.tools.fingerprint)
+# at file scope
++fingerprintConfig { publicationNames.set(setOf("bom")) }
+```
+
+Three one-for-one catalog replacements and 1 + 1 + 2 additions, zero in plugins build or settings. The [coverage replay](fingerprint-dogfooding.md#jsmints-coverage-audit) found 137 files without dependency-bom, 151 including disabled publications, 140 with the filter (31 publications). Widening production to avoid that one selection changes project diagnostics. Keep the delta if new production projects should also publish, otherwise supply a separate explicit set. Empty means all subprojects. Apply the plugin in every selected subproject under Isolated Projects.
+
+Temporary resolution only — [flat directory setup](#start-with-a-saved-digest) adds six lines per fresh settings file (Java 6, composite 12), or four inside each existing Jsmints pluginManagement block (12). Local labels are not release versions.
+
+##### What the declarations control
+
+- [FingerprintPlugin](../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/FingerprintPlugin.kt) selects root and production projects, defaulting to all, and collects local and included production hashes, logs and project rows. [Maven generation](../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/PublicationFingerprintsTask.kt) follows the same included builds and defaults publication projects to production selection. Each build owns its selection, each publisher its name filter. Included Maven manifests must use the expected path and compatible headers.
+- The [aggregate](../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/fingerprint/AggregateFingerprintsTask.kt) emits the project TSV regardless. The optional provider schedules Maven generation and adds version, label and sorted Maven file evidence to the digest. [Comparison](../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/ReleaseComparison.kt) follows that aggregate's selected file. No second selector or comparison wiring. Equality skips previous reports even with all requested, as [TOOL-220 observed](fingerprint-dogfooding.md#composite-replay).
+- [Audit preparation](../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/FingerprintPlugin.kt) takes the root generator directly. With the standard provider these paths converge. A custom aggregate input can diverge. For example, [Tools](../build.gradle.kts) includes three production builds and consumes the tools inventory. Verify the exact producer and inventory against the intended graph before transferring an audit result. Deriving release tasks from the inventory would conceal omissions.
+
+##### Reproduction and results
+
+Tools `cbb3e709`, wrapper 9.9.4, local JAR from `./gradlew :tools:fingerprint-plugin:jar -Pversion=9.229.0`. Commands below assume the consumer working directory. For the replay I used the Tools wrapper with `-p` pointing to each disposable build, `--offline` and the absolute consumer init script path. Use `:lib:publish` in place of `:publish` for the composite. Stop on failure. Save the four files in a fresh absolute directory outside build outputs. Repeat preparation and dry run for each graph probe, keeping version, targets and revision identical within the pair.
+
+```sh
+./gradlew -Pversion=1.2.3 :aggregateFingerprints :preparePublicationAudit
+./gradlew -Pversion=1.2.3 :publish --dry-run --no-configuration-cache -I "$PWD/build/publication-audit.gradle" -PfingerprintRepository=trial
+saved=$(mktemp -d)
+cp build/aggregate-fingerprint.txt build/aggregate-fingerprint-manifest.log build/project-fingerprints.tsv build/publication-fingerprints.tsv "$saved/"
+./gradlew -Pversion=1.2.3 :compareRelease --directory="$saved" --reports=all
+./gradlew -Pversion=1.2.4 :aggregateFingerprints
+```
+
+One comparison, one candidate generation after version calculation. Audit adds a separate graph inspection and preparation can join generation or comparison. In Java, aggregate alone already selected the JAR. Maven added metadata, POM, publication indexing and inventory generation. Preparation shared those tasks and wrote the script. The composite also indexed and merged at root. No upload ran.
+
+| Independent probe at 1.2.3, default unless stated | Comparison | Audit |
+| --- | --- | --- |
+| Java and composite, unchanged | Both matched | Each verified 1 publication / 3 files |
+| Java main description one → two | Difference, unchanged log and project, changed POM | Verified 1 / 3 |
+| Java without provider in both runs, same edit, prepare separately to supply TSV | Match despite regenerated inventory | Verified 1 / 3 |
+| Composite add extra as below, select main only | Match, four files identical to main-only baseline | Failed, missing `:lib : extra example:extra:1.2.3 pom` |
+| Remove only the filter, compare to same baseline | Difference, unchanged log and projects, extra POM added | Verified 2 / 4 |
+| Original composite, change only labels to jvm | Difference, log unchanged, both TSV comparisons unavailable, Maven data rows identical | Verified 1 / 3 |
+
+```kotlin
+// lib/build.gradle.kts
+publishing.publications.create<MavenPublication>("extra") { artifactId = "extra" }
+fingerprintConfig { publicationNames.set(setOf("main")) }
+```
+
+The label probe set `targetSelection.set("jvm")` on root aggregate and both Maven generators. These three assignments describe the target choice. Only the consumer's actual target configuration changes what gets built. Use one shared input for that configuration and labels, passed to every invocation. With default targets the next generation at 1.2.4 produced both TSV headers at 1.2.4 for edited Java and the corrected two-publication composite.
+
+For a content edit keep the previous baseline. Re-audit changes to projects, filters, publications, classifiers, targets, enablement, entry points or destination. A route change alone can retain the baseline if inputs and identities stay equivalent. Establish a fresh trusted stable baseline before relying on equality after adding Maven, changing scope, labels or incompatible formats. A reported difference across scopes is diagnostic only. A disabled publication may justify an exclusion. A passing [dry run](../tools/fingerprint-plugin/README.md#audit-maven-publication-coverage) cannot establish freshness, byte equality, execution predicates, late changes, signing or delivery.
+
+##### Options in order of preference
+
+1. **Keep explicit wiring and document the two checks** ([TOOL-231](work/TOOL-231-fingerprint-composite-guide.md)). Same counts and commands. Preserves custom producers and aggregate-only costs. Show a selected POM control alongside independent audit whenever adopting or replacing the provider.
+2. **Optional shorthand**, proposal only. Replace the one provider line with `fingerprintConfig { includeMaven.set(true) }` in each consuming root. Saves zero compact lines, hides task names, same producers and commands. Requires a new public contract for precedence with custom manifests and compatibility with existing direct wiring. A shared label property could collapse two assignments to one at root but still needs propagation to each build and real target selection. Defer both absent stronger evidence of customer benefit.
+3. **Automatic inclusion**, proposal only. Delete the provider line in each root. Saves one line and no commands at equivalent coverage. Changes existing digests and producer costs even for aggregate-only callers if applied universally, including a header-only inventory. Inferring opt-in from root Maven plugin presence misses the composite. Inferring filters from scheduled publishers would require a release graph in ordinary comparisons and compromise the independent check. Keep these decisions explicit.
+
 ### Original proposal
 
 **Recommendation for adoption, 2026-12-21.** Offer one opt-in release comparison task in Fingerprint. A customer should be able to ask “does this checkout match that release, and if it differs, what changed?” without learning the asset filenames, download order, partial-file rules, comparison flags or log paths. Start with digest and log. Enable both inventories from the same entry point. Keep the existing local comparison tasks. The [consumer trial](#consumer-trial-at-2294b47d) separates measured patches from the original estimates below. Neither distribution nor a client migration has been approved.
