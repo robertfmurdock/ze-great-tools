@@ -175,7 +175,72 @@ Offline Gradle 9.9.4, disposable copies of the [TOOL-249 producer](work_complete
 - **Discovery.** Both markers had POMs pointing to implementations. For Action Mint 2.1 the implementation POM's dependency management and runtime module constraints exposed Action 1.0, Async 1.1, Annotation 1.2 and Processor 1.5 directly. For 2.3 the POM import and module platform dependency led through BOM 2.0 to the same four. Mint Logs 2.1 exposed `mint-logs:1.2.3` as a constraint in both. Direct 2.3 exposed `mint-logs-jvm` in the runtime POM and the multiplatform root in module dependencies. [Fingerprint reads both](../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/PublicationReferences.kt).
 - **Execution.** A separate Kotlin 2.5.0 build applied both IDs without substitution or a consumer BOM. Clean `verifyAction` runs resolved the three versions on JVM and JS compile classpaths, processor 1.5 on JVM KSP, generated `AddDispatcherExecuteKt.kt` and excluded the processor from JVM runtime. Inspected JVM and JS test compile files and JS hooks for Mint Logs 1.2.3. Only the direct variant pulled Mint Logs, Standard and Report JVM artifacts into `buildEnvironment`. This checks resolution, not browser execution.
 - **Drift.** Action Mint 2.2 hard-coded processor 1.3 in the template while publishing 1.5. Both metadata paths still said 1.5. KSP and JVM compilation succeeded. Only comparing the actual processor classpath with 1.5 in `verifyAction` caught the old, available version.
-- **Isolation.** Adding Standard to MAIN at fixed plugin version reran Action Mint's copy, compile and JAR tasks. All three Mint Logs tasks stayed up to date. For actual processor selection reuse [the constraint plan](#what-each-reader-saw) and [the platform release](work_completed/TOOL-249-selective-release-workflow.md#execution-log). Both advanced the processor pair and Action Mint pair. The full platform run also advanced the feature and umbrella BOMs, retained Mint Logs and ran its Kotlin compilation during planning with its JAR up to date. The smaller constraint plan excluded Mint Logs and the umbrella. With both present the same reference walk predicts an umbrella advance and retained Mint Logs. That combined plan was not rerun.
+- **Isolation.** Adding Standard to MAIN at fixed plugin version reran Action Mint's copy, compile and JAR tasks. All three Mint Logs tasks stayed up to date. For actual processor selection reuse [the constraint plan](#what-each-reader-saw) and [the platform release](work_completed/TOOL-249-selective-release-workflow.md#execution-log). Both advanced the processor pair and Action Mint pair. The full platform run also advanced the feature and umbrella BOMs, retained Mint Logs and ran its Kotlin compilation during planning with its JAR up to date. The smaller constraint plan excluded Mint Logs and the umbrella. The [full grouped rehearsal](#releasing-the-two-plugins-independently) below checks both together.
+
+### Releasing the two plugins independently
+
+**Both plugins can advance independently with the shared umbrella.** The first switch costs two plugin releases. After that a processor edit reaches only Action Mint, a logging edit reaches only Mint Logs and a Minspy edit reaches neither. The umbrella advances with each changed set. This is a local adoption rehearsal. RoB owns the decision to migrate TestMints.
+
+#### One-time changes
+
+Start at TestMints `af213ca516adf244a4d9a59bc5d2d96f28cc0ccd`, Gradle 9.9.4, macOS arm64, default targets. Use a fixed absolute source path across clean exports because KLIBs contain checkout paths. I used the packaged Fingerprint JAR from the Tools workspace at `0a84af76` (SHA-1 `2febb1cf0b5b7985b0154450c9f76f00a030014d`). Keep the repositories and release assets outside the export.
+
+1. **Inventory before migration.** Upgrade Fingerprint 5.11.1 in all three version catalogs (root, libraries and plugins) to the same build containing the [root workflow](../docs/fingerprint-plugin-bom.md#run-the-composite-release-from-a-clean-checkout). The fixture loaded the JAR on each buildscript classpath and applied the ID directly. Keep root settings, included builds, library settings and source fingerprint lists. Set library `publicationProjects` to the existing eleven names plus `testmints-bom`. Exclude `test-balloon-example`. Set plugin `publicationProjects` to `action-mint-plugin` and `mint-logs-plugin`. Keep pluginMaven and both markers. Add `maven { url = uri("../../repo") }` in plugin settings under dependency resolution for staged artifacts. Constraints themselves require no library download.
+2. **Root and umbrella.** Use the linked root call after `fingerprintConfig`, with persistent sibling directories `repo`, `central` and `portal`. Use the [draft assets and publication wiring](../docs/fingerprint-plugin-bom.md#deliver-selected-publications-to-local-destinations). Preserve the digest and manifest. In `libraries/testmints-bom/build.gradle.kts` retain all eleven project constraints and switch the two plugin strings to the explicit helper as [shown above](#producer-changes-from-testmints-af213ca). No second platform or new publications.
+3. **Bootstrap once.** Keep the old templates and plugin code. Publish uniform 1.2.3 to the local Central repository. I requested `:<build>:<project>:publishAllPublicationsToCentralRepository` for all 14 selected projects in one invocation. Copy the same repository to staging and both implementation and marker trees to the Portal snapshot. Run `./gradlew --offline --no-configuration-cache -Pversion=1.2.3 captureUniformRelease --uniform-version=1.2.3`. Capture verified 474 Central files and 12 Portal files. Put `build/uniform.record` as `release.record` and `build/delivery.tsv` under the simulated published tag 1.2.3.
+4. **Switch producers.** Apply the [convention, build scripts, templates and plugin code](#producer-changes-from-testmints-af213ca) together. The same map drives the Copy input and filter. Each build script owns its requests. Subsequent edits to an existing library need no version changes in either plugin. Add a managed main dependency once to MAIN. A new destination also needs a token and consuming code.
+
+#### Stable release loop
+
+In `.github/workflows/main.yml` keep the previous tag in `GITHUB_ENV`, reuse it for diagnostics, preserve aggregate comparison and Tagger calculation, and [export alongside stable verification](../docs/fingerprint-plugin-bom.md#run-the-composite-release-from-a-clean-checkout). Keep snapshots separate. Plan before the approval gate and use the explicit pause decision when paused. Seven top-level Gradle requests including results collection, one more than the ordinary six without the repeat diagnostic lookup. A full uncached check adds five Mint Logs and three signing TestKit builds by source inspection.
+
+For a local replay use a fresh source copy for every row. Supply the previous published tag and a fresh stable candidate. Use separate CI steps or load the two exported values between commands as below. A local stand-in for `gh release view` returns `false` for isDraft only for published tags. Its download operation copies the requested asset from that tag's directory.
+
+```sh
+export GITHUB_ENV="$PWD/../env-$TAGGER_VERSION"
+./gradlew --offline --no-configuration-cache -PpreviousTag="$PREVIOUS_VERSION" \
+  -Pversion="$TAGGER_VERSION" exportSelectiveComparison
+# Local simulation only, using a fresh file written by the export task
+set -a
+. "$GITHUB_ENV"
+set +a
+./gradlew --offline --no-configuration-cache -PpreviousTag="$PREVIOUS_VERSION" \
+  -Pversion="${FINGERPRINT_COMPARISON_VERSION:?}" planSelectivePublication --candidate="$TAGGER_VERSION"
+./gradlew --offline --no-configuration-cache -PpreviousTag="$PREVIOUS_VERSION" \
+  -Pversion="$TAGGER_VERSION" -PselectiveDelivery=approved release
+```
+
+After successful local publish, copy `build/selective/{release.record,delivery.tsv}` into the candidate's published directory for the next export. The fixture used a Copy finalizer for this handoff. Each export returned 1.2.3 and the previous record's digest. No assignment files edited or plans carried forward.
+
+#### Planned and delivered versions
+
+Each row inherits everything omitted. All versions share the prefix `1.2.`. A pair means implementation and marker. Columns show the versions an independent consumer should request after delivery.
+
+| Candidate and edit | Maven advances (staging and Central) | Portal projects | Action pair | Processor | Logs pair | Logs library | Minspy | Umbrella |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 3 uniform | 107 seeded | both seeded | 3 | 3 | 3 | 3 | 3 | 3 |
+| 4 migrate | 5 | both | 4 | 3 | 4 | 3 | 3 | 4 |
+| 5 processor JVM | 5 | Action | 5 | 5 | 4 | 3 | 3 | 5 |
+| 6 logging common | 13 | Logs | 5 | 5 | 6 | 6 | 3 | 6 |
+| 7 Minspy common | 11 | none | 5 | 5 | 6 | 6 | 7 | 7 |
+| 8 unchanged | 0 | none | 5 | 5 | 6 | 6 | 7 | 7 |
+
+To reproduce the edits, append a distinct `internal const val` set to 2 in turn to JVM `ActionMintProcessorProvider.kt`, common `StructuredLoggingTestMintsReporter.kt` and common `SpyData.kt`. Keep earlier edits. Reuse the last source unchanged for 8.
+
+The exact inventory uses group `com.zegreatrob.testmints`. Expand each of `action`, `action-async`, `action-annotation`, `async`, `minassert`, `mindiff`, `minspy`, `mint-logs`, `report` and `standard` to the unsuffixed artifact plus suffixes `-iosarm64`, `-iossimulatorarm64`, `-js`, `-jvm`, `-linuxarm64`, `-linuxx64`, `-macosarm64`, `-mingwx64` and `-wasm-js`. The eight families outside the table stay at 1.2.3, including all three Action main requests. Processor means `action-processor` and `action-processor-jvm`. Add `testmints-bom`, `action-mint-plugin`, `mint-logs-plugin` and markers `<id>:<id>.gradle.plugin` for `com.zegreatrob.testmints.action-mint` and `com.zegreatrob.testmints.logs.mint-logs`.
+
+#### How to verify the result
+
+- Compare all 107 rows of `build/selective/plan.tsv` with the published record, the expected map above and the exact POM paths at each destination and staging. Check file hashes in the proof and every Gradle module `available-at` version and target path. In 5 only JVM processor files changed directly. The root followed its JVM redirect, Action Mint followed the root, the marker followed the implementation and the umbrella followed the processor. In 6 and 7 all ten publications of the edited family changed. Count executed uploads separately from producers. Even in 6, Action Mint's Copy and JAR ran during planning and release with compilation restored from cache.
+- For each plugin follow the marker POM to its implementation. Compare the five requests across POM dependency management and Gradle module constraints with the record. Check both paths again after every change. Read generated library versions independently of the plugin version. Check all 13 umbrella constraints in both formats as well.
+- In a separate Kotlin 2.5.0 build restrict TestMints modules and IDs to the local Central snapshot. Apply both IDs at the table versions without substitution. Configure JVM and JS Node. On each clean run assert the three Action versions on both compile classpaths, check `kspKotlinJvmProcessorClasspath` for the exact processor and exclude root and target processor from JVM runtime. Compile an annotated `Add` calling its generated `wrap()`. Check `AddDispatcherExecuteKt.kt`. Resolve the Mint Logs JVM JAR and JS KLIB at the expected version on test compile classpaths and the JS KLIB on `hooks`. Process JS test resources and inspect both browser Mocha and Karma scripts. No consumer BOM on these paths.
+- Independently resolve a JVM runtime configuration with the umbrella platform plus versionless implementation modules, processor, Mint Logs and Minspy. Assert all five selected versions before resolving files. The four clean consumer runs and both metadata paths matched the table. The [stale processor control](#discovery-and-execution-checks) explains why compilation alone cannot establish this.
+
+#### Cost and limits
+
+The rehearsal used two successful bootstrap requests, five sets of export, plan and release, and four separate consumer requests. Zero nested Gradle requests. Two failed bootstrap selectors (root task absent, example unpublished) and two failed release attempts brought the actual total to 25. The processor run hit a Kotlin/Native cache lock after four staging uploads. Reusing the plan and staging with a writable disposable `KONAN_DATA_DIR` uploaded only the missing umbrella to staging and delivered all five. Use a writable native cache from the start.
+
+These are local results. The fixture used file repositories named Central, a Portal task copying implementation and marker bytes, a simulated published-tag directory, disabled Git and GitHub actions and Sonatype close, and omitted signing and contribution reporting. It simulated an unpaused gate and supplied stable candidates even on replay. Preserve real gates. Verification ran only the export portion of the CI build. This leaves aggregate policy, the full TestMints suite, relocation, browser execution, signatures, hosted credentials, publication and remote visibility unverified. No extra assignment handoff or Tools change was needed to repeat the local flow.
 
 ### TestMints release rehearsal
 
