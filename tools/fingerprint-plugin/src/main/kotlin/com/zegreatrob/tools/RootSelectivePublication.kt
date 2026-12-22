@@ -20,7 +20,9 @@ internal const val PLAN = "planSelectivePublication"
 
 internal fun List<String>.requests(name: String) = any { it == name || it == ":$name" }
 
-private fun StartParameter.stageBeforeTag() = taskNames.requests("release") &&
+internal const val RESUME_PORTAL = "resumeSelectivePortal"
+
+private fun StartParameter.stageBeforeTag() = (taskNames.requests("release") || taskNames.requests(RESUME_PORTAL)) &&
     (projectProperties["stageBeforeTag"] == "true" || deliveryPolicy() != null) &&
     "SNAPSHOT" !in projectProperties["version"].orEmpty()
 
@@ -49,6 +51,8 @@ private fun Project.configureSelectivePublication(
     }
     val requested = gradle.startParameter.taskNames
     val central = gradle.startParameter.centralDelivery()
+    val resumePortal = requested.requests(RESUME_PORTAL)
+    if (resumePortal) require(requested.size == 1 && central?.portal != null && gradle.startParameter.deliveryPolicy() == "approved" && gradle.startParameter.stageBeforeTag())
     if (central != null && requested.requests("release") && "SNAPSHOT" !in version.toString()) {
         require(requested.size == 1 && gradle.startParameter.deliveryPolicy() != null) { "Run release alone with selectiveDelivery=approved or paused" }
     }
@@ -144,8 +148,8 @@ private fun Project.configureSelectivePublication(
         if (release) {
             gradle.startParameter.deliveryPolicy()?.let { policy ->
                 if (central != null) {
-                    require(destinations?.keys == setOf("central"))
-                    configureCentral(central, records, repository, requireNotNull(destinations).getValue("central"), requireNotNull(keyring), policy, ::verifyPlan)
+                    require(destinations?.keys == if (central.portal == null) setOf("central") else setOf("central", PORTAL))
+                    configureCentral(central, records, repository, requireNotNull(destinations), requireNotNull(keyring), policy, ::verifyPlan)
                 } else {
                     configureDelivery(records, repository, requireNotNull(destinations), policy, keyring)
                 }
@@ -187,8 +191,12 @@ internal fun Project.participateInStaging() {
         val staging = StagingPlan(records, keyring)
         stagePublications(staging, repository)
         if (policy != null) {
-            val hosted = parent.startParameter.centralDelivery() != null
-            guardDelivery(staging, repository, if (hosted) "paused" else policy, deliveryKeyring)
+            val hosted = parent.startParameter.centralDelivery()
+            if (hosted?.portal != null) {
+                guardPortal(staging, hosted, policy)
+            } else {
+                guardDelivery(staging, repository, if (hosted != null) "paused" else policy, deliveryKeyring)
+            }
         }
         upstreamTasks(records, parent).forEach { (target, prerequisites) ->
             val (producer, stagingTask) = target

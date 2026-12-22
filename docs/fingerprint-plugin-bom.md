@@ -489,6 +489,44 @@ to force a retry.
   save `build/selective/release.record` and `build/selective/delivery.tsv` together
   as the next baseline.
 
+### Rehearse a selected Plugin Portal project locally
+
+Use a disposable composite with Plugin Publish 2.2.1 and the signed Central setup above.
+Keep the previous signed snapshots and add `"@portal" to file("portal")` to the destinations.
+Use only trusted loopback services and dummy credentials. The publisher follows upload
+URLs supplied by its server. This rehearsal does not enable hosted rollout.
+
+Supply both test ports during planning, release and recovery. Serve Central as above and
+run a local publisher that handles the Plugin Publish handshake, upload and activation
+and serves independent Maven reads under `/m2/`. The test fixture models artifacts already
+held by the publisher. Use one writer and keep the journal outside the checkout.
+
+```bash
+export GRADLE_PUBLISH_KEY=test GRADLE_PUBLISH_SECRET=test
+export GRADLE_PORTAL_URL="http://127.0.0.1:$PORTAL_PORT"
+localDelivery=( "${central[@]}" -PselectiveCentralTestPort="$CENTRAL_PORT" -PselectivePortalTestPort="$PORTAL_PORT" )
+./gradlew "${localDelivery[@]}" -Pversion="$COMPARISON" planSelectivePublication --candidate="$CANDIDATE"
+./gradlew "${localDelivery[@]}" -Pversion="$CANDIDATE" -PselectiveDelivery=approved release
+```
+
+Keep the approved inputs, plan, staging and journal. After an interruption use the same
+services and source. Recovery checks Central again without repeating completed uploads
+or tagging. Each invocation makes one visibility check per required file after submission.
+
+```bash
+./gradlew "${localDelivery[@]}" -Pversion="$CANDIDATE" -PselectiveDelivery=approved resumeSelectivePortal
+```
+
+Inspect the candidate's `portal-*/intent` in the Central journal. Match the account,
+endpoint, build, project, version, complete ID set and submission to publisher history.
+A task failure alone cannot distinguish a rejected handshake from lost activation.
+For pending review or unknown status, wait or ask the publisher for evidence. Only
+after confirming explicit rejection and no publication for the whole group may the
+owner copy that exact intent to `rejected-unpublished` beside it. This permits one
+retry after an all-absent read. Never reset the journal. A successful task or any
+visible group file blocks further submissions. Reconcile conflicts before proceeding.
+Save the next baseline only after strict verification succeeds for both destinations.
+
 ### Retry after Gradle signs again
 
 For signed composite staging, add `-PselectiveKeyring=/absolute/path/release.gpg` to the

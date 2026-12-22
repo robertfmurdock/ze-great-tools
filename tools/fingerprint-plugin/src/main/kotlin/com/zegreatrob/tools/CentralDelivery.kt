@@ -6,7 +6,7 @@ import java.io.File
 import java.io.RandomAccessFile
 import java.nio.file.Files
 
-internal data class CentralDelivery(val profile: String, val journal: File, val port: Int?) {
+internal data class CentralDelivery(val profile: String, val journal: File, val port: Int?, val portal: Int? = null) {
     init {
         require(profile.matches(Regex("[A-Za-z0-9][A-Za-z0-9._-]*")) && journal.isAbsolute)
     }
@@ -33,9 +33,10 @@ internal data class CentralDelivery(val profile: String, val journal: File, val 
         RandomAccessFile(attempt.resolve("lock"), "rw").use { lock ->
             checkNotNull(lock.channel.tryLock()) { "Central attempt already running at $attempt" }
             val saved = attempt.resolve("release.record")
+            if (portal != null) require(saved.fileDigest() == record.fileDigest()) { "Portal plan differs from saved Central attempt at $attempt" }
             val release = saved.readReleaseRecord()
             require(release.candidate == candidate)
-            release.validateDestinations(repository, mapOf("central" to snapshot))
+            if (portal == null) release.validateDestinations(repository, mapOf("central" to snapshot))
             val stage = attempt.resolve("stage")
             val files = release.payloads(stage)
             check(attempt.resolve("manifest").readText() == identity(saved, keyring, stage, files)) { "Changed Central attempt $attempt" }
@@ -45,13 +46,17 @@ internal data class CentralDelivery(val profile: String, val journal: File, val 
             val fresh = Files.createTempDirectory(attempt.toPath(), "public").toFile()
             try {
                 service.downloadSnapshot(paths, fresh)
-                saved.recordDelivery(stage, mapOf("central" to fresh), keyring)
+                if (portal == null) {
+                    saved.recordDelivery(stage, mapOf("central" to fresh), keyring)
+                } else {
+                    files.keys.forEach { fresh.checkDelivery(it, stage.resolve(it).fileDigest(), "central for $it", keyring) }
+                }
                 paths.forEach { path ->
                     stage.restore(path, repository)
                     fresh.restore(path, snapshot)
                 }
                 saved.copyTo(record, overwrite = true)
-                record.resolveSibling("delivery.tsv").save(saved.resolveSibling("delivery.tsv").readText())
+                if (portal == null) record.resolveSibling("delivery.tsv").save(saved.resolveSibling("delivery.tsv").readText())
             } finally {
                 fresh.deleteRecursively()
             }
@@ -79,7 +84,7 @@ internal data class CentralDelivery(val profile: String, val journal: File, val 
     }
 
     private fun identity(record: File, keyring: File, stage: File, files: Map<String, Assignment>) = buildString {
-        appendLine("$profile $port ${record.fileDigest()} ${keyring.fileDigest()}")
+        appendLine("$profile $port ${portal?.let { "portal=$it " }.orEmpty()}${record.fileDigest()} ${keyring.fileDigest()}")
         files.keys.withSignatures().forEach { appendLine("$it ${stage.resolve(it).fileDigest()}") }
     }
 
@@ -96,7 +101,7 @@ internal data class CentralDelivery(val profile: String, val journal: File, val 
     }
 }
 
-private fun ReleaseRecord.payloads(repository: File) = buildMap {
+internal fun ReleaseRecord.payloads(repository: File) = buildMap {
     inventories.values.forEach { inventory ->
         inventory.publications.forEach { (id, publication) ->
             val assignment = assignments.getValue(id)
@@ -112,37 +117,59 @@ private fun ReleaseRecord.payloads(repository: File) = buildMap {
 }
 
 internal fun StartParameter.centralDelivery(): CentralDelivery? {
+    val portal = projectProperties["selectivePortalTestPort"]?.toInt()
+    if (portal != null) require("selectiveCentralTestPort" in projectProperties && portal in 1..65535)
     if (projectProperties.keys.none { it.startsWith("selectiveCentral") }) return null
     return CentralDelivery(
         projectProperties.getValue("selectiveCentralProfile"),
         File(projectProperties.getValue("selectiveCentralJournal")),
         projectProperties["selectiveCentralTestPort"]?.toInt(),
+        portal,
     )
 }
 
-internal fun Project.configureCentral(central: CentralDelivery, records: File, repository: File, snapshot: File, ring: File, policy: String, verifyPlan: () -> Unit) {
+internal fun Project.configureCentral(central: CentralDelivery, records: File, repository: File, destinations: Map<String, File>, ring: File, policy: String, verifyPlan: () -> Unit) {
     val record = records.resolve("release.record")
-    record.readReleaseRecord().validateDestinations(repository, mapOf("central" to snapshot))
+    val snapshot = destinations.getValue("central")
+    val plan = record.readReleaseRecord()
+    plan.validateDestinations(repository, destinations)
+    val resume = gradle.startParameter.taskNames.requests(RESUME_PORTAL)
     val ringDigest = ring.fileDigest()
     val release = providers.provider { tasks.named("release").get() }
     val delivery = tasks.register("deliverSelectiveCentral") { task ->
         task.group = "publishing"
         task.description = "Submit approved signed Maven advances and verify public Central files"
-        task.dependsOn(release)
-        task.onlyIf { policy == "approved" && release.get().completedRelease() }
+        if (!resume) task.dependsOn(release)
+        task.onlyIf { policy == "approved" && (resume || release.get().completedRelease()) }
         task.doLast {
             verifyPlan()
             require(ring.fileDigest() == ringDigest) { "Changed Central keyring" }
-            central.deliver(record, repository, snapshot, ring)
+            if (resume) central.resume(plan.candidate, record, repository, snapshot, ring) else central.deliver(record, repository, snapshot, ring)
         }
     }
+    val completion = if (central.portal == null) {
+        delivery
+    } else {
+        tasks.register(if (resume) RESUME_PORTAL else "verifySelectivePortal") { task ->
+            task.group = "publishing"
+            task.description = "Reconcile selected Portal projects and verify signed delivery"
+            task.dependsOn(delivery)
+            task.onlyIf { delivery.get().completedRelease() }
+            val groups = plan.assignments.portalGroups(central)
+            groups.forEach { group ->
+                task.dependsOn(gradle.includedBuild(group.target.build.removePrefix(":")).task(group.target.project.removeSuffix(":") + ":publishPlugins"))
+            }
+            task.doLast { record.verifyPortal(groups, repository, destinations, ring) }
+        }
+    }
+    if (resume) return
     afterEvaluate {
         val task = release.get()
         val remaining = task.finalizedBy.getDependencies(task).filterNot { it.name == "publish" || it.name.endsWith("SonatypeStagingRepository") }
-        task.setFinalizedBy(remaining + delivery)
+        task.setFinalizedBy(remaining + completion)
     }
     tasks.named { it in setOf("githubRelease", "validateGithubReleaseAssets", "githubReleaseUpload", "githubReleasePublish") }.configureEach { task ->
-        task.dependsOn(delivery)
-        task.onlyIf { delivery.get().completedRelease() }
+        task.dependsOn(completion)
+        task.onlyIf { completion.get().completedRelease() }
     }
 }

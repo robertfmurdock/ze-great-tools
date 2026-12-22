@@ -22,7 +22,7 @@ Use the [hosted assessment](../selective-publication-ideas.md#hosted-selective-d
 
 ## Plan
 
-1. Start with the ordinary release and signed file-backed composite. Integrate each available packaged capability. Record specific missing operations against [restore](../work_completed/TOOL-264-restore-selective-release.md), [Central](../work_completed/TOOL-265-central-selective-resume.md), [Portal](TOOL-266-portal-selective-resume.md), [marker verification](../work_completed/TOOL-263-portal-marker-evidence.md) and [draft recovery](TOOL-267-verify-release-draft.md). Only the corresponding end-to-end checks need those capabilities. Do not duplicate them in the fixture.
+1. Start with the ordinary release and signed file-backed composite. Integrate each available packaged capability. Record specific missing operations against [restore](../work_completed/TOOL-264-restore-selective-release.md), [Central](../work_completed/TOOL-265-central-selective-resume.md), [Portal](../work_completed/TOOL-266-portal-selective-resume.md), [marker verification](../work_completed/TOOL-263-portal-marker-evidence.md) and [draft recovery](TOOL-267-verify-release-draft.md). Only the corresponding end-to-end checks need those capabilities. Do not duplicate them in the fixture.
 2. Complete the clean-runner sequence with actual adapters against local services. Resolve integration gaps here. Verify another owner can follow the delivered instructions and identify every remaining live observation.
 
 ## Execution log

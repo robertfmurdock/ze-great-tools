@@ -199,7 +199,59 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
         fileUnderProject("build/selective/delivery.tsv").exists().assertIsEqualTo(false)
     }
 
+    @Test
+    fun `selected Action waits for Central then retries a rejected publication without repeating Maven uploads`() = setup(SignedRelease()) {
+        prepareActionRelease()
+    } exercise {
+        val rejected = portalBuild("release", failure = true)
+        val uploads = service.uploads.toList()
+        confirmNonpublication()
+        portal.reject = false
+        portalBuild("resumeSelectivePortal")
+        rejected.output to uploads
+    } verifyAnd { (rejection, initialUploads) ->
+        rejection.contains("Portal rejected").assertIsEqualTo(true, rejection)
+        portal.centralVerifiedAtFirstRequest.assertIsEqualTo(true)
+        portal.requests.assertIsEqualTo(listOf("publish sample.action:2", "publish sample.action:2", "activate sample.action:2"))
+        service.uploads.assertIsEqualTo(initialUploads)
+        val proof = fileUnderProject("build/selective/delivery.tsv").readText()
+        val delivered = proof.lines().filter { it.startsWith("@portal\t") && "/2/" in it }.map { it.split('\t')[1] }
+        delivered.contains("sample/action/2/action-2.jar").assertIsEqualTo(true)
+        delivered.contains("sample/action/sample.action.gradle.plugin/2/sample.action.gradle.plugin-2.pom").assertIsEqualTo(true)
+        portal.downloads.sorted().assertIsEqualTo(delivered.flatMap { listOf(it, "$it.asc") }.sorted())
+    } teardown {
+        service.stop()
+        portal.stop()
+    }
+
     private inner class SignedRelease(verifyDelivery: Boolean = true) {
+        lateinit var portal: LocalPortal
+        val options get() = centralOptions + trust + "-PselectivePortalTestPort=${portal.port}"
+
+        fun portalBuild(task: String, failure: Boolean = false) = GradleRunner.create().withProjectDir(testProjectDir)
+            .withPluginClasspath(listOf(File(System.getProperty("fingerprint.jar"))))
+            .withEnvironment(System.getenv() + mapOf("GRADLE_PUBLISH_KEY" to "test", "GRADLE_PUBLISH_SECRET" to "test", "GRADLE_PORTAL_URL" to "http://127.0.0.1:${portal.port}"))
+            .withArguments(task, "-Pversion=2", "-PselectiveDelivery=approved", *options, "--no-watch-fs")
+            .let { if (failure) it.buildAndFail() else it.build() }
+
+        fun confirmNonpublication() {
+            val intent = fileUnderProject("journal/2/portal-0/intent")
+            intent.copyTo(intent.resolveSibling("rejected-unpublished"))
+        }
+
+        fun prepareActionRelease() {
+            prepareKeys()
+            changePlatformAfterUniformRelease(changed = null, marker = true, signing = this, realPublisher = true)
+            localReleaseTasks()
+            fileUnderProject("plugins/action/src/main/resources/change.txt").writeText("changed")
+            service = LocalCentral(projectDir("public").also { projectDir("repo").copyRecursively(it) })
+            portal = LocalPortal(projectDir("repo")) {
+                fileUnderProject("central/sample/action/2/action-2.jar.asc").isFile &&
+                    "sample/other/1/other-1.pom.asc" in service.reads
+            }
+            runRoot("planSelectivePublication", "--candidate=2", *options)
+        }
+
         lateinit var service: LocalCentral
         val centralOptions get() = arrayOf("-PselectiveCentralProfile=sample", "-PselectiveCentralJournal=${testProjectDir.resolve("journal")}", "-PselectiveCentralTestPort=${service.port}")
 
@@ -869,7 +921,7 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
         projectDir("libraries/other")
     }
 
-    private fun changePlatformAfterUniformRelease(portable: Boolean = false, changed: String? = "bom", marker: Boolean = false, signing: SignedRelease? = null) {
+    private fun changePlatformAfterUniformRelease(portable: Boolean = false, changed: String? = "bom", marker: Boolean = false, signing: SignedRelease? = null, realPublisher: Boolean = false) {
         compositeSettings()
         for (build in listOf("libraries", "plugins")) {
             writeProjectFile(
@@ -940,9 +992,31 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
                 )
             }
         }
+        if (realPublisher) {
+            writeProjectFile("plugins/settings.gradle.kts", """include("action", "logs")""")
+            val template = fileUnderProject("plugins/plugin/build.gradle.kts").readText()
+            for (name in listOf("action", "logs")) {
+                writeProjectFile(
+                    "plugins/$name/build.gradle.kts",
+                    template.replace("`java-gradle-plugin`", """id("com.gradle.plugin-publish") version "2.2.1" """)
+                        .replace("sample.example", "sample.$name") + """
+                    gradlePlugin {
+                        website.set("https://example.org")
+                        vcsUrl.set("https://example.org/repo")
+                        plugins.configureEach {
+                            displayName = "Example"
+                            description = "Example plugin"
+                            tags.add("example")
+                        }
+                    }
+                    """,
+                )
+                writeProjectFile("plugins/$name/src/main/java/sample/Example.java", "package sample; public class Example implements org.gradle.api.Plugin<org.gradle.api.Project> { public void apply(org.gradle.api.Project p) {} }")
+            }
+        }
         runRoot(":libraries:bom:publish", ":libraries:other:publish")
         if (marker) {
-            runRoot(":plugins:plugin:publish")
+            if (realPublisher) runRoot(":plugins:action:publish", ":plugins:logs:publish") else runRoot(":plugins:plugin:publish")
             projectDir("repo").copyRecursively(projectDir("central"))
             projectDir("repo").copyRecursively(projectDir("portal"))
             optIn("""selectivePublication(file("assets/release.record"), file("repo"), mapOf("central" to file("central"), "@portal" to file("portal")))""")
