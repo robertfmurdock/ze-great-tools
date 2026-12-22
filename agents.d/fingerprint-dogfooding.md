@@ -418,4 +418,11 @@ The fresh B seed separates relocation from reuse of A's entry. Both layouts surv
 
 ## Release a mixed composite
 
-**2026-12-22** — [TOOL-249](work_completed/TOOL-249-selective-release-workflow.md). On a disposable TestMints af213ca composite the packaged plugin's audit matched 108 Maven publications and 476 files. The processor plan correctly selected six, but staging waited for the entire opposite build in both directions. Following the actual publication prerequisites unblocked the umbrella. The next clean checkout fetched the previous record and selected only Minspy and the umbrella. No assignment map or receipt editing was needed.
+**2026-12-22** — [TOOL-249](work_completed/TOOL-249-selective-release-workflow.md). On a disposable copy of TestMints at `af213ca`, the packaged plugin's audit matched 108 Maven publications and 476 files. The processor plan correctly selected six. Running `release` exposed two assumptions the smaller fixture had missed.
+
+- Plugin Publish realized its task before the root registered `release`. Deferring the lookup let configuration finish.
+- Each build waited for the other to finish staging. The actual order was Action Mint BOM (libraries) → Action Mint plugin (plugins) → TestMints BOM (libraries). Waiting only for the directly referenced upload broke the cycle. Independent review asked what happened if a dependency of that upload failed. With `--continue`, the plugin still published to staging. Following the reachable upstream publications blocked the plugin and tag on failure.
+
+**The second release tested the handoff.** After the processor update from 1.2.3 to 1.2.4, a fresh source tree at the same path fetched the delivered record through simulated GitHub. A Minspy edit advanced only Minspy and the umbrella to 1.2.5. A separate consumer resolved Action libraries at 1.2.3, the processor and plugin at 1.2.4, and Minspy at 1.2.5. No one copied a plan or edited a receipt. Unchanged replay uploaded nothing.
+
+**What the two requests covered.** Planning and release started no nested Gradle builds. The [consumer changes](../docs/fingerprint-plugin-bom.md#what-changed-in-the-testmints-rehearsal) also covered conventions, generated dependencies and CI. The independent CI suite was counted from source. Maven destinations were local, Git and hosted release actions were simulated, and signing was omitted.

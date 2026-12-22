@@ -24,6 +24,10 @@ Tests are executable documentation. Before writing a temporary experiment, ask w
 
 Use a temporary experiment to explore an open question, compare designs, or take a measurement that does not belong in routine verification. If it reveals an important property we intend to preserve, capture it in a focused test.
 
+When the open question is how several tools interact, try the packaged change early in a disposable copy of a real consumer. Keep its conventions and entry points. Record which steps ran, which were simulated or disabled, and what remains unverified.
+
+**Verify the next run.** When a later invocation depends on state the first one delivers, start it from a clean workspace with only the inputs a fresh caller would have. Retrieve the state through the documented path. Choose a change that would expose a missing handoff, then check the result as a consumer. In the [TestMints rehearsal](../fingerprint-dogfooding.md#release-a-mixed-composite), the second release had to retain a plugin version that differed from both the original and new release versions.
+
 ### TDD Cycle
 
 Before a run overwrites relevant test reports, retain available timings for the [pre-commit feedback time review](GIT_WORKFLOW.md#feedback-time).

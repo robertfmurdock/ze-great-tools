@@ -22,7 +22,7 @@ CI requests an outcome. Gradle owns the steps, their prerequisites and their ord
 
 - Extend the existing lifecycle task first. Keep related work in one invocation wherever possible. Keep individual tasks callable for local diagnosis and retries.
 - Wire producer outputs to consumer inputs through providers. Declare only real dependencies and ordering constraints. Leave independent branches free to run as soon as their inputs and workers are available.
-- For example, if staging feeds publication, let the publish task consume the staged files. An aggregate can select multiple destinations without making each wait for every other destination to finish staging.
+- When aggregates appear to depend on each other, trace the individual outputs each consumer needs, including transitive dependencies. In [TestMints](../fingerprint-dogfooding.md#release-a-mixed-composite), the platform and umbrella belonged to the same build. The plugin depended on the platform, and the umbrella depended on the plugin. Waiting for either whole build created a cycle.
 - Before adding a step or another Gradle invocation, ask **what prevents this work from joining the existing graph?** A value needed before configuration, a different runner or isolated credentials can justify a split. Name the constraint and what crosses the boundary. Separate log headings, retry entry points and task names alone do not require separate builds.
 - Review the whole caller path. Count actual Gradle invocations, including any hidden in scripts or tasks. Check that independent work can progress and a failed prerequisite blocks its consumers. Preserve failure reporting and credential isolation when consolidating.
 

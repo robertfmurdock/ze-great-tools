@@ -12,7 +12,7 @@ Before archiving, review the diff from the card's first commit to `HEAD`, includ
 Start the test review from the final suite's test names. Repeat the [test review procedure](TESTING.md#test-review) across slices with TestMints, including scenarios affected by shared fixture changes. Check whether the tests still explain their purpose without the card or the author's explanation. A passing suite or earlier slice review cannot establish readability.
 
 - Read each affected file and trace integration points across slices.
-- For substantial changes, name the simplest credible alternative. Verify what it would lose before rejecting it.
+- For substantial changes, name the simplest credible alternative. Verify what it would lose before rejecting it. When adopting a simplification, ask what the broader implementation protected incidentally. That makes a useful independent review question. In [TestMints](../fingerprint-dogfooding.md#release-a-mixed-composite), waiting for a whole build had also protected against a failed transitive upload.
 - Trace [decisions](PLAYBOOK_CODE_STYLE.md#decisions-and-types) from raw input to effect. Who owns each rule? Can the result express a rejected combination? Check [adapter responsibilities](TOOL_DESIGN.md#feature-parity-across-adapters).
 - Rerun applicable reviews on the whole diff: `gradle-best-practices` for build logic, [code style](PLAYBOOK_CODE_STYLE.md) and the harness's simplification and correctness reviews for production code, [documentation checks](DOCUMENTATION.md) for user-facing docs.
 - Scan across slices for repeated decisions, inconsistent names, overlapping or misplaced tests, and obsolete abstractions, scaffolding, wiring or tooling.
