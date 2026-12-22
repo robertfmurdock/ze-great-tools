@@ -340,6 +340,87 @@ tagger {
 }
 ```
 
+#### Candidate attachment rehearsal
+
+**Advice for the maintainer.** Document the provider pattern and keep the existing upload policies. Fingerprint already defines the reader's names and producer defaults. A shared copy operation could enforce those names after customization, but neither default consumer saves code at equivalent behavior. Revisit if customers routinely rename outputs. No API or migration was adopted.
+
+**Provider handoff.** Start after version calculation. In a disposable Java build with a local Maven publication, run at the candidate version and the same targets as the previous comparison. The [archive providers](../tools/fingerprint-plugin/README.md#archive-fingerprints) carry the task dependencies. Pick one source line inside the Sync. For four files first set the aggregate's publication input as in the preceding example.
+
+```kotlin
+val a = tasks.aggregateFingerprints
+tasks.register<Sync>("stage") {
+    from(a.flatMap { it.outputFile }, a.flatMap { it.outputManifestFile })
+    // For all four replace the preceding line with
+    // from(a, a.flatMap { it.publicationManifest })
+    into(layout.buildDirectory.dir("release-fingerprints"))
+}
+```
+
+For default names Tagger can consume exactly the same arguments directly, e.g. `tagger.githubReleaseAssets.from(a, a.flatMap { it.publicationManifest })`. This appends to other assets. Selecting the aggregate alone gives three outputs. The Maven inventory is an **input**. Reading it back through the aggregate, as [compareRelease](../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/ReleaseComparison.kt) does, avoids a second producer choice. This works for a local publication task and for Tools. It does not infer which diagnostics to ship.
+
+**Alternative.** Replace the source line with `releaseFiles(false)` or `releaseFiles(true)`. This disposable Kotlin build-script helper represents the work a shared API would absorb. It maps names at staging time, before a publisher sees the files.
+
+```kotlin
+fun Sync.releaseFiles(all: Boolean) {
+    val aggregate = tasks.aggregateFingerprints
+    from(aggregate.flatMap { it.outputFile }) { rename { "aggregate-fingerprint.txt" } }
+    from(aggregate.flatMap { it.outputManifestFile }) { rename { "aggregate-fingerprint-manifest.log" } }
+    if (all) {
+        from(aggregate.flatMap { it.projectManifest }) { rename { "project-fingerprints.tsv" } }
+        from(aggregate.flatMap { it.publicationManifest }) { rename { "publication-fingerprints.tsv" } }
+    }
+}
+```
+
+**Tools.** In the [root build](../build.gradle.kts#L80-L120) the current collection serves both the live branch and the uniform save. A smaller change than a helper is to replace just the second argument.
+
+```diff
+-val fingerprintAssets = files(tasks.aggregateFingerprints, toolsManifest)
++val fingerprintAssets = files(tasks.aggregateFingerprints, tasks.aggregateFingerprints.flatMap { it.publicationManifest })
+```
+
+The longer expression reuses the choice but saves no lines. The helper instead replaces `from(fingerprintAssets)` with `releaseFiles(true)` in the save. Keep the live collection for unplanned builds. Keep `includedPublicationManifest("tools")`, its explicit build dependency and deferred single file on the aggregate. The included-build lookup assumes the default location. A moved included file still needs a customer-supplied path and producer. Renaming at staging cannot fix a wrong input.
+
+The [planned branch](../build.gradle.kts#L270-L287) takes the saved tree alongside schemas, CLI downloads and other selected assets. Keep the dashboard record, source inputs, [candidate receipt](../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/PlannedPublication.kt#L50-L82), project header check and remote verification before draft publication. These protect the plan and the release. A file collection cannot replace them. [Tagger](../tools/tagger-plugin/src/main/kotlin/com/zegreatrob/tools/TaggerPlugin.kt#L143-L209) uses the collection for validation and upload. Tools supplies the job token and requires success. Snapshot versions disable Tagger's GitHub tasks even though producers can still run.
+
+**Jsmints.** In the [consumer patch](#consumer-patches), keep the separate step after release. For two files omit the TSV lines. For four keep the audited selection and the Maven input on the aggregate.
+
+```yaml
+- name: Include fingerprint
+  continue-on-error: true
+  run: |
+    gh release upload ${{ env.TAGGER_VERSION }} \
+      build/aggregate-fingerprint.txt \
+      build/aggregate-fingerprint-manifest.log \
+      build/project-fingerprints.tsv \
+      build/publication-fingerprints.tsv \
+      --clobber
+```
+
+With the helper, add the four-line Sync above using the chosen helper call and insert `:stage` alongside `assemble check` in the existing candidate build command. Replace each `build/` prefix above with `build/release-fingerprints/`. Keep the PAT in the job environment. Generation still gates release. A subsequent upload failure is tolerated. The workflow has no snapshot guard on this step, so a missing snapshot release can still cause a tolerated attempt. Moving upload into Tagger would change both failure handling and snapshot behavior.
+
+**Nonblank lines retained / removed / added**, comparing each before and after independently. Count a changed line as one removal and one addition. The nine helper lines are extra once if locally maintained, or zero customer lines if supplied. The standalone Sync comparison counts the task and shared aggregate binding separately from consumer integrations.
+
+| Change | Gradle | Actions | Helper |
+| --- | --- | --- | --- |
+| Standalone Sync, either set, inline provider choice → helper (drop local a) | 3 / 2 / 1 | 0 / 0 / 0 | +9 |
+| Tools collection, save source and planned/live selector → derived collection or helper save | 2 / 1 / 1 | 0 / 0 / 0 | +0 or +9 |
+| Jsmints two → four explicit files, same build command | 0 / 0 / 0 | 8 / 0 / 2 | 0 |
+| Jsmints two → staged explicit two | 0 / 0 / 4 | 5 / 3 / 3 | +9 |
+| Jsmints four → staged explicit four | 0 / 0 / 4 | 5 / 5 / 5 | +9 |
+| Jsmints four → staged wildcard | 0 / 0 / 4 | 5 / 5 / 2 | +9 |
+
+Jsmints counts the build command and upload step. A wildcard saves three Actions lines for four files (one for two), but silently changes the list if a file disappears or another appears. Even a supplied helper adds four Gradle lines here. Tools counts only the three attachment lines, with no Actions attachment list. Its planning and validation stay intact. Exclude temporary resolver and plugin pins, producer configuration, incoming comparison, unrelated assets, and the experimental driver throughout. The standalone binding can also disappear with inline task references. It is no reason to ship an API.
+
+#### Candidate handoff evidence
+
+Local offline runs used Tools `465513b7`, Jsmints `afb9729d` with the [single-task rehearsal](#single-task-rehearsal) local plugin JAR (9.221.0, SHA-256 prefix `42675e1f8c6a`) and the same JAR for the Java sample. Default targets, no configuration cache. No release, publish, registry write, credentials or hosted runner. Commands below use the wrapper in the consumer and a clean staging directory.
+
+1. **Names and bytes.** Generate the sample aggregate at 1.2.3, then run `./gradlew -Pversion=1.2.4 :clean :direct :stage` where direct uses the provider line and stage the helper in separate directories. Both sets matched recursively. Use the handoff itself as `--directory` for `./gradlew -Pversion=1.2.4 :compareRelease --directory="$handoff" --reports=log` or `--reports=all`. Both matched unchanged. With a resource edit both logs showed removed and added source and JAR rows. All reports also named the changed project, JAR and module metadata. Restoring the resource and changing only the POM description gave unchanged log and project, changed POM. No baseline repairs.
+2. **Names after relocation.** Moving the log to `other/custom.log` left `custom.log` in direct. After the edit the reader reported a missing baseline log. The helper produced the original standard name and bytes and the diff worked. A customer can use just that one rename rule for a customized output.
+3. **Composite choices.** At Jsmints 5.18.3 the two explicit paths and then all four matched their respective staged directories byte for byte. Four included 140 Maven rows across 31 publications and matched on readback. At Tools 6.19.15 the real save matched the three root outputs and only the included Tools inventory (228 rows). A separate helper Sync matched the save, including on a repeat with the derived collection diff above. Regenerating at 6.19.14 changed the live digest while the selected saved tree and receipt stayed identical. Reading the saved directory at 6.19.15 matched.
+4. **Failure boundaries.** Forcing Maven generation to throw left both two-file paths working without Maven input. With that input, generation failed before staging. A truncated Maven header failed aggregation. In an isolated Tools validation task with the saved tree plus LICENSE, withholding the log removed it from the tree before existence checking. The real receipt function rejected the missing name. A broken project header changed the receipt and failed the copied project check. An Exec stand-in returning 1 failed required delivery and continued under ignored exit status. With one staged TSV removed the stand-in received just three paths. These probes exercise selection and policy separately. Draft ordering, unrelated production assets, tokens, snapshot execution and actual upload errors were inspected by source only.
+
 ### Equivalent four-file options
 
 Compare the same four files and leave upload policy fixed. Steps and launches below cover lookup through calculation, match then mismatch. The earlier three-step local example groups workflow steps without extracting code. The measured local port in the table uses the original Tools step boundaries. Counts for proposed tasks assume no hidden Gradle launches.

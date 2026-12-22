@@ -21,12 +21,18 @@ How much customer code can disappear when handing candidate fingerprints to a re
 - Check missing or incomplete required files and a failed Maven producer. A two-file consumer without Maven inputs should remain independent of that producer. Distinguish generation failures from upload failures. Show whether each alternative preserves Tools' required validation and Jsmints' best-effort delivery. Account for snapshot behavior.
 - Use disposable copies, local staging and simulated publisher outcomes only. Inspect live-upload wiring by source. No release or publishing tasks, credentials, registry writes, client edits, permanent prototype or API commitment. Label unverified behavior.
 
-## Plan
+## Outcome
 
-1. Measure the smallest two-file and four-file handoffs with current APIs and round-trip each set through `compareRelease`. Identify duplicated naming and producer decisions.
-2. Rehearse the simplest alternative against both consumer policies. Report where documentation suffices and what, if anything, warrants a shared contract.
+The [worked handoffs and line counts](../selective-publication-ideas.md#candidate-attachment-rehearsal) show how to reuse the aggregate's selected inventory today. Advice is to keep explicit upload policy and document name mapping. Adoption remains with the maintainer.
 
 ## Execution log
 
 - [TOOL-221's consumer patches](../selective-publication-ideas.md#consumer-patches) added two Jsmints upload paths for four files. Use those paths and the audited 140-file selection as the starting point. Check whether a convenience API can remove the paths while keeping the separate best-effort upload. Count producer selection, local plugin resolution and [incoming comparison](../work_completed/TOOL-223-fingerprint-release-comparison.md) outside attachment savings. The earlier trial inspected the upload list only. The candidate byte and failure checks remain open.
 - [TOOL-223](../work_completed/TOOL-223-fingerprint-release-comparison.md) established a reader for standard release filenames. The rehearsal can now check the publisher handoff against that reader directly.
+- 2026-12-21 — Rehearsed both sizes and the naming helper in disposable builds. A renamed log broke diagnosis despite unchanged bytes. A wildcard could omit a missing file. Neither default workflow saved lines at equivalent behavior.
+
+## Closeout review
+
+1. **Candidate to publisher.** Starting from [TOOL-151](../work_completed/TOOL-151-fingerprint-assets.md), compared provider selection with a nine-line Sync helper. The [examples](../selective-publication-ideas.md#candidate-attachment-rehearsal) separate the producer choice, staging and Tagger collection from upload policy. Clean copies matched names and bytes. A producer failure blocked Maven-backed staging only.
+2. **Consumer policies.** The [root save](../../build.gradle.kts#L90-L121) and [receipt](../../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/PlannedPublication.kt#L50-L82) preserved the uniform set across regeneration. Missing names and a broken project header exercised separate checks. Jsmints retained its separate upload and 140-file selection. The [failure probes](../selective-publication-ideas.md#candidate-handoff-evidence) distinguish simulated process failure from generation. Hosted behavior remains unverified.
+3. **Publisher to reader.** [Comparison](../../tools/fingerprint-plugin/README.md#compare-a-release) read unchanged handoffs, then explained resource and POM edits. The relocated-log control lost diagnostics until staging supplied the standard name. Reviewed provider dependencies, selected names, line counts, validation ownership and archive links. Only agent documentation changed. No maintained tests or prototype.
