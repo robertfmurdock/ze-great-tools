@@ -414,7 +414,10 @@ fingerprintConfig {
 This includes future publishers automatically. A nonpublishing project adds no files.
 If another project publishes internally and stays out of this release, replace the
 `publicationProjects` line with `publicationProjects.set(setOf("api", "bom"))`.
-To preserve inheritance explicitly, use `publicationProjects.set(includedProjects)`.
+
+The January 2027 major release will select all subprojects in each selected build by
+default. To keep Maven selection tied to production across the upgrade, set
+`publicationProjects.set(includedProjects)` now. Explicit project lists still apply.
 If only some publications ship from a selected project, also
 [filter publication names](#inventory-maven-publication-files) in that project.
 Disabling a publish task alone leaves its files in the inventory.
@@ -467,7 +470,7 @@ Run `./gradlew generatePublicationFingerprints -Pversion=5.11.1` to generate pub
 write `build/publication-fingerprints.tsv`. The task needs no baseline, destination or publishing
 credentials. It runs artifact and descriptor producers without uploading files.
 
-The root participates automatically. By default, the inventory follows `fingerprintConfig.includedProjects`
+The root participates automatically. On 5.x, the inventory follows `fingerprintConfig.includedProjects`
 (all subprojects unless restricted). Set `publicationProjects` by name to replace that selection for
 publications only. An empty set selects all subprojects, even when you track fewer production inputs.
 

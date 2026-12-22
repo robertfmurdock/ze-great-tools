@@ -18,7 +18,7 @@ Deliver upgrade guidance with the major release so callers can identify changes 
 ## Compatible additions
 
 - [TOOL-242](../work_completed/TOOL-242-stage-selective-plugin-update.md) adds opt-in [planning and local staging](../../docs/fingerprint-plugin-bom.md#6-plan-and-stage-a-selective-update-locally). The TestKit baseline published normally without staging. At upgrade, repeat ordinary publication and selective replay with the released plugin. No default change or removal approved.
-- [TOOL-237](../work_completed/TOOL-237-fingerprint-publication-selection.md) verified which Maven projects the caller selects. Carry its configurations into the [inclusion checks](#fingerprint-maven-inclusion). Changing selection when `publicationProjects` is omitted remains undecided.
+- [TOOL-237](../work_completed/TOOL-237-fingerprint-publication-selection.md) verified which Maven projects the caller selects. Carry its configurations into the [inclusion checks](#fingerprint-maven-inclusion). RoB approved independent Maven project selection for January.
 - [TOOL-239](../work_completed/TOOL-239-tagger-asset-validation.md) verified existing caller wiring for required assets. Check the documented path and existing callers on the candidate. No earlier validation default approved.
 
 ## Candidate register
@@ -61,9 +61,9 @@ Follow [compatibility rules](../context/PLAYBOOK_CODE_STYLE.md#backward-compatib
 3. On the major candidate compare omitted wiring with explicit inclusion, including empty and included-only inventories. Verify cleared and custom inputs, producer dependencies, labels, independent selections, lifecycle costs and staged evidence against TOOL-233. Defer on failed migration.
 4. Deliver the upgrade diff showing when to drop the standard assignment, retain the opt-out or custom wiring, and establish a fresh trusted baseline before allowing a snapshot override.
 
-**Separate decision for RoB, still open.** [TOOL-237 evidence and advice](../selective-publication-ideas.md#publication-project-selection) favors all subprojects when `publicationProjects` is omitted. Retain inheritance unless approved. On 5.20.0 [try all or pin a subset](../../tools/fingerprint-plugin/README.md#cover-a-bom-outside-the-production-list) before upgrade. Pin the old rule with `publicationProjects.set(includedProjects)` where production determines the release.
+**Maven project selection approved for January 2027.** In FingerprintPlugin replace `publicationProjects.convention(extension.includedProjects)` with `publicationProjects.convention(emptySet())` at the major boundary. This selects all subprojects in each selected build even when production is restricted. Keep inheritance throughout 5.x. See [TOOL-237 evidence](../selective-publication-ideas.md#publication-project-selection). On 5.20.0 [try all or pin a subset](../../tools/fingerprint-plugin/README.md#cover-a-bom-outside-the-production-list) before upgrade. Pin the old rule with `publicationProjects.set(includedProjects)` where production determines the release.
 
-On the candidate verify omitted selection against the chosen explicit equivalent for standalone generation, audit and aggregation. Preserve explicit empty, subset and inherited providers, publisher name filters and production rows. Replay the BOM constraint and internal publisher cases and the Jsmints disabled variants. Check for newly scheduled producers, including under Isolated Projects. Require exact intended coverage, unchanged replay and no match export on covered edits. Separate plugin-version churn from membership changes. Rebaseline before trusting a match.
+On the candidate verify omitted selection against `publicationProjects.set(emptySet())` for standalone generation, audit and aggregation. Preserve explicit empty, subset and inherited providers, publisher name filters and production rows. Replay the BOM constraint and internal publisher cases and the Jsmints disabled variants. Check for newly scheduled producers, including under Isolated Projects. Require exact intended coverage, unchanged replay and no match export on covered edits. Separate plugin-version churn from membership changes. Rebaseline before trusting a match.
 
 ### Digger release tag verification
 
@@ -97,3 +97,4 @@ CLI failures exited 1 with no data. Both Gradle tasks failed with the correspond
 - 2026-12-21 — After reviewing TOOL-190, RoB approved enabling Digger release tag verification by default in the January 2027 major. Public Gradle and major candidate checks remain pending.
 - 2026-12-21 — RoB assigned major transition checks and cleanup here so compatible incubation cards can close independently.
 - 2026-12-21 — RoB clarified after TOOL-233 that Maven inclusion by default is approved for the January major. Candidate verification remains pending.
+- 2026-12-22 — After reviewing TOOL-237, RoB approved selecting all subprojects for Maven by default in the January 2027 major. Explicit selections and production scope remain unchanged.
