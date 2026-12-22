@@ -8,11 +8,11 @@ This plugin is available on the Gradle Plugin Portal and on Maven Central.
 
 ## Setup
 
-For the simplest use, add the tagger plugin to your Gradle root project as so:
+Apply Tagger in your root `build.gradle.kts` and set the branch you release from.
 
 ```kotlin
 plugins {
-    id("com.zegreatrob.tools.tagger") version "1.0.0"
+    id("com.zegreatrob.tools.tagger") version "5.11.0"
 }
 
 tagger {
@@ -77,18 +77,14 @@ For example, this will output the version to an environment variable:
 export NEW_VERSION=$(./gradlew calculateVersion -q)
 ```
 
-If you use GitHub, then there's a special argument that will automatically export it to a GitHub Actions environment
-variable that will survive multiple tasks:
+In GitHub Actions, `-PexportToGithub=true` makes `TAGGER_VERSION` available to later steps in the same job.
 
-```bash
-      - name: Generate Version 🧮
-        run: ./gradlew calculateVersion -PexportToGithub=true --scan
-      - name: Build 🔨
-        run: ./gradlew release check -Pversion=${{ env.TAGGER_VERSION }} --scan
+```yaml
+- name: Calculate version
+  run: ./gradlew calculateVersion -PexportToGithub=true
+- name: Check and release
+  run: ./gradlew release check -Pversion="$TAGGER_VERSION"
 ```
-
-As you can see, this will export to a GitHub Actions environment variable called "TAGGER_VERSION", which can be used to
-set the correct version number for subsequent builds.
 
 By default, tagger will look for `[none]`, `[patch]`, `[minor]`, and `[major]` in commit subjects in order to determine
 the correct next version.
@@ -150,19 +146,14 @@ With GitHub actions, this can be fixed by configuration of `checkout` action:
 ### Release
 
 After a successful build, `release` creates an annotated tag and pushes **all local tags** by default.
-Use `tagger { pushScope.set("requested") }` to push only the new tag. The extension inherits `pushScope`
+The setup example uses 5.11.0, which lacks `pushScope`. On versions that support it, use
+`tagger { pushScope.set("requested") }` to push only the new tag. The extension inherits `pushScope`
 from `.tagger` when unset. Use `all` to override a narrower setting. Git’s push configuration selects the
 destination, which can differ from the tracking remote. A matching local tag skips the push, so confirm
 delivery on the receiver.
 
 Pass the calculated stable version to the build. When scheduled together, `tag` runs after `check`.
 `release` depends on both `assemble` and `tag`. That alone does not order assembly before tagging.
-
-Usage:
-
-```bash
-./gradlew release check -Pversion=${{ env.TAGGER_VERSION }} --scan
-```
 
 ### Required GitHub assets
 
@@ -225,26 +216,23 @@ Draft mode lets Tagger upload files before publication. It does not enable repos
 For more information,
 see [GitHub's Immutable Releases documentation](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases).
 
-Naturally, all the operations involving git and GitHub will require appropriate permissions to be provided.
+### Release permissions
 
-Tagger use the repository's git settings, so be sure to configure the username and email, and that the repository has
-sufficient permissions to push tags.
+Tagger uses Git’s configured name and email for annotated tags. If your release job has no Git identity,
+set one in the checkout before tagging.
 
 ```bash
 git config user.name "bot"
 git config user.email "bot@your-company.io"
-
-./gradlew release -Pversion=${{ env.TAGGER_VERSION }}
 ```
 
-Publishing a github-release will require the GH_TOKEN environment variable to be set as well. See:
+The Git credentials must allow tag pushes to the destination repository. For GitHub releases, authenticate
+the GitHub CLI with an account or token that can create releases and upload assets. In GitHub Actions,
+pass the job token to the release step through `GH_TOKEN`.
 
-```yml
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    env:
-      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+```yaml
+env:
+  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 ```
 
 ## FAQ
