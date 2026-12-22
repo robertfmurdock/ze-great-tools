@@ -24,7 +24,7 @@ Make the safest complete Fingerprint integration the easiest to adopt. Which cus
 
 1. Map the two handoffs and identify residual customer work and failure points beyond local staging.
 2. Evaluate options at equivalent safety and coverage. Rank by failure prevention, recovery effort, code reduction and compatibility. Explain any evidence gaps that affect adoption.
-3. Before closing, create and link actionable work cards for every distinct warranted follow-up. Reuse matching active cards. Give each the supporting evidence, intended outcome, first action and acceptance checks. Flag decisions awaiting maintainer approval. If none are warranted, record why.
+3. Before closing, create and link actionable work cards for every distinct warranted follow-up. Reuse matching active cards. Give each the supporting evidence, intended outcome, first action and acceptance checks. Write implementation cards for [current-major incubation](../context/TOOL_DESIGN.md#designing-for-a-major-release). Hand off breaking changes and cleanup to TOOL-156. If none are warranted, record why.
 
 ## Execution log
 
