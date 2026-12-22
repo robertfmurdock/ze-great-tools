@@ -1,21 +1,26 @@
-# TOOL-264 — Restore a signed baseline and interrupted candidate
+# TOOL-264 — Restore selective release state on a clean runner
 
 **Work card protocol: 7**
 
 ## Goal
 
-Give a clean CI runner a reproducible selective plan or a safe stop from a trusted tag, and recover an approved attempt without the original workspace.
+Let a CI owner use protected storage to start the next plan or resume one approved staged attempt after losing the checkout. Today [local replay](../../docs/fingerprint-plugin-bom.md#retry-after-gradle-signs-again) assumes intact paths and workspace state.
 
-Proposed after the [hosted assessment](../selective-publication-ideas.md#hosted-selective-delivery). RoB holds both paths. Preserve ordinary releases, snapshots, approval, pause and credential boundaries.
+Incubate as a compatible opt-in for the [v6 transition](TOOL-156-january-major-removals.md#compatible-additions). The [hosted assessment](../selective-publication-ideas.md#hosted-selective-delivery) remains in force. Preserve ordinary releases, snapshots, approval, pause and credentials. No live writes.
 
 ## Flow
 
-At uniform verification save the four draft assets and protected signed repository. On restore bind source SHA, toolchain, keyring, approval, comparison values, plan, stage and receipts to the attempt. Fetch actual destination files independently at assigned versions. Recheck paths and content before releasing any credentialed work.
+1. From signed uniform staging and independent file destinations run `captureUniformRelease`. Show how the owner saves the original stage and four assets before publication. Configure the protected location once. Keep credentials and signing keys out.
+2. In a new checkout use the published tag, trusted configuration and storage through the packaged root workflow. Restore assigned versions and verify independent snapshots. Export comparison during stable verification and plan the processor change.
+3. Preserve the approved attempt before tagging. Interrupt after staging. On a different runner recover the frozen candidate, aggregate pair, decision, plan, receipts and source SHA. Revalidate approval, paths, toolchain, inputs and remote ref before any effect. Reuse completed work. A normal new version calculation remains separate from explicit recovery.
 
 ## Constraints and acceptance evidence
 
-In disposable runners bootstrap a uniform draft, publish locally, plan a processor edit, interrupt after staging, move roots and resume from protected state. Verify the same approved bytes and Git SHA without retagging. Reject missing state, paused approval, changed tag, incomplete assets, stale inputs or wrong signer. Feed a mixed tag into a Minspy plan retaining both plugin pairs. Document retention, cleanup and restore costs.
+- Use local Git, file destinations and simulated release assets. Remove the producer workspace. Run the documented restore under a different parent. Compare approved bytes and assignments, exercise missing push despite a matching local tag, and verify no duplicate tag or completed upload.
+- Change the remote SHA, one retained file, signer, source input or approval independently. Missing protected evidence or a pause must also block publication. Never modify a stale receipt to pass its absolute-path check.
+- Complete local delivery, then plan Minspy from the mixed tag with both plugin versions retained. Document storage layout, retention, cleanup and request counts. No copying hidden Gradle state by hand.
 
 ## Plan
 
-Exercise current signed capture and export from fresh directories with local repositories. Keep unsupported hosted marker input fail-closed.
+1. Deliver save and restore through capture and the next plan using a caller-owned directory and current signed file contracts.
+2. Extend the same workflow to interrupted staging and tag reconciliation. Demonstrate recovery with just the documented inputs. Remote service status belongs to the destination adapters.
