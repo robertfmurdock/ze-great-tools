@@ -41,7 +41,123 @@ One option is a standalone planner with optional integrations. The main coupling
 - Combine those comparisons with the dependency graph and previous version record. Produce one plan showing which coordinates advance or retain their versions and why. Check generated metadata against that plan.
 - Leave previous-release retrieval, CI orchestration and registry uploads to the consuming build.
 
-Revisit extraction after observing real selective releases here and finding a second interested repository. Can that repository reproduce the Work Cards scenario with its own versioning, CI and artifact storage, without applying Tagger or Fingerprint? Use that trial to decide whether a standalone plugin, a Fingerprint feature or continued internal use makes sense. The choice remains open.
+### TestMints release rehearsal
+
+At TestMints `af213ca5`, start with the release owner’s two questions. Which projects need a new version? Which versions can the next consumer actually fetch? A GitHub draft can answer the first. During the Central quota pause it gives no assurance about the second.
+
+#### Keep the release gates
+
+In `.github/workflows/main.yml`, `previousVersion` identifies the aggregate to download. CI compares at that previous version, diffs the log on mismatch and passes the match flag to `calculateVersion` as `taggerForceSnapshot`. It runs `assemble check` and then a separate `release` with the exported `TAGGER_VERSION`. Keep Tagger’s master and snapshot rules. The root assembles the aggregate over libraries and plugins. Tagger is configured for a draft with digest and log. Release finalizes with publish and contribution data. Stable root publish skips both builds before 2027-01-01 UTC. Otherwise each included publish aggregates project publication and finalizes with Sonatype close/release. Plugins also selects Portal tasks for stable versions. Stable unpaused GitHub release publication depends on publish and both closes.
+
+For selective stable delivery, extend the [four-file setup](fingerprint-dogfooding.md#covering-the-release-graph) with a fifth asset, for example `versions.tsv`. Keep the full comparison inputs even when uploading one project. Use the aggregate digest, manifest log, project TSV and publication TSV from one candidate. Include the BOM in libraries and collect both builds’ Maven rows. Keep a build identifier with project paths. In the version file record the release, inventory digest, producer build/project, group, artifact, assigned version, reason and destinations. List marker IDs explicitly so users can read the plugin version independently of the BOM. For example, after the library-only step below:
+
+```kotlin
+plugins { id("com.zegreatrob.testmints.action-mint") version "1.2.4" }
+dependencies {
+    "jvmMainImplementation"(platform("com.zegreatrob.testmints:testmints-bom:1.2.5"))
+    "jvmMainImplementation"("com.zegreatrob.testmints:minspy")
+}
+```
+
+On the next run retrieve the last **delivered** assignments and their matching comparison inputs. Check destination evidence separately from the GitHub tag. For a genuine first release advance everything. For missing or uncertain delivery reconcile the registry entries or use a fresh version for a full release before resuming retention. Never infer delivery from a paused release. Keep snapshot policy independent.
+
+#### Local recipe and measurements
+
+**Advice for RoB** — use a build-local assignment file and exact template values if retaining unaffected versions is the priority. Grouping is the smallest source patch and works with today’s Action Mint template. It costs 30 extra publications on a processor edit. Both choices need the same release record, selection of publish tasks, two explicit cross-build BOM versions and a consumer check. No adoption decision follows from this trial.
+
+Reproduce in a disposable export of that revision on macOS with its Gradle 9.9.4 wrapper, default targets and no configuration cache. The local probe removed the signing block from `publication-signing.gradle.kts`, disabled remaining `Sign` tasks and used only file-repository tasks. Leave signing and credentials alone in real delivery. Append this to both included roots, using a common absolute directory. The probe passed the map as `-Pkeep-<project>=<assigned>` for all 14 producers, including advancing projects. For the initial uniform run supply 1.2.3 throughout. In ordinary non-selective builds keep the existing version defaults.
+
+```kotlin
+subprojects {
+    val assigned = providers.gradleProperty("keep-$name")
+    version = assigned.orElse(rootProject.version.toString()).get()
+    pluginManager.withPlugin("maven-publish") {
+        extensions.configure<PublishingExtension> {
+            repositories.maven { name = "Probe"; url = uri("/absolute/probe") }
+        }
+    }
+}
+```
+
+Set versions before publications capture coordinates. In the trial the assignment ran directly in `subprojects` before plugin application, falling back to the root for non-producers. In selective mode require a complete producer map. In `libraries/testmints-bom` keep the eleven project constraints. Replace the two root-version strings inside `constraints`:
+
+```kotlin
+for (id in listOf("mint-logs-plugin", "action-mint-plugin")) {
+    api("com.zegreatrob.testmints:$id:${providers.gradleProperty("keep-$id").get()}")
+}
+```
+
+For grouping, assign action, action-async, action-annotation, action-processor and action-mint-plugin together. Pair mint-logs with mint-logs-plugin separately. During delivery feed the group version to `copyTemplates` even when regenerating a retained plugin. The stock root token works when building only the advancing group. For exact assignments, replace the single filter map and version input in the published plugin convention:
+
+```kotlin
+val ids = if (project.name == "action-mint-plugin")
+    listOf("action", "action-async", "action-annotation", "action-processor")
+else listOf("mint-logs")
+val values = ids.associateWith { providers.gradleProperty("keep-$it").get() }
+// In copyTemplates
+inputs.property("versions", values)
+// In its existing from block
+filter<org.apache.tools.ant.filters.ReplaceTokens>("tokens" to values)
+```
+
+Use `val processor = "@action-processor@"` and analogous fields for the other three in Action Mint’s `PluginVersions.kt`. Read each field at its matching dependency in `action-mint.gradle.kts`. Use `@mint-logs@` for Mint Logs’ existing field. The probe passed all five tokens to both templates. Scoping them as above avoids invalidating the other template. Budget for a one-time plugin rebuild when migrating the template. For the comparison below the exact conversion was included in B’s Action Mint build. Mint Logs stayed at A.
+
+Run `./gradlew --no-configuration-cache -Pversion=1.2.3` with the map and one task per producer, e.g. `:libraries:action:publishAllPublicationsToProbeRepository` and `:plugins:action-mint-plugin:publishAllPublicationsToProbeRepository`. The 13 constrained projects plus the BOM give the complete producer list. Fork A’s directory for each trial. Repeat with the new root version and **only** the listed advancing projects’ tasks. Keep prior values for every omitted project. B adds `internal const val releaseProbe = 4` to ActionMintProcessor.kt. C keeps B and adds `internal const val minspyProbe = 5` in minspy’s commonMain Kotlin directory.
+
+| State | New Maven publications | Observed plugin / BOM | KSP JVM / three Action JS and JVM variants / Minspy / Standard |
+| --- | ---: | --- | --- |
+| A, first release | 107 | 1.2.3 / 1.2.3 | all 1.2.3 |
+| B, grouped | 35 | 1.2.4 / 1.2.4 | 1.2.4 / 1.2.4 / 1.2.3 / 1.2.3 |
+| B, exact | 5 | 1.2.4 / 1.2.4 | 1.2.4 / 1.2.3 / 1.2.3 / 1.2.3 |
+| C, either | 11 | 1.2.4 / 1.2.5 | as B / as B / 1.2.5 / 1.2.3 |
+| C again | 0 | same as C | same as C |
+
+B needs the processor root and JVM publication, implementation, marker and BOM. Grouping adds three projects with ten publications each. C advances just Minspy’s ten and the BOM. Its use in Action tests creates no published dependency. The marker POM names the implementation. The implementation declares Kotlin and KSP dependencies. Only plugin execution requests the four TestMints libraries. The BOM constrains implementations, not plugin IDs. Action Async depends on Action and Annotation depends on both. For each staged POM and module file check internal versions against that stage’s map, including dependency management, constraints, component and available-at URLs. All matched in both trees, including the two POM-only markers at A and one at B.
+
+#### Independent consumer
+
+In a separate Gradle build put the file repository first in both pluginManagement and dependencyResolutionManagement. Exclude `com[.]zegreatrob[.]testmints.*` by group regex from all other repositories (Plugin Portal and Maven Central). Use no included builds. Run `./gradlew -p /path/to/consumer --no-configuration-cache observe` with these sample C values, substituting the table’s versions for A and B:
+
+```kotlin
+plugins {
+    kotlin("multiplatform") version "2.5.0"
+    id("com.zegreatrob.testmints.action-mint") version "1.2.4"
+}
+kotlin {
+    jvm()
+    js { nodejs() }
+}
+val probe by configurations.creating {
+    extendsFrom(configurations.getByName("kspJvm"))
+    attributes {
+        attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME))
+    }
+}
+dependencies {
+    "jvmMainImplementation"(platform("com.zegreatrob.testmints:testmints-bom:1.2.5"))
+    "jvmMainImplementation"("com.zegreatrob.testmints:minspy")
+    "jvmMainImplementation"("com.zegreatrob.testmints:standard")
+    "jvmMainImplementation"("com.zegreatrob.testmints:action-processor")
+}
+tasks.register("observe") {
+    doLast {
+        for (n in listOf("probe","jsCompileClasspath","jvmRuntimeClasspath")) {
+            val c = configurations.getByName(n)
+            println(n + " " + c.resolve().filter { "/testmints/" in it.path }.map { it.name })
+            println(c.incoming.resolutionResult.allComponents.map { it.id.displayName }.filter { "testmints" in it })
+        }
+    }
+}
+```
+
+The probe inherits kspJvm without a BOM, and JS also resolves independently of the JVM platform. Withholding action-processor-jvm 1.2.4 in exact C failed probe resolution at that coordinate. Restoring it restored resolution. This control establishes sensitivity. It does not show a production outage. No KSP processing, native consumer, hosted signing, Portal, Central or GitHub delivery was exercised.
+
+#### Running the next comparison
+
+1. Compare like versions. In the disposable build use Fingerprint in root, libraries and plugins (locally cached 9.9.1 for this measurement), `fingerprintConfig { publicationProjects.set(emptySet()) }` in libraries, and run `:libraries:generatePublicationFingerprints :plugins:generatePublicationFingerprints`. Keep the two output TSVs separate for comparison. For one draft inventory combine rows under one matching header, retaining build paths. Use the exact template setup on both sides. Replay A, B and C at uniform 1.2.3 including tokens and BOM strings. Compare digest by build, project, publication, coordinate, extension and classifier. Of 474 files, only three processor JVM rows changed for B (JAR, sources, module), then 32 Minspy rows for C. Both C inventories repeated byte-for-byte. Replaying A at uniform 1.2.4 instead changed 107 POMs, 105 modules and both plugins’ main and source JARs. A raw comparison across release numbers would advance everything.
+2. In CI use the previous release number for that uniform comparison and generate the next uniform baseline at the calculated candidate in assemble. Keep those outputs separate from the mixed-version delivery invocation. The inventory describes the comparison build. The version file describes delivery. The trial manually carried the map and compared rows, with no live release orchestration.
+3. For a local plan mark changed projects, then repeatedly mark any project referencing a marked one until stable. Include project-wide variants, the two template relationships above and the BOM. In grouped mode also mark every member of a touched group. In exact mode propagate from each referenced library to its plugin. Give marked projects the new version and look up every other project in the last delivered map. For C this retains B’s plugin and processor even though the release number advances. With no changed rows keep C’s map and stage nothing. Review additions or removals against the producer list. Pass the saved map into release before configuration, verify generated references and run the consumer before upload. Replace the included roots’ blanket publish dependencies with selected project/destination tasks, including stable Portal work for advancing plugins only. Preserve ordering and close only active staging repositories. These CI changes are a design, not deployed tasks.
+4. The smallest shared option would reuse the fixed-point selection in [PreviewPublication](../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/PreviewPublication.kt) and reference checks in [PublicationPayload](../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/PublicationPayload.kt). Supply changed rows, prior assignments, candidate, producer membership, internal coordinates and generated edges. Return decisions with reasons, rejecting missing assignments and inconsistent internal versions. Today the reader assumes the Tools group and layout. Sharing would remove the manual dependency walk and repeated metadata checks, but still needs the same two template declarations, version application, inventory collection, recording, CI gates and registry mapping. The examples needed only two direct change decisions and the same BOM rule. Start locally. Reconsider extraction if tracking graph changes by hand becomes recurring work. This trial used Fingerprint and did not establish demand for a standalone API.
 
 ## Should release fingerprinting become a shared plugin?
 

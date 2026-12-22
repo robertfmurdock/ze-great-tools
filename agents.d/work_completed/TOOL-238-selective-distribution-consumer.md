@@ -20,17 +20,23 @@ TestMints would benefit from selective distribution. What is the simplest way fo
 - Compare the simplest working build-local solution with the smallest shared alternative for the same consumer outcomes. Show the customer patch, remaining declarations, manual steps and recurring maintenance. Count extra publications and producer work where they distinguish viable designs. Skip historical savings analysis.
 - Recommend shared behavior only when it removes demonstrated recurring work while preserving resolution. Specify its inputs, outputs, validation, caller responsibilities and smallest useful delivery. If local configuration suffices, publish the working recipe and stop. If no option works, show the first failing handoff and the smallest change needed to make the consumer resolve. Do not assume a new plugin or API.
 
-## Plan
+## Outcome and component map
 
-1. Establish the local release and consumer example. Try grouping first, then check where finer assignments change the result or simplify the caller.
-2. Verify the next run, compare customer wiring and document the recommendation with enough evidence to implement it or close the inquiry.
+The [TestMints release rehearsal](../selective-publication-ideas.md#testmints-release-rehearsal) gives a local recipe. Prefer exact template inputs for retention. Grouping works with fewer template changes. RoB retains the adoption decision. No shared API or implementation card is needed for the demonstrated cases.
+
+1. [Release gates](../selective-publication-ideas.md#keep-the-release-gates) trace CI and both included publish roots. The [Tools rehearsal](TOOL-148-rehearse-selective-publication.md) supplies the precedent for applying versions before publication and checking metadata.
+2. [Local recipe](../selective-publication-ideas.md#local-recipe-and-measurements) connects generated tokens to dependency requests, project assignments to KMP variants and marker, and both included builds to the BOM.
+3. [Independent consumer](../selective-publication-ideas.md#independent-consumer) reads only staged TestMints artifacts. [Next comparison](../selective-publication-ideas.md#running-the-next-comparison) separates uniform inventories from delivered versions and compares local decisions with extraction.
+
+## Evidence walkthrough
+
+- Source inspection covered normal version and draft gates. The existing four-file trial covers attachment. This investigation staged unsigned local files only.
+- From 107 publications, the processor change advanced 35 grouped or five exact. Checked staged POM and module references. Applying Action Mint and resolving probe, JS and JVM configurations exposed the three retained libraries in exact mode. Withholding the JVM processor broke probe resolution and restoring it recovered.
+- Minspy advanced ten publications plus the BOM. Both consumers retained the preceding plugin and Standard. The same-version inventory replay isolated each edit and repeated C unchanged. A version-only control changed 216 digests. The map was carried manually.
+- Whole-change review checked the recipe against the disposable builds and kept CI changes distinct from observations. No maintained build, test or client changes.
 
 ## Execution log
 
 - 2026-12-21 — TestMints uses one generated version for four Action Mint dependencies and for Mint Logs' library. Tools' internal build logic serves its own release process.
 - 2026-12-21 — RoB confirmed the benefit of selective distribution for TestMints. The open decision is how to deliver it with minimal customer work.
-
-## Cards to write
-
-- For a demonstrated gap, write only the first independently playable implementation with the customer example, required inputs and expected resolution. Include generated references in that slice if correctness depends on them. If the recipe suffices, write a guide card only for a remaining documentation gap.
-- Put dependent version application, metadata checks or delivery adapters under **Cards to write** on the card that will establish their contract. Leave them there until its results make them playable.
+- 2026-12-21 — Exercised both designs on the actual graph. Exact assignments saved 30 Maven publications for the processor edit. Local configuration sufficed. No hosted delivery or migration.
