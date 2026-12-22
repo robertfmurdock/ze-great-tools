@@ -2,6 +2,7 @@ package com.zegreatrob.tools.fingerprint
 
 import com.zegreatrob.minassert.assertIsEqualTo
 import com.zegreatrob.testmints.setup
+import org.gradle.testkit.runner.BuildResult
 import org.gradle.testkit.runner.GradleRunner
 import org.gradle.testkit.runner.TaskOutcome
 import org.junit.jupiter.api.Test
@@ -23,6 +24,141 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
     } verify { result ->
         result.output.contains("Delivery mismatch at central for sample:other:1 (pom)").assertIsEqualTo(true, result.output)
         result.tasks.assertIsEqualTo(emptyList())
+    }
+
+    @Test
+    fun `library only delivery publishes just the changed Maven owner and provides verified draft assets`() = setup(object {
+        val draft = projectDir("draft")
+    }) {
+        deliveryProject("other")
+    } exercise {
+        releaseDelivery()
+    } verify { result ->
+        result.uploads()
+            .assertIsEqualTo(listOf(":libraries:other:publishMainPublicationToInitialRepository"))
+        draft.resolve("release.record").readBytes().contentEquals(fileUnderProject("build/selective/release.record").readBytes()).assertIsEqualTo(true)
+        val pom = fileUnderProject("repo/sample/other/2/other-2.pom")
+        fileUnderProject("central/sample/other/2/other-2.pom").readText().assertIsEqualTo(pom.readText())
+        draft.resolve("delivery.tsv").readLines().filter { "/2/" in it }.map { it.substringBeforeLast('\t') }.sorted()
+            .assertIsEqualTo(listOf("central\tsample/other/2/other-2.module", "central\tsample/other/2/other-2.pom"))
+    }
+
+    @Test
+    fun `plugin delivery waits for approval and retries only the failed Portal request before replay`() = setup(object {
+        val requests = fileUnderProject("requests")
+        val failure = fileUnderProject("reject")
+        val receipt = fileUnderProject("draft/delivery.tsv")
+        val jar = testProjectDir.resolve("central/sample/plugin/2/plugin-2.jar")
+        val marker = "sample/example/sample.example.gradle.plugin/2/sample.example.gradle.plugin-2.pom"
+    }) {
+        deliveryProject("bom")
+    } exercise {
+        val paused = releaseDelivery("paused")
+        val premature = listOf(requests, receipt, jar).filter { it.exists() }
+        failure.createNewFile()
+        val rejected = releaseDelivery(failure = true)
+        val incomplete = receipt.exists() || fileUnderProject("build/selective/delivery.tsv").exists()
+        val delivered = jar.isFile && testProjectDir.resolve("central/$marker").isFile
+        failure.delete()
+        val original = jar.readBytes()
+        jar.writeText("substituted")
+        val conflict = releaseDelivery(failure = true)
+        val preserved = jar.readText()
+        jar.writeBytes(original)
+        val retry = releaseDelivery()
+        val replay = releaseDelivery()
+        projectDir("draft").copyRecursively(projectDir("assets"), overwrite = true)
+        runRoot("planSelectivePublication", "--candidate=3")
+        object {
+            val pausedUploads = paused.uploads()
+            val earlyFiles = premature
+            val failureOutput = rejected.output
+            val claimedSuccess = incomplete
+            val mavenSucceeded = delivered
+            val conflictOutput = conflict.output
+            val conflictingBytes = preserved
+            val retryUploads = retry.uploads()
+            val replayUploads = replay.uploads()
+        }
+    } verify { result ->
+        result.pausedUploads.assertIsEqualTo(emptyList())
+        result.earlyFiles.assertIsEqualTo(emptyList())
+        result.failureOutput.contains("Portal rejected").assertIsEqualTo(true, result.failureOutput)
+        result.claimedSuccess.assertIsEqualTo(false)
+        result.mavenSucceeded.assertIsEqualTo(true)
+        result.conflictOutput.contains("central for sample:plugin:2 (jar)").assertIsEqualTo(true, result.conflictOutput)
+        result.conflictingBytes.assertIsEqualTo("substituted")
+        result.retryUploads.assertIsEqualTo(listOf(":plugins:plugin:publishPlugins"))
+        result.replayUploads.assertIsEqualTo(emptyList())
+        fileUnderProject("build/selective/plan.tsv").readLines().drop(1).map { it.split('\t')[2] }.distinct()
+            .assertIsEqualTo(listOf("retain"))
+        requests.readLines().assertIsEqualTo(listOf("sample.example:2", "sample.example:2"))
+        receipt.readLines().filter { it.startsWith("@portal\t") && "/2/" in it }.map { it.split('\t')[1] }.sorted()
+            .assertIsEqualTo(listOf(marker, "sample/plugin/2/plugin-2.jar", "sample/plugin/2/plugin-2.module", "sample/plugin/2/plugin-2.pom"))
+    }
+
+    @Test
+    fun `skipped release blocks approved delivery even when publish is a finalizer`() = setup(object {}) {
+        deliveryProject("bom")
+        fileUnderProject("hold").createNewFile()
+    } exercise {
+        releaseDelivery()
+    } verify { result ->
+        result.task(":release")?.outcome.assertIsEqualTo(TaskOutcome.SKIPPED)
+        result.uploads().assertIsEqualTo(emptyList())
+        fileUnderProject("build/selective/delivery.tsv").exists().assertIsEqualTo(false)
+    }
+
+    private fun BuildResult.uploads() = tasks.filter {
+        ("ToInitialRepository" in it.path || it.path.endsWith(":publishPlugins")) && it.outcome == TaskOutcome.SUCCESS
+    }.map { it.path }
+
+    private fun releaseDelivery(policy: String = "approved", failure: Boolean = false) = runRoot("release", "-Pversion=2", "--stacktrace", "-PselectiveDelivery=$policy", failure = failure)
+
+    private fun deliveryProject(changed: String) {
+        changePlatformAfterUniformRelease(portable = true, changed = changed, marker = true)
+        deliveredUniformRelease(projectDir("assets"))
+        projectDir("repo").copyRecursively(projectDir("central"))
+        for (build in listOf("libraries", "plugins")) {
+            val script = fileUnderProject("$build/build.gradle.kts")
+            script.writeText(script.readText().replace("../../repo", "../../central") + "\ntasks.register(\"publish\") { dependsOn(subprojects.map { it.path + \":publish\" }) }")
+        }
+        projectDir("repo").copyRecursively(projectDir("portal"))
+        val evidence = fileUnderProject("assets/delivery.tsv")
+        evidence.readLines().filter { it.startsWith("central\t") }.forEach { evidence.appendText("\n" + it.replaceFirst("central", "@portal")) }
+        fileUnderProject("plugins/plugin/build.gradle.kts").appendText(
+            """
+
+            val portal = tasks.register("publishPlugins") {
+                val root = file("../..")
+                val assigned = version.toString()
+                doLast {
+                    root.resolve("requests").appendText("sample.example:" + assigned + "\n")
+                    if (root.resolve("reject").exists()) error("Portal rejected")
+                    for (module in listOf("sample/plugin/", "sample/example/sample.example.gradle.plugin/")) {
+                        root.resolve("repo/" + module + assigned).copyRecursively(root.resolve("portal/" + module + assigned))
+                    }
+                }
+            }
+            tasks.publish { dependsOn(portal) }
+            """,
+        )
+        optIn("""selectivePublication(file("assets/release.record"), file("repo"), mapOf("central" to file("central"), "@portal" to file("portal")))""")
+        localReleaseTasks()
+        buildFile.appendText(
+            """
+
+            val publish = tasks.register("publish") {
+                dependsOn(gradle.includedBuild("libraries").task(":publish"), gradle.includedBuild("plugins").task(":publish"))
+            }
+            val upload = tasks.register<Copy>("githubReleaseUpload") {
+                from("build/selective/release.record", "build/selective/delivery.tsv")
+                into("draft")
+            }
+            tasks.named("release") { onlyIf { !file("hold").exists() }; finalizedBy(publish, upload) }
+            """,
+        )
+        runRoot("planSelectivePublication", "--candidate=2")
     }
 
     private fun deliveredUniformRelease(assets: File) {
@@ -348,7 +484,7 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
         projectDir("libraries/other")
     }
 
-    private fun changePlatformAfterUniformRelease(portable: Boolean = false) {
+    private fun changePlatformAfterUniformRelease(portable: Boolean = false, changed: String = "bom", marker: Boolean = false) {
         compositeSettings()
         for (build in listOf("libraries", "plugins")) {
             writeProjectFile(
@@ -392,6 +528,14 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
             }
             """,
         )
+        if (marker) {
+            fileUnderProject("plugins/plugin/build.gradle.kts").appendText(
+                """
+
+            gradlePlugin { plugins.create("example") { id = "sample.example"; implementationClass = "sample.Example" } }
+            """,
+            )
+        }
         runRoot(":libraries:bom:publish", ":libraries:other:publish")
         if (portable) {
             optIn("""selectivePublication(file("previous.record"), file("repo"))""")
@@ -404,7 +548,7 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
             }
             optIn()
         }
-        fileUnderProject("libraries/bom/build.gradle.kts").appendText("\ndependencies { constraints { api(\"sample:external:1\") } }")
+        fileUnderProject("libraries/$changed/build.gradle.kts").appendText("\ndependencies { constraints { api(\"sample:external:1\") } }")
     }
 
     private fun optIn(declaration: String = """selectivePublication(file("previous"), file("repo"), uniformVersion = "1")""") {

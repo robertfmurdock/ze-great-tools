@@ -35,7 +35,7 @@ fingerprintConfig {
 ## Plan
 
 1. Next integrate the [portable record](../work_completed/TOOL-243-selective-release-record.md) into release policy. Use `selectiveComparisonVersion` separately from the previous tag. The [local workflow](../../docs/fingerprint-plugin-bom.md#carry-a-release-into-the-next-plan) requires a trusted record and a populated repository.
-2. Reuse [root staging](../work_completed/TOOL-246-root-selective-publication.md) and [version references](../work_completed/TOOL-245-selective-version-references.md). Replace manual handoffs as [baseline retrieval](../work_completed/TOOL-247-verified-release-baseline.md) and [delivery](TOOL-248-selective-release-delivery.md) become callable. Full replay requires those capabilities because it must consume the preceding delivery.
+2. Reuse [root staging](../work_completed/TOOL-246-root-selective-publication.md) and [version references](../work_completed/TOOL-245-selective-version-references.md). Replace manual handoffs as [baseline retrieval](../work_completed/TOOL-247-verified-release-baseline.md) and [delivery](../work_completed/TOOL-248-selective-release-delivery.md) become callable. Full replay requires those capabilities because it must consume the preceding delivery.
 3. Deliver the runnable consumer guide and verify the complete path. Reuse [local retry](../work_completed/TOOL-244-resume-selective-staging.md) for interrupted staging. Stop at two requests. Do not open a separate feasibility study for one.
 
 ## Execution log

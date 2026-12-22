@@ -16,7 +16,7 @@ internal const val PLAN = "planSelectivePublication"
 internal fun List<String>.requests(name: String) = any { it == name || it == ":$name" }
 
 private fun StartParameter.stageBeforeTag() = taskNames.requests("release") &&
-    projectProperties["stageBeforeTag"] == "true" &&
+    (projectProperties["stageBeforeTag"] == "true" || deliveryPolicy() != null) &&
     "SNAPSHOT" !in projectProperties["version"].orEmpty()
 
 fun Project.selectivePublication(previous: File, repository: File, uniformVersion: String? = null) = configureSelectivePublication(previous, repository, uniformVersion, null, null)
@@ -57,6 +57,9 @@ private fun Project.configureSelectivePublication(
         require(saved == inputs.receipt(records, comparison, candidate)) { "Stale selective publication plan. Run planSelectivePublication again." }
         if (destinations != null) previous.verifyDelivery(previous.readReleaseRecord(), destinations, repository)
         if (release) {
+            gradle.startParameter.deliveryPolicy()?.let { policy ->
+                configureDelivery(records, repository, requireNotNull(destinations), policy)
+            }
             tasks.named { it == "release" || it == "tag" }.configureEach {
                 require(version.toString() == candidate) { "Root version $version differs from planned candidate $candidate" }
                 it.dependsOn(stage)
@@ -66,7 +69,10 @@ private fun Project.configureSelectivePublication(
         // A failed prerequisite must not leave an earlier plan eligible for staging.
         Files.deleteIfExists(receipt.toPath())
         tasks.named(PLAN, PlanSelectivePublication::class.java).configure { task ->
-            task.doLast { receipt.writeText(inputs.receipt(records, requestedVersion, task.candidate.get()).joinToString("\n")) }
+            task.doLast {
+                records.resolve("destinations.tsv").writeText(destinations.orEmpty().entries.joinToString("\n") { "${it.key}\t${it.value.absolutePath}" })
+                receipt.writeText(inputs.receipt(records, requestedVersion, task.candidate.get()).joinToString("\n"))
+            }
         }
     }
 }
@@ -76,14 +82,18 @@ internal fun Project.participateInStaging() {
     if (!parent.startParameter.taskNames.requests(STAGE) && !parent.startParameter.stageBeforeTag()) return
     val records = parent.startParameter.currentDir.resolve("build/selective")
     val location = records.resolve("staging.txt")
-    if (!location.isFile || !records.resolve("plan.tsv").isFile) return
-    val receipt = location.readLines()
-    if (buildTreePath.removePrefix(":") !in receipt.drop(4)) return
+    val policy = if (parent.startParameter.stageBeforeTag()) parent.startParameter.deliveryPolicy() else null
+    val receipt = if (location.isFile) location.readLines() else emptyList()
+    if (!records.resolve("plan.tsv").isFile || buildTreePath.removePrefix(":") !in receipt.drop(4)) {
+        if (policy != null) blockUnplannedDelivery()
+        return
+    }
     val repository = File(receipt.first())
     // Included roots can run before the composite script. Apply after their defaults, before children.
     afterEvaluate {
         val staging = StagingPlan(records)
         stagePublications(staging, repository)
+        if (policy != null) guardDelivery(staging, repository, policy)
         upstreamBuilds(records).forEach { (producer, builds) ->
             val prerequisites = builds.map { parent.includedBuild(it.removePrefix(":")).task(":$STAGE") }
             producer.tasks.configureEach { it.dependsOn(prerequisites) }
@@ -111,7 +121,7 @@ private class StagingInputs(
         val inputs = (builds.values + root).distinct().flatMap { it.productionFiles() }
         val recordFiles = (builds.keys + "plan").flatMap { listOf(records.resolve("$it.tsv"), previous.resolve("$it.tsv")) }
         val proof = if (destinations == null) emptyList() else listOf(previous.resolveSibling("delivery.tsv"))
-        (inputs + proof + recordFiles + previous + records.resolve("release.record") + records.resolve("prerequisites.txt")).distinct().sorted().forEach { file ->
+        (inputs + proof + recordFiles + previous + records.resolve("release.record") + records.resolve("prerequisites.txt") + records.resolve("destinations.tsv")).distinct().sorted().forEach { file ->
             digest.update(file.absolutePath.toByteArray())
             digest.update(0)
             if (file.isFile) {

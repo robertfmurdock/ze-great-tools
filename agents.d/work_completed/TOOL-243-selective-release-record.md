@@ -16,7 +16,7 @@ Design for v6. Incubate as a compatible opt-in under [TOOL-156](../work/TOOL-156
 
 ## Outcome
 
-[Local capture and replay](../../docs/fingerprint-plugin-bom.md#6-plan-and-stage-a-selective-update-locally) are opt-in. The checksum detects corruption. [TOOL-247](TOOL-247-verified-release-baseline.md) owns trusted delivery verification and [TOOL-248](../work/TOOL-248-selective-release-delivery.md) owns distribution.
+[Local capture and replay](../../docs/fingerprint-plugin-bom.md#6-plan-and-stage-a-selective-update-locally) are opt-in. The checksum detects corruption. [TOOL-247](TOOL-247-verified-release-baseline.md) owns trusted delivery verification and [TOOL-248](TOOL-248-selective-release-delivery.md) owns distribution.
 
 ## Execution log
 

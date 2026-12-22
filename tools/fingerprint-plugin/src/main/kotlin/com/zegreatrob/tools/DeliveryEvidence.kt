@@ -2,22 +2,52 @@ package com.zegreatrob.tools
 
 import java.io.File
 
+internal const val PORTAL = "@portal"
+
+internal fun Coordinate.isMarker() = artifact == "$group.gradle.plugin"
+
+internal fun File.recordDelivery(repository: File, destinations: Map<String, File>) {
+    val rows = buildList {
+        add("delivered-v1\t${fileDigest()}")
+        readReleaseRecord().eachArtifact(destinations, repository) { targets, path, label ->
+            val hash = repository.resolve(path).fileDigest()
+            targets.forEach { (name, root) ->
+                root.checkDelivery(path, hash, "$name for $label")
+                add("$name\t$path\t$hash")
+            }
+        }
+    }
+    resolveSibling("delivery.tsv").writeText(rows.joinToString("\n"))
+}
+
 internal fun File.verifyDelivery(record: ReleaseRecord, destinations: Map<String, File>, repository: File) {
-    require(destinations.isNotEmpty()) { "Specify required delivery destinations" }
     val hashes = deliveryHashes()
-    record.inventories.values.forEach { inventory ->
+    record.eachArtifact(destinations, repository) { targets, path, label ->
+        val expected = targets.keys.map { name ->
+            requireNotNull(hashes[name to path]) { "Missing delivery at $name for $label" }
+        }.distinct().singleOrNull()
+        requireNotNull(expected) { "Conflicting delivery at ${targets.keys.sorted().joinToString()} for $label" }
+        targets.forEach { (name, root) -> root.checkDelivery(path, expected, "$name for $label") }
+        if (repository !in targets.values) repository.checkDelivery(path, expected, "staging for $label")
+    }
+}
+
+private fun ReleaseRecord.eachArtifact(
+    destinations: Map<String, File>,
+    repository: File,
+    visit: (Map<String, File>, String, String) -> Unit,
+) {
+    val maven = destinations.minus(PORTAL)
+    require(maven.isNotEmpty()) { "Specify required delivery destinations" }
+    inventories.values.forEach { inventory ->
+        val plugins = inventory.publications.filterKeys { it.isMarker() }.values.map { it.owner.project }
         inventory.publications.forEach { (id, publication) ->
-            val version = record.assignments.getValue(id).version
+            val version = assignments.getValue(id).version
+            val owner = publication.owner
+            val targets = if (id.isMarker() || (owner.publication == "pluginMaven" && owner.project in plugins)) destinations else maven
             publication.files.keys.forEach { role ->
                 val file = repository.mavenDirectory(id, version).artifact(id, version, role)
-                val path = file.relativeTo(repository).invariantSeparatorsPath
-                val label = "$id:$version ($role)"
-                val expected = destinations.keys.map { name ->
-                    requireNotNull(hashes[name to path]) { "Missing delivery at $name for $label" }
-                }.distinct().singleOrNull()
-                requireNotNull(expected) { "Conflicting delivery at ${destinations.keys.sorted().joinToString()} for $label" }
-                destinations.forEach { (name, root) -> root.checkDelivery(path, expected, "$name for $label") }
-                if (repository !in destinations.values) repository.checkDelivery(path, expected, "staging for $label")
+                visit(targets, file.relativeTo(repository).invariantSeparatorsPath, "$id:$version ($role)")
             }
         }
     }
@@ -36,7 +66,7 @@ private fun File.deliveryHashes(): Map<Pair<String, String>, String> {
     }
 }
 
-private fun File.checkDelivery(path: String, hash: String, label: String) {
+internal fun File.checkDelivery(path: String, hash: String, label: String) {
     val file = resolve(path)
     require(file.isFile && file.canonicalFile.startsWith(canonicalFile) && file.fileDigest() == hash) { "Delivery mismatch at $label" }
 }

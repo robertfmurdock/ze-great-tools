@@ -320,3 +320,54 @@ After a plugin upgrade, regenerate the plan before staging. Without the command-
 Counting one request each for the previous version, comparison, calculation and independent
 `assemble check`, the two requests above bring the total to six. Staging starts no nested builds.
 Count any additional verification, diagnostic and reporting calls separately.
+
+### Deliver selected publications to local destinations
+
+Use the verified baseline overload in a disposable composite. Give each Maven destination a
+separate repository and reserve `@portal` for an independent Maven-layout snapshot of plugin
+implementations and markers. Include those rows in the trusted baseline receipt. Omit
+`@portal` for a build without markers. Keep the staging repository separate.
+
+```kotlin
+selectivePublication(
+    file("previous/release.record"),
+    file("repo"),
+    mapOf("central" to file("central"), "@portal" to file("portal")),
+)
+```
+
+Apply Fingerprint at each participating build root. Keep the root `release` finalizer
+`publish` connected to the included builds' ordinary Maven tasks and each plugin project's
+`publishPlugins` task. Configure the Maven repositories with the file URLs above. Keep
+signing on the publications. For the rehearsal, replace hosted Portal publication with a
+local task of the same name that writes its snapshot. Include every declared plugin marker
+and the standard `pluginMaven` publication. One Portal request covers the whole project.
+
+Keep GitHub in draft mode and simulate its tasks locally. Supply both files to the draft
+through the existing asset collection. With Tagger the declaration inside `tagger { }` is
+
+```kotlin
+if (providers.gradleProperty("selectiveDelivery").orNull == "approved") {
+    githubReleaseAssets.from("build/selective/release.record", "build/selective/delivery.tsv")
+}
+```
+
+Validate these assets after `publish`. Remove any dependency from `tag` to validation of
+these two files because delivery follows tagging. Keep pre-tag checks for other assets.
+Use the planning request above. Run the second request from the composite root with
+the consumer's approval and pause decision supplied explicitly.
+
+```shell
+./gradlew --no-configuration-cache -Pversion="$TAGGER_VERSION" -PselectiveDelivery=approved release
+```
+
+Use `-PselectiveDelivery=paused` while paused or awaiting approval. An aggregate task's
+`onlyIf` cannot prevent Gradle from running its dependencies. Omitting the property leaves
+ordinary release behavior in place. Keep snapshots on their existing path.
+
+On failure, preserve the staging state and rerun the same release request. Matching versions
+skip upload. Reconcile conflicting files or incomplete plugin groups before retrying.
+The root verifies every required file before writing `build/selective/delivery.tsv`.
+Use the draft assets as the next baseline only after publication. The rehearsal exercises
+file-backed Maven delivery and simulated services. It does not verify hosted credentials,
+Sonatype close and release, Portal review or visibility, or GitHub asset transfer.
