@@ -28,11 +28,11 @@ Use a temporary experiment to explore an open question, compare designs, or take
 
 Before a run overwrites relevant test reports, retain available timings for the [pre-commit feedback time review](GIT_WORKFLOW.md#feedback-time).
 1. Load TESTING.md
-2. Locate/create test file
+2. Before building the fixture, sketch setup, exercise and verification as you want a maintainer to read them. Use the caller's words for the starting conditions, action and observable outcome. Let that sketch guide the names and values that flow through the test.
 3. Write ONE failing test proving feature doesn't exist
 4. Run test, verify fails with expected reason (not syntax error)
 5. Implement simplest code to pass
-6. Refactor: clean names, duplication, structure
+6. Refactor production code and the test. Compare the passing test with one alternative that makes the behavior easier to see. What must a reader translate from fixture details or output parsing? Try naming a role, returning a meaningful result or expressing an assertion in the caller's words. Keep the clearest version that catches the same regressions. A direct assertion may already say it best.
 7. Run `./gradlew check -q --console=plain`
 8. Commit with semver annotation and co-authorship
 9. Repeat
@@ -45,6 +45,12 @@ If testing genuinely not applicable: Document in Implementation Notes what you a
 ### TestMints Pattern
 - Use [TestMints](https://github.com/robertfmurdock/testmints) with anonymous-object setup
 - Reference: `tools/digger-plugin/src/test/kotlin/com/zegreatrob/tools/digger/DiggerPluginTest.kt`
+
+#### Worked example — One warning per producer, advice once per build
+
+In [KlibWarningFunctionalTest](../../tools/fingerprint-plugin/src/functionalTest/kotlin/com/zegreatrob/tools/fingerprint/KlibWarningFunctionalTest.kt), the same archive reaches both project and Maven fingerprinting. A second build produces a different archive with the same filename. Sketch the expected output first. The first build reports `projectOnly`, `publicationOnly` and `shared` once each. The included build reports its own producer. Both builds give advice once.
+
+Carry `shared` through both input lists and use it once in the expected producers. Compare counting lines that end in advice with `warnings.adviceCountByBuild().assertIsEqualTo(mapOf("sample%build" to 1, ":libraries" to 1))`. A total of two would also pass if one build gave advice twice and the other stayed silent. Keep the exact warning lines in the producer comparison so a missing archive member or duplicate finding still fails the test.
 
 ### Setup / Exercise / Verify
 - **Setup object**: Stable data and constructed objects; inline short values if clearer
