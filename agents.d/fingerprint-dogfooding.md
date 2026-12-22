@@ -20,6 +20,47 @@ Follow the [agent tool dogfooding guidance](context/WORK_CHECKLIST.md#agent-tool
 
 - **2026-12-19** — For TOOL-149, holding the 5.11.1 plugin constant while switching Tools wiring yielded identical inventories. The original comparison against b11238db also picked up the plugin’s own two changed JARs and module metadata.
 
+### What a routine comparison can miss
+
+**2026-12-21** — [TOOL-220](work_completed/TOOL-220-fingerprint-pipeline-coverage.md) at `b57671b7`. A matching digest can hide an enabled publication. Even reading both Maven inventories would have missed two gaps below. Conversely, exactly the same removal report described an accidental omission and a deliberate retirement. Only the release graph distinguished them.
+
+#### Before the version decision
+
+The [Tools workflow](../.github/workflows/main.yml) stages the previous digest and runs `compareAggregateFingerprints` at that version. The [root build](../build.gradle.kts) supplies the tools included build's Maven inventory alongside production inputs from three builds. Successful comparison appends `FINGERPRINT_MATCHES_PREVIOUS=true`. That skips both TSV downloads, their Gradle comparisons and the manifest diff. Tagger receives `-PtaggerForceSnapshot=true`, so the snapshot path remains available and stable distribution is skipped.
+
+With a previous assets directory and the default false flag, even a failed digest download leaves those diagnostics eligible before version calculation. Without a resolved previous version there's no directory and no comparison. A tagless first release is recorded separately. This is a workflow trace. The following runs exercise the plugin's [compareRelease](../tools/fingerprint-plugin/README.md#compare-a-release) separately.
+
+#### Composite replay
+
+Build `:tools:fingerprint-plugin:jar -Pversion=9.220.0` and use the [sample's local resolution and Maven wiring](selective-publication-ideas.md#start-with-a-saved-digest). In root `sample`, include build `lib` in settings and Fingerprint. Apply Fingerprint at both roots. In lib, set both project selections to api and b. Give each a Java publication named main, group example, description one and repository trial. Attach a text file with classifier note to api and put the sample resource in api. Leave a third project new outside both selections. Have `:lib:publish` depend on all subproject publish tasks.
+
+At `-Pversion=1.2.3`, default targets, save the root digest, log and both TSVs from `:aggregateFingerprints`. Change one thing at a time. Run `:compareRelease --directory=/absolute/saved --reports=all` and check the [audit](../tools/fingerprint-plugin/README.md#audit-maven-publication-coverage) against `:lib:publish` and trial at the same settings. For the persistent exclusion use a second baseline already excluding b from publicationProjects.
+
+| Change | Release fingerprint and printed explanation | Dry-run coverage |
+| --- | --- | --- |
+| None | match | Verified 2 publications, 7 files |
+| api resource one → two | difference, log removed and added source and JAR, api directly-changed on both, Maven changed jar and module | Verified 2/7 |
+| Only b POM description one → two | difference, b changed pom | Verified 2/7 |
+| Rename both publications main → moved at fixed coordinates | match | Verified 2/7 |
+| api classifier note → doc, same bytes | difference, api added txt:doc and removed txt:note | Verified 2/7 |
+| Drop b from publicationProjects | difference, b removed with jar, module and pom | Missing all three b files |
+| Same drop and disable b repository publish tasks | Same difference and removals | Verified 1/4 |
+| Edit only b description with b already excluded from Maven selection | match, separate POM generation confirmed two | Missing all three b files |
+| Enable Java publication in new | match | Missing jar, module and pom for new |
+
+Every match printed only `Release fingerprint match`. Every difference except the resource edit printed `Log entries unchanged` and unchanged projects alongside the Maven findings. An empty baseline directory produced `Release fingerprint unavailable`, `aggregate-fingerprint.txt requires two distinct, readable SHA-256 files` and separate Log, Project and Publication comparison unavailable messages naming each file and `missing baseline`. This says nothing about current coverage.
+
+With `--github --reports=all` instead of directory mode, a simulated gh logged each requested asset and copied it from saved files. The rename and new publication each requested only aggregate-fingerprint.txt. Dropping b requested the digest, log, project TSV and publication TSV in order. The [comparison](../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/ReleaseComparison.kt) returns immediately on equality.
+
+#### What extra feedback would buy
+
+- **Current files alone.** Generation already has selected owners, coordinates, roles, sizes and hashes. It can reject malformed or ambiguous input. A complete header or a count of seven cannot establish the expected set. With just the previous digest, a difference gives no location. Neither a missing b today nor an absent new identifies an omission without another source of expectations.
+- **Use reports already fetched on difference.** Added or removed roles and coordinates can prompt an audit without another Gradle invocation. Alerting on any difference would include routine resource and POM edits. Even limiting alerts to structural changes includes valid classifier changes and retirements. A missing or incompatible previous TSV removes this signal.
+- **Read a previous Maven TSV even on equality.** One extra asset on a successful download and a direct comparison of owner fields would expose main → moved in all seven rows. No new Gradle generation is needed. Running the existing Maven comparison separately cost another invocation and printed both coordinates unchanged. Its [comparison and digest](../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/ComparePublicationFingerprintsTask.kt) validate owner consistency within each inventory then omit owner from file identity across runs. The rename was harmless here. The TSVs were byte-identical across the excluded POM edit and across enabling new.
+- **Keep the audit opt-in or run it before relying on a match.** Opt-in adds no routine work and depends on someone recognizing changes to selection, publish tasks, targets or repository. Independent verification needs no previous assets. It requires the current selected inventory and audit script (preparePublicationAudit can share generation), then another Gradle configuration with the intended release tasks, repository and configuration cache off for the dry run. It checks scheduled enabled files, leaving execution conditions and actual uploads unverified.
+
+The [Jsmints rehearsal](#jsmints-coverage-audit) shows why the entry point matters. The paused root had no usable graph. Explicit tasks exposed three omissions at 137 files and eleven extras plus ambiguous ownership at 151. Selecting bom verified 140, and the audit isolated a single missing executable classifier even without a prior report. The maintainer's choice is how often to pay for that independent evidence.
+
 ### Jsmints coverage audit
 
 **2026-12-21** — [TOOL-219](work_completed/TOOL-219-audit-publication-coverage.md). Repeated the [Jsmints rehearsal](#jsmints-maven-coverage) at `afb9729d` with the packaged Fingerprint JAR (local label 9.219.0), version 1.2.3 and default targets. The [audit commands](../tools/fingerprint-plugin/README.md#audit-maven-publication-coverage) checked both included graphs in one dry run, replacing the separate plugins probe and manual role comparison. Root `publish` alone reported no enabled Sonatype publications during the pause.
