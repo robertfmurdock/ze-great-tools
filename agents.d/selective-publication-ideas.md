@@ -641,6 +641,113 @@ tagger {
 }
 ```
 
+#### Safe handoff through retry and readback
+
+**Advice for January 2027.** Keep the four public names and both delivery policies. Use the existing reader on a trusted directory where a release archive is available. For Tools, keep the verified draft and read the published release under the immutability conditions below. For a mutable best-effort destination, separate the copy used for decisions from the upload. Without independent evidence of the winning attempt, leave the override false. The maintainer decides whether to adopt either workflow. No plugin change is needed to try this.
+
+##### Required draft
+
+Start at the calculated stable version with the [Tools selection](#from-a-trusted-tag-to-the-next-baseline). Call the winning candidate B and an earlier attempt at the same tag A. The three aggregate outputs and the deferred single file from tools form one set. The explicit included task dependency still matters. Here is the entire optional customer edit to follow the aggregate's selected input even if the selection later changes.
+
+```diff
+-val fingerprintAssets = files(tasks.aggregateFingerprints, toolsManifest)
++val fingerprintAssets = files(tasks.aggregateFingerprints, tasks.aggregateFingerprints.flatMap { it.publicationManifest })
+```
+
+Leave it alone if the named binding is clearer. Both variants feed the same [uniform save](../build.gradle.kts#L100-L121) and live branch. Run save once at B before preview, preserve the tree, dashboard record, sources and receipt through check and distribution. Never regenerate the planned upload from the mixed build. The [receipt](../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/PlannedPublication.kt#L50-L82) checks the exact names and binds local bytes. It cannot survive losing the workspace unless retained with the corresponding inputs.
+
+At checkout `638c56e9` the [root](../build.gradle.kts#L340-L353) gates stable tagging on validation and prepared planning. A tree can silently drop a missing log, so keep the receipt and project header check. [Tagger](../tools/tagger-plugin/src/main/kotlin/com/zegreatrob/tools/tagger/GithubReleaseUploadArguments.kt) lists once and skips existing names. A failure blocks publish. Retrying fills holes but skips A's same-named files. [Tools before publish](../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/Distribution.kt#L378-L397) compares the whole draft name → SHA-256 map with local assets, including unrelated assets. A stale digest, stale report, missing hash or unexpected name blocks publication. This assumes unique names and a stable local tree. Keep writers serialized through verification and publish.
+
+On the next run use the existing [comparison command](#from-a-trusted-tag-to-the-next-baseline) only for a trusted published tag from that process, with unchanged tag binding and immutable assets. The [workflow](../.github/workflows/main.yml#L71-L103) does **not** independently establish these conditions at comparison time. A draft after failure is ineligible. If publication or origin is uncertain, omit `--export-match` and keep the false default. Still stage previous evidence for planning. Quarantine suspected wrong inventories and stop selective planning until resolved. The [listing check](../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/ReleaseEvidence.kt) verifies transfers against the listing but cannot identify the winning attempt. Preserve versions retrieval, listing, absence handling and all planning gates even if comparison is skipped.
+
+##### Best effort after release
+
+Start with the [four-file Jsmints example](#candidate-attachment-rehearsal), including its Maven input, successful assemble/check, separate release, tolerant upload even on snapshots and guarded calculation. The actual two-file workflow is a different control. Below, `RUNNER_TEMP` is private to a fresh job. Capture immediately after successful generation before release can overwrite build outputs. Treat capture as optional, just like attachment. Failed generation still blocks release. Use a fresh path per attempt and never reuse a failed capture.
+
+```diff
++      - name: Preserve candidate
++        continue-on-error: true
++        run: |
++          cd "$RUNNER_TEMP"
++          mkdir pending
++          cp "$GITHUB_WORKSPACE"/build/{aggregate-fingerprint.txt,aggregate-fingerprint-manifest.log,project-fingerprints.tsv,publication-fingerprints.tsv} pending/
++          mv pending candidate
+       # Existing required release step stays here
+       - name: Include fingerprint
+         continue-on-error: true
+         run: |
++          cd "$RUNNER_TEMP/candidate"
+           gh release upload ${{ env.TAGGER_VERSION }} \
+-            build/aggregate-fingerprint.txt \
+-            build/aggregate-fingerprint-manifest.log \
+-            build/project-fingerprints.tsv \
+-            build/publication-fingerprints.tsv \
++            aggregate-fingerprint.txt \
++            aggregate-fingerprint-manifest.log \
++            project-fingerprints.tsv \
++            publication-fingerprints.tsv \
+             --clobber
+```
+
+Use fail-fast Bash with brace expansion. A missing source fails before rename. A wildcard can silently omit that missing file. Protect the captured bytes from subsequent steps. The rename exposes a completed **local** copy only.
+
+**Storage contract for this example.** In the release system retain that copy independently of gh, even on upload failure. Index immutable captures by repository, commit, version, selection/targets and unique run attempt. Bind exactly one to the actual published release identity through trusted publication evidence. A successful no-op rerun against an existing tag must never promote its own capture. On lookup verify that binding and integrity, restore privately read-only, and supply `RELEASE_COPY` only for the resolved previous tag. Missing, expired, ambiguous or tampered evidence yields no path. This is a proposed external capability, absent from the example workflow. No archive write or lookup failure may fail publication. Without it, a reviewer can supply a verified preserved copy or skip comparison. Never use the newest successful job by tag. The diff assumes a fresh stable publication. For an existing tag, skip the stable upload unless the release owner confirms the winning copy, then use that copy for the upload. This check belongs to the external binding work costed below.
+
+```diff
+-./gradlew -q --continue -Pversion="$previous" :compareRelease --github --reports=all --export-match
++test -n "${RELEASE_COPY:-}" || exit 0
++./gradlew -q --continue -Pversion="$previous" :compareRelease --directory="$RELEASE_COPY" --reports=all --export-match
+```
+
+Keep the fresh false default and step outcome check. This answers whether the checkout matches the release even if the public upload failed. It says nothing about public completeness. To verify delivery, fetch the four exact names into a fresh directory, compare each byte stream to the retained copy and report missing or different names. Retry only from that copy against the confirmed destination, then repeat verification. Keep both operations outside release success. If only protected per-file hashes survive, verify each downloaded file against its own expected hash before admitting it to the reader's directory. Omit rejected reports, never substitute a later download after verification. Hashes alone cannot restore missing bytes.
+
+##### What changes on recovery
+
+Use [the 16 observed comparisons](#partial-replacement) at 1.2.4. B is released, A differs only in POM description. Pairs are `-PtaggerForceSnapshot` for checkouts **A / B** with the existing success guard. The middle column uses today's reader on whatever arrived. The last column is a deduction for individually verified remote files with trusted B hashes. A complete trusted local B copy always gives the clean row.
+
+| Remote digest / reports | Without provenance check | After filtering against B |
+| --- | --- | --- |
+| B / B | false / true, A sees changed POM | same |
+| missing / B | false / false, A sees change, B unchanged | same |
+| B / missing Maven TSV | false / true, A lacks Maven explanation | same, other reports still usable |
+| A / B | true / false, A skips reports, B sees unchanged | false / false, digest unavailable, A sees change |
+| B / A | false / true, A sees unchanged | false / true, suppress stale Maven explanation |
+| A / A | true / false, B sees change against wrong baseline | false / false, no trusted POM evidence |
+
+The single missing TSV row follows the [reader](../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/ReleaseComparison.kt#L104-L116) and independent report controls. Identical logs and project TSVs remain usable. Without any trusted evidence both inputs are false and no explanation is authoritative. After restoring and verifying B, every row returns to false / true with the changed POM visible to A. False allows normal calculation. A match skips reports, so audit completeness separately. The [overwrite trial](#candidate-handoff-evidence) showed the live digest changed while the saved Tools tree stayed intact. Uploading overwritten live files instead would present an unverified attempt. If capture itself happened too late, discard it.
+
+##### Cost and ranking
+
+Count the [cycle totals](#cost-across-the-cycle) with [Tools adoption](#tools-adoption-at-tool-228), adding one Jsmints step id for the guard. Changed lines replace their originals. Exclude comments. These are estimates for the displayed wiring, with existing planner and publisher internals excluded as before. No hosted measurements. Count one manual operation per inspect, restore, repair, rerun or verify action, assuming one conflict and a retained copy.
+
+| Stable path | Gradle / Actions / local helper lines | Gradle launches / separate upload commands | Customer filename occurrences in receipt or outgoing workflow |
+| --- | --- | --- | --- |
+| Tools either binding | 122 / 51 / 0 | 9 / 0 | 4 receipt entries, no upload list |
+| Jsmints raw four, unsafe on replacement | 38 / 34 / 0 | 5 / 1 | 4 |
+| Jsmints retained copy above | 38 / 42 / 0 | 5 / 1 | 8 |
+| Jsmints single archive below | 38 / 43 / 0 | 5 / 1 | 8 member mentions plus 2 archive references |
+
+The compact cp line counts once but repeats four names. Capture adds six lines, upload one, lookup guard one. No previous copy saves one Gradle launch. Each policy still chooses one inventory, one report depth and one failure policy. Retention adds a storage choice and a winning-attempt decision. Budget one durable save and one lookup/restore per stable cycle, plus four reads and comparisons per full remote audit. Provider configuration, permissions, retention period, storage volume and recovery automation are **additional, unmeasured**. Zero helper lines does not mean those capabilities exist. If supplied manually add two routine actions to retain/bind and retrieve/validate. Never trade away verification to meet the line count.
+
+1. **Prefer existing four files with independent provenance.** Tools already pays for draft verification. For a hole rerun the supported draft upload/publish path with preserved inputs (one operation including automatic verification). For a conflicting name inspect, explicitly repair the draft under release-owner control, then rerun (three). Add a restore if the workspace was lost. Never automatically delete a published asset. Jsmints can keep comparing from B with zero public repair actions. To repair after interruption restore B, rerun the tolerant upload and verify (three). Without retention, inspect the attempt and withhold the override (two decisions) until independently recovered or superseded. No safe retry from arbitrary regenerated bytes.
+2. **Single archive redesign if consumers migrate.** In the same tolerant upload step after cd, replace the six gh lines with the seven below. Keep the external winning-attempt binding and retained directory. Verify the downloaded archive's exact unique regular members and bytes against B before trusting it. One remote read instead of four, same three recovery operations. Even an intact old archive can be wrong. Interrupted replacement can leave no usable archive and loses independent report retrieval.
+
+```sh
+tar -cf ../fingerprints.tar \
+  aggregate-fingerprint.txt \
+  aggregate-fingerprint-manifest.log \
+  project-fingerprints.tsv \
+  publication-fingerprints.tsv
+gh release upload "$TAGGER_VERSION" \
+  ../fingerprints.tar --clobber
+```
+
+**Third choice. Keep explicit paths alone only with equivalent operational controls.** Freeze outputs through release, independently retain the winning bytes and verify or skip suspect comparisons manually. That costs the same two routine archive actions plus checking the live set before upload and filtering remote downloads before comparison. No line savings over the raw control pay for those checks. A local Sync alone [added four lines](#candidate-attachment-rehearsal). A fifth manifest beside mutable assets can itself be stale. Moving best-effort upload into required Tagger validation would gate release and suppress snapshot attempts. Reject both shortcuts.
+
+**Upgrade rehearsal.** Once, audit the four-file selection, pin compatible plugins across the composite and keep explicit Maven wiring across January's default change. Try the retained-directory diff on 5.x. Compare a trusted 5.x B directory at `-Pversion=1.2.4` with the upgraded reader on unchanged B and the A edit. Require the clean row and check the POM explanation before enabling export. Keep Tools' included inventory and publication versions separate. If evidence is absent, digest semantics changed or coverage differs, disable export for that baseline. The first usable replacement is the next actual stable release generated with the new selection and verified draft or independently bound capture, e.g. 1.2.5 read at 1.2.5 on the following run. A snapshot or unconfirmed retry cannot establish it.
+
+No handoff break recommended, even with migrated readers. A bundle still needs external identity, Tools planning consumes the individual Maven TSV, and removing loose files breaks old readers. Dual delivery adds a fifth asset, a second representation to verify and another upload failure mode. Reconsider only if measured transfer costs justify that change. Keep provider and directory APIs. The [rehearsal](work/TOOL-235-fingerprint-retained-copy.md) should measure the missing retention work before recommending workflow adoption. The examples are design sketches grounded in local evidence and source inspection. No remote order, atomic replacement, hosted retention or major-version interoperability was demonstrated.
+
 #### Candidate attachment rehearsal
 
 **Advice for the maintainer.** Document the provider pattern and keep the existing upload policies. Fingerprint already defines the reader's names and producer defaults. A shared copy operation could enforce those names after customization, but neither default consumer saves code at equivalent behavior. Revisit if customers routinely rename outputs. No API or migration was adopted.

@@ -8,7 +8,7 @@ Help a release maintainer verify both the digest input and the intended Maven gr
 
 ## Flow
 
-Extend the [Java release](../../tools/fingerprint-plugin/README.md#work-through-a-java-release) with an included Java build. Follow the root provider through previous-version comparison, check the inventory independently against the included publish entry point and regenerate at the candidate version. Keep handoff in [TOOL-230](../work/TOOL-230-fingerprint-safe-handoff.md).
+Extend the [Java release](../../tools/fingerprint-plugin/README.md#work-through-a-java-release) with an included Java build. Follow the root provider through previous-version comparison, check the inventory independently against the included publish entry point and regenerate at the candidate version. Keep handoff in [TOOL-230](TOOL-230-fingerprint-safe-handoff.md).
 
 ## Constraints and acceptance evidence
 
