@@ -4,6 +4,10 @@ Follow the [agent tool dogfooding guidance](context/WORK_CHECKLIST.md#agent-tool
 
 ## Covering the release graph
 
+- **2026-12-22** — [TOOL-261](work_completed/TOOL-261-selective-js-packaging.md), packaged Fingerprint on the grouped TestMints fixture. Comparing planSelectivePublication’s prerequisites.txt with release task order explained why building Action pulled in 32 library uploads. The same 107 advances delivered once each when constraint prerequisites applied only to staging.
+
+- **2026-12-22** — [TOOL-256](selective-publication-ideas.md#fresh-runners-and-checkout-paths), packaged Fingerprint at `0a84af76`, default targets. At the moved path `planSelectivePublication` separated 80 KLIB and module changes from 25 reference advances. With the original path's Gradle cache it retained all 107 without a checkout warning. Inspecting the restored IR string table explained why.
+
 - **2026-12-22** — [TOOL-251](selective-publication-ideas.md#what-each-reader-saw), local Fingerprint at `2b215ccc`, default targets. `stageSelectivePublication` identified Action 1.6 where 1.0 was expected. Correcting constraints after template configuration passed staging and all 34 metadata comparisons. Only applying the plugin exposed three obsolete generated requests.
 
 - **2026-12-22** — [TOOL-237](selective-publication-ideas.md#publication-project-selection), Jsmints afb9729d on 5.20.0. The dry run named 17 missing files even when a changed BOM still exported a match. With all projects and no name filter the audit identified 11 extra files behind the aggregate's ambiguous coordinate. Selecting only bom in dependency-bom verified 140 files and isolated the two changed descriptors.
