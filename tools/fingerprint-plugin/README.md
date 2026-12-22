@@ -385,6 +385,47 @@ unverified or the stable baseline is untrusted or incompatible. After changing s
 plugin version, use ordinary version calculation until you have a trusted stable baseline
 with the same inputs and verified coverage.
 
+### Cover a BOM outside the production list
+
+Suppose the root selects the included build `libraries` through `includedBuilds` and uses
+the standard Maven provider above. In `libraries/build.gradle.kts`, production tracks only
+`api`. On 5.x the Maven inventory inherits that list. A change to a constraint in the
+`bom` platform can then produce a match, even with Maven inclusion enabled.
+
+[Audit the release tasks](#audit-maven-publication-coverage) from the composite root.
+For example, if you ship only `api` and `bom` to the repository named `trial`, run
+
+```shell
+./gradlew :preparePublicationAudit -Pversion=1.2.3
+./gradlew :libraries:api:publish :libraries:bom:publish -Pversion=1.2.3 --dry-run \
+    --no-configuration-cache -I build/publication-audit.gradle -PfingerprintRepository=trial
+```
+
+If the audit reports a missing BOM POM and module, keep the production list and add
+one setting in `libraries/build.gradle.kts`. When every Maven publisher ships, use
+
+```kotlin
+fingerprintConfig {
+    includedProjects.set(setOf("api"))
+    publicationProjects.set(emptySet())
+}
+```
+
+This includes future publishers automatically. A nonpublishing project adds no files.
+If another project publishes internally and stays out of this release, replace the
+`publicationProjects` line with `publicationProjects.set(setOf("api", "bom"))`.
+To preserve inheritance explicitly, use `publicationProjects.set(includedProjects)`.
+If only some publications ship from a selected project, also
+[filter publication names](#inventory-maven-publication-files) in that project.
+Disabling a publish task alone leaves its files in the inventory.
+
+Repeat both audit commands. Expect verified coverage and both `pom` and `module` rows for
+`bom` in `build/publication-fingerprints.tsv`. Use the [Java example](#work-through-a-java-release)
+to save a fresh local baseline and compare unchanged at the same version. Expect a match.
+Change only a BOM constraint and compare again. Expect a different digest, changed module
+and POM, unchanged projects and `-PtaggerForceSnapshot=false`. Keep the override off for
+real releases until the new scope has a trusted stable baseline.
+
 ## Archive fingerprints
 
 With Fingerprint applied at the root, run `./gradlew archiveFingerprints` to create
