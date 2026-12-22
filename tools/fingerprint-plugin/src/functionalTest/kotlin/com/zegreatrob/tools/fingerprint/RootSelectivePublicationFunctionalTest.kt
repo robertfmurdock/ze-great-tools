@@ -132,11 +132,49 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
 
         fun snapshot() = staged.listFiles()!!.associate { it.name to (it.readBytes().toList() to it.lastModified()) }
 
-        fun prepare(changed: String? = "bom") {
+        fun prepareKeys() {
             Files.setPosixFilePermissions(keys.toPath(), PosixFilePermissions.fromString("rwx------"))
             signingKey(keys, "release", ring)
+        }
+
+        fun prepare(changed: String? = "bom") {
+            prepareKeys()
             deliveryProject(changed, signing = this)
         }
+    }
+
+    @Test
+    fun `Portal marker capture distinguishes absent signatures and metadata changes from a redirected replay`() = setup(SignedRelease()) {
+        prepareKeys()
+        changePlatformAfterUniformRelease(changed = null, marker = true, signing = this)
+    } exercise {
+        val marker = fileUnderProject("portal/sample/example/sample.example.gradle.plugin/1/sample.example.gradle.plugin-1.pom")
+        fun capture() = runRoot("captureUniformRelease", "--uniform-version=1", *trust, failure = true)
+        check(File("$marker.asc").delete())
+        val unsigned = capture()
+        marker.writeText(marker.readText().replace("<name>Producer</name>", ""))
+        val both = capture()
+        check(ProcessBuilder("gpg", "--homedir", keys.path, "--batch", "--armor", "--detach-sign", marker.path).start().waitFor() == 0)
+        check(verifySignature(marker) == 0)
+        val metadata = capture()
+        marker.writeText(marker.readText().replace("<artifactId>plugin</artifactId>", "<artifactId>other</artifactId>"))
+        val redirected = runRoot("planSelectivePublication", "--candidate=2", *trust, failure = true)
+        object {
+            val missing = unsigned
+            val sampled = both
+            val changed = metadata
+            val replay = redirected
+        }
+    } verify { result ->
+        val origin = "@portal for sample.example:sample.example.gradle.plugin:1 (pom)"
+        result.missing.assertRefused("Missing signature at $origin")
+        result.sampled.assertRefused("Missing signature at $origin")
+        result.sampled.assertRefused("Marker metadata differs at $origin")
+        result.changed.assertRefused("Marker metadata differs at $origin")
+        result.changed.output.contains("Missing signature").assertIsEqualTo(false)
+        fileUnderProject("build/delivery.tsv").exists().assertIsEqualTo(false)
+        result.replay.assertRefused("Marker target differs at $origin")
+        result.replay.assertRefused("sample:other:1, expected sample:plugin:1")
     }
 
     @Test
@@ -772,6 +810,9 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
                 fileUnderProject("$path/build.gradle.kts").appendText(
                     """
 
+                    publishing.publications.withType<MavenPublication>().configureEach {
+                        if (name.endsWith("PluginMarkerMaven")) pom.name.set("Producer")
+                    }
                     if (hasProperty("changePom")) publishing.publications.withType<MavenPublication>().configureEach { pom.name.set("changed") }
                     apply(plugin = "signing")
                     extensions.configure<SigningExtension> {

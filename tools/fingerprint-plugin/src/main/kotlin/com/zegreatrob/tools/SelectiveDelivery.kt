@@ -58,13 +58,13 @@ internal fun Project.guardDelivery(staging: StagingPlan, repository: File, polic
                         plugins.values.all { it.action == PublicationAction.ADVANCE },
                 ) { "Portal declarations differ from selected publications in $projectPath" }
                 maven.forEach { require(!staging.needsDelivery(plugins.keys, repository, it, deliveryKeyring)) { "Missing plugin Maven delivery at $it" } }
-                staging.needsDelivery(plugins.keys, repository, destinations.getValue(PORTAL), deliveryKeyring)
+                staging.needsDelivery(plugins.keys, repository, destinations.getValue(PORTAL), deliveryKeyring, PORTAL)
             }
         }
     }
 }
 
-private fun StagingPlan.needsDelivery(ids: Collection<Coordinate>, repository: File, root: File, deliveryKeyring: File?): Boolean {
+private fun StagingPlan.needsDelivery(ids: Collection<Coordinate>, repository: File, root: File, deliveryKeyring: File?, destination: String = root.path): Boolean {
     val missing = ids.map { id ->
         val version = versions.getValue(id)
         val target = root.mavenDirectory(id, version)
@@ -72,7 +72,7 @@ private fun StagingPlan.needsDelivery(ids: Collection<Coordinate>, repository: F
         if (!target.exists()) return@map true
         inventory.getValue(id).files.keys.forEach { role ->
             val source = repository.mavenDirectory(id, version).requireArtifact(id, version, role)
-            root.checkDelivery(source.relativeTo(repository).invariantSeparatorsPath, source.fileDigest(), "$root for $id:$version ($role)", deliveryKeyring)
+            root.checkDelivery(source.relativeTo(repository).invariantSeparatorsPath, source.fileDigest(), "$destination for $id:$version ($role)", deliveryKeyring, source.markerPom(id, role))
         }
         false
     }

@@ -64,3 +64,22 @@ private fun File.moduleReferences(reference: (String, String, String?, Boolean) 
         (variant["dependencyConstraints"] as List<*>?)?.forEach { read(it, constraint = true) }
     }
 }
+
+internal fun File.markerMismatch(staged: File, label: String): String {
+    val expected = staged.markerTarget()
+    val observed = markerTarget()
+    return when {
+        expected == null || observed == null -> "Marker bytes differ at $label (cannot identify a single dependency)"
+        observed != expected -> "Marker target differs at $label ($observed, expected $expected)"
+        else -> "Marker metadata differs at $label (same declared target $expected)"
+    }
+}
+
+private fun File.markerTarget(): String? = runCatching {
+    buildList {
+        pomReferences { group, artifact, version, constraint ->
+            require(!constraint && version != null)
+            add("$group:$artifact:$version")
+        }
+    }.singleOrNull()
+}.getOrNull()

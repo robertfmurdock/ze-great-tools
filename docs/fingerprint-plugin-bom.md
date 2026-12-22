@@ -398,6 +398,27 @@ selection. If verification fails, stop before publishing the draft. Restore the 
 keyring or the original signed files from a verified copy and repeat the failed command.
 Never add a key just because a repository supplies it.
 
+Check the plugin marker POM in each independently fetched snapshot before saving the pair.
+For example, with staging and both destinations configured, run
+
+```shell
+./gradlew --no-configuration-cache -Pversion=1.2.3 -PselectiveDeliveryKeyring=/absolute/path/release.gpg captureUniformRelease --uniform-version=1.2.3
+```
+
+After success, save `build/uniform.record` and `build/delivery.tsv` together as
+`release.record` and `delivery.tsv` in the configured baseline directory. Run
+`planSelectivePublication --candidate=1.2.4` with the same comparison version and keyring.
+The marker must match staging byte for byte at Central and `@portal`. Each copy needs
+a trusted signature. The detached signatures themselves may differ.
+
+If the error names `@portal`, check the plugin ID and version shown.
+`Marker metadata differs` means the POM bytes changed even though the declared dependency
+coordinates match. `Marker target differs` shows the observed and staged coordinates.
+These comparisons help diagnose a refusal. They cannot establish how Gradle will resolve
+the plugin. A Portal POM that omits publisher metadata and lacks its `.asc` also reports
+`Missing signature`. Fetch the original files again from that destination. If the
+difference persists, stop promotion. Never substitute the Central copy or drop the keyring.
+
 This option also enables the staging retry checks below. Use one keyring option per run.
 
 ### Retry after Gradle signs again

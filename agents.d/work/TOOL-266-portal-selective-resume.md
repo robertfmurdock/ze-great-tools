@@ -18,7 +18,7 @@ Incubate as a compatible opt-in for the [v6 transition](TOOL-156-january-major-r
 
 - Exercise the packaged task graph with controlled publisher responses and local readback endpoints. Observe the project request and ordered effects. A late Central failure in another build prevents every Portal write. Action rejection then confirmed nonpublication allows one Action retry and zero Maven repeats. Repeat with Logs advancing alone. Minspy and pause send no Portal requests.
 - Pending review, 404 after acceptance, partial groups and conflicting versions never authorize another write. Show delayed success after restart, bounded stop and exact reconciliation evidence. Include a successful next plan with strict compatible files and refusal for the observed incompatible marker.
-- Use the existing strict verifier independently of [TOOL-263](TOOL-263-portal-marker-evidence.md). Use any approved new mode when available. A task that merely copies files cannot establish publisher integration.
+- Use the existing strict verifier independently of [TOOL-263](../work_completed/TOOL-263-portal-marker-evidence.md). Use any approved new mode when available. A task that merely copies files cannot establish publisher integration.
 
 ## Plan
 

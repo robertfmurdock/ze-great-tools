@@ -16,12 +16,12 @@ internal fun File.recordDelivery(repository: File, destinations: Map<String, Fil
     record.validateDestinations(repository, destinations)
     val rows = buildList {
         add(deliveryHeader(keyring))
-        record.eachArtifact(destinations, repository) { targets, path, label ->
+        record.eachArtifact(destinations, repository) { targets, path, label, marker ->
             val payload = repository.resolve(path)
             val hash = payload.fileDigest()
             keyring?.verifiedSigner(payload, "staging for $label")
             targets.forEach { (name, root) ->
-                root.checkDelivery(path, hash, "$name for $label", keyring)
+                root.checkDelivery(path, hash, "$name for $label", keyring, marker)
                 add("$name\t$path\t$hash")
             }
         }
@@ -31,12 +31,12 @@ internal fun File.recordDelivery(repository: File, destinations: Map<String, Fil
 
 internal fun File.verifyDelivery(record: ReleaseRecord, destinations: Map<String, File>, repository: File, keyring: File? = null) {
     val hashes = deliveryHashes(keyring)
-    record.eachArtifact(destinations, repository) { targets, path, label ->
+    record.eachArtifact(destinations, repository) { targets, path, label, marker ->
         val expected = targets.keys.map { name ->
             requireNotNull(hashes[name to path]) { "Missing delivery at $name for $label" }
         }.distinct().singleOrNull()
         requireNotNull(expected) { "Conflicting delivery at ${targets.keys.sorted().joinToString()} for $label" }
-        targets.forEach { (name, root) -> root.checkDelivery(path, expected, "$name for $label", keyring) }
+        targets.forEach { (name, root) -> root.checkDelivery(path, expected, "$name for $label", keyring, marker) }
         if (repository !in targets.values) repository.checkDelivery(path, expected, "staging for $label", keyring)
     }
 }
@@ -44,7 +44,7 @@ internal fun File.verifyDelivery(record: ReleaseRecord, destinations: Map<String
 private fun ReleaseRecord.eachArtifact(
     destinations: Map<String, File>,
     repository: File,
-    visit: (Map<String, File>, String, String) -> Unit,
+    visit: (Map<String, File>, String, String, File?) -> Unit,
 ) {
     val maven = destinations.minus(PORTAL)
     require(maven.isNotEmpty()) { "Specify required delivery destinations" }
@@ -56,7 +56,7 @@ private fun ReleaseRecord.eachArtifact(
             val targets = if (id.isMarker() || (owner.publication == "pluginMaven" && owner.project in plugins)) destinations else maven
             publication.files.keys.forEach { role ->
                 val file = repository.mavenDirectory(id, version).artifact(id, version, role)
-                visit(targets, file.relativeTo(repository).invariantSeparatorsPath, "$id:$version ($role)")
+                visit(targets, file.relativeTo(repository).invariantSeparatorsPath, "$id:$version ($role)", file.markerPom(id, role))
             }
         }
     }
@@ -81,8 +81,18 @@ private fun File.deliveryHashes(keyring: File?): Map<Pair<String, String>, Strin
     }
 }
 
-internal fun File.checkDelivery(path: String, hash: String, label: String, keyring: File?) {
+internal fun File.markerPom(id: Coordinate, role: Role) = takeIf { id.isMarker() && role == Role("pom", "") }
+
+internal fun File.checkDelivery(path: String, hash: String, label: String, keyring: File?, stagedMarker: File? = null) {
     val file = resolve(path)
-    require(file.isFile && file.canonicalFile.startsWith(canonicalFile) && file.fileDigest() == hash) { "Delivery mismatch at $label" }
+    require(file.isFile && file.canonicalFile.startsWith(canonicalFile)) { "Delivery mismatch at $label" }
+    require(file.fileDigest() == hash) {
+        if (stagedMarker == null || !stagedMarker.isFile || stagedMarker.fileDigest() != hash) {
+            "Delivery mismatch at $label"
+        } else {
+            val missing = if (keyring != null && !File("$file.asc").isFile) ". Missing signature at $label" else ""
+            file.markerMismatch(stagedMarker, label) + missing
+        }
+    }
     keyring?.verifiedSigner(file, label)
 }
