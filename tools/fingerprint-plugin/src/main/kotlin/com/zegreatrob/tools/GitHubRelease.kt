@@ -37,13 +37,18 @@ internal class GitHubRelease(private val tag: String, private val checkout: File
     }
 
     fun publishedRecord(): File {
+        val record = publishedComparisonRecord()
+        requireNotNull(read("delivery.tsv")) { "Missing delivery.tsv for $tag" }
+        return record
+    }
+
+    fun publishedComparisonRecord(): File {
         val published = runCatching {
             gh("view", tag, "--json", "isDraft", "--jq", ".isDraft")?.trim() == "false"
         }.getOrDefault(false)
         require(published) { "Release $tag is not published or unavailable" }
         val record = requireNotNull(read("release.record")) { "Missing release.record for $tag" }
         require(record.readReleaseRecord().candidate == tag) { "Release record does not match $tag" }
-        requireNotNull(read("delivery.tsv")) { "Missing delivery.tsv for $tag" }
         return record
     }
 

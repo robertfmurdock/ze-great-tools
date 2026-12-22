@@ -152,7 +152,7 @@ class PublicationEvidenceTest {
     }
 
     @Test
-    fun `comparison versions stay with each build when both advance to the same candidate`() = setup(object {
+    fun `different comparison versions remain usable per build but cannot be exported as one version`() = setup(object {
         val library = libraryInventory()
         val client = libraryInventory("clients", "client", "2")
         val record = directory.resolve("previous.record")
@@ -161,9 +161,12 @@ class PublicationEvidenceTest {
         }
     }) exercise {
         record.writeReleaseRecord("3", assignments, mapOf("libraries" to library, "clients" to client))
-        listOf("libraries", "clients").associateWith(record::selectiveComparisonVersion)
-    } verify { versions ->
+        val versions = listOf("libraries", "clients").associateWith(record::selectiveComparisonVersion)
+        versions to runCatching { record.readReleaseRecord().sharedComparisonVersion() }
+    } verify { (versions, export) ->
         versions.assertIsEqualTo(mapOf("libraries" to "1", "clients" to "2"))
+        export.exceptionOrNull()?.message
+            .assertIsEqualTo("Cannot export one comparison version for {clients=2, libraries=1}. Configure each build explicitly.")
     }
 
     @Test

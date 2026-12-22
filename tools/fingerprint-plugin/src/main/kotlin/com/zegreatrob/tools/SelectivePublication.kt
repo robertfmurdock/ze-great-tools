@@ -54,6 +54,15 @@ internal fun Project.registerPublicationPlan(
             task.doLast { task.record.get().asFile.recordDelivery(repository, destinations) }
         }
     }
+    if (githubTag != null) {
+        tasks.register("exportSelectiveComparison", ExportSelectiveComparison::class.java) { task ->
+            task.group = "publishing"
+            task.description = "Export the published comparison version for a later GitHub Actions planning step"
+            task.githubTag.set(githubTag)
+            task.checkout.set(rootDir)
+            task.environmentFile.set(providers.environmentVariable("GITHUB_ENV"))
+        }
+    }
     tasks.register(PLAN, PlanSelectivePublication::class.java) { task ->
         task.configureInventories()
         task.description = "Plan local Maven additions from included build inventories"
@@ -61,6 +70,11 @@ internal fun Project.registerPublicationPlan(
         when {
             githubTag != null -> {
                 task.githubTag.set(githubTag)
+                val digest = providers.environmentVariable(RECORD_DIGEST)
+                require(digest.isPresent || !providers.environmentVariable(COMPARISON_VERSION).isPresent) {
+                    "Missing $RECORD_DIGEST for exported comparison version"
+                }
+                task.expectedRecordDigest.set(digest)
                 task.checkout.set(rootDir)
                 task.downloads.set(previous.parentFile)
             }
@@ -116,6 +130,30 @@ abstract class CaptureUniformRelease : InventoryTask() {
     }
 }
 
+private const val COMPARISON_VERSION = "FINGERPRINT_COMPARISON_VERSION"
+private const val RECORD_DIGEST = "FINGERPRINT_RECORD_SHA256"
+
+@DisableCachingByDefault(because = "Appends to the current GitHub Actions step environment")
+abstract class ExportSelectiveComparison : DefaultTask() {
+    @get:Input abstract val githubTag: Property<String>
+
+    @get:Internal abstract val checkout: DirectoryProperty
+
+    @get:Input abstract val environmentFile: Property<String>
+
+    @TaskAction
+    fun export() {
+        val scratch = Files.createTempDirectory(temporaryDir.toPath(), "comparison-").toFile()
+        try {
+            val record = GitHubRelease(githubTag.get(), checkout.get().asFile, scratch).publishedComparisonRecord()
+            val version = record.readReleaseRecord().sharedComparisonVersion()
+            File(environmentFile.get()).appendText("\n$COMPARISON_VERSION=$version\n$RECORD_DIGEST=${record.fileDigest()}\n")
+        } finally {
+            scratch.deleteRecursively()
+        }
+    }
+}
+
 @DisableCachingByDefault(because = "Checks the live staging repository")
 abstract class PlanSelectivePublication : InventoryTask() {
     @get:Optional
@@ -136,6 +174,9 @@ abstract class PlanSelectivePublication : InventoryTask() {
 
     @get:Internal abstract val checkout: DirectoryProperty
 
+    @get:Optional @get:Input
+    abstract val expectedRecordDigest: Property<String>
+
     @get:Optional @get:OutputDirectory
     abstract val downloads: DirectoryProperty
 
@@ -154,6 +195,9 @@ abstract class PlanSelectivePublication : InventoryTask() {
         val scratch = Files.createTempDirectory(temporaryDir.toPath(), "release-").toFile()
         try {
             val record = GitHubRelease(tag, checkout.get().asFile, scratch).publishedRecord()
+            expectedRecordDigest.orNull?.let { expected ->
+                require(record.fileDigest() == expected) { "Published release record changed after comparison export" }
+            }
             scratch.resolve("delivery.tsv").copyTo(baseline.resolveSibling("delivery.tsv"), overwrite = true)
             record.copyTo(baseline, overwrite = true)
         } finally {

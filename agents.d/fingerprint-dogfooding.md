@@ -420,6 +420,8 @@ The fresh B seed separates relocation from reuse of A's entry. Both layouts surv
 
 ## Release a mixed composite
 
+**2026-12-22** — [TOOL-253](work_completed/TOOL-253-selective-comparison-handoff.md), packaged Fingerprint on the TOOL-249 TestMints export. Planning against an older checkout's 1.2.4 record reported KLIB checkout paths and advances outside Minspy. Rebuilding the baseline at the new path isolated the eleven intended advances. A fresh checkout at that same path retained all 108 on the next plan.
+
 **2026-12-22** — [TOOL-249](work_completed/TOOL-249-selective-release-workflow.md). On a disposable copy of TestMints at `af213ca`, the packaged plugin's audit matched 108 Maven publications and 476 files. The processor plan correctly selected six. Running `release` exposed two assumptions the smaller fixture had missed.
 
 - Plugin Publish realized its task before the root registered `release`. Deferring the lookup let configuration finish.

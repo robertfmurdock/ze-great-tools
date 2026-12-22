@@ -380,7 +380,6 @@ outside the checkout. A clean runner needs those repositories and read access to
 release. It needs no previous Gradle outputs.
 
 ```kotlin
-import com.zegreatrob.tools.selectiveComparisonVersion
 import com.zegreatrob.tools.selectivePublication
 
 // After plugins and fingerprintConfig
@@ -397,49 +396,48 @@ declaration. It checks the recorded files at each destination and writes `build/
 Attach it and `build/uniform.record` (named `release.record` on the release) to the trusted
 uniform tag. Keep the original digest and manifest assets.
 
-Keep the aggregate comparison at the previous tag for Tagger's snapshot decision. For a stable
-candidate, use the version stored in the previous record for publication comparison. For example,
-in the root script add this to the existing version calculation, running without configuration
-cache. Download the record alongside the previous aggregate before calculation.
-
-```kotlin
-val policyRecord = layout.buildDirectory.file("policy/release.record")
-val comparison = layout.buildDirectory.file("policy/comparison-version")
-tasks.named("calculateVersion") {
-    if (providers.gradleProperty("previousTag").isPresent) {
-        doLast {
-            comparison.get().asFile.writeText(
-                policyRecord.get().asFile.selectiveComparisonVersion("libraries")
-            )
-        }
-    }
-}
-```
-
-From the checkout root in GitHub Actions, preserve the previous tag across steps. Use your
-existing authenticated release source or its local stand-in. Keep the same tag for both requests.
+In GitHub Actions, keep the previous tag and the existing aggregate comparison for Tagger's
+snapshot decision. Remove the separate record download, the `calculateVersion` callback and
+its `selectiveComparisonVersion` import. Keep the root declaration above unchanged.
 
 ```shell
 PREVIOUS_VERSION=$(./gradlew previousVersion -q)
 echo "PREVIOUS_VERSION=$PREVIOUS_VERSION" >> "$GITHUB_ENV"
 # Keep the existing aggregate comparison and diagnostic steps here.
-mkdir -p build/policy
-gh release download "$PREVIOUS_VERSION" -p release.record -O build/policy/release.record --clobber
 ./gradlew --no-configuration-cache calculateVersion -PexportToGithub=true \
-  -PpreviousTag="$PREVIOUS_VERSION" -PtaggerForceSnapshot="$FINGERPRINT_MATCHES_PREVIOUS"
+  -PtaggerForceSnapshot="$FINGERPRINT_MATCHES_PREVIOUS"
 ```
 
-Keep independent `assemble check` at the exported candidate. In a later step for a stable,
-approved release, with the local delivery tasks and draft assets configured above, run
+In the next step, verify the candidate independently. Add the export task only for stable
+candidates. Give that step and the planning step authenticated `gh` access to the trusted release.
+
+```shell
+case "$TAGGER_VERSION" in
+  *SNAPSHOT*) ./gradlew assemble check -Pversion="$TAGGER_VERSION" ;;
+  *) ./gradlew --no-configuration-cache assemble check exportSelectiveComparison \
+       -Pversion="$TAGGER_VERSION" -PpreviousTag="$PREVIOUS_VERSION" ;;
+esac
+```
+
+The export writes the shared comparison version and the record's SHA-256 to `GITHUB_ENV`.
+If builds have different comparison versions, the export lists them and stops. Keep explicit
+planning with each build configured at its own recorded version in that case.
+
+After successful stable verification, run these commands in a later step of the same job
+with the local delivery tasks and draft assets configured above. Keep your approval gate before
+the approved release. The digest passes through the environment automatically.
 
 ```shell
 ./gradlew --no-configuration-cache -PpreviousTag="$PREVIOUS_VERSION" \
-  -Pversion="$(cat build/policy/comparison-version)" planSelectivePublication --candidate="$TAGGER_VERSION"
+  -Pversion="${FINGERPRINT_COMPARISON_VERSION:?}" planSelectivePublication --candidate="$TAGGER_VERSION"
 ./gradlew --no-configuration-cache -PpreviousTag="$PREVIOUS_VERSION" \
   -Pversion="$TAGGER_VERSION" -PselectiveDelivery=approved release
 ```
 
-Planning rechecks the published tag, record and delivery independently. For example, after a
+Planning rejects a changed record and independently verifies the published tag and delivery.
+On the successful stable path, export and planning each check publication and download the
+record. Planning also downloads the delivery proof. That gives three asset downloads and two
+status queries, with no caller-managed comparison files. For example, after a
 processor update from 1.2.3 to 1.2.4, plan a Minspy change against tag 1.2.4 using comparison
 version 1.2.3 and candidate 1.2.5. The umbrella can constrain the 1.2.4 plugin while Minspy and
 the umbrella advance. Repeat with a fresh candidate and unchanged sources to check for zero
@@ -453,7 +451,7 @@ uploads. In ordinary CI an aggregate match can instead send that run down the sn
 | Libraries                  | Eleven source projects and an umbrella with two root-version strings | Keep the source list. Include those eleven and both BOMs in `publicationProjects`. Include the new platform in settings. Use `publicationDependency` for both plugin constraints in the umbrella.                              |
 | Plugins                    | Two implementations with generated version strings                   | Select both projects and their markers. Make the staging repository available for dependency resolution. Publish the Action Mint platform reference and apply it to each consumer graph.                                       |
 | Shared template convention | A single root version supplied both templates                        | Take a full coordinate from each producer as a task input and token. For Mint Logs, use `publicationDependency("com.zegreatrob.testmints:mint-logs")` for the published runtime dependency and the generated library requests. |
-| CI                         | Calculate, check and release the same version everywhere             | Preserve the previous tag, read the comparison version during calculation, keep verification separate and add one planning request before the gated release.                                                                   |
+| CI                         | Calculate, check and release the same version everywhere             | Preserve the previous tag, export the comparison version during stable verification and add one planning request before the gated release.                                                                                     |
 
 The two selective requests start no nested Gradle builds. Including previous version, aggregate
 comparison, calculation, verification and report collection gives seven top-level requests.

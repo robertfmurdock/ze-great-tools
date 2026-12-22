@@ -30,7 +30,7 @@ Can a TestMints release owner migrate from uniform publication and release eithe
 
 ## Plan
 
-1. Start now by choosing the export and tracing the uniform receipt into the first selective plan. Reuse the [TOOL-249 rehearsal](../work_completed/TOOL-249-selective-release-workflow.md#execution-log) where equivalent. Use [TOOL-253](TOOL-253-selective-comparison-handoff.md) if delivered. The existing explicit comparison version works today.
+1. Start now by choosing the export and tracing the uniform receipt into the first selective plan. Reuse the [TOOL-249 rehearsal](../work_completed/TOOL-249-selective-release-workflow.md#execution-log) where equivalent. Use [TOOL-253](../work_completed/TOOL-253-selective-comparison-handoff.md) for the stable verification export. The existing explicit comparison version works today.
 2. Run the sequence, explain any unexpected advances or resolution differences, and publish the walkthrough. Open delivery cards for concrete gaps that prevent a release owner from repeating it.
 
 ## Execution log

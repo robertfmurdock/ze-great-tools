@@ -29,6 +29,15 @@ internal data class ReleaseRecord(
     }
 }
 
+internal fun ReleaseRecord.sharedComparisonVersion(): String {
+    val versions = inventories.mapValues { it.value.version }
+    val version = requireNotNull(versions.values.distinct().singleOrNull()) {
+        "Cannot export one comparison version for $versions. Configure each build explicitly."
+    }
+    require(version.matches(Regex("[A-Za-z0-9][A-Za-z0-9._+-]*"))) { "Invalid comparison version" }
+    return version
+}
+
 private fun String.checksum() = MessageDigest.getInstance("SHA-256").digest(toByteArray()).toHex()
 
 internal fun File.writeReleaseRecord(candidate: String, assignments: Map<Coordinate, Assignment>, inputs: Map<String, File>) {

@@ -167,33 +167,83 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
         )
     }
 
-    @Test
-    fun `GitHub planning accepts published evidence and invalidates the plan on draft or failed download`() = setup(object {
+    private inner class GitHubProject {
         val bin = projectDir("bin")
+        val environment = fileUnderProject("github-env")
         val plan = fileUnderProject("build/selective/plan.tsv")
         val assets = projectDir("assets")
-        fun planFrom(tag: String, task: String = "planSelectivePublication") = GradleRunner.create().withProjectDir(testProjectDir)
+        fun runner(exports: Map<String, String> = emptyMap()) = GradleRunner.create().withProjectDir(testProjectDir)
             .withPluginClasspath(listOf(File(System.getProperty("fingerprint.jar"))))
-            .withEnvironment(System.getenv() + mapOf("GH_TOKEN" to "test", "PATH" to "$bin:${System.getenv("PATH")}"))
+            .withEnvironment(System.getenv() + exports + mapOf("GITHUB_ENV" to environment.path, "GH_TOKEN" to "test", "PATH" to "$bin:${System.getenv("PATH")}"))
+        fun planFrom(tag: String, task: String = "planSelectivePublication") = runner()
             .withArguments(task, "--candidate=4", "-Pprevious=$tag")
-    }) {
-        changePlatformAfterUniformRelease(portable = true)
-        deliveredUniformRelease(assets)
-        writeProjectFile(
-            "bin/gh",
-            """
-            #!/bin/sh
-            test "${'$'}GH_TOKEN" = test || exit 1
-            case "$2:$3" in
-              view:2) echo true ;;
-              view:1|view:3) echo false ;;
-              download:1) cp "assets/$5" "$7" ;;
-              download:3) cp "assets/$5" "$7"; echo attempt >> attempts; exit 1 ;;
-              *) exit 1 ;;
-            esac
-            """,
-        ).setExecutable(true)
-        optIn("""selectivePublication(property("previous").toString(), file("repo"), mapOf("central" to file("repo")))""")
+
+        fun prepare() {
+            changePlatformAfterUniformRelease(portable = true)
+            deliveredUniformRelease(assets)
+            writeProjectFile(
+                "bin/gh",
+                """
+                #!/bin/sh
+                test "${'$'}GH_TOKEN" = test || exit 1
+                case "$2:$3" in
+                  view:2) echo true ;;
+                  view:1|view:1.1|view:3) echo false ;;
+                  download:1|download:1.1) cp "assets/$5" "$7" ;;
+                  download:3) cp "assets/$5" "$7"; echo attempt >> attempts; exit 1 ;;
+                  *) exit 1 ;;
+                esac
+                """,
+            ).setExecutable(true)
+            optIn("""selectivePublication(property("previous").toString(), file("repo"), mapOf("central" to file("repo")))""")
+        }
+
+        fun exportComparison(): Map<String, String> {
+            runner().withArguments("exportSelectiveComparison", "-Pprevious=1.1", "-Pversion=4").build()
+            return environment.readLines().filter { it.isNotEmpty() }.associate { it.substringBefore('=') to it.substringAfter('=') }
+        }
+
+        fun planningWith(exports: Map<String, String>) = runner(exports)
+            .withArguments("planSelectivePublication", "--candidate=4", "-Pprevious=1.1", "-Pversion=" + exports.getValue("FINGERPRINT_COMPARISON_VERSION"))
+
+        fun replaceRecordAndDeliveryProof(transform: (String) -> String) {
+            fun ByteArray.hash() = MessageDigest.getInstance("SHA-256").digest(this).toHexString()
+            val record = assets.resolve("release.record")
+            val payload = transform(record.readText().substringAfter('\n'))
+            record.writeText("selective-release-v1\t${payload.toByteArray().hash()}\n$payload")
+            val proof = assets.resolve("delivery.tsv")
+            proof.writeText("delivered-v1\t${record.readBytes().hash()}\n" + proof.readText().substringAfter('\n'))
+        }
+    }
+
+    @Test
+    fun `planning rejects a different published record even at the exported comparison version`() = setup(GitHubProject()) {
+        prepare()
+        replaceRecordAndDeliveryProof { it.replaceFirst("1\n", "1.1\n") }
+    } exercise {
+        val exports = exportComparison()
+        val incomplete = planningWith(exports - "FINGERPRINT_RECORD_SHA256").buildAndFail()
+        planningWith(exports).build()
+        val decisions = plan.readLines()
+        replaceRecordAndDeliveryProof { it.replace("uniform release", "different reason") }
+        val substituted = planningWith(exports).buildAndFail()
+        object {
+            val version = exports["FINGERPRINT_COMPARISON_VERSION"]
+            val missingDigest = incomplete.output
+            val matchingPlan = decisions
+            val changedRecord = substituted.output
+        }
+    } verify { result ->
+        result.version.assertIsEqualTo("1")
+        result.missingDigest.contains("Missing FINGERPRINT_RECORD_SHA256").assertIsEqualTo(true, result.missingDigest)
+        result.matchingPlan.any { it.startsWith("sample:other\t1\tretain") }.assertIsEqualTo(true, result.matchingPlan.toString())
+        result.changedRecord.contains("Published release record changed after comparison export").assertIsEqualTo(true, result.changedRecord)
+        plan.exists().assertIsEqualTo(false)
+    }
+
+    @Test
+    fun `GitHub planning accepts published evidence and invalidates the plan on draft or failed download`() = setup(GitHubProject()) {
+        prepare()
     } exercise {
         planFrom("1").build()
         val decisions = plan.readLines()

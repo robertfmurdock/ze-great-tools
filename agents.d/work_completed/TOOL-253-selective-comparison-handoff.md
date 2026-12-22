@@ -1,0 +1,32 @@
+# TOOL-253 — Let CI plan a selective release without extracting the comparison version
+
+**Work card protocol: 7**
+
+## Goal
+
+Let a release owner supply the trusted previous tag and the candidate from existing policy without maintaining a record download, a `calculateVersion` callback or a comparison-version file in CI. Deliver a runnable [consumer guide](../../docs/fingerprint-plugin-bom.md#run-the-composite-release-from-a-clean-checkout) and compatible opt-in under [TOOL-156](../work/TOOL-156-january-major-removals.md#compatible-additions). Keep ordinary publication and explicit local planning available.
+
+## Flow and component map
+
+1. **Stable verification** — The [GitHub Actions guide](../../docs/fingerprint-plugin-bom.md#run-the-composite-release-from-a-clean-checkout) keeps Tagger policy and the root GitHub declaration. [ExportSelectiveComparison](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/SelectivePublication.kt) runs alongside verification on stable candidates. [GitHubRelease](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/GitHubRelease.kt) checks publication and tag identity. [The record](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/SelectiveReleaseRecord.kt) must have one comparison version across builds for export. Only that value and the file digest cross steps via GITHUB_ENV.
+2. **Plan** — The next request supplies the exported value via Gradle's ordinary version property before either included build configures. The plugins build already needs Action Mint's template inputs and JAR to configure the composite. The libraries build uses the version in publications and umbrella constraints. A project plugin on the composite root can run too late. PlanSelectivePublication checks the fresh record against the export before [delivery and per-build inventory verification](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/PublicationEvidence.kt). Explicit callers can still supply distinct versions per build.
+3. **Release** — The unchanged [root integration](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/RootSelectivePublication.kt) checks the receipt and uses the candidate for approved staging and delivery. Keep the next run independent of checkout outputs.
+
+## Outcome
+
+Remove the comparison helper import and calculation callback from the root. Remove CI's policy directory, download, calculation tag argument and file read. Add the export task and tag to stable verification, pass the exported version to planning and leave release and producers unchanged. Seven top-level requests including the same two selective requests, no nested Gradle process for the handoff. Three successful asset downloads as before, two publication queries instead of one, no caller-managed comparison files instead of two. The verification step now needs read access. No snapshot export or new lookup for ordinary builds.
+
+## Test walkthrough
+
+1. **Stable verification** — [PublicationEvidenceTest](../../tools/fingerprint-plugin/src/test/kotlin/com/zegreatrob/tools/PublicationEvidenceTest.kt), `different comparison versions remain usable per build but cannot be exported as one version`, checks both exact values and the diagnostic naming both builds.
+2. **Plan** — [Packaged composite tests](../../tools/fingerprint-plugin/src/functionalTest/kotlin/com/zegreatrob/tools/fingerprint/RootSelectivePublicationFunctionalTest.kt), `planning rejects a different published record even at the exported comparison version`, removes only the digest, accepts the intact export with retention, then replaces the same-tag record and matching proof. The diagnostic and absent plan distinguish rejection from a stale success. `GitHub planning accepts published evidence and invalidates the plan on draft or failed download` keeps the explicit path and retry coverage.
+3. **Release** — In that suite, `plugin delivery waits for approval and retries only the failed Portal request before replay` checks paused uploads and exact retries. `snapshot release skips selective staging even without a plan` checks the skipped release. See the local consumer evidence below.
+
+## Execution log
+
+- 2026-12-22 — RoB invited adoption-cost follow-up after TOOL-249. The previous tag, comparison version and candidate differed in the rehearsal. The extra file and callback are visible in the current guide. No change to release policy or hosted delivery was requested.
+- 2026-12-22 — Chose stable verification for the handoff. Calculation may choose a snapshot. Waiting until the root project plans misses included builds that have already configured. No new settings plugin, producer hooks or nested invocation.
+- Reused the disposable TOOL-249 TestMints export (af213ca, Gradle 9.9.4, macOS default targets). Moving the checkout changed path-bearing KLIBs. Recaptured uniform 1.2.3 at the new path and delivered the processor edit at 1.2.4 (six advances). Clean source copies at that same path kept repositories and simulated GitHub outside the checkout. Action Mint built before the export task. The export ran separately for the probe, without rerunning TestMints verification or Tagger calculation. Signing and hosted delivery remained simulated or disabled as in TOOL-249.
+- Minspy edit, previous tag 1.2.4, candidate 1.2.5. Both generated inventories at 1.2.3. Exactly ten Minspy publications and testmints-bom staged and uploaded to file Central, no Portal. Separate KMP consumer applied Action Mint by ID and resolved the umbrella to Minspy 1.2.5, Action Mint 1.2.4 and Mint Logs plugin 1.2.3.
+- Independent substitution review (~20s, token usage unavailable) found a missing digest could fall back to explicit mode. Reproduced successful planning without the digest. Added the guard and a matching positive control so a universally rejected export fails the test too. Reviewed Testmints readability and sensitivity, Gradle wiring and the production diff. The packaged scenario took 0.81s alongside 1.38s for the previous hosted scenario in the module check. A parser-only test misses the cross-request environment and plan invalidation. IDEA formatted and inspected the guide.
+- Clean unchanged checkout at the same path, fresh candidate 1.2.6. The delivered 1.2.5 record again supplied 1.2.3 to both inventories. All 108 retained. Approved local release produced both draft files and zero staging, Central or Portal uploads. The final packaged JAR included the missing-digest guard. The earlier 1.2.5 probe preceded that guard.
