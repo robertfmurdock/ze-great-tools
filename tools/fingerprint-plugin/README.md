@@ -145,8 +145,9 @@ save_candidate 1.2.3
 #### Decide whether to force a snapshot
 
 Assume you released that candidate unchanged. Compare the current checkout at the **previous**
-version, `1.2.3`. This local helper prints the input to Tagger without running it. Each call
-starts with a fresh export file so a previous match cannot carry over.
+version, `1.2.3`. Use this helper only for a trusted stable baseline with matching scope,
+plugin version and verified coverage. It prints the input to Tagger without running it.
+Each call starts with a fresh export file so a previous match cannot carry over.
 
 ```sh
 compare_saved() {
@@ -235,9 +236,16 @@ Silence cannot establish reproducibility. The warning leaves reports and compari
 
 ## Include Maven files in the aggregate digest
 
-This repository includes the Tools publication inventory in `aggregateFingerprints`. A POM-only
-change can therefore change the digest while the project report stays unchanged. Other builds
-can opt in with their own inventory producer.
+On Fingerprint 5.x, omitting `publicationManifest` keeps the aggregate production-only.
+The following choices were verified with Fingerprint 5.20.0 and Gradle 9.9.4.
+Choose one in the root `build.gradle.kts`. The next major's default is still undecided.
+
+**Include Maven files.** Use the standard producer even if only an included build publishes.
+Configure `fingerprintConfig.includedBuilds` before realizing `aggregateFingerprints` so the
+production report includes those builds. Keep your [publication selection](#inventory-maven-publication-files)
+in place. Gradle follows
+the provider to generate the inventory when you request the aggregate. A selected POM change
+then changes the digest even when the project report stays unchanged.
 
 ```kotlin
 tasks.aggregateFingerprints {
@@ -245,15 +253,34 @@ tasks.aggregateFingerprints {
 }
 ```
 
-Before your pipeline uses a matching digest to skip a release,
-[audit Maven publication coverage](#audit-maven-publication-coverage). A file omitted from
-both inventories can change without affecting the digest.
+Use the same build version and target label for both tasks. A label describes the targets
+you configured. The digest covers Maven coordinates, file extensions, classifiers, sizes
+and content hashes. Row order and owner names have no effect. Even an empty inventory
+contributes its version and target, so opting in changes the production-only digest.
 
-Use the same build version and target label for both tasks. The digest covers Maven coordinates,
-file extensions, classifiers, sizes and content hashes. Row order and owner names have no effect.
-Gradle generates the current inventory even without a previous release inventory. Expect a mismatch
-on the first comparison against a digest saved before opting in. Regenerate the baseline with the
-same selection for a like-for-like comparison. Leaving the property unset preserves the original digest.
+**Pin production-only behavior.** Remove any explicit assignment and keep this block across
+upgrades. The aggregate will skip Maven generation. An independent request such as
+`preparePublicationAudit` still runs the generator.
+
+```kotlin
+tasks.aggregateFingerprints {
+    publicationManifest.unsetConvention()
+}
+```
+
+**Keep a custom inventory.** Clearing a convention leaves an explicit value in place.
+Keep your existing `set` and producer dependencies. For example, this repository tracks
+three included builds for production and uses only the Tools Maven inventory. Check that
+the file you audit is byte-for-byte the fresh file the aggregate consumes. A missing input
+fails aggregation, but a stale copy can hide a POM change.
+
+Follow the [Java release example](#work-through-a-java-release) to compare at the previous
+version, [audit the intended publish graph](#audit-maven-publication-coverage) independently
+and regenerate at the candidate version. An enabled publication missing from both inventories
+can escape comparison. Keep `-PtaggerForceSnapshot=false` even on a match if coverage is
+unverified or the stable baseline is untrusted or incompatible. After changing scope or
+plugin version, use ordinary version calculation until you have a trusted stable baseline
+with the same inputs and verified coverage.
 
 ## Archive fingerprints
 

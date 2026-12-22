@@ -10,6 +10,45 @@ import java.util.HexFormat
 
 class PublicationFingerprintFunctionalTest : FingerprintFunctionalTestBase() {
     @Test
+    fun `omitting or clearing Maven skips generation while an empty inventory changes the digest`() = setup(object {
+        val args = arrayOf(":aggregateFingerprints", "-Pversion=1")
+        val digest = aggregateFingerprintFile(testProjectDir)
+    }) {
+        writeProject(
+            "sample",
+            """
+            plugins { id("com.zegreatrob.tools.fingerprint") }
+            tasks.aggregateFingerprints {
+                if (providers.gradleProperty("clear").isPresent) publicationManifest.unsetConvention()
+                if (providers.gradleProperty("include").isPresent) {
+                    publicationManifest.set(tasks.generatePublicationFingerprints.flatMap { it.manifest })
+                }
+            }
+            """,
+        )
+    } exercise {
+        val omitted = gradle(testProjectDir, *args)
+        val original = digest.readText()
+        val cleared = gradle(testProjectDir, *args, "-Pclear")
+        val pinned = digest.readText()
+        gradle(testProjectDir, *args, "-Pinclude")
+        object {
+            val productionRuns = listOf(omitted, cleared)
+            val productionDigest = original
+            val clearedDigest = pinned
+        }
+    } verify { result ->
+        result.productionRuns.forEach {
+            it.task(":indexPublicationFiles").assertIsEqualTo(null)
+            it.task(":generatePublicationFingerprints").assertIsEqualTo(null)
+        }
+        result.clearedDigest.assertIsEqualTo(result.productionDigest)
+        fileUnderProject("build/publication-fingerprints.tsv").readLines()
+            .assertIsEqualTo(listOf("publication-fingerprints-v1\t1\tdefault\tcomplete"))
+        digest.readText().assertIsNotEqualTo(result.productionDigest)
+    }
+
+    @Test
     fun `selecting the platform removes disabled producers and keeps constraint changes in the digest`() = setup(object {
         val manifest = fileUnderProject("build/publication-fingerprints.tsv")
         val comparison = fileUnderProject("build/publication-comparison.tsv")
@@ -197,7 +236,7 @@ class PublicationFingerprintFunctionalTest : FingerprintFunctionalTestBase() {
     }
 
     @Test
-    fun `early task realization respects later included build, subproject and publication selections`() = setup(object {
+    fun `after early inventory realization a selected included POM changes the digest but not the project report`() = setup(object {
         val app = projectDir("app")
         val lib = projectDir("lib")
     }) {
@@ -208,15 +247,18 @@ class PublicationFingerprintFunctionalTest : FingerprintFunctionalTestBase() {
             "app/build.gradle.kts",
             """
             plugins { id("com.zegreatrob.tools.fingerprint") }
-            tasks.all { }
+            tasks.generatePublicationFingerprints.get()
             fingerprintConfig { includedBuilds.add("lib") }
+            tasks.aggregateFingerprints {
+                publicationManifest.set(tasks.generatePublicationFingerprints.flatMap { it.manifest })
+            }
             """,
         )
         writeProjectFile(
             "lib/build.gradle.kts",
             """
             plugins { id("com.zegreatrob.tools.fingerprint") }
-            tasks.all { }
+            tasks.generatePublicationFingerprints.get()
             fingerprintConfig { includedProjects.add("api") }
             """,
         )
@@ -230,12 +272,23 @@ class PublicationFingerprintFunctionalTest : FingerprintFunctionalTestBase() {
             publisher + """
             fingerprintConfig { publicationNames.add("alias") }
             publishing.publications.create<MavenPublication>("disabled")
+            publishing.publications.named<MavenPublication>("alias") {
+                pom.description.set(providers.gradleProperty("pomText").orElse("one"))
+            }
             """,
         )
         writeProjectFile("lib/other/build.gradle.kts", publisher)
     } exercise {
-        gradle(app, "generatePublicationFingerprints", "--isolated-projects", "-Pversion=3")
-    } verify {
+        val args = arrayOf(":aggregateFingerprints", "--isolated-projects", "-Pversion=3")
+        gradle(app, *args)
+        val digest = aggregateFingerprintFile(app).readText()
+        val projects = app.resolve("build/project-fingerprints.tsv").readLines()
+        gradle(app, *args, "-PpomText=two")
+        digest to projects
+    } verify { (digest, projects) ->
+        projects.contains(":lib\t:api\tproject").assertIsEqualTo(true, projects.toString())
+        app.resolve("build/project-fingerprints.tsv").readLines().assertIsEqualTo(projects)
+        aggregateFingerprintFile(app).readText().assertIsNotEqualTo(digest)
         app.resolve("build/publication-fingerprints.tsv").readLines().assertIsEqualTo(
             listOf(
                 "publication-fingerprints-v1\t3\tdefault\tcomplete",

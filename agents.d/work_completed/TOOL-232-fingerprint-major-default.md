@@ -21,7 +21,7 @@ Can Fingerprint make a selected POM change visible by default without imposing d
 
 ## Outcome
 
-[January Maven default](../selective-publication-ideas.md#january-maven-default) recommends a standard convention conditional on upgrade checks. The existing property supports early adoption and an opt-out. [TOOL-233](../work/TOOL-233-fingerprint-maven-convention.md) records the proposal for RoB’s decision in [TOOL-156](../work/TOOL-156-january-major-removals.md).
+[January Maven default](../selective-publication-ideas.md#january-maven-default) recommends a standard convention conditional on upgrade checks. The existing property supports early adoption and an opt-out. [TOOL-233](TOOL-233-fingerprint-maven-convention.md) records the proposal for RoB’s decision in [TOOL-156](../work/TOOL-156-january-major-removals.md).
 
 ## Execution log
 

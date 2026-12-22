@@ -46,7 +46,7 @@ Follow [compatibility rules](../context/PLAYBOOK_CODE_STYLE.md#backward-compatib
 
 ### Fingerprint Maven inclusion
 
-[TOOL-233](TOOL-233-fingerprint-maven-convention.md) incubates [TOOL-232](../work_completed/TOOL-232-fingerprint-major-default.md)’s [two current-major choices](../selective-publication-ideas.md#january-maven-default). RoB confirmed incubation on 2026-12-21. The January switch remains undecided.
+[TOOL-233](../work_completed/TOOL-233-fingerprint-maven-convention.md) verified the [migration examples](../../tools/fingerprint-plugin/README.md#include-maven-files-in-the-aggregate-digest) with the 5.20.0 release JAR and Gradle 9.9.4 following [TOOL-232](../work_completed/TOOL-232-fingerprint-major-default.md)’s [two current-major choices](../selective-publication-ideas.md#january-maven-default). RoB confirmed incubation on 2026-12-21. The January switch remains undecided.
 
 1. Record shipped versions and verify both examples on supported Gradle versions. Check larger producer costs and rehearse real version changes separately from fixed-input parity. The plugin version contributes to the digest.
 2. If approved, have [FingerprintPlugin](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/FingerprintPlugin.kt) install the standard manifest as a lazy aggregate convention before caller configuration. Retire only the implicit production-only default and its dedicated expectations. Preserve explicit overrides and production-only coverage. No API removal proposed.
