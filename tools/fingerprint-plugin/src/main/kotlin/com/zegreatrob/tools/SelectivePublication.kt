@@ -8,6 +8,7 @@ import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.provider.MapProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Input
+import org.gradle.api.tasks.InputFile
 import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.Optional
@@ -33,6 +34,8 @@ internal fun Project.registerPublicationPlan(
 ) {
     require(destinations == null || destinations.isNotEmpty()) { "Specify required delivery destinations" }
     require(builds.isNotEmpty() && "plan" !in builds) { "Select included builds with names distinct from plan.tsv" }
+    val keyring = gradle.startParameter.deliveryKeyring()
+    require(keyring == null || destinations != null) { "Signed delivery requires destinations" }
     val destination = layout.buildDirectory.dir("selective")
     if (gradle.startParameter.taskNames.requests(PLAN)) destination.get().asFile.invalidatePlan(previous)
     fun InventoryTask.configureInventories() {
@@ -51,7 +54,7 @@ internal fun Project.registerPublicationPlan(
             task.outputs.file(proof)
             task.outputs.upToDateWhen { false }
             task.doFirst { Files.deleteIfExists(proof.get().asFile.toPath()) }
-            task.doLast { task.record.get().asFile.recordDelivery(repository, destinations) }
+            task.doLast { task.record.get().asFile.recordDelivery(repository, destinations, keyring) }
         }
     }
     if (githubTag != null) {
@@ -66,6 +69,7 @@ internal fun Project.registerPublicationPlan(
     tasks.register(PLAN, PlanSelectivePublication::class.java) { task ->
         task.configureInventories()
         task.description = "Plan local Maven additions from included build inventories"
+        task.deliveryKeyring.set(keyring)
         task.destinations.set(destinations?.mapValues { it.value.absolutePath })
         when {
             githubTag != null -> {
@@ -180,6 +184,11 @@ abstract class PlanSelectivePublication : InventoryTask() {
     @get:Optional @get:OutputDirectory
     abstract val downloads: DirectoryProperty
 
+    @get:Optional
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val deliveryKeyring: RegularFileProperty
+
     @get:Internal abstract val repository: DirectoryProperty
 
     @get:OutputDirectory abstract val output: DirectoryProperty
@@ -220,6 +229,7 @@ abstract class PlanSelectivePublication : InventoryTask() {
             candidate.get(),
             repository.get().asFile,
             required,
+            deliveryKeyring.orNull?.asFile,
         )
         inputs.forEach { (name, file) -> file.copyTo(destination.resolve("$name.tsv"), overwrite = true) }
         destination.resolve("prerequisites.txt").writeText(prerequisites.joinToString("\n"))
@@ -230,6 +240,7 @@ abstract class PlanSelectivePublication : InventoryTask() {
 
 private fun File.invalidatePlan(baseline: File) {
     require(!baseline.canonicalFile.startsWith(canonicalFile)) { "Keep the previous release outside $this" }
+    Files.deleteIfExists(resolve("delivery.tsv").toPath())
     Files.deleteIfExists(resolve("plan.tsv").toPath())
     Files.deleteIfExists(resolve("release.record").toPath())
 }

@@ -6,7 +6,6 @@ import org.gradle.api.Task
 import org.gradle.api.publish.maven.tasks.PublishToMavenRepository
 import org.gradle.plugin.devel.GradlePluginDevelopmentExtension
 import java.io.File
-import java.nio.file.Files
 
 internal fun StartParameter.deliveryPolicy() = projectProperties["selectiveDelivery"]?.also {
     require(it == "approved" || it == "paused") { "Expected selectiveDelivery=approved or paused" }
@@ -21,7 +20,7 @@ internal fun Project.blockUnplannedDelivery() {
     }
 }
 
-internal fun Project.guardDelivery(staging: StagingPlan, repository: File, policy: String) {
+internal fun Project.guardDelivery(staging: StagingPlan, repository: File, policy: String, deliveryKeyring: File?) {
     val destinations = staging.records.resolve("destinations.tsv").readLines().associate {
         it.substringBefore('\t') to File(it.substringAfter('\t')).canonicalFile
     }
@@ -42,7 +41,7 @@ internal fun Project.guardDelivery(staging: StagingPlan, repository: File, polic
                 require(decision.owner.publication == actual.name && decision.version == actual.version)
                 val url = task.repository.url
                 url.scheme == "file" && File(url).canonicalFile in maven &&
-                    staging.needsDelivery(listOf(id), repository, File(url))
+                    staging.needsDelivery(listOf(id), repository, File(url), deliveryKeyring)
             }
         }
         producer.tasks.named { it == "publishPlugins" }.configureEach { task ->
@@ -58,14 +57,14 @@ internal fun Project.guardDelivery(staging: StagingPlan, repository: File, polic
                     markers == declarations?.plugins?.map { it.id }?.sorted() && plugins.size == markers.size + 1 &&
                         plugins.values.all { it.action == PublicationAction.ADVANCE },
                 ) { "Portal declarations differ from selected publications in $projectPath" }
-                maven.forEach { require(!staging.needsDelivery(plugins.keys, repository, it)) { "Missing plugin Maven delivery at $it" } }
-                staging.needsDelivery(plugins.keys, repository, destinations.getValue(PORTAL))
+                maven.forEach { require(!staging.needsDelivery(plugins.keys, repository, it, deliveryKeyring)) { "Missing plugin Maven delivery at $it" } }
+                staging.needsDelivery(plugins.keys, repository, destinations.getValue(PORTAL), deliveryKeyring)
             }
         }
     }
 }
 
-private fun StagingPlan.needsDelivery(ids: Collection<Coordinate>, repository: File, root: File): Boolean {
+private fun StagingPlan.needsDelivery(ids: Collection<Coordinate>, repository: File, root: File, deliveryKeyring: File?): Boolean {
     val missing = ids.map { id ->
         val version = versions.getValue(id)
         val target = root.mavenDirectory(id, version)
@@ -73,17 +72,16 @@ private fun StagingPlan.needsDelivery(ids: Collection<Coordinate>, repository: F
         if (!target.exists()) return@map true
         inventory.getValue(id).files.keys.forEach { role ->
             val source = repository.mavenDirectory(id, version).requireArtifact(id, version, role)
-            root.checkDelivery(source.relativeTo(repository).invariantSeparatorsPath, source.fileDigest(), "$root for $id:$version ($role)")
+            root.checkDelivery(source.relativeTo(repository).invariantSeparatorsPath, source.fileDigest(), "$root for $id:$version ($role)", deliveryKeyring)
         }
         false
     }
     return requireNotNull(missing.distinct().singleOrNull()) { "Partial plugin delivery at $root" }
 }
 
-internal fun Project.configureDelivery(records: File, repository: File, destinations: Map<String, File>, policy: String) {
+internal fun Project.configureDelivery(records: File, repository: File, destinations: Map<String, File>, policy: String, keyring: File?) {
     blockUnplannedDelivery()
     val proof = records.resolve("delivery.tsv")
-    Files.deleteIfExists(proof.toPath())
     val record = records.resolve("release.record")
     record.readReleaseRecord().validateDestinations(repository, destinations)
     val candidate = version.toString()
@@ -94,7 +92,7 @@ internal fun Project.configureDelivery(records: File, repository: File, destinat
         val release = tasks.named("release")
         task.dependsOn(release)
         task.onlyIf { policy == "approved" && release.get().completedRelease() }
-        task.doLast { record.recordDelivery(repository, destinations) }
+        task.doLast { record.recordDelivery(repository, destinations, keyring) }
     }
     tasks.named { it in setOf("validateGithubReleaseAssets", "githubReleaseUpload", "githubReleasePublish") }.configureEach { task ->
         task.dependsOn("publish")

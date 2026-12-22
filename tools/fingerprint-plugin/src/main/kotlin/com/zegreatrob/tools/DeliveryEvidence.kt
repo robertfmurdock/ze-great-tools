@@ -11,15 +11,17 @@ internal fun ReleaseRecord.validateDestinations(repository: File, destinations: 
     require(PORTAL in destinations || assignments.keys.none { it.isMarker() }) { "Missing Plugin Portal destination" }
 }
 
-internal fun File.recordDelivery(repository: File, destinations: Map<String, File>) {
+internal fun File.recordDelivery(repository: File, destinations: Map<String, File>, keyring: File? = null) {
     val record = readReleaseRecord()
     record.validateDestinations(repository, destinations)
     val rows = buildList {
-        add("delivered-v1\t${fileDigest()}")
+        add(deliveryHeader(keyring))
         record.eachArtifact(destinations, repository) { targets, path, label ->
-            val hash = repository.resolve(path).fileDigest()
+            val payload = repository.resolve(path)
+            val hash = payload.fileDigest()
+            keyring?.verifiedSigner(payload, "staging for $label")
             targets.forEach { (name, root) ->
-                root.checkDelivery(path, hash, "$name for $label")
+                root.checkDelivery(path, hash, "$name for $label", keyring)
                 add("$name\t$path\t$hash")
             }
         }
@@ -27,15 +29,15 @@ internal fun File.recordDelivery(repository: File, destinations: Map<String, Fil
     resolveSibling("delivery.tsv").writeText(rows.joinToString("\n"))
 }
 
-internal fun File.verifyDelivery(record: ReleaseRecord, destinations: Map<String, File>, repository: File) {
-    val hashes = deliveryHashes()
+internal fun File.verifyDelivery(record: ReleaseRecord, destinations: Map<String, File>, repository: File, keyring: File? = null) {
+    val hashes = deliveryHashes(keyring)
     record.eachArtifact(destinations, repository) { targets, path, label ->
         val expected = targets.keys.map { name ->
             requireNotNull(hashes[name to path]) { "Missing delivery at $name for $label" }
         }.distinct().singleOrNull()
         requireNotNull(expected) { "Conflicting delivery at ${targets.keys.sorted().joinToString()} for $label" }
-        targets.forEach { (name, root) -> root.checkDelivery(path, expected, "$name for $label") }
-        if (repository !in targets.values) repository.checkDelivery(path, expected, "staging for $label")
+        targets.forEach { (name, root) -> root.checkDelivery(path, expected, "$name for $label", keyring) }
+        if (repository !in targets.values) repository.checkDelivery(path, expected, "staging for $label", keyring)
     }
 }
 
@@ -60,11 +62,17 @@ private fun ReleaseRecord.eachArtifact(
     }
 }
 
-private fun File.deliveryHashes(): Map<Pair<String, String>, String> {
+private fun File.deliveryHeader(keyring: File?) = if (keyring == null) {
+    "delivered-v1\t${fileDigest()}"
+} else {
+    "signed-v1\t${fileDigest()}\t${keyring.fileDigest()}"
+}
+
+private fun File.deliveryHashes(keyring: File?): Map<Pair<String, String>, String> {
     val evidence = resolveSibling("delivery.tsv")
     require(evidence.isFile) { "Missing delivery evidence at $evidence" }
     val rows = evidence.readLines()
-    require(rows.firstOrNull() == "delivered-v1\t${fileDigest()}") { "Incomplete or mismatched delivery for $this" }
+    require(rows.firstOrNull() == deliveryHeader(keyring)) { "Incomplete or mismatched delivery for $this (check release and trusted keyring)" }
     return buildMap {
         rows.drop(1).forEach { line ->
             val fields = line.split('\t')
@@ -73,7 +81,8 @@ private fun File.deliveryHashes(): Map<Pair<String, String>, String> {
     }
 }
 
-internal fun File.checkDelivery(path: String, hash: String, label: String) {
+internal fun File.checkDelivery(path: String, hash: String, label: String, keyring: File?) {
     val file = resolve(path)
     require(file.isFile && file.canonicalFile.startsWith(canonicalFile) && file.fileDigest() == hash) { "Delivery mismatch at $label" }
+    keyring?.verifiedSigner(file, label)
 }

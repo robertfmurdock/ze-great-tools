@@ -13,9 +13,10 @@ internal fun planFromInventories(
     next: String,
     repository: File,
     destinations: Map<String, File>? = null,
+    keyring: File? = null,
 ): PublicationPlan {
     val record = if (baseline.isFile) baseline.readReleaseRecord() else null
-    if (destinations != null) baseline.verifyDelivery(requireNotNull(record) { "Expected a release record" }, destinations, repository)
+    if (destinations != null) baseline.verifyDelivery(requireNotNull(record) { "Expected a release record" }, destinations, repository, keyring)
     if (record != null) {
         require(uniformVersion == null) { "A release record already supplies assignments" }
         require(next != record.candidate) { "Expected a fresh candidate version" }

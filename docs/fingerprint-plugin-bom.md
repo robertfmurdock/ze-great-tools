@@ -280,7 +280,7 @@ The staging repository needs the same prior artifacts. Planning and staging veri
 artifact at its assigned version, including versions retained across several tags.
 
 The delivery owner supplies `delivery.tsv` only after all required deliveries succeed. Use UTF-8
-with tab-separated fields. The first line contains `delivered-v1` and the lowercase SHA-256 of
+with tab-separated fields. The unsigned header contains `delivered-v1` and the lowercase SHA-256 of
 the complete record file. Each following line contains a destination name, a slash-separated
 Maven path such as `sample/lib/1/lib-1.jar`, and the lowercase SHA-256 of the delivered file.
 Include every inventory role for every required destination. Replicas must agree. Use the bytes
@@ -374,6 +374,32 @@ Use the draft assets as the next baseline only after publication. The rehearsal 
 file-backed Maven delivery and simulated services. It does not verify hosted credentials,
 Sonatype close and release, Portal review or visibility, or GitHub asset transfer.
 
+### Verify signed delivery
+
+Use ordinary Gradle signing on every Maven publication, including plugin markers.
+Install `gpgv` on PATH. Confirm the authorized fingerprints independently of staging
+and the destinations. Export a dedicated binary public keyring outside those repositories
+with `gpg --export CURRENT_FINGERPRINT HISTORICAL_FINGERPRINT > release.gpg`.
+Include all authorized keys needed for retained versions. Every key in the file is trusted.
+Keep secret signing material separate from the keyring and release assets.
+
+With destinations configured, pass `-PselectiveDeliveryKeyring=/absolute/path/release.gpg`
+to `captureUniformRelease`, `planSelectivePublication`, staging and every approved release
+or retry. Start with a fully signed uniform release. Capture and save both assets even
+if you already have unsigned evidence. The signed header contains `signed-v1`, the
+record SHA-256 and the SHA-256 of the exact keyring bytes, separated by tabs.
+Changing the keyring requires a fresh verified uniform baseline. Preserve the original
+keyring with your trusted configuration.
+
+Each payload row requires a detached `.asc` beside the file in staging and at each
+required destination, including the Portal snapshot for the implementation and marker.
+Verification runs again for retained and skipped files. Signing time does not affect
+selection. If verification fails, stop before publishing the draft. Restore the trusted
+keyring or the original signed files from a verified copy and repeat the failed command.
+Never add a key just because a repository supplies it.
+
+This option also enables the staging retry checks below. Use one keyring option per run.
+
 ### Retry after Gradle signs again
 
 For signed composite staging, add `-PselectiveKeyring=/absolute/path/release.gpg` to the
@@ -389,9 +415,9 @@ signatures. The plugin verifies the producer and staged pairs and requires the s
 signer and payloads. Every staged file must still match its original hash. Stop on a
 conflict or missing evidence. Never overwrite a completed version to force a retry.
 
-This option covers advancing candidates. Independently verify destination and retained
-signatures before accepting a release. The delivery report covers payload hashes only.
-Without the option, retry requires exact producer files, including any signatures.
+`selectiveKeyring` alone covers advancing candidates. Independently verify destination
+and retained signatures in that mode. Without either option, retry requires exact producer files, including any
+signatures.
 
 ### Run the composite release from a clean checkout
 

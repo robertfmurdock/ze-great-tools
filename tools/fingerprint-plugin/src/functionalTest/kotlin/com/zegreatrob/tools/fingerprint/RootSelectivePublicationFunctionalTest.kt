@@ -112,9 +112,10 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
         fileUnderProject("build/selective/delivery.tsv").exists().assertIsEqualTo(false)
     }
 
-    private inner class SignedRelease {
+    private inner class SignedRelease(verifyDelivery: Boolean = true) {
         val keys = projectDir("keys")
         val ring = keys.resolve("trusted.gpg")
+        val trust = if (verifyDelivery) arrayOf("-PselectiveDeliveryKeyring=$ring") else emptyArray()
         val staged = testProjectDir.resolve("repo/sample/bom/2")
         val generated = fileUnderProject("libraries/bom/build/publications/main/pom-default.xml")
         val interrupt = fileUnderProject("interrupt")
@@ -122,7 +123,7 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
             "release",
             "-Pversion=2",
             "-PselectiveDelivery=approved",
-            "-PselectiveKeyring=$ring",
+            *trust.ifEmpty { arrayOf("-PselectiveKeyring=$ring") },
             "--stacktrace",
             *options,
             failure = failure,
@@ -131,15 +132,53 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
 
         fun snapshot() = staged.listFiles()!!.associate { it.name to (it.readBytes().toList() to it.lastModified()) }
 
-        fun prepare() {
+        fun prepare(changed: String? = "bom") {
             Files.setPosixFilePermissions(keys.toPath(), PosixFilePermissions.fromString("rwx------"))
             signingKey(keys, "release", ring)
-            deliveryProject("bom", signed = true)
+            deliveryProject(changed, signing = this)
         }
     }
 
     @Test
-    fun `signed replay rejects staged signature edits, changed producer payloads and an unauthorized signer`() = setup(SignedRelease()) {
+    fun `signed delivery requires a trusted signature on the retained plugin jar before replay`() = setup(SignedRelease()) {
+        prepare(changed = null)
+        signingKey(keys, "other", keys.resolve("other.gpg"))
+    } exercise {
+        val jar = fileUnderProject("central/sample/plugin/1/plugin-1.jar")
+        val signature = File("$jar.asc")
+        val original = signature.readBytes()
+        check(signature.delete())
+        val missing = release(failure = true)
+        jar.resolveSibling("plugin-1.pom.asc").copyTo(signature)
+        val swapped = release(failure = true)
+        val sign = ProcessBuilder("gpg", "--homedir", keys.path, "--batch", "--yes", "--local-user", "other", "--armor", "--detach-sign", jar.path).start()
+        check(sign.waitFor() == 0)
+        val untrusted = runRoot("planSelectivePublication", "--candidate=2", "-PselectiveDeliveryKeyring=$ring", failure = true)
+        val premature = fileUnderProject("draft/delivery.tsv").exists() || fileUnderProject("build/selective/delivery.tsv").exists()
+        signature.writeBytes(original)
+        runRoot("planSelectivePublication", "--candidate=2", "-PselectiveDeliveryKeyring=$ring")
+        val replay = release()
+        val marker = fileUnderProject("repo/sample/example/sample.example.gradle.plugin/1/sample.example.gradle.plugin-1.pom.asc")
+        check(marker.delete())
+        val retry = release(failure = true)
+        object {
+            val failures = listOf(missing, swapped, untrusted)
+            val acceptedInvalid = premature
+            val replayUploads = replay.uploads()
+            val retryFailure = retry
+        }
+    } verify { result ->
+        result.retryFailure.assertRefused("staging for sample.example:sample.example.gradle.plugin:1 (pom)")
+        fileUnderProject("build/selective/delivery.tsv").exists().assertIsEqualTo(false)
+        result.failures.forEach { it.assertRefused("central for sample:plugin:1 (jar)") }
+        result.acceptedInvalid.assertIsEqualTo(false)
+        result.replayUploads.assertIsEqualTo(emptyList())
+        fileUnderProject("draft/delivery.tsv").readLines().first()
+            .assertIsEqualTo("signed-v1\t${fileUnderProject("draft/release.record").sha256()}\t${ring.sha256()}")
+    }
+
+    @Test
+    fun `signed replay rejects staged signature edits, changed producer payloads and an unauthorized signer`() = setup(SignedRelease(verifyDelivery = false)) {
         prepare()
         signingKey(keys, "other", keys.resolve("other.gpg"))
         release()
@@ -230,22 +269,9 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
 
     private fun releaseDelivery(policy: String = "approved", failure: Boolean = false) = runRoot("release", "-Pversion=2", "--stacktrace", "-PselectiveDelivery=$policy", failure = failure)
 
-    private fun deliveryProject(changed: String, signed: Boolean = false) {
-        changePlatformAfterUniformRelease(portable = true, changed = changed, marker = true)
-        if (signed) {
-            for (path in listOf("libraries/bom", "plugins/plugin")) {
-                fileUnderProject("$path/build.gradle.kts").appendText(
-                    """
-
-                    if (hasProperty("changePom")) publishing.publications.withType<MavenPublication>().configureEach { pom.name.set("changed") }
-                    apply(plugin = "signing")
-                    extensions.configure<SigningExtension> {
-                        useInMemoryPgpKeys(file("../../keys/release.asc").readText(), "")
-                        sign(publishing.publications)
-                    }
-                    """,
-                )
-            }
+    private fun deliveryProject(changed: String?, signing: SignedRelease? = null) {
+        changePlatformAfterUniformRelease(portable = true, changed = changed, marker = true, signing = signing)
+        if (signing != null) {
             fileUnderProject("plugins/plugin/build.gradle.kts").appendText(
                 """
 
@@ -293,16 +319,17 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
             tasks.named("release") { onlyIf { !file("hold").exists() }; finalizedBy(publish, upload) }
             """,
         )
-        runRoot("planSelectivePublication", "--candidate=2")
+        runRoot("planSelectivePublication", "--candidate=2", *signing?.trust.orEmpty())
     }
 
+    private fun File.sha256() = MessageDigest.getInstance("SHA-256").digest(readBytes()).toHexString()
+
     private fun deliveredUniformRelease(assets: File) {
-        fun File.hash() = MessageDigest.getInstance("SHA-256").digest(readBytes()).toHexString()
         val record = fileUnderProject("previous.record").copyTo(assets.resolve("release.record"))
         val repo = projectDir("repo")
         assets.resolve("delivery.tsv").writeText(
             repo.walk().filter { it.extension in setOf("pom", "module", "jar") }
-                .joinToString("\n", "delivered-v1\t${record.hash()}\n") { "central\t${it.relativeTo(repo)}\t${it.hash()}" },
+                .joinToString("\n", "delivered-v1\t${record.sha256()}\n") { "central\t${it.relativeTo(repo)}\t${it.sha256()}" },
         )
     }
 
@@ -687,7 +714,7 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
         projectDir("libraries/other")
     }
 
-    private fun changePlatformAfterUniformRelease(portable: Boolean = false, changed: String = "bom", marker: Boolean = false) {
+    private fun changePlatformAfterUniformRelease(portable: Boolean = false, changed: String? = "bom", marker: Boolean = false, signing: SignedRelease? = null) {
         compositeSettings()
         for (build in listOf("libraries", "plugins")) {
             writeProjectFile(
@@ -740,13 +767,28 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
             """,
             )
         }
+        if (signing != null) {
+            for (path in listOf("libraries/bom", "libraries/other", "plugins/plugin")) {
+                fileUnderProject("$path/build.gradle.kts").appendText(
+                    """
+
+                    if (hasProperty("changePom")) publishing.publications.withType<MavenPublication>().configureEach { pom.name.set("changed") }
+                    apply(plugin = "signing")
+                    extensions.configure<SigningExtension> {
+                        useInMemoryPgpKeys(file("../../keys/release.asc").readText(), "")
+                        sign(publishing.publications)
+                    }
+                    """,
+                )
+            }
+        }
         runRoot(":libraries:bom:publish", ":libraries:other:publish")
         if (marker) {
             runRoot(":plugins:plugin:publish")
             projectDir("repo").copyRecursively(projectDir("central"))
             projectDir("repo").copyRecursively(projectDir("portal"))
             optIn("""selectivePublication(file("assets/release.record"), file("repo"), mapOf("central" to file("central"), "@portal" to file("portal")))""")
-            runRoot("captureUniformRelease", "--uniform-version=1")
+            runRoot("captureUniformRelease", "--uniform-version=1", *signing?.trust.orEmpty())
             fileUnderProject("build/uniform.record").copyTo(fileUnderProject("assets/release.record"))
             fileUnderProject("build/delivery.tsv").copyTo(fileUnderProject("assets/delivery.tsv"))
         } else if (portable) {
@@ -760,7 +802,7 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
             }
             optIn()
         }
-        fileUnderProject("libraries/$changed/build.gradle.kts").appendText("\ndependencies { constraints { api(\"sample:external:1\") } }")
+        if (changed != null) fileUnderProject("libraries/$changed/build.gradle.kts").appendText("\ndependencies { constraints { api(\"sample:external:1\") } }")
     }
 
     private fun optIn(declaration: String = """selectivePublication(file("previous"), file("repo"), uniformVersion = "1")""") {

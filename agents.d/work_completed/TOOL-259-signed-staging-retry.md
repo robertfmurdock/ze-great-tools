@@ -10,7 +10,7 @@ Compatible opt-in under [TOOL-156](../work/TOOL-156-january-major-removals.md#co
 
 1. Repeat the approved request with the plan, staging repository, local evidence and trusted signing configuration intact.
 2. At [candidate reuse](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/StagedCandidate.kt), validate the original staged files and unchanged producer payloads. Distinguish a newly valid signature from changed content or signer. Preserve the completed version.
-3. Deliver verified pairs, complete missing work and verify replay. Document the required surviving state and refusal cases. Coordinate signer policy with [TOOL-258](../work/TOOL-258-signed-delivery-evidence.md).
+3. Deliver verified pairs, complete missing work and verify replay. Document the required surviving state and refusal cases. Coordinate signer policy with [TOOL-258](TOOL-258-signed-delivery-evidence.md).
 
 ## Constraints and acceptance evidence
 

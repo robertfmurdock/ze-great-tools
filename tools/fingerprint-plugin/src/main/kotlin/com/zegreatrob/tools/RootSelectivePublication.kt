@@ -10,6 +10,11 @@ import java.nio.file.Files
 import java.security.DigestOutputStream
 import java.security.MessageDigest
 
+internal fun StartParameter.deliveryKeyring() = projectProperties["selectiveDeliveryKeyring"]?.let {
+    require("selectiveKeyring" !in projectProperties) { "Use only selectiveDeliveryKeyring for signed delivery and staging" }
+    File(it).also { ring -> require(ring.isAbsolute) { "Expected an absolute public keyring path: $ring" } }
+}
+
 private const val STAGE = "stageSelectivePublication"
 internal const val PLAN = "planSelectivePublication"
 
@@ -49,16 +54,18 @@ private fun Project.configureSelectivePublication(
     val roots = builds.sorted().associateWith { gradle.includedBuild(it).projectDir }
     val inputs = StagingInputs(rootDir, roots, previous, repository, uniformVersion, destinations, githubTag)
     val requestedVersion = providers.gradleProperty("version").orNull.orEmpty()
+    if (release && gradle.startParameter.deliveryPolicy() != null) Files.deleteIfExists(records.resolve("delivery.tsv").toPath())
     if (staging) {
         require(receipt.isFile && records.resolve("plan.tsv").isFile) { "Missing selective publication plan. Run planSelectivePublication first." }
         val saved = receipt.readLines()
         val comparison = if (release) saved.getOrNull(2).orEmpty() else requestedVersion
         val candidate = if (release) requestedVersion else saved.getOrNull(3).orEmpty()
         require(saved == inputs.receipt(records, comparison, candidate)) { "Stale selective publication plan. Run planSelectivePublication again." }
-        if (destinations != null) previous.verifyDelivery(previous.readReleaseRecord(), destinations, repository)
+        val keyring = gradle.startParameter.deliveryKeyring()
+        if (destinations != null) previous.verifyDelivery(previous.readReleaseRecord(), destinations, repository, keyring)
         if (release) {
             gradle.startParameter.deliveryPolicy()?.let { policy ->
-                configureDelivery(records, repository, requireNotNull(destinations), policy)
+                configureDelivery(records, repository, requireNotNull(destinations), policy, keyring)
             }
             tasks.named { it == "release" || it == "tag" }.configureEach {
                 require(version.toString() == candidate) { "Root version $version differs from planned candidate $candidate" }
@@ -91,10 +98,11 @@ internal fun Project.participateInStaging() {
     val repository = File(receipt.first())
     // Included roots can run before the composite script. Apply after their defaults, before children.
     afterEvaluate {
-        val keyring = parent.startParameter.projectProperties["selectiveKeyring"]?.let { File(it) }
+        val deliveryKeyring = parent.startParameter.deliveryKeyring()
+        val keyring = deliveryKeyring ?: parent.startParameter.projectProperties["selectiveKeyring"]?.let { File(it) }
         val staging = StagingPlan(records, keyring)
         stagePublications(staging, repository)
-        if (policy != null) guardDelivery(staging, repository, policy)
+        if (policy != null) guardDelivery(staging, repository, policy, deliveryKeyring)
         upstreamTasks(records, parent).forEach { (target, prerequisites) ->
             val (producer, stagingTask) = target
             producer.tasks.named { stagingTask == null || it == stagingTask }.configureEach { it.dependsOn(prerequisites) }
