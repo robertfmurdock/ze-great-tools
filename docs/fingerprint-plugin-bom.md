@@ -234,3 +234,32 @@ For the next run remove the `uniformVersion` argument, keep `-Pversion=1.2.3` an
 Unchanged inputs retain every assignment and the same staging commands select no publications.
 Keep the records and repository together across checkouts. This workflow leaves hosted publication,
 signing and release approval with the owner.
+
+### Rehearse staging before a local tag
+
+Use a disposable checkout with a local Git remote and local destinations only. The root must already
+call `selectivePublication` as in step 6. With Tagger, the following opt-in makes both `tag` and
+`release` depend on successful staging. **Existing publish and GitHub finalizers still run.**
+Keep hosted publishing disabled and disconnect any ordinary bulk publication tasks before rehearsing.
+This option does not select uploads for those tasks.
+
+Keep the release branch and snapshot policy in Tagger. For a uniform baseline, save the output of
+`./gradlew previousVersion -q` as `PREVIOUS_VERSION` and check it against the trusted local release.
+Use the existing aggregate comparison at that version. In GitHub Actions, run
+`./gradlew calculateVersion -PexportToGithub=true -PtaggerForceSnapshot="$FINGERPRINT_MATCHES_PREVIOUS"`.
+Only pass true after a successful match. Tagger exports `TAGGER_VERSION` to later steps.
+Keep snapshots on their ordinary path. For a stable candidate, run these commands from the root.
+
+```shell
+./gradlew --no-configuration-cache -Pversion="$PREVIOUS_VERSION" planSelectivePublication --candidate="$TAGGER_VERSION"
+./gradlew --no-configuration-cache -Pversion="$TAGGER_VERSION" -PstageBeforeTag=true release
+```
+
+The first request records both versions. The second checks the candidate before executing tasks.
+Use the original comparison version in place of `PREVIOUS_VERSION` for subsequent mixed releases.
+After a plugin upgrade, regenerate the plan before staging. Without the command-line opt-in,
+`release` ignores the local plan.
+
+Counting one request each for the previous version, comparison, calculation and independent
+`assemble check`, the two requests above bring the total to six. Staging starts no nested builds.
+Count any additional verification, diagnostic and reporting calls separately.

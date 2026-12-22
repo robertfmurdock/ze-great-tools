@@ -2,6 +2,7 @@ package com.zegreatrob.tools
 
 import com.zegreatrob.tools.fingerprint.FingerprintExtension
 import com.zegreatrob.tools.fingerprint.toHex
+import org.gradle.StartParameter
 import org.gradle.api.Project
 import java.io.File
 import java.io.OutputStream
@@ -14,41 +15,57 @@ private const val PLAN = "planSelectivePublication"
 
 private fun List<String>.requests(name: String) = any { it == name || it == ":$name" }
 
+private fun StartParameter.stageBeforeTag() = taskNames.requests("release") &&
+    projectProperties["stageBeforeTag"] == "true" &&
+    "SNAPSHOT" !in projectProperties["version"].orEmpty()
+
 fun Project.selectivePublication(previous: File, repository: File, uniformVersion: String? = null) {
     val builds = extensions.getByType(FingerprintExtension::class.java).includedBuilds.get()
     planSelectivePublication(builds.toList(), previous, repository, uniformVersion)
-    tasks.register(STAGE) { task ->
+    val stage = tasks.register(STAGE) { task ->
         task.group = "publishing"
         task.description = "Stage the planned publications from the selected builds"
         builds.forEach { task.dependsOn(gradle.includedBuild(it).task(":$STAGE")) }
     }
     val requested = gradle.startParameter.taskNames
-    if (!requested.requests(STAGE) && !requested.requests(PLAN)) return
-    require(!(requested.requests(STAGE) && requested.requests(PLAN))) { "Run $PLAN and $STAGE separately" }
+    val release = gradle.startParameter.stageBeforeTag()
+    val staging = release || requested.requests(STAGE)
+    if (!staging && !requested.requests(PLAN)) return
+    require(!(staging && requested.requests(PLAN))) { "Run $PLAN separately before staging or release" }
     val records = layout.buildDirectory.dir("selective").get().asFile
     val receipt = records.resolve("staging.txt")
     val roots = builds.sorted().associateWith { gradle.includedBuild(it).projectDir }
-    val inputs = StagingInputs(rootDir, roots, previous, repository, uniformVersion, providers.gradleProperty("version").orNull)
-    if (requested.requests(STAGE)) {
+    val inputs = StagingInputs(rootDir, roots, previous, repository, uniformVersion)
+    val requestedVersion = providers.gradleProperty("version").orNull.orEmpty()
+    if (staging) {
         require(receipt.isFile && records.resolve("plan.tsv").isFile) { "Missing selective publication plan. Run planSelectivePublication first." }
-        require(receipt.readLines() == inputs.receipt(records)) { "Stale selective publication plan. Run planSelectivePublication again." }
+        val saved = receipt.readLines()
+        val comparison = if (release) saved.getOrNull(2).orEmpty() else requestedVersion
+        val candidate = if (release) requestedVersion else saved.getOrNull(3).orEmpty()
+        require(saved == inputs.receipt(records, comparison, candidate)) { "Stale selective publication plan. Run planSelectivePublication again." }
+        if (release) {
+            tasks.named { it == "release" || it == "tag" }.configureEach {
+                require(version.toString() == candidate) { "Root version $version differs from planned candidate $candidate" }
+                it.dependsOn(stage)
+            }
+        }
     } else {
         // A failed prerequisite must not leave an earlier plan eligible for staging.
         Files.deleteIfExists(receipt.toPath())
-        tasks.named(PLAN).configure { task ->
-            task.doLast { receipt.writeText(inputs.receipt(records).joinToString("\n")) }
+        tasks.named(PLAN, PlanSelectivePublication::class.java).configure { task ->
+            task.doLast { receipt.writeText(inputs.receipt(records, requestedVersion, task.candidate.get()).joinToString("\n")) }
         }
     }
 }
 
 internal fun Project.participateInStaging() {
     val parent = gradle.parent ?: return
-    if (!parent.startParameter.taskNames.requests(STAGE)) return
+    if (!parent.startParameter.taskNames.requests(STAGE) && !parent.startParameter.stageBeforeTag()) return
     val records = parent.startParameter.currentDir.resolve("build/selective")
     val location = records.resolve("staging.txt")
     if (!location.isFile || !records.resolve("plan.tsv").isFile) return
     val receipt = location.readLines()
-    if (buildTreePath.removePrefix(":") !in receipt.drop(2)) return
+    if (buildTreePath.removePrefix(":") !in receipt.drop(4)) return
     val repository = File(receipt.first())
     // Included roots can run before the composite script. Apply after their defaults, before children.
     afterEvaluate {
@@ -72,11 +89,10 @@ private class StagingInputs(
     val previous: File,
     val repository: File,
     val uniform: String?,
-    val version: String?,
 ) {
-    fun receipt(records: File): List<String> {
+    fun receipt(records: File, comparison: String, candidate: String): List<String> {
         val digest = MessageDigest.getInstance("SHA-256")
-        digest.update(listOf(builds, previous, repository, uniform, version).toString().toByteArray())
+        digest.update(listOf(builds, previous, repository, uniform, comparison, candidate).toString().toByteArray())
         val inputs = (builds.values + root).distinct().flatMap { it.productionFiles() }
         val recordFiles = (builds.keys + "plan").flatMap { listOf(records.resolve("$it.tsv"), previous.resolve("$it.tsv")) }
         (inputs + recordFiles + records.resolve("prerequisites.txt")).distinct().sorted().forEach { file ->
@@ -88,7 +104,7 @@ private class StagingInputs(
                 digest.update(content.digest())
             }
         }
-        return listOf(repository.absolutePath, digest.digest().toHex()) + builds.keys
+        return listOf(repository.absolutePath, digest.digest().toHex(), comparison, candidate) + builds.keys
     }
 
     private val ignored = setOf("build", ".gradle", ".git", ".kotlin", "node_modules")

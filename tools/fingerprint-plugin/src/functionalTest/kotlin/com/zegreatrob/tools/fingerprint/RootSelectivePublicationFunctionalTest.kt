@@ -8,6 +8,55 @@ import org.junit.jupiter.api.Test
 
 class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
     @Test
+    fun `root version override cannot tag a different version from the staged candidate`() = setup(object {}) {
+        changePlatformAfterUniformRelease()
+        localReleaseTasks()
+        runRoot("planSelectivePublication", "-Pversion=1", "--candidate=2")
+    } exercise {
+        runRoot("release", "-Pversion=2", "-PoverrideVersion=3", "-PstageBeforeTag=true", failure = true)
+    } verify { result ->
+        result.output.contains("Root version 3 differs from planned candidate 2").assertIsEqualTo(true, result.output)
+        result.tasks.assertIsEqualTo(emptyList())
+    }
+
+    @Test
+    fun `snapshot release skips selective staging even without a plan`() = setup(object {}) {
+        compositeSettings()
+        optIn()
+        buildFile.appendText("\ntasks.register(\"release\") { enabled = false }")
+    } exercise {
+        runRoot("release", "-Pversion=2-SNAPSHOT", "-PstageBeforeTag=true")
+    } verify { result ->
+        result.tasks.map { it.path to it.outcome }.assertIsEqualTo(listOf(":release" to TaskOutcome.SKIPPED))
+    }
+
+    @Test
+    fun `only the planned candidate can stage before tagging while ordinary releases stay independent`() = setup(object {}) {
+        changePlatformAfterUniformRelease()
+        localReleaseTasks()
+        runRoot("planSelectivePublication", "-Pversion=1", "--candidate=2")
+    } exercise {
+        val ordinary = runRoot("release", "-Pversion=3")
+        val mismatch = runRoot("release", "-Pversion=3", "-PstageBeforeTag=true", failure = true)
+        val selective = runRoot("release", "-Pversion=2", "-PstageBeforeTag=true")
+        Triple(ordinary, mismatch, selective)
+    } verify { (ordinary, mismatch, selective) ->
+        mismatch.output.contains("Stale selective publication plan").assertIsEqualTo(true, mismatch.output)
+        mismatch.tasks.assertIsEqualTo(emptyList())
+        ordinary.tasks.map { it.path }.assertIsEqualTo(listOf(":tag", ":release"))
+        selective.tasks.map { it.path }.filter { "ToSelectiveRepository" in it || it == ":tag" || it == ":release" }
+            .assertIsEqualTo(
+                listOf(
+                    ":libraries:bom:publishMainPublicationToSelectiveRepository",
+                    ":plugins:plugin:publishPluginMavenPublicationToSelectiveRepository",
+                    ":tag",
+                    ":release",
+                ),
+            )
+        selective.output.contains("resolved sample:bom:2").assertIsEqualTo(true)
+    }
+
+    @Test
     fun `missing assignment names the managed coordinate instead of using the uniform version`() = setup(object {}) {
         writeProject(
             buildScript = """
@@ -163,7 +212,7 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
     }
 
     @Test
-    fun `a failed platform upload blocks the plugin even with continue enabled`() = setup(object {}) {
+    fun `a failed platform upload blocks the plugin and tagging even with continue enabled`() = setup(object {}) {
         changePlatformAfterUniformRelease()
         fileUnderProject("libraries/bom/build.gradle.kts").appendText(
             """
@@ -171,13 +220,14 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
             tasks.withType<org.gradle.api.publish.maven.tasks.PublishToMavenRepository>().configureEach { doFirst { error("platform upload failed") } }
             """,
         )
+        localReleaseTasks()
         runRoot("planSelectivePublication", "--candidate=2")
     } exercise {
-        runRoot("stageSelectivePublication", "--continue", failure = true)
+        runRoot("release", "-Pversion=2", "-PstageBeforeTag=true", "--continue", failure = true)
     } verify { result ->
         result.task(":libraries:bom:publishMainPublicationToSelectiveRepository")?.outcome
             .assertIsEqualTo(TaskOutcome.FAILED, result.output)
-        result.tasks.map { it.path }.filter { it.startsWith(":plugins:plugin:") }.assertIsEqualTo(emptyList())
+        result.tasks.map { it.path }.filter { it.startsWith(":plugins:plugin:") || it == ":tag" }.assertIsEqualTo(emptyList())
     }
 
     @Test
@@ -200,6 +250,17 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
     } verify { result ->
         result.output.contains("Missing selective publication plan. Run planSelectivePublication first.")
             .assertIsEqualTo(true, result.output)
+    }
+
+    private fun localReleaseTasks() {
+        buildFile.appendText(
+            """
+
+            findProperty("overrideVersion")?.let { version = it }
+            val tag = tasks.register("tag") { doLast { println("tagging") } }
+            tasks.register("release") { dependsOn(tag) }
+            """,
+        )
     }
 
     private fun compositeSettings() {
