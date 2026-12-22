@@ -10,41 +10,72 @@ import java.util.zip.ZipOutputStream
 
 class KlibWarningFunctionalTest : FingerprintFunctionalTestBase() {
     @Test
-    fun `parallel project and Maven routes name each producer once and give advice once per build`() = setup(object {}) {
+    fun `parallel project and Maven routes name each producer once and give advice once per build`() = setup(object {
+        val projectOnly = writeKlibWithCheckoutPath("project.klib")
+        val publicationOnly = writeKlibWithCheckoutPath("publication.klib")
+        val shared = writeKlibWithCheckoutPath("shared.klib")
+        val dependency = writeKlibWithCheckoutPath("dependency.klib")
+        val included = projectDir("libraries")
+        val includedProducer = writeKlibWithCheckoutPath("shared.klib", included)
+    }) {
         writeProject(
             "sample%build",
             """
             plugins { `maven-publish`; id("com.zegreatrob.tools.fingerprint") }
             group = "example"
             tasks.generateFingerprint {
-                publishedArtifacts.from("project.klib", "shared.klib")
-                classpath.from("dependency.klib")
+                publishedArtifacts.from("$projectOnly", "$shared")
+                classpath.from("$dependency")
             }
             publishing.publications.create<MavenPublication>("js") {
-                artifact(file("publication.klib"))
-                artifact(file("shared.klib")) { classifier = "shared" }
+                artifact(file("$publicationOnly"))
+                artifact(file("$shared")) { classifier = "shared" }
             }
             """,
         )
-        val project = fileUnderProject("project.klib")
-        writeKlibWithCheckoutPath(project)
-        listOf("publication", "shared", "dependency").forEach { project.copyTo(fileUnderProject("$it.klib")) }
+        settingsFile.appendText("\nincludeBuild(\"libraries\")")
+        writeSettings(included, "libraries")
+        included.resolve("build.gradle.kts").writeText(
+            """
+            plugins { id("com.zegreatrob.tools.fingerprint") }
+            tasks.generateFingerprint { publishedArtifacts.from("$includedProducer") }
+            """.trimIndent(),
+        )
     } exercise {
-        gradle(testProjectDir, "aggregateFingerprints", "generatePublicationFingerprints", "--isolated-projects", "--parallel")
+        gradle(
+            testProjectDir,
+            "aggregateFingerprints",
+            "generatePublicationFingerprints",
+            ":libraries:generateFingerprint",
+            "--isolated-projects",
+            "--parallel",
+        )
     } verify { result ->
         val warnings = result.output.lines().filter { "KLIB checkout path" in it }
-        val advice = " Moving the checkout may change the bytes. " +
-            "Investigate -Xklib-relative-path-base and check source-map resolution if adopted."
-        warnings.count { it.endsWith(advice) }.assertIsEqualTo(1, result.output)
-        warnings.map { it.removeSuffix(advice) }.sorted().assertIsEqualTo(
-            listOf("project", "publication", "shared").map {
-                "KLIB checkout path in sample%build : $it.klib (default/ir/strings.knt)."
-            },
+        warnings.assertOnlyProducers(
+            "sample%build" to listOf(projectOnly, publicationOnly, shared),
+            ":libraries" to listOf(includedProducer),
         )
+        warnings.adviceCountByBuild().assertIsEqualTo(mapOf("sample%build" to 1, ":libraries" to 1))
     }
 
-    private fun writeKlibWithCheckoutPath(file: File) {
-        val source = "${testProjectDir.canonicalFile.invariantSeparatorsPath}/src/File.kt".toByteArray()
+    private val advice = " Moving the checkout may change the bytes. " +
+        "Investigate -Xklib-relative-path-base and check source-map resolution if adopted."
+
+    private fun List<String>.assertOnlyProducers(vararg producersByBuild: Pair<String, List<String>>) {
+        val expected = producersByBuild.flatMap { (build, archives) ->
+            archives.map { "KLIB checkout path in $build : $it (default/ir/strings.knt)." }
+        }
+        map { it.removeSuffix(advice) }.sorted().assertIsEqualTo(expected.sorted())
+    }
+
+    private fun List<String>.adviceCountByBuild() = filter { it.endsWith(advice) }
+        .groupingBy { it.substringAfter("KLIB checkout path in ").substringBefore(" : ") }
+        .eachCount()
+
+    private fun writeKlibWithCheckoutPath(name: String, root: File = testProjectDir): String {
+        val file = root.resolve(name)
+        val source = "${root.canonicalFile.invariantSeparatorsPath}/src/File.kt".toByteArray()
         val length = if (source.size < 128) {
             byteArrayOf(source.size.toByte())
         } else {
@@ -60,5 +91,6 @@ class KlibWarningFunctionalTest : FingerprintFunctionalTestBase() {
                 write(source)
             }
         }
+        return name
     }
 }
