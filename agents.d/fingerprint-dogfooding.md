@@ -4,6 +4,8 @@ Follow the [agent tool dogfooding guidance](context/WORK_CHECKLIST.md#agent-tool
 
 ## Covering the release graph
 
+- **2026-12-22** — [TOOL-251](selective-publication-ideas.md#what-each-reader-saw), local Fingerprint at `2b215ccc`, default targets. `stageSelectivePublication` identified Action 1.6 where 1.0 was expected. Correcting constraints after template configuration passed staging and all 34 metadata comparisons. Only applying the plugin exposed three obsolete generated requests.
+
 - **2026-12-22** — [TOOL-237](selective-publication-ideas.md#publication-project-selection), Jsmints afb9729d on 5.20.0. The dry run named 17 missing files even when a changed BOM still exported a match. With all projects and no name filter the audit identified 11 extra files behind the aggregate's ambiguous coordinate. Selecting only bom in dependency-bom verified 140 files and isolated the two changed descriptors.
 
 - **2026-12-22** — [TOOL-242](work_completed/TOOL-242-stage-selective-plugin-update.md), local Fingerprint JAR on the TestMints subset at 1.2.3. Moving the checkout changed KLIBs and module metadata. The path warnings explained why the plan advanced all 35. Repeating from a uniform baseline at a stable path isolated five advances and a clean replay retained all 35.

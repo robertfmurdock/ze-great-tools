@@ -75,6 +75,39 @@ For an unchanged rerun I saved the edited comparison manifests and compared agai
 
 Compared with hand assignment this removes the need to trace four dependent advances each time. It adds descriptor reading and a graph walk. The producer still selects inventory, declares four constraints and the platform, chooses configuration requests, saves both records, applies versions and stages in dependency order. [TOOL-242](work_completed/TOOL-242-stage-selective-plugin-update.md) delivers an opt-in Gradle capability to generate the plan, apply assignments and stage the additions. TestMints supplies the acceptance scenario. Hosted delivery, conflicting constraints and adoption remain open.
 
+### Assigning versions to existing constraints
+
+**[Policy for existing constraints](context/TOOL_DESIGN.md#selective-publication-of-generated-dependency-requests).** Use `publicationDependency()` when declaring release-managed constraints that supply generated requests. An early callback can update both readers, but the producer already has a single place to express ownership. In the Action Mint plugin subproject, import `com.zegreatrob.tools.publicationDependency` and change the notation in the four-module loop once.
+
+```kotlin
+dependencies.constraints.add("runtimeOnly", publicationDependency("com.zegreatrob.testmints:$module"))
+```
+
+Keep the returned constraints as the source for `copyTemplates`. Keep the [usual inventory, planning and staging steps](../docs/fingerprint-plugin-bom.md#6-plan-and-stage-a-selective-update-locally). Each new managed module belongs in the loop and publication inventory. No second version table, template edits, consumer BOM or extra release command. The helper uses the included **root** version outside staging. Verify that matches the producer's ordinary default before migrating. Already migrated callers gain nothing from a callback here.
+
+#### What each reader saw
+
+Offline Gradle 9.9.4, local Fingerprint built at `2b215ccc`, disposable TestMints `edb570b0` copy. Selected Action, Async, Annotation, Processor and Action Mint including its marker, default targets. Used the fixture override only to seed the local repository. Paired its actual versions with comparison inventories at 1.4 in a synthetic previous directory. Omitted signing registration and the Plugin Publish plugin for the unsigned comparison and staging runs because disabling sign tasks alone left missing signature inputs. Refreshed the implementation comparison after that change. No hosted release or signing evidence.
+
+An ordinary helper publication and planning used 1.4 for all four requests. Adding one JVM processor source and offering 1.6 advanced processor JVM → processor root → implementation → marker. The other 30 coordinates retained their versions. Unlike the fixture's independently assigned 1.5 processor, the planner gives every advance the same candidate. Reused that plan against fresh copies of the seed, forcing template configuration immediately after declaration.
+
+| Producer choice | Template snapshot in Action, Async, Annotation, Processor order | First observable result |
+| --- | --- | --- |
+| Keep project-version notation | 1.6 throughout | Staging rejected the implementation POM's Action 1.6, expected 1.0 |
+| Helper in the loop | 1.0, 1.1, 1.2, 1.6 | Metadata and consumers passed |
+| Register `runtimeOnly.dependencyConstraints.all` before adding constraints | 1.0, 1.1, 1.2, 1.6 | Same results and byte-identical implementation JAR |
+| Apply the same assignments after realizing `copyTemplates` | 1.6 throughout | Metadata passed. JVM compile classpath resolution failed on all three missing 1.6 libraries |
+
+[Included-root staging](../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/RootSelectivePublication.kt) sets project versions and [assignments](../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/StageSelectivePublication.kt) after root evaluation, before child scripts. The probe installed the listener in the plugin child only with a nonempty map, selected the group and loop names, looked up each coordinate and called `version { require(target) }`. The returned objects already showed assigned values. The template copies strings when its configuration action runs. Later mutations reached publication descriptors but left those strings in generated Kotlin unchanged.
+
+From the marker, POM-only and module-preferred walks each recovered the four direct constraints. Following both formats including multiplatform redirects matched all 34 plan entries even in the late case. Separately, for both successful paths a standalone consumer applied the ID directly and in a child after root `apply false`, without substitution or a BOM. JVM compile/runtime and JS compile selected 1.0, 1.1 and 1.2. JVM KSP resolved processor 1.6 and generated `AddDispatcherExecuteKt.kt`. JVM runtime excluded the processor. After promoting the plan and inventories, offering 1.7 unchanged retained all 34 and staged no publications.
+
+#### Where selection fails
+
+An inventory-and-project-version filter mapped both a managed Action 1.6 and an intentional fixed Action 1.6 to 1.0. On `strictly("1.6")`, calling `require("1.0")` also cleared strictness. A different group with the same artifact stayed untouched. An absent managed coordinate looked equally external and silently stayed at 1.6. The helper failed during configuration naming the missing assignment. [Descriptor verification](../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/PublicationReferences.kt) ignores unknown coordinates and checks internal versions, so even an explicitly excluded internal pin that disagrees with the plan needs policy reconciliation before publishing.
+
+A configuration-wide opt-in saves the notation edit only if the producer reserves that configuration for managed constraints and keeps future pins out. Otherwise it needs explicit membership, rejection of unsupported rich versions and missing assignments, and installation before any reader snapshots values. Selecting each declaration already costs the helper edit. For this producer there is no remaining integration gap that warrants another API. Keep the consumer check alongside metadata verification whichever path supplies the versions.
+
 ### TestMints release rehearsal
 
 At TestMints `af213ca5`, start with the release owner’s two questions. Which projects need a new version? Which versions can the next consumer actually fetch? A GitHub draft can answer the first. During the Central quota pause it gives no assurance about the second.

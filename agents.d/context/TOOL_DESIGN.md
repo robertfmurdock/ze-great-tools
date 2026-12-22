@@ -26,6 +26,10 @@ brief: Kotlin Multiplatform defaults, adapter parity, CLI configuration, outside
 - Treat everything exposed through a public Gradle plugin API as public, including types from other modules in extension, task and DSL signatures. Check generic arguments, callbacks and return types. For example, `ListWorkCardsTask.status: Property<WorkCardListStatus>` exposes the enum without making the rest of Work Cards core a supported library.
 - Prefer simple Gradle properties and plugin-owned types that guide callers toward valid configuration. Translate to shared implementation types inside the plugin. When exposing a type across modules improves the caller experience, document why and maintain the exposed contract.
 
+## Selective publication of generated dependency requests
+
+When a plugin generates dependency requests from existing Gradle constraints, use `publicationDependency("group:artifact")` at declaration time for each release-managed constraint. Generate requests from those same constraints. Leave intentional pins and rich version rules under producer control. Inventory membership and version equality cannot establish ownership. Verify published metadata and plugin execution separately. See the [Action Mint example](../selective-publication-ideas.md#assigning-versions-to-existing-constraints).
+
 ## Feature parity across adapters
 - A user-facing feature lands in every supported interface a tool ships (typically the Gradle plugin and CLI) in the same card. A shared spec in `tools-tests/<tool>-test` defines the behavior, and each adapter implements it.
 - [Minimal surface](PLAYBOOK_CODE_STYLE.md#minimal-surface) applies to the feature, not to each adapter separately. A caller of the feature through one adapter justifies the setting in all of them.
