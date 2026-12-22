@@ -343,7 +343,9 @@ signing on the publications. For the rehearsal, replace hosted Portal publicatio
 local task of the same name that writes its snapshot. Include every declared plugin marker
 and the standard `pluginMaven` publication. One Portal request covers the whole project.
 
-Keep GitHub in draft mode and simulate its tasks locally. Supply both files to the draft
+Keep GitHub in draft mode and simulate its tasks locally. If you compare aggregate fingerprints,
+use the [four-file handoff](#keep-the-verified-aggregate-for-the-next-comparison) below.
+Otherwise, supply both files to the draft
 through the existing asset collection. With Tagger the declaration inside `tagger { }` is
 
 ```kotlin
@@ -443,11 +445,106 @@ version 1.2.3 and candidate 1.2.5. The umbrella can constrain the 1.2.4 plugin w
 the umbrella advance. Repeat with a fresh candidate and unchanged sources to check for zero
 uploads. In ordinary CI an aggregate match can instead send that run down the snapshot path.
 
+### Keep the verified aggregate for the next comparison
+
+A clean checkout compares every project at the published tag. Selective release assigns
+older versions to retained projects. Even without a source edit, those assignments can
+change filenames, generated plugin requests and the aggregate. Attach the **uniform**
+verification digest and manifest to the draft alongside the mixed record and proof.
+
+For the TestMints rehearsal, put this in the composite root after `selectivePublication`.
+Replace both the live aggregate asset declaration and the two-file example above. Keep
+Tagger's draft settings. The root has `assemble` and `check` lifecycle tasks. Use the
+three separate stable requests above with the configuration cache and build cache disabled.
+Keep the same isolated checkout and pass the environment from the successful verification
+step to both later steps. For a local rehearsal, use a fresh `GITHUB_ENV` file and pass its
+three exported values as environment variables.
+
+```kotlin
+val candidateVersion = version.toString()
+val approved = "SNAPSHOT" !in candidateVersion &&
+        providers.gradleProperty("selectiveDelivery").orNull == "approved"
+val aggregate = tasks.named<com.zegreatrob.tools.fingerprint.AggregateFingerprintsTask>("aggregateFingerprints")
+val live = listOf(aggregate.flatMap { it.outputFile }, aggregate.flatMap { it.outputManifestFile })
+val saved = listOf("aggregate-fingerprint.txt", "aggregate-fingerprint-manifest.log").map {
+    layout.buildDirectory.file("candidate/$it").get().asFile
+}
+fun receipt(tag: String) = (listOf(tag) + saved.map { asset ->
+    require(asset.isFile && asset.length() > 0) { "Missing verified asset $asset" }
+    java.security.MessageDigest.getInstance("SHA-256").digest(asset.readBytes()).toHexString()
+}).joinToString(":")
+val expected = providers.environmentVariable("VERIFIED_AGGREGATE")
+fun verifyPair(tag: String) {
+    require(receipt(tag) == expected.orNull) { "Unverified aggregate for $tag" }
+}
+
+tasks.named("exportSelectiveComparison") {
+    dependsOn("assemble", "check")
+    inputs.files(live)
+    outputs.files(saved)
+    outputs.upToDateWhen { false }
+    val environment = providers.environmentVariable("GITHUB_ENV")
+    doLast {
+        require(!approved && "SNAPSHOT" !in candidateVersion)
+        live.zip(saved).forEach { (source, target) -> source.get().asFile.copyTo(target, overwrite = true) }
+        File(environment.get()).appendText("VERIFIED_AGGREGATE=${receipt(candidateVersion)}\n")
+    }
+}
+
+tasks.named<com.zegreatrob.tools.PlanSelectivePublication>("planSelectivePublication") {
+    doFirst { verifyPair(candidate.get()) }
+}
+if (approved) {
+    verifyPair(candidateVersion)
+    tasks.named("validateGithubReleaseAssets") {
+        doFirst { verifyPair(candidateVersion) }
+    }
+}
+tagger {
+    if (approved) {
+        githubReleaseAssets.from(saved, "build/selective/release.record", "build/selective/delivery.tsv")
+    } else {
+        githubReleaseAssets.from(live)
+    }
+}
+```
+
+Only verification writes `build/candidate`. The receipt contains the tag and a SHA-256
+for each saved file in order. Planning checks the requested candidate, even when Gradle
+is running at an older comparison version. Approved delivery checks again during root
+configuration and before asset validation after publication. The saved files deliberately
+have no task dependency back to export. Running export again would replace the evidence.
+Use a fresh job for each candidate and discard failed verification outputs. The receipt
+assumes a trusted job environment and unchanged sources throughout the job.
+
+For a local draft with hosted tasks disabled, use a dedicated, disposable directory for
+each simulated tag. `Sync` removes unrelated files in its destination.
+
+```kotlin
+if (approved) {
+    val assets = tagger.githubReleaseAssets
+    val simulateDraft = tasks.register<Sync>("simulateDraft") {
+        dependsOn("validateGithubReleaseAssets")
+        onlyIf { file("build/selective/delivery.tsv").isFile }
+        from(assets)
+        into("../releases/$candidateVersion")
+    }
+    tasks.named("release") { finalizedBy(simulateDraft) }
+}
+```
+
+Compare both aggregate files byte for byte with
+verification, even if you deliberately run `aggregateFingerprints` alongside `release`.
+From fresh sources at the original path run `compareAggregateFingerprints` with
+`-Pversion=<published tag>` and `-PfingerprintCompareToFile=<absolute draft digest path>`.
+Expect a match and an identical manifest. If the checkout moved, inspect the manifest
+for real changes such as embedded paths in KLIBs. Keep the original bytes.
+
 ### What changed in the TestMints rehearsal
 
 | Area                       | Before                                                               | Selective setup                                                                                                                                                                                                                |
 |----------------------------|----------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Root and catalogs          | Fingerprint on three roots, two included producers                   | Upgrade all three together. Keep the build list. Add the root call and the two draft assets.                                                                                                                                   |
+| Root and catalogs          | Fingerprint on three roots, two included producers                   | Upgrade all three together. Keep the build list. Add the root call and attach the verified aggregate pair, record and proof.                                                                                                   |
 | Libraries                  | Eleven source projects and an umbrella with two root-version strings | Keep the source list. Include those eleven and both BOMs in `publicationProjects`. Include the new platform in settings. Use `publicationDependency` for both plugin constraints in the umbrella.                              |
 | Plugins                    | Two implementations with generated version strings                   | Select both projects and their markers. Make the staging repository available for dependency resolution. Publish the Action Mint platform reference and apply it to each consumer graph.                                       |
 | Shared template convention | A single root version supplied both templates                        | Take a full coordinate from each producer as a task input and token. For Mint Logs, use `publicationDependency("com.zegreatrob.testmints:mint-logs")` for the published runtime dependency and the generated library requests. |

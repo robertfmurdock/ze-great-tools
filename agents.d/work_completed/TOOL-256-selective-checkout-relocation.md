@@ -24,7 +24,7 @@ RoB requires checkout portability. The current producer fails that requirement. 
 
 ## Component map
 
-The consumer workflow compares the tag aggregate before version calculation. [TOOL-260](../work/TOOL-260-selective-aggregate-handoff.md) preserves that verification pair. The Kotlin compilations supply KLIBs and module checksums to the planner. [TOOL-262](../work_completed/TOOL-262-portable-klib-output.md) owns portable bytes and source lookup. [TOOL-261](../work_completed/TOOL-261-selective-js-packaging.md) covers broad staging through npm resolution, delivery and retry.
+The consumer workflow compares the tag aggregate before version calculation. [TOOL-260](../work_completed/TOOL-260-selective-aggregate-handoff.md) preserves that verification pair. The Kotlin compilations supply KLIBs and module checksums to the planner. [TOOL-262](../work_completed/TOOL-262-portable-klib-output.md) owns portable bytes and source lookup. [TOOL-261](../work_completed/TOOL-261-selective-js-packaging.md) covers broad staging through npm resolution, delivery and retry.
 
 ## Evidence walkthrough
 
