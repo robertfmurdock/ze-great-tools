@@ -10,10 +10,7 @@ class SelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
         val stage = arrayOf(":libraries:stageSelectivePublication", ":clients:stageSelectivePublication", "-Pstage")
     }) {
         settingsFile.writeText("includeBuild(\"libraries\")\nincludeBuild(\"clients\")")
-        publishingBuild("libraries", "lib", "other")
-        for (plugin in listOf("lib", "other")) {
-            writeProjectFile("libraries/$plugin/build.gradle.kts", "plugins { `java-gradle-plugin`; `maven-publish` }")
-        }
+        publishingLibraries()
         publishingBuild("clients", "client")
         writeProjectFile(
             "clients/client/build.gradle.kts",
@@ -105,42 +102,43 @@ class SelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
     }
 
     @Test
-    fun `retry refuses a same-size replacement of the staged jar`() = setup(object {
-        val jar = testProjectDir.resolve("repo/sample/lib/2/lib-2.jar")
+    fun `retry reports a same-size jar replacement and changed producer bytes without overwriting either jar`() = setup(object {
+        val stage = arrayOf(":libraries:stageSelectivePublication", "-Pstage")
+        val replaced = testProjectDir.resolve("repo/sample/lib/2/lib-2.jar")
+        val rebuilt = testProjectDir.resolve("repo/sample/other/2/other-2.jar")
     }) {
-        stageLibrary()
+        planLibraryUpdates()
+        runRoot(*stage)
+        replaced.writeBytes(replaced.readBytes().apply { this[0] = (first() + 1).toByte() })
+        writeProjectFile("libraries/other/src/main/resources/content", "another")
     } exercise {
-        val replacement = jar.readBytes().apply { this[0] = (first() + 1).toByte() }
-        jar.writeBytes(replacement)
-        replacement to runRoot(":libraries:stageSelectivePublication", "-Pstage", failure = true)
-    } verify { (replacement, failure) ->
+        val before = listOf(replaced, rebuilt).associateWith { it.readBytes() }
+        before to runRoot(*stage, "--continue", failure = true)
+    } verify { (before, failure) ->
         failure.output.contains("Conflicting staged publication sample:lib:2")
             .assertIsEqualTo(true, failure.output)
-        jar.readBytes().contentEquals(replacement).assertIsEqualTo(true)
-    }
-
-    @Test
-    fun `retry refuses changed producer bytes even when the staged jar is intact`() = setup(object {
-        val jar = testProjectDir.resolve("repo/sample/lib/2/lib-2.jar")
-    }) {
-        stageLibrary()
-        writeProjectFile("libraries/lib/src/main/resources/content", "another")
-    } exercise {
-        val original = jar.readBytes()
-        original to runRoot(":libraries:stageSelectivePublication", "-Pstage", failure = true)
-    } verify { (original, failure) ->
-        failure.output.contains("Conflicting staged publication sample:lib:2")
+        failure.output.contains("Conflicting staged publication sample:other:2")
             .assertIsEqualTo(true, failure.output)
-        jar.readBytes().contentEquals(original).assertIsEqualTo(true)
+        before.forEach { (jar, bytes) ->
+            jar.readBytes().contentEquals(bytes).assertIsEqualTo(true, jar.path)
+        }
     }
 
-    private fun stageLibrary() {
+    private fun publishingLibraries() {
+        publishingBuild("libraries", "lib", "other")
+        for (name in listOf("lib", "other")) {
+            writeProjectFile("libraries/$name/build.gradle.kts", "plugins { `java-gradle-plugin`; `maven-publish` }")
+        }
+    }
+
+    private fun planLibraryUpdates() {
         settingsFile.writeText("includeBuild(\"libraries\")")
-        publishingBuild("libraries", "lib")
-        writeProjectFile("libraries/lib/build.gradle.kts", "plugins { `java-gradle-plugin`; `maven-publish` }")
-        runRoot(":libraries:generatePublicationFingerprints", ":libraries:lib:publish")
+        publishingLibraries()
+        runRoot(":libraries:generatePublicationFingerprints")
         fileUnderProject("libraries/build/publication-fingerprints.tsv").copyTo(fileUnderProject("previous/libraries.tsv"))
-        writeProjectFile("libraries/lib/src/main/resources/content", "changed")
+        for (name in listOf("lib", "other")) {
+            writeProjectFile("libraries/$name/src/main/resources/content", "changed")
+        }
         writeBuild(
             """
             import com.zegreatrob.tools.planSelectivePublication
@@ -149,7 +147,6 @@ class SelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
             """,
         )
         runRoot("planSelectivePublication", "--candidate=2")
-        runRoot(":libraries:stageSelectivePublication", "-Pstage")
     }
 
     private fun publishingBuild(build: String, vararg projects: String) {
