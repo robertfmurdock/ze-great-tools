@@ -4,6 +4,8 @@ Follow the [agent tool dogfooding guidance](context/WORK_CHECKLIST.md#agent-tool
 
 ## Covering the release graph
 
+- **2026-12-21** — [TOOL-226](selective-publication-ideas.md#partial-replacement), Java sample 1.2.4, default targets, local plugin 9.221.0. With the released digest and an older inventory, `compareRelease --reports=all --export-match` reported a difference while every report said unchanged. Comparing the two candidate inventories directly located the changed POM.
+
 - **2026-12-21** — [TOOL-225](selective-publication-ideas.md#release-cycle-review), Tools `ad93324c`. At Tagger’s calculated 5.19.0 with default targets, `compareRelease --directory="$PWD/build/candidate" --reports=all --export-match` read the saved handoff directly and exported true. No file remapping was needed. I still had to inspect the TSV headers separately to verify the saved version and target.
 
 - **2026-12-21** — [TOOL-224](selective-publication-ideas.md#portable-comparison-results) at `ad93324c`, local 1.2.3 default targets. With only a saved digest, `compareRelease` identified a valid difference despite a missing log. All three outcomes exited zero, so the pipeline still needed a separate signal.

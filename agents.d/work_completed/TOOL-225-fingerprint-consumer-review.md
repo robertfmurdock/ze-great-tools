@@ -21,7 +21,7 @@ Can a release maintainer adopt Fingerprint safely using the existing public API 
 
 ## Outcome
 
-The [release cycle review](../selective-publication-ideas.md#release-cycle-review) shows how to use the public comparison for a snapshot override with trusted evidence and independently audited coverage. I recommend connecting the examples first. The maintainer retains all adoption decisions. [TOOL-226](../work/TOOL-226-partial-fingerprint-handoff.md) investigates partial replacement.
+The [release cycle review](../selective-publication-ideas.md#release-cycle-review) shows how to use the public comparison for a snapshot override with trusted evidence and independently audited coverage. I recommend connecting the examples first. The maintainer retains all adoption decisions. [TOOL-226](TOOL-226-partial-fingerprint-handoff.md) investigates partial replacement.
 
 ## Execution log
 

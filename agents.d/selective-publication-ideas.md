@@ -74,7 +74,7 @@ The [Tools workflow](../.github/workflows/main.yml#L57-L143) at `ad93324c` still
 
 **Tools stable.** Run `./gradlew saveCandidateFingerprints -Pversion="$TAGGER_VERSION"` before preview. Preserve `build/candidate` through mixed-version builds. Keep the separate versions retry, release listing and [evidence checks](../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/ReleaseEvidence.kt). A listed but incomplete Maven transfer blocks planning even when comparison was optional. The [receipt](../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/PlannedPublication.kt#L50-L82) binds the exact four names and bytes to sources and dashboard evidence. Keep the project header check and pass that saved tree to Tagger alongside other assets. Failed required validation or upload blocks draft publication. Use the uniform saved inventory for the next comparison, keeping publication versions separate.
 
-**Jsmints stable.** Run `./gradlew assemble check -Pversion="$TAGGER_VERSION"` then the existing release at that version. Assemble runs the aggregate. Preserve those outputs through release and use the [four explicit paths](#candidate-attachment-rehearsal) in the separate best-effort upload. There is no equivalent receipt. A wildcard can omit a missing file silently. A failed upload leaves the release standing and the remote set uncertain. Only reuse a digest with trusted provenance. Missing diagnostics alone cannot veto an equal digest. [TOOL-226](work/TOOL-226-partial-fingerprint-handoff.md) asks what an interrupted replacement could leave behind.
+**Jsmints stable.** Run `./gradlew assemble check -Pversion="$TAGGER_VERSION"` then the existing release at that version. Assemble runs the aggregate. Preserve those outputs through release and use the [four explicit paths](#candidate-attachment-rehearsal) in the separate best-effort upload. There is no equivalent receipt. A wildcard can omit a missing file silently. A failed upload leaves the release standing and the remote set uncertain. Only reuse a digest with trusted provenance. Missing diagnostics alone cannot veto an equal digest. See [partial replacement](#partial-replacement) for the risk of forcing a snapshot against the wrong baseline.
 
 **Evidence and limits.** The [edit and failure controls](#candidate-handoff-evidence) and [single-task runs](#single-task-rehearsal) cover file changes, incomplete reports and readback, including Jsmints 5.18.3. To check the intervening decision I used fresh local clones on main and master, the Jsmints four-file Gradle patch and the same local JAR as the handoff trial. Run previousVersion and then calculateVersion twice with separate scratch GITHUB_ENV files, literal false and true respectively, offline with scans and configuration cache disabled.
 
@@ -84,6 +84,33 @@ The [Tools workflow](../.github/workflows/main.yml#L57-L143) at `ad93324c` still
 | Jsmints afb9729d | 6.19.14 | 6.19.14-SNAPSHOT (DIRTY, NO_NEW_VERSION) | Same version, also FORCED |
 
 Use the actual tag lookup for each clone. Earlier trial versions are local inputs, including the opposite pairing in the [consumer patches](#consumer-patches). The Jsmints patch dirtied the clone. It cannot predict a clean release. At the exported Tools stable version I ran the save then `./gradlew -q -Pversion=5.19.0 :compareRelease --directory="$PWD/build/candidate" --reports=all --export-match`. Both TSV headers named 5.19.0 and default. The exact saved handoff matched and exported true. These are separate local observations, with no hosted Actions, credentials, uploads or publication.
+
+#### Partial replacement
+
+**Can the next run trust a match after a failed upload?** Only if the digest belongs to the released files. A complete old set and an old digest with fresh reports both forced a snapshot for the wrong checkout. Even requesting all reports cannot detect this on a match.
+
+**Local readback, 2026-12-21.** Repeat the [Java sample](#start-with-a-saved-digest) with its Maven provider and the [handoff JAR](#candidate-handoff-evidence) (`42675e1f8c6a`). Use two copies at 1.2.4, default targets, offline with configuration cache disabled. A has POM description `one`. B changes only that description to `two`. Assume **B was released** and A is an older attempt at the same tag. Run `./gradlew -Pversion=1.2.4 :aggregateFingerprints` in each. Digest prefixes were A `d57bdbfa8ac9` and B `37dbc2a21445`. The log and project TSV were byte-identical. Only the POM row changed in the publication TSV.
+
+Copy the [four named outputs](#candidate-attachment-rehearsal) into a separate directory per row, taking the digest and three reports from the indicated builds. Omit files marked absent. From each checkout run `exportFile=$(mktemp) && GITHUB_ENV="$exportFile" ./gradlew -q -Pversion=1.2.4 :compareRelease --directory="$dir" --reports=all --export-match` and inspect `"$exportFile"`. All 16 runs exited zero. Only **match** wrote `FINGERPRINT_MATCHES_PREVIOUS=true` and skipped reports. Other cells show the outcome and Maven explanation. Present logs and project reports always said unchanged.
+
+| Digest | Reports | Checkout A (different from release) | Checkout B (same as release) |
+| --- | --- | --- | --- |
+| B | B | difference, changed POM | match |
+| A | A | match | difference, changed POM |
+| A | B | match | difference, unchanged |
+| B | A | difference, unchanged | match |
+| A | absent | match | difference, all reports missing |
+| B | absent | difference, all reports missing | match |
+| absent | B | unavailable, changed POM | unavailable, unchanged |
+| absent | absent | unavailable, all reports missing | unavailable, all reports missing |
+
+With A’s digest, A gets an unwarranted override and B loses the override. False leaves ordinary version calculation in control. With B’s digest and A’s reports the decision is correct for both, but A’s comparison hides the only change. The [reader](../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/ReleaseComparison.kt#L104-L116) compares each report independently on a non-match. A report cannot establish which digest belongs to the tag.
+
+**Retry choices for the maintainer.** The existing single best-effort upload leaves release success independent of attachment failure. Retrying identical B bytes over B or absent files can leave gaps without introducing a stale value. This assumes no other writer or prior A files. The smallest precaution is to retry from the preserved release outputs only. If provenance is uncertain, skip the override for that tag until the baseline is verified. This keeps the interface and upload policy, but requires retaining the files and communicating suspect tags to the next run.
+
+For an automated guard, the caller could save B’s expected digest against the tag in a trusted release record independent of the upload. Stage the previous digest once, verify it against that record and run local comparison on those same bytes only on success. Missing records or mismatches leave the default false, including for legacy tags without a backfill. This adds durable storage, lookup and staging to the workflow. Reports still need separate verification if their accuracy matters. Upload failure remains tolerable and the four filenames and reader stay compatible. No option was adopted.
+
+These directories model possible reader inputs. No remote requests were made. The experiment establishes neither upload ordering nor which mixtures a failed `--clobber` can leave on GitHub.
 
 #### Cost across the cycle
 
