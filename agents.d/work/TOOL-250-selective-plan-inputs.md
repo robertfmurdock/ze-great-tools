@@ -24,6 +24,13 @@ Help RoB decide whether to keep, narrow or replace the [local staging guard](../
 1. Trace [TOOL-246](../work_completed/TOOL-246-root-selective-publication.md) and the existing production and publication input models against the same producer. Identify where their coverage and timing differ.
 2. Exercise unresolved cases with the packaged plugin and local repository. Bring RoB the evidence, tradeoffs and decision. Create delivery cards for any warranted changes.
 
+## Decision before archive
+
+For each alternative show which stale plans could upload, which valid plans would be rejected and what the owner must hold fixed. Recommend keeping, narrowing or replacing the guard based on observed publication changes, detection before the first upload and the cost of extra work. If the two-request target conflicts with coverage, show both outcomes and ask RoB which tradeoff to accept. Record his decision and rationale here before closing.
+
+Replay the selected workflow from a clean checkout using only the release owner's documented inputs. Link verified instructions and explain why they suffice, or write delivery cards for every missing capability, including any input checks performed only by the investigator. Each card must identify the changed input, the observable publication effect and how to verify the upload decision. Resolve new technical questions here. Keep unanswered owner decisions active.
+
 ## Execution log
 
 - 2026-12-22 — RoB asked whether the remaining stale-plan risk deserves a feature and clarified that follow-up work belongs on a card. The source directory named build is already covered. The open question is whether a separate scan can stay aligned with publication inputs.
+- 2026-12-22 — RoB requested conclusive investigation endings. Made the guard decision and the release owner's next usable action explicit.
