@@ -6,10 +6,17 @@ internal const val PORTAL = "@portal"
 
 internal fun Coordinate.isMarker() = artifact == "$group.gradle.plugin"
 
+internal fun ReleaseRecord.validateDestinations(repository: File, destinations: Map<String, File>) {
+    require((destinations.values + repository).map { it.canonicalFile }.distinct().size == destinations.size + 1) { "Use separate staging and delivery repositories" }
+    require(PORTAL in destinations || assignments.keys.none { it.isMarker() }) { "Missing Plugin Portal destination" }
+}
+
 internal fun File.recordDelivery(repository: File, destinations: Map<String, File>) {
+    val record = readReleaseRecord()
+    record.validateDestinations(repository, destinations)
     val rows = buildList {
         add("delivered-v1\t${fileDigest()}")
-        readReleaseRecord().eachArtifact(destinations, repository) { targets, path, label ->
+        record.eachArtifact(destinations, repository) { targets, path, label ->
             val hash = repository.resolve(path).fileDigest()
             targets.forEach { (name, root) ->
                 root.checkDelivery(path, hash, "$name for $label")

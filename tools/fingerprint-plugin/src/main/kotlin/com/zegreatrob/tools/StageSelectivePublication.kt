@@ -70,9 +70,10 @@ private fun Project.addStagingRepository(repository: File) {
     }
 }
 
+internal fun PublicationOwner.stagingTaskName() = "publish${publication.replaceFirstChar { it.uppercaseChar() }}PublicationToSelectiveRepository"
+
 private fun Project.guardPublication(coordinate: Coordinate, decision: Assignment, repository: File, scratch: File, staging: StagingPlan): String {
-    val publication = decision.owner.publication.replaceFirstChar { it.uppercaseChar() }
-    val taskName = "publish${publication}PublicationToSelectiveRepository"
+    val taskName = decision.owner.stagingTaskName()
     tasks.withType(PublishToMavenRepository::class.java).named { it == taskName }.configureEach { task ->
         val candidate = StagedCandidate(staging, coordinate, decision.version, repository, scratch)
         task.onlyIf("Conflicting staged publication $coordinate:${decision.version}") {

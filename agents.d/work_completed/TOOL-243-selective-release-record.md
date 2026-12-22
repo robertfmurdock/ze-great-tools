@@ -20,7 +20,7 @@ Design for v6. Incubate as a compatible opt-in under [TOOL-156](../work/TOOL-156
 
 ## Execution log
 
-- 2026-12-22 — RoB requested delivery cards for the [root release workflow](../work/TOOL-249-selective-release-workflow.md). Use small permanent examples for known behavior before experiments. The full TestMints rehearsal belongs to TOOL-249.
+- 2026-12-22 — RoB requested delivery cards for the [root release workflow](TOOL-249-selective-release-workflow.md). Use small permanent examples for known behavior before experiments. The full TestMints rehearsal belongs to TOOL-249.
 - Independent compatibility review (~30s, token count unavailable) changed the patch. Explicit planning invalidates old outputs before Gradle validates inputs, an all-retained release still consumes its candidate, and comparison versions remain per build. TestMints and whole-change review kept the existing two composite examples and used direct planner tests for record errors. A directory alone required copying individual inventories at bootstrap and did not bind them to a candidate.
 - IDEA formatting and inspections passed for the guide. The composite cases took 1.41s and 1.74s with the same Gradle request counts as before. The extra 0.76s failure case needs Gradle validation before the action. Direct record tests cannot exercise that boundary.
 

@@ -12,6 +12,28 @@ class PublicationEvidenceTest {
     lateinit var directory: File
 
     @Test
+    fun `uniform plugin capture requires Portal evidence even with complete Maven delivery`() = setup(object {
+        val marker = Coordinate("sample", "sample.gradle.plugin")
+        val owner = PublicationOwner(":plugins", ":${marker.artifact}", "main")
+        val record = directory.resolve("uniform.record")
+        val repository = directory.resolve("repo")
+        val central = directory.resolve("central")
+    }) {
+        val inventory = libraryInventory("plugins", marker.artifact)
+        record.writeReleaseRecord("1", mapOf(marker to Assignment(owner, "1", PublicationAction.RETAIN, "uniform release")), mapOf("plugins" to inventory))
+        val module = repository.mavenDirectory(marker, "1")
+        module.mkdirs()
+        module.resolve("${marker.artifact}-1.pom").writeText("<project/>")
+        module.resolve("${marker.artifact}-1.jar").writeText("original")
+        repository.copyRecursively(central)
+    } exercise {
+        runCatching { record.recordDelivery(repository, mapOf("central" to central)) }
+    } verify { result ->
+        result.exceptionOrNull()?.message.assertIsEqualTo("Missing Plugin Portal destination")
+        directory.resolve("delivery.tsv").exists().assertIsEqualTo(false)
+    }
+
+    @Test
     fun `tag 2 cannot retain substituted bytes at version 1`() = rejectedDelivery("Delivery mismatch at central for sample:lib:1 (jar)") { jar, _ -> jar.writeText("replaced") }
 
     @Test

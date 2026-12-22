@@ -27,13 +27,13 @@ internal fun Project.guardDelivery(staging: StagingPlan, repository: File, polic
     }
     val maven = destinations.minus(PORTAL).values
     val parent = requireNotNull(gradle.parent)
-    val release = lazy { parent.rootProject.tasks.named("release") }
-    fun approved() = policy == "approved" && release.value.get().completedRelease()
+    val release = providers.provider { parent.rootProject.tasks.named("release").get() }
+    fun approved() = policy == "approved" && release.get().completedRelease()
     allprojects { producer ->
         val local = staging.plan.filterValues { it.owner.build == buildTreePath && it.owner.project == producer.path }
         val uploads = producer.tasks.withType(PublishToMavenRepository::class.java).named { !it.endsWith("ToSelectiveRepository") }
         uploads.configureEach { task ->
-            task.dependsOn(release.value)
+            task.dependsOn(release)
             task.onlyIf {
                 val actual = task.publication
                 val id = Coordinate(actual.groupId, actual.artifactId)
@@ -48,7 +48,7 @@ internal fun Project.guardDelivery(staging: StagingPlan, repository: File, polic
         producer.tasks.named { it == "publishPlugins" }.configureEach { task ->
             val projectPath = producer.path
             val declarations = producer.extensions.findByType(GradlePluginDevelopmentExtension::class.java)
-            task.dependsOn(release.value)
+            task.dependsOn(release)
             task.mustRunAfter(uploads)
             task.onlyIf {
                 val plugins = local.filter { (id, assignment) -> id.isMarker() || assignment.owner.publication == "pluginMaven" }
@@ -85,8 +85,7 @@ internal fun Project.configureDelivery(records: File, repository: File, destinat
     val proof = records.resolve("delivery.tsv")
     Files.deleteIfExists(proof.toPath())
     val record = records.resolve("release.record")
-    require((destinations.values + repository).map { it.canonicalFile }.distinct().size == destinations.size + 1) { "Use separate staging and delivery repositories" }
-    require(PORTAL in destinations || record.readReleaseRecord().assignments.keys.none { it.isMarker() }) { "Missing Plugin Portal destination" }
+    record.readReleaseRecord().validateDestinations(repository, destinations)
     val candidate = version.toString()
     tasks.named { it == "release" }.configureEach { task ->
         task.doLast { require(record.readReleaseRecord().candidate == candidate) }

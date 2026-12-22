@@ -37,6 +37,6 @@ Use the [local recipe](../../docs/fingerprint-plugin-bom.md#6-plan-and-stage-a-s
 
 ## Execution log
 
-- 2026-12-22 — RoB requested delivery cards for the [root release workflow](../work/TOOL-249-selective-release-workflow.md). Use small permanent examples for known behavior before experiments. The full TestMints rehearsal belongs to TOOL-249.
+- 2026-12-22 — RoB requested delivery cards for the [root release workflow](TOOL-249-selective-release-workflow.md). Use small permanent examples for known behavior before experiments. The full TestMints rehearsal belongs to TOOL-249.
 - 2026-12-22 — Saved prerequisites during planning because staging overwrites the comparison descriptors. The initial direct-write implementation exposed a partial JAR at its final location. Private staging prevents that exposure.
 - Independent production review (under a minute, token count unavailable) changed the patch. Moving only the version lost Maven index updates and abandoned earlier scratch directories. The final retry preserves prior versions and cleans the recorded attempt. Testmints and Gradle wiring review kept one integrated interruption and two direct conflicts. They took 1.89 s, 0.49 s and 0.44 s in the module check. IDEA formatted and inspected the recipe. Repository check covers local links.

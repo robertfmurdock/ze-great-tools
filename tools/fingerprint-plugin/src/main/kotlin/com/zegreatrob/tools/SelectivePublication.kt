@@ -46,6 +46,13 @@ internal fun Project.registerPublicationPlan(
         task.configureInventories()
         task.description = "Capture comparison inventories at a verified uniform version"
         task.record.set(layout.buildDirectory.file("uniform.record"))
+        if (destinations != null) {
+            val proof = layout.buildDirectory.file("delivery.tsv")
+            task.outputs.file(proof)
+            task.outputs.upToDateWhen { false }
+            task.doFirst { Files.deleteIfExists(proof.get().asFile.toPath()) }
+            task.doLast { task.record.get().asFile.recordDelivery(repository, destinations) }
+        }
     }
     tasks.register(PLAN, PlanSelectivePublication::class.java) { task ->
         task.configureInventories()

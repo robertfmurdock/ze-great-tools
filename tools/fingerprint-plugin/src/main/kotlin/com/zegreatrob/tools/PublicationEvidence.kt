@@ -29,11 +29,28 @@ internal fun planFromInventories(
     val advancing = plan.filterValues { it.action == PublicationAction.ADVANCE }
     val prerequisites = advancing.flatMap { (id, decision) ->
         val owner = decision.owner
-        candidates.getValue(id).references.mapNotNull { advancing[it]?.owner?.build }
-            .filter { it != owner.build }
-            .map { "${owner.build}\t${owner.project}\t$it" }
+        candidates.upstreamPublications(id, advancing)
+            .map { "${owner.build}\t${owner.project}\t${it.build}\t${it.project}:${it.stagingTaskName()}" }
     }
     return PublicationPlan(plan, prerequisites.distinct().sorted())
+}
+
+// A module can redirect resolution to a target publication. Wait for the reachable
+// uploads, leaving unrelated producers (such as an umbrella BOM) free to depend on us.
+private fun Map<Coordinate, Candidate>.upstreamPublications(id: Coordinate, advancing: Map<Coordinate, Assignment>): Set<PublicationOwner> {
+    val consumer = getValue(id).owner.build
+    return buildSet {
+        fun visit(target: Coordinate, build: String) {
+            val owner = advancing[target]?.owner ?: return
+            if (owner.build == build && add(owner)) {
+                getValue(target).references.forEach { visit(it, build) }
+            }
+        }
+        getValue(id).references.forEach { target ->
+            val build = getValue(target).owner.build
+            if (build != consumer) visit(target, build)
+        }
+    }
 }
 
 private data class ComparedPublication(val publication: Publication, val changedFiles: Set<Role>)

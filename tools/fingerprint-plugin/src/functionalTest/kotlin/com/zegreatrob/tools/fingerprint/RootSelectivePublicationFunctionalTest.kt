@@ -117,15 +117,10 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
 
     private fun deliveryProject(changed: String) {
         changePlatformAfterUniformRelease(portable = true, changed = changed, marker = true)
-        deliveredUniformRelease(projectDir("assets"))
-        projectDir("repo").copyRecursively(projectDir("central"))
         for (build in listOf("libraries", "plugins")) {
             val script = fileUnderProject("$build/build.gradle.kts")
             script.writeText(script.readText().replace("../../repo", "../../central") + "\ntasks.register(\"publish\") { dependsOn(subprojects.map { it.path + \":publish\" }) }")
         }
-        projectDir("repo").copyRecursively(projectDir("portal"))
-        val evidence = fileUnderProject("assets/delivery.tsv")
-        evidence.readLines().filter { it.startsWith("central\t") }.forEach { evidence.appendText("\n" + it.replaceFirst("central", "@portal")) }
         fileUnderProject("plugins/plugin/build.gradle.kts").appendText(
             """
 
@@ -140,6 +135,7 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
                     }
                 }
             }
+            portal.get() // Plugin Publish realizes this task before the composite root applies Tagger.
             tasks.publish { dependsOn(portal) }
             """,
         )
@@ -334,14 +330,26 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
     }
 
     @Test
-    fun `root stages the changed platform before the plugin resolves it and retains the independent library`() = setup(object {}) {
+    fun `root stages the platform before the plugin and then the umbrella in the platform build`() = setup(object {}) {
         changePlatformAfterUniformRelease()
+        fileUnderProject("libraries/other/build.gradle.kts").appendText(
+            """
+
+            dependencies { constraints { api(publicationDependency("sample:plugin")) } }
+            """,
+        )
     } exercise {
         runRoot("planSelectivePublication", "--candidate=2")
         runRoot("stageSelectivePublication", "--parallel")
     } verify { staged ->
         staged.tasks.map { it.path }.filter { "ToSelectiveRepository" in it }
-            .assertIsEqualTo(listOf(":libraries:bom:publishMainPublicationToSelectiveRepository", ":plugins:plugin:publishPluginMavenPublicationToSelectiveRepository"))
+            .assertIsEqualTo(
+                listOf(
+                    ":libraries:bom:publishMainPublicationToSelectiveRepository",
+                    ":plugins:plugin:publishPluginMavenPublicationToSelectiveRepository",
+                    ":libraries:other:publishMainPublicationToSelectiveRepository",
+                ),
+            )
         staged.output.contains("resolved sample:bom:2").assertIsEqualTo(true)
         fileUnderProject("repo/sample/plugin/2/plugin-2.pom").readLines().map { it.trim() }.filter { it.startsWith("<version>") }
             .assertIsEqualTo(listOf("<version>2</version>", "<version>2</version>"))
@@ -424,9 +432,15 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
     }
 
     @Test
-    fun `a failed platform upload blocks the plugin and tagging even with continue enabled`() = setup(object {}) {
-        changePlatformAfterUniformRelease()
+    fun `a failed transitive platform upload blocks the plugin and tagging even with continue enabled`() = setup(object {}) {
+        changePlatformAfterUniformRelease(changed = "other")
         fileUnderProject("libraries/bom/build.gradle.kts").appendText(
+            """
+
+            dependencies { constraints { api(project(":other")) } }
+            """,
+        )
+        fileUnderProject("libraries/other/build.gradle.kts").appendText(
             """
 
             tasks.withType<org.gradle.api.publish.maven.tasks.PublishToMavenRepository>().configureEach { doFirst { error("platform upload failed") } }
@@ -437,7 +451,7 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
     } exercise {
         runRoot("release", "-Pversion=2", "-PstageBeforeTag=true", "--continue", failure = true)
     } verify { result ->
-        result.task(":libraries:bom:publishMainPublicationToSelectiveRepository")?.outcome
+        result.task(":libraries:other:publishMainPublicationToSelectiveRepository")?.outcome
             .assertIsEqualTo(TaskOutcome.FAILED, result.output)
         result.tasks.map { it.path }.filter { it.startsWith(":plugins:plugin:") || it == ":tag" }.assertIsEqualTo(emptyList())
     }
@@ -504,6 +518,7 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
             writeProjectFile(
                 "libraries/$name/build.gradle.kts",
                 """
+                import com.zegreatrob.tools.publicationDependency
                 plugins { `java-platform`; `maven-publish` }
                 publishing { publications.create<MavenPublication>("main") { from(components["javaPlatform"]) } }
                 """,
@@ -537,7 +552,15 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
             )
         }
         runRoot(":libraries:bom:publish", ":libraries:other:publish")
-        if (portable) {
+        if (marker) {
+            runRoot(":plugins:plugin:publish")
+            projectDir("repo").copyRecursively(projectDir("central"))
+            projectDir("repo").copyRecursively(projectDir("portal"))
+            optIn("""selectivePublication(file("assets/release.record"), file("repo"), mapOf("central" to file("central"), "@portal" to file("portal")))""")
+            runRoot("captureUniformRelease", "--uniform-version=1")
+            fileUnderProject("build/uniform.record").copyTo(fileUnderProject("assets/release.record"))
+            fileUnderProject("build/delivery.tsv").copyTo(fileUnderProject("assets/delivery.tsv"))
+        } else if (portable) {
             optIn("""selectivePublication(file("previous.record"), file("repo"))""")
             runRoot("captureUniformRelease", "--uniform-version=1", ":plugins:plugin:publish")
             fileUnderProject("build/uniform.record").copyTo(fileUnderProject("previous.record"))

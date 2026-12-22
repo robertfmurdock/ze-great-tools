@@ -94,17 +94,16 @@ internal fun Project.participateInStaging() {
         val staging = StagingPlan(records)
         stagePublications(staging, repository)
         if (policy != null) guardDelivery(staging, repository, policy)
-        upstreamBuilds(records).forEach { (producer, builds) ->
-            val prerequisites = builds.map { parent.includedBuild(it.removePrefix(":")).task(":$STAGE") }
+        upstreamTasks(records, parent).forEach { (producer, prerequisites) ->
             producer.tasks.configureEach { it.dependsOn(prerequisites) }
         }
     }
 }
 
-private fun Project.upstreamBuilds(records: File) = records.resolve("prerequisites.txt").readLines()
+private fun Project.upstreamTasks(records: File, parent: org.gradle.api.invocation.Gradle) = records.resolve("prerequisites.txt").readLines()
     .map { it.split('\t') }
     .filter { it.first() == buildTreePath }
-    .groupBy({ project(it[1]) }, { it[2] })
+    .groupBy({ project(it[1]) }, { parent.includedBuild(it[2].removePrefix(":")).task(it[3]) })
 
 private class StagingInputs(
     val root: File,

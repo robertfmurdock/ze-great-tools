@@ -22,9 +22,9 @@ Compatible v6 incubation under [TOOL-156](../work/TOOL-156-january-major-removal
 - `skipped release blocks approved delivery even when publish is a finalizer` skips the root task with approval present. No uploads or receipt. Existing ordinary release and snapshot cases remain independent.
 - `plugin delivery waits for approval and retries only the failed Portal request before replay` changes the platform referenced by the plugin. Pause sends nothing. Rejection leaves the Maven JAR and marker without a receipt. A substituted JAR blocks retry without replacement. After restoration only Portal runs, replay uploads nothing, and the next plan retains everything from the draft pair.
 
-No live uploads. File-backed Maven and simulated Portal and GitHub tasks leave hosted credentials, signing service behavior, Sonatype close/release, Portal review and visibility, and GitHub transfer unverified. [TOOL-249](../work/TOOL-249-selective-release-workflow.md) owns consumer policy integration and full rehearsal.
+No live uploads. File-backed Maven and simulated Portal and GitHub tasks leave hosted credentials, signing service behavior, Sonatype close/release, Portal review and visibility, and GitHub transfer unverified. [TOOL-249](TOOL-249-selective-release-workflow.md) owns consumer policy integration and full rehearsal.
 
 ## Execution log
 
-- 2026-12-22 — RoB requested delivery cards for the [root release workflow](../work/TOOL-249-selective-release-workflow.md). Use small permanent examples for known behavior before experiments. The full TestMints rehearsal belongs to TOOL-249.
+- 2026-12-22 — RoB requested delivery cards for the [root release workflow](TOOL-249-selective-release-workflow.md). Use small permanent examples for known behavior before experiments. The full TestMints rehearsal belongs to TOOL-249.
 - A library edit initially published all three owners. Retain the caller's publication and signing tasks with execution guards. Aggregate onlyIf cannot gate dependencies. Independent review (~30s, tokens unavailable) exposed skipped release finalizers, unplanned builds and incomplete plugin declarations. Reproduced the skipped release and tightened all three guards. TestMints and Gradle review retained the real composite for task ordering, partial failure and cross-request evidence. A direct verifier cannot observe finalizer scheduling.

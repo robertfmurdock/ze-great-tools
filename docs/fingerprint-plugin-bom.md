@@ -371,3 +371,94 @@ The root verifies every required file before writing `build/selective/delivery.t
 Use the draft assets as the next baseline only after publication. The rehearsal exercises
 file-backed Maven delivery and simulated services. It does not verify hosted credentials,
 Sonatype close and release, Portal review or visibility, or GitHub asset transfer.
+
+### Run the composite release from a clean checkout
+
+Keep the build list and the producer declarations in step 6. Use one root call after
+`fingerprintConfig`. Keep a persistent staging repository and independent destination snapshots
+outside the checkout. A clean runner needs those repositories and read access to the published
+release. It needs no previous Gradle outputs.
+
+```kotlin
+import com.zegreatrob.tools.selectiveComparisonVersion
+import com.zegreatrob.tools.selectivePublication
+
+// After plugins and fingerprintConfig
+selectivePublication(
+    githubTag = providers.gradleProperty("previousTag").orElse("unspecified").get(),
+    repository = file("../repo"),
+    destinations = mapOf("central" to file("../central"), "@portal" to file("../portal")),
+)
+```
+
+For migration, first publish a uniform version to the local destinations and populate the
+staging repository with the same bytes. Run `captureUniformRelease` as in step 6 with this
+declaration. It checks the recorded files at each destination and writes `build/delivery.tsv`.
+Attach it and `build/uniform.record` (named `release.record` on the release) to the trusted
+uniform tag. Keep the original digest and manifest assets.
+
+Keep the aggregate comparison at the previous tag for Tagger's snapshot decision. For a stable
+candidate, use the version stored in the previous record for publication comparison. For example,
+in the root script add this to the existing version calculation, running without configuration
+cache. Download the record alongside the previous aggregate before calculation.
+
+```kotlin
+val policyRecord = layout.buildDirectory.file("policy/release.record")
+val comparison = layout.buildDirectory.file("policy/comparison-version")
+tasks.named("calculateVersion") {
+    if (providers.gradleProperty("previousTag").isPresent) {
+        doLast {
+            comparison.get().asFile.writeText(
+                policyRecord.get().asFile.selectiveComparisonVersion("libraries")
+            )
+        }
+    }
+}
+```
+
+From the checkout root in GitHub Actions, preserve the previous tag across steps. Use your
+existing authenticated release source or its local stand-in. Keep the same tag for both requests.
+
+```shell
+PREVIOUS_VERSION=$(./gradlew previousVersion -q)
+echo "PREVIOUS_VERSION=$PREVIOUS_VERSION" >> "$GITHUB_ENV"
+# Keep the existing aggregate comparison and diagnostic steps here.
+mkdir -p build/policy
+gh release download "$PREVIOUS_VERSION" -p release.record -O build/policy/release.record --clobber
+./gradlew --no-configuration-cache calculateVersion -PexportToGithub=true \
+  -PpreviousTag="$PREVIOUS_VERSION" -PtaggerForceSnapshot="$FINGERPRINT_MATCHES_PREVIOUS"
+```
+
+Keep independent `assemble check` at the exported candidate. In a later step for a stable,
+approved release, with the local delivery tasks and draft assets configured above, run
+
+```shell
+./gradlew --no-configuration-cache -PpreviousTag="$PREVIOUS_VERSION" \
+  -Pversion="$(cat build/policy/comparison-version)" planSelectivePublication --candidate="$TAGGER_VERSION"
+./gradlew --no-configuration-cache -PpreviousTag="$PREVIOUS_VERSION" \
+  -Pversion="$TAGGER_VERSION" -PselectiveDelivery=approved release
+```
+
+Planning rechecks the published tag, record and delivery independently. For example, after a
+processor update from 1.2.3 to 1.2.4, plan a Minspy change against tag 1.2.4 using comparison
+version 1.2.3 and candidate 1.2.5. The umbrella can constrain the 1.2.4 plugin while Minspy and
+the umbrella advance. Repeat with a fresh candidate and unchanged sources to check for zero
+uploads. In ordinary CI an aggregate match can instead send that run down the snapshot path.
+
+### What changed in the TestMints rehearsal
+
+| Area                       | Before                                                               | Selective setup                                                                                                                                                                                                                |
+|----------------------------|----------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Root and catalogs          | Fingerprint on three roots, two included producers                   | Upgrade all three together. Keep the build list. Add the root call and the two draft assets.                                                                                                                                   |
+| Libraries                  | Eleven source projects and an umbrella with two root-version strings | Keep the source list. Include those eleven and both BOMs in `publicationProjects`. Include the new platform in settings. Use `publicationDependency` for both plugin constraints in the umbrella.                              |
+| Plugins                    | Two implementations with generated version strings                   | Select both projects and their markers. Make the staging repository available for dependency resolution. Publish the Action Mint platform reference and apply it to each consumer graph.                                       |
+| Shared template convention | A single root version supplied both templates                        | Take a full coordinate from each producer as a task input and token. For Mint Logs, use `publicationDependency("com.zegreatrob.testmints:mint-logs")` for the published runtime dependency and the generated library requests. |
+| CI                         | Calculate, check and release the same version everywhere             | Preserve the previous tag, read the comparison version during calculation, keep verification separate and add one planning request before the gated release.                                                                   |
+
+The two selective requests start no nested Gradle builds. Including previous version, aggregate
+comparison, calculation, verification and report collection gives seven top-level requests.
+Reusing the previous tag for diagnostics saves a repeat lookup. At TestMints revision `af213ca`
+a full uncached verification also has five Mint Logs and three signing TestKit builds. Count those
+separately when budgeting CI. The rehearsal used file repositories and simulated hosted steps.
+It omitted signing in the disposable copy. Disabling a signing task alone can leave a missing
+signature declared as an upload input. Preserve the actual signing and approval gates in CI.
