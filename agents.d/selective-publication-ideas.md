@@ -766,6 +766,39 @@ For stable attachment or repair repeat step 3 against the confirmed destination 
 
 The digest, log, project and Maven files occupied 64 + 216 + 252 + 382 = 914 bytes per attempt. Add 379 checksum bytes per attempt and one 35-byte binding. B alone cost 1,328 bytes, A/B/C together 3,914, excluding filesystem allocation, temporary copies and external publication records. These are small sample payloads. The unresolved cost is obtaining and protecting the binding, including access control, retention and recovery. No hosted storage, remote writes or client edits.
 
+##### Can Tagger identify the publishing attempt?
+
+**Only the successful create path observes its own creation.** Today's task gives the caller no durable association between a release ID and a capture. Leave comparison disabled unless a trusted publisher recorded that association. A successful retry can preserve release availability even when attribution is impossible.
+
+**Local replay, 2026-12-21.** Apply Tagger from `:tools:tagger-plugin:pluginUnderTestMetadata` at `35e2b049e207` in a disposable Gradle project. Enable GitHub releases and put a simulated gh first on the Exec tasks' PATH. Run `./gradlew -p "$project" -Pversion=1.2.4 githubRelease -x tag` with the tag assumed present. For the last two rows enable githubReleaseDraft and invoke githubReleasePublish instead, with no assets. Each executed release Exec returned zero and declared no output files. The stand-in held repository sample, tag 1.2.4, ID 42 and commit bbb fixed across histories. The two reset cases intentionally replayed the same responses under different assumptions about who created the release.
+
+| History | gh calls in order | Caller saw |
+| --- | --- | --- |
+| B creates published release | view fails with `release not found`, create succeeds | Simulated tag URL |
+| C retries at bbb | view succeeds | Already exists, skipping creation |
+| B creates but loses response | missing, create reports connection reset, view succeeds | Retry diagnostic then same skip |
+| B's request never arrives and another attempt creates | Same reset and successful lookup | Identical retry and skip |
+| Earlier attempt left a draft | view succeeds, isDraft true, edit --draft=false | Creation skipped, edit succeeded |
+| Rerun after publication | view succeeds, isDraft false | Both skipped |
+
+The [create script](../tools/tagger-plugin/src/main/kotlin/com/zegreatrob/tools/tagger/GithubReleaseCreateArguments.kt) prints combined create output on success and discards successful view details. The URL distinguishes the first fixture path but carries no numeric ID. Even a protected trace of these calls cannot distinguish the two resets. [gh release create](https://cli.github.com/manual/gh_release_create) checks remote tag existence with `--verify-tag`. It doesn't compare the tag to the capture's commit. A later [gh release view](https://cli.github.com/manual/gh_release_view) can report databaseId, tagName, isDraft and publishedAt, but a deleted and recreated release could occupy the same URL. The [publish script](../tools/tagger-plugin/src/main/kotlin/com/zegreatrob/tools/TaggerPlugin.kt#L214-L228) can also accept a published state after edit failure. Even an acknowledged edit cannot identify which attempt supplied the draft contents.
+
+**Replay with extra evidence.** Copy the [retained store](#retained-copy-on-5200) without winner. Before release associate B with its capture, checkout bbb and java-default selection. In a separate optional step model the same attempt receiving a [REST create response](https://docs.github.com/en/rest/releases/releases) of `201 sample 1.2.4 42 false` (status, request repository, tag, ID, draft). Require 201, non-draft, matching expected identity and a remote tag peeled to the captured commit. These were supplied facts, including stable refs and trusted attempt identity. No such receipt came from Gradle.
+
+- A write to an unavailable store failed after successful creation. The caller preserved exit zero. With no receipt and no winner, step 3 stopped before Gradle with only false.
+- With the receipt and writable store, step 2 recorded `sample 1.2.4 42 bbb java-default B`. Even forcing C through the write hit noclobber. Step 3 on Fingerprint 5.20.0 appended true for B. A retained false and reported changed pom. Expecting aaa stopped lookup before comparison.
+- Keep a valid prior binding through every skip or failed retry. With no binding, never guess from the remaining captures. Recheck the published ID, tag, peeled commit and selection at restore. A mismatch leaves normal calculation in place.
+
+**Decision for the maintainer.** Both automated options need the same protected captures, checksums and create-only binding measured above, plus trusted run/attempt metadata and response retention. Protect refs against movement during publication. A later SHA check alone cannot exclude a temporary move. For drafts also retain the ID-to-capture record through any asset changes and verify the same ID became published. Otherwise skip comparison.
+
+| Option | Work beyond capture and restore | Manual selection |
+| --- | --- | --- |
+| Keep current task alone | One release invocation, no new evidence storage. Without independent evidence skip binding and comparison. | None if accepting fallback. Recovery requires an operator with independent proof to verify and bind once. |
+| Caller owns creation | Replace the create operation with one authenticated POST to repos/{owner}/{repo}/releases that retains the 201 body. Caller owns tag checks, retries and reconciliation. Avoid a second creator. | None on verified direct success |
+| Tagger exposes evidence (hypothetical) | Same Gradle invocation. Tagger would need to obtain the original response and pass it to the trusted caller separately from release status. A created flag alone loses the ID. | None on verified direct success |
+
+For either automated path budget a remote tag resolution at publication and again at lookup (e.g. `git ls-remote --tags` including peeled refs), a published release lookup by tag at restore and an optional conditional write after creation. A draft adds publication verification by ID. Ambiguous histories still need independent evidence or fallback. No hosted permissions, concurrency guarantees or adoption were tested.
+
 ##### What changes on recovery
 
 Use [the 16 observed comparisons](#partial-replacement) at 1.2.4. B is released, A differs only in POM description. Pairs are `-PtaggerForceSnapshot` for checkouts **A / B** with the existing success guard. The middle column uses today's reader on whatever arrived. The last column is a deduction for individually verified remote files with trusted B hashes. A complete trusted local B copy always gives the clean row.

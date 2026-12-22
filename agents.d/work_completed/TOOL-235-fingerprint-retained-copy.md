@@ -29,7 +29,7 @@ The [worked 5.20.0 example](../selective-publication-ideas.md#retained-copy-on-5
 
 ## Execution log
 
-- Follow-up — [TOOL-236](../work/TOOL-236-tagger-publication-evidence.md) investigates whether Tagger can supply the missing evidence.
+- Follow-up — [TOOL-236](TOOL-236-tagger-publication-evidence.md) investigates whether Tagger can supply the missing evidence.
 
 - 2026-12-21 — [TOOL-230](../work_completed/TOOL-230-fingerprint-safe-handoff.md) identified a storage and release identity cost outside the attachment trial.
 - 2026-12-21 — Rehearsed with the released 5.20.0 JAR and Gradle 9.9.4. Whole-change review separated publisher assertions from observed reader behavior and counted both restores. No retained helper or changes to clients, tests or build logic.
