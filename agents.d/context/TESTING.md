@@ -20,9 +20,9 @@ Enforce TDD discipline, TestMints patterns, and consistent test structure.
 
 ### Tests and temporary experiments
 
-Before writing a temporary experiment, ask whether it would verify behavior we intend to preserve. If so, start by adding or extending a test at the boundary that owns the behavior. Consider the [recurring cost](GIT_WORKFLOW.md#feedback-time) when choosing the smallest test that can catch the regression.
+Tests are executable documentation. Before writing a temporary experiment, ask which important properties future contributors should be able to learn from the tests. Document those first by adding or extending a test at the boundary that owns the behavior. Consider the [recurring cost](GIT_WORKFLOW.md#feedback-time) when choosing the smallest example that makes the rule clear.
 
-Use a temporary experiment to explore an open question, compare designs, or take a measurement that does not belong in routine verification. If it reveals a regression worth guarding against, capture it in a focused test.
+Use a temporary experiment to explore an open question, compare designs, or take a measurement that does not belong in routine verification. If it reveals an important property we intend to preserve, capture it in a focused test.
 
 ### TDD Cycle
 
@@ -101,8 +101,8 @@ Now put `release1-5` on “third” instead. The newest window still has two com
 - Avoid symbolic tests (`assertNotNull`, type checks) without verifying actual behavior
 
 ### When to Suggest a New Test
-- Suggest a new scenario when production-code review identifies a credible failure path, or when concrete evidence makes the failure highly likely in normal use.
-- Name the failure, explain why it could occur, and identify the observable result that would catch it. A coverage gap alone is insufficient.
+- Suggest a scenario when an important property we intend to preserve is unclear from the existing tests, even if a regression seems unlikely.
+- When a credible failure path motivates a test, explain how it could occur and what observable result would catch it. A coverage gap alone is insufficient.
 - Strengthen an existing assertion when it would otherwise pass without demonstrating the behavior its test already claims.
 
 ### Test Spec Hierarchy
