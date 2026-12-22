@@ -41,6 +41,14 @@ One option is a standalone planner with optional integrations. The main coupling
 - Combine those comparisons with the dependency graph and previous version record. Produce one plan showing which coordinates advance or retain their versions and why. Check generated metadata against that plan.
 - Leave previous-release retrieval, CI orchestration and registry uploads to the consuming build.
 
+### What can a planner infer from published constraints?
+
+For a reusable planner, start with the producer's inventory and follow published dependencies, platform imports and constraints. The marker identifies the implementation. Its platform identifies the versions a plugin can request. Keep the module names and expected assignments in the [verification examples](../docs/fingerprint-plugin-bom.md#5-verify-two-independent-contracts) so a reader needs no Action Mint rules. A publication fingerprint identifies changed files. Reading the descriptors supplies the relationships.
+
+A constraint identifies a **possible** dependency. The plugin still chooses when and where to request it. A planner that follows every changed constraint back to its dependents may advance the platform, plugin and marker for an optional processor even when some consumers never enable processing. That cost buys a path to the update for consumers who do. It does not put the processor on every classpath. Keep unrelated publications out of that chain.
+
+The [Tools reader](../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/PublicationPayload.kt) already collects internal POM dependencies and module constraints, but assumes the Tools group and build layout. [TOOL-241](work/TOOL-241-plan-from-published-constraints.md) asks how far the same approach works on another producer. A shared API and its selection policy remain open decisions.
+
 ### TestMints release rehearsal
 
 At TestMints `af213ca5`, start with the release owner’s two questions. Which projects need a new version? Which versions can the next consumer actually fetch? A GitHub draft can answer the first. During the Central quota pause it gives no assurance about the second.
