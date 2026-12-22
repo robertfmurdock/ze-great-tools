@@ -1,35 +1,36 @@
-# TOOL-238 — Can two builds share selective publication planning?
+# TOOL-238 — Find the simplest way to distribute TestMints selectively
 
 **Work card protocol: 7**
 
 ## Goal
 
-Let a release owner ship fewer artifacts while consumers still resolve every required version. Use TestMints and Tools to decide whether a supported planner would remove enough recurring work to justify a shared contract. Deliver a reproducible worked example and recommendation in [selective publication ideas](../selective-publication-ideas.md#could-another-gradle-build-use-this-planner). RoB owns product scope and adoption.
+TestMints would benefit from selective distribution. What is the simplest way for its release owner to publish a change, retain unaffected versions and give consumers working dependencies? Deliver a reproducible Gradle example and recommendation in [selective publication ideas](../selective-publication-ideas.md#could-another-gradle-build-use-this-planner). Show which decisions Tools and TestMints could share and which belong in each build. RoB owns product scope and adoption.
 
 ## Flow
 
-1. Starting from a previous stable release, trace the normal version decision, generation at the comparison version, candidate build, GitHub draft assembly and distribution in each build. Reuse the [Tools rehearsal](../work_completed/TOOL-148-rehearse-selective-publication.md) and [TestMints inventory](../fingerprint-dogfooding.md#covering-the-release-graph). Use explicit selection today. Compare current full TestMints delivery with selective delivery for the same changes.
-2. Model a change confined to `action-processor`. Follow the generated `PluginVersions` through Action Mint's KSP and common dependencies, the plugin implementation and marker, and the cross-build BOM. Check what the [Tools planner](../../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/PreviewPublication.kt) can infer from [publication metadata](../../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/PublicationPayload.kt) and what only the producer knows.
-3. Try the simplest viable assignments, including advancing coupled modules together and supplying exact retained versions to generated code. Compare with consumer-owned configuration. Exercise an unrelated library edit that should leave a plugin untouched and an unchanged rerun. Distinguish version substitution from a real input change.
-4. Stage the previous artifacts and only proposed additions in a local repository. Resolve the BOM, a retained library, changed module and plugin by ID in a fresh consumer. Apply the plugin and resolve the dependencies it adds, including the processor. Check a multiplatform variant, marker and generated metadata. Withhold a required coordinate to prove the consumer detects a bad assignment.
+1. Trace the ordinary TestMints workflow at `af213ca5` from version calculation through candidate generation, draft assembly and registry tasks. Start with the [verified Maven selection and four-file attachment](../fingerprint-dogfooding.md#covering-the-release-graph). Reuse the [Tools rehearsal](../work_completed/TOOL-148-rehearse-selective-publication.md) to identify reusable decisions in the [planner](../../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/PreviewPublication.kt) and [metadata reader](../../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/PublicationPayload.kt). Keep repository-specific upload policy local.
+2. Start from a locally staged release. Change only `action-processor`. Trace the generated `PluginVersions` through Action Mint's KSP and common dependencies, plugin implementation, marker and cross-build BOM. Identify which relationships appear in published metadata and which the producer supplies. Compare advancing coupled modules together with supplying exact versions to generated code. Show how each choice handles an unrelated library edit and an unchanged rerun.
+3. Stage only the proposed additions alongside the previous artifacts. In a fresh consumer resolve the BOM, a retained library, the changed module and a multiplatform variant. Resolve the plugin by ID, apply it and resolve the dependencies it adds, including the processor. Check generated metadata against the assignments. Show how a user finds the plugin and BOM versions.
+4. Carry the resulting version record into the next comparison. Show what the release owner writes in Gradle and CI, which files go into the draft and how the next run distinguishes retained versions from new changes. Explain the first-release case and what the caller can do when previous registry delivery is unknown.
 
 ## Constraints and acceptance evidence
 
-- Use disposable builds and local Gradle experiments. A reduced consumer is sufficient if it preserves the relevant relationships and is checked against the real graph. No live tags, uploads, client changes, permanent prototype or dependency on registry availability. Treat the quota pause separately from normal intended publication. A GitHub release alone cannot establish registry availability.
-- Show a table of advance/retain decisions, reasons, resulting versions and actual resolution for each case. Include the first release and identify the fallback when previous delivery is unknown. Separate local resolution from unverified Portal or Central behavior. Show how users discover plugin and BOM versions.
-- Compare publications, files, bytes, producer work, client wiring and maintenance for equivalent outcomes. Include the version record and draft assets required for the next run. Reuse the verified four-file Tagger wiring. Identify the smallest shared inputs and outputs, owners of dependency declarations, validation and unsupported cases. Keep repository-specific delivery policy with its owner.
-- Recommend extraction only for a common, demonstrated decision that preserves consumer correctness and reduces recurring work over simpler grouping or local logic. Otherwise document the working local alternative or decisive failure and stop. A negative result must identify which assumption failed. No requirement to migrate either repository or ship a public API.
+- Use disposable builds and local repositories. A reduced example must preserve the relevant relationships and agree with the actual graph. Keep normal version calculation and release gates in the trace. Separate the temporary quota pause from intended distribution and local resolution from hosted delivery. No live tags, uploads, client migration or permanent prototype.
+- For each case show advance and retain decisions, reasons, assigned versions and observed resolution. Separate version-only changes from source changes. Withhold a required coordinate as a control on the resolution check. A forced omission or bypassed gate cannot establish a customer requirement. Trace any proposed safeguard to a failure reachable through supported use.
+- Compare the simplest working build-local solution with the smallest shared alternative for the same consumer outcomes. Show the customer patch, remaining declarations, manual steps and recurring maintenance. Count extra publications and producer work where they distinguish viable designs. Skip historical savings analysis.
+- Recommend shared behavior only when it removes demonstrated recurring work while preserving resolution. Specify its inputs, outputs, validation, caller responsibilities and smallest useful delivery. If local configuration suffices, publish the working recipe and stop. If no option works, show the first failing handoff and the smallest change needed to make the consumer resolve. Do not assume a new plugin or API.
 
 ## Plan
 
-1. Map both real release paths and build the local version and resolution control.
-2. Replay the edits through competing assignments, verify the resulting consumer and compare the costs. Publish the decision with enough input and output examples to implement the selected boundary or close the inquiry.
+1. Establish the local release and consumer example. Try grouping first, then check where finer assignments change the result or simplify the caller.
+2. Verify the next run, compare customer wiring and document the recommendation with enough evidence to implement it or close the inquiry.
 
 ## Execution log
 
-- 2026-12-21 — TestMints `af213ca5` uses one generated version for four Action Mint dependencies and for Mint Logs' library. The current Tools implementation serves its own build. Its local assumptions alone provide no case for extraction.
+- 2026-12-21 — TestMints uses one generated version for four Action Mint dependencies and for Mint Logs' library. Tools' internal build logic serves its own release process.
+- 2026-12-21 — RoB confirmed the benefit of selective distribution for TestMints. The open decision is how to deliver it with minimal customer work.
 
 ## Cards to write
 
-- If justified, write a first independently useful implementation for the demonstrated common decision, including a worked consumer, explicit inputs and a verifiable output. Include generated references in that slice if correctness depends on them. Otherwise create a separate feature only for a demonstrated remaining need.
-- If later integration depends on that implementation, put planning for version application, metadata checks or delivery adapters under **Cards to write** on the implementing card. Do not open dependent cards here. If existing configuration wins, write only any demonstrated missing guidance.
+- For a demonstrated gap, write only the first independently playable implementation with the customer example, required inputs and expected resolution. Include generated references in that slice if correctness depends on them. If the recipe suffices, write a guide card only for a remaining documentation gap.
+- Put dependent version application, metadata checks or delivery adapters under **Cards to write** on the card that will establish their contract. Leave them there until its results make them playable.
