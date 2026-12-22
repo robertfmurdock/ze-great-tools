@@ -12,6 +12,14 @@ Date the entry and link relevant evidence. Explain the original intent, what the
 
 Keep the full account here. If a lesson applies beyond the incident, add the smallest useful reminder to the [owning guidance](context/index.md#maintaining-guidance) and link back to the entry.
 
+## TOOL-236
+
+**2026-12-21 — I treated a forced same-version retry as a normal release path.**
+
+RoB asked whether the tag already identified the Fingerprint baseline. I had used a changed POM at a fixed version to exercise the reader, then forced a stable release with tagging excluded to study attribution. I carried the assumption of competing captures into advice to retain an independent winner record. Even my first reconsideration focused on reproducibility and missed the earlier version gate.
+
+The [fresh checkout replay](selective-publication-ideas.md#normal-reruns) produced a snapshot on the tagged commit with both Tagger versions. I narrowed the receipt discussion to exact recovery. No normal conflicting stable upload was demonstrated. Starting the replay at version calculation would have caught the mistake before weighing storage or API changes.
+
 ## TOOL-229
 
 **2026-12-21 — I let current-major compatibility decide the long-term Fingerprint recommendation.**

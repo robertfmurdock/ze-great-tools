@@ -74,7 +74,7 @@ The [Tools workflow](../.github/workflows/main.yml#L57-L115) at `ad93324c` downl
 
 **Tools stable.** Run `./gradlew saveCandidateFingerprints -Pversion="$TAGGER_VERSION"` before preview. Preserve `build/candidate` through mixed-version builds. Keep the separate versions retry, release listing and [evidence checks](../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/ReleaseEvidence.kt). A listed but incomplete Maven transfer blocks planning even when comparison was optional. The [receipt](../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/PlannedPublication.kt#L50-L82) binds the exact four names and bytes to sources and dashboard evidence. Keep the project header check and pass that saved tree to Tagger alongside other assets. Failed required validation or upload blocks draft publication. Use the uniform saved inventory for the next comparison, keeping publication versions separate.
 
-**Jsmints stable.** Run `./gradlew assemble check -Pversion="$TAGGER_VERSION"` then the existing release at that version. Assemble runs the aggregate. Preserve those outputs through release and use the [four explicit paths](#candidate-attachment-rehearsal) in the separate best-effort upload. There is no equivalent receipt. A wildcard can omit a missing file silently. A failed upload leaves the release standing and the remote set uncertain. Only reuse a digest with trusted provenance. Missing diagnostics alone cannot veto an equal digest. See [partial replacement](#partial-replacement) for the risk of forcing a snapshot against the wrong baseline.
+**Jsmints stable.** Run `./gradlew assemble check -Pversion="$TAGGER_VERSION"` then the existing release at that version. Assemble runs the aggregate. Preserve those outputs through release and use the [four explicit paths](#candidate-attachment-rehearsal) in the separate best-effort upload. There is no equivalent receipt. A wildcard can omit a missing file silently. A failed upload leaves the release standing and the remote set uncertain. Only reuse a digest with trusted provenance. Missing diagnostics alone cannot veto an equal digest. The [partial replacement](#partial-replacement) probe assumes conflicting files already exist. See [normal reruns](#normal-reruns) for reachability.
 
 **Evidence and limits.** The [edit and failure controls](#candidate-handoff-evidence) and [single-task runs](#single-task-rehearsal) cover file changes, incomplete reports and readback, including Jsmints 5.18.3. To check the intervening decision I used fresh local clones on main and master, the Jsmints four-file Gradle patch and the same local JAR as the handoff trial. Run previousVersion and then calculateVersion twice with separate scratch GITHUB_ENV files, literal false and true respectively, offline with scans and configuration cache disabled.
 
@@ -643,7 +643,15 @@ tagger {
 
 #### Safe handoff through retry and readback
 
-**Advice for January 2027.** Keep the four public names and both delivery policies. Use the existing reader on a trusted directory where a release archive is available. For Tools, keep the verified draft and read the published release under the immutability conditions below. For a mutable best-effort destination, separate the copy used for decisions from the upload. Without independent evidence of the winning attempt, leave the override false. The maintainer decides whether to adopt either workflow. No plugin change is needed to try this.
+##### Normal reruns
+
+**Correction to TOOL-236, 2026-12-21.** For ordinary best-effort comparison, use the trusted release digest for the previous tag and the same selection. If unavailable, leave the override false and calculate normally. Keep Tools’ existing draft verification. The evidence gives no reason to require a second store or identify the GitHub creator for this path.
+
+Both [Tools](../.github/workflows/main.yml#L20-L31) and Jsmints (master, Tagger 5.11.0) group builds by ref, fetch full history and recalculate before release. With the annotated tag visible at HEAD, the [commit range is empty](../tools/tagger-core/src/commonMain/kotlin/com/zegreatrob/tools/tagger/core/ChangeType.kt#L63-L90). Even with forceSnapshot false, [NO_NEW_VERSION](../tools/tagger-core/src/commonMain/kotlin/com/zegreatrob/tools/tagger/core/ChangeType.kt#L158-L182) makes the result a snapshot. Tools takes its [snapshot branch](../.github/workflows/main.yml#L136-L155). Jsmints still attempts its separate upload with the calculated snapshot name. Neither retries the stable upload. A lost response inside one invocation retries gh using the same job's candidate.
+
+**Local control.** Clone Tools at `b0f8b875` with tags through 5.19.0 into a disposable bare remote. In a separate Gradle consumer point current Tagger’s workingDirectory at a clean tracking clone on main. Run `previousVersion calculateVersion -PtaggerForceSnapshot=false` (5.19.0 → 5.20.0), then `tag -Pversion=5.20.0` against that local remote only. Repeat calculation in a fresh clone at the same commit (5.20.0 → 5.20.0-SNAPSHOT). Tagger 5.11.0 on a tracking branch named master returned the same snapshot. Both skipped GitHub creation, upload and publish at that version. No GitHub release existed in this control. A tag identifies the commit even if a job stopped before publication. Recovering an incomplete release is a separate operation.
+
+The [reader probe](#partial-replacement) changed a tracked POM input while holding the version fixed. The [publication probe](#can-tagger-identify-the-publishing-attempt) supplied a stable version and skipped tagging. Neither demonstrated a second stable writer in normal operation. A first upload interrupted on an empty destination can leave gaps. It cannot supply an older digest. To revisit attempt tracking, first show how conflicting bytes reach the same stable destination, for example through a repair that bypasses calculation. The retained-copy and receipt examples below explore that stronger recovery goal.
 
 ##### Required draft
 
@@ -768,7 +776,7 @@ The digest, log, project and Maven files occupied 64 + 216 + 252 + 382 = 914 byt
 
 ##### Can Tagger identify the publishing attempt?
 
-**Only the successful create path observes its own creation.** Today's task gives the caller no durable association between a release ID and a capture. Leave comparison disabled unless a trusted publisher recorded that association. A successful retry can preserve release availability even when attribution is impossible.
+**For exact attempt attribution**, today's task gives the caller no durable association between a release ID and a capture. This matters if recovery requires that exact capture. See [normal reruns](#normal-reruns) for ordinary comparison. A successful retry can preserve release availability even when attribution is impossible.
 
 **Local replay, 2026-12-21.** Apply Tagger from `:tools:tagger-plugin:pluginUnderTestMetadata` at `35e2b049e207` in a disposable Gradle project. Enable GitHub releases and put a simulated gh first on the Exec tasks' PATH. Run `./gradlew -p "$project" -Pversion=1.2.4 githubRelease -x tag` with the tag assumed present. For the last two rows enable githubReleaseDraft and invoke githubReleasePublish instead, with no assets. Each executed release Exec returned zero and declared no output files. The stand-in held repository sample, tag 1.2.4, ID 42 and commit bbb fixed across histories. The two reset cases intentionally replayed the same responses under different assumptions about who created the release.
 
@@ -816,12 +824,14 @@ The single missing TSV row follows the [reader](../tools/fingerprint-plugin/src/
 
 ##### Cost and ranking
 
+The ranking below assumes recovery must work despite conflicting writes and lost workspaces. For [normal reruns](#normal-reruns), the explicit paths alone suffice for best effort.
+
 Count the [cycle totals](#cost-across-the-cycle) with [Tools adoption](#tools-adoption-at-tool-228), adding one Jsmints step id for the guard. Changed lines replace their originals. Exclude comments. These are estimates for the displayed wiring, with existing planner and publisher internals excluded as before. No hosted measurements. Count one manual operation per inspect, restore, repair, rerun or verify action, assuming one conflict and a retained copy.
 
 | Stable path | Gradle / Actions / local helper lines | Gradle launches / separate upload commands | Customer filename occurrences in receipt or outgoing workflow |
 | --- | --- | --- | --- |
 | Tools either binding | 122 / 51 / 0 | 9 / 0 | 4 receipt entries, no upload list |
-| Jsmints raw four, unsafe on replacement | 38 / 34 / 0 | 5 / 1 | 4 |
+| Jsmints raw four, ordinary upload | 38 / 34 / 0 | 5 / 1 | 4 |
 | Jsmints retained copy above | 38 / 42 / 0 | 5 / 1 | 8 |
 | Jsmints single archive below | 38 / 43 / 0 | 5 / 1 | 8 member mentions plus 2 archive references |
 
