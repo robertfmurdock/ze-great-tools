@@ -23,3 +23,7 @@ How much customer code can disappear when handing candidate fingerprints to a re
 
 1. Measure the smallest two-file and four-file handoffs with current APIs and identify any duplicated decisions.
 2. Rehearse the simplest alternative against both consumer policies. Report where documentation suffices and what, if anything, warrants a shared contract.
+
+## Execution log
+
+- [TOOL-221's consumer patches](../selective-publication-ideas.md#consumer-patches) added two Jsmints upload paths for four files. Use those paths and the audited 140-file selection as the starting point. Check whether a convenience API can remove the paths while keeping the separate best-effort upload. Count producer selection, local plugin resolution and [incoming comparison](TOOL-223-fingerprint-release-comparison.md) outside attachment savings. The earlier trial inspected the upload list only. The candidate byte and failure checks remain open.
