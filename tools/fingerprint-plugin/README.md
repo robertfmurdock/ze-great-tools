@@ -520,6 +520,9 @@ file identities do not establish freshness or matching bytes.
 
 ## Compare saved Maven publications
 
+If your plugin adds dependencies to another build, see
+[how to expose those dependencies in publication metadata](../../docs/fingerprint-plugin-bom.md).
+
 To compare a saved manifest with the current build, run this in the publishing build with the
 baseline's version and target selection. Keep the baseline outside the generated output path.
 

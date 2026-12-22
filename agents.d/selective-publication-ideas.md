@@ -63,7 +63,9 @@ On the next run retrieve the last **delivered** assignments and their matching c
 
 #### Local recipe and measurements
 
-**Advice for RoB** — use a build-local assignment file and exact template values if retaining unaffected versions is the priority. Grouping is the smallest source patch and works with today’s Action Mint template. It costs 30 extra publications on a processor edit. Both choices need the same release record, selection of publish tasks, two explicit cross-build BOM versions and a consumer check. No adoption decision follows from this trial.
+**Follow-up** — [TestMints #706](https://github.com/robertfmurdock/testmints/issues/706) proposes a [plugin-specific platform](../docs/fingerprint-plugin-bom.md) when changing the plugin is in scope. One generated coordinate worked in the consumer and exposed the dependency chain in published metadata. This adds a platform publication and avoids teaching a planner about four generated references. The measurements below predate that experiment.
+
+**For the original plugin design**, use a build-local assignment file and exact template values if retaining unaffected versions is the priority. Grouping is the smallest source patch and works with today’s Action Mint template. It costs 30 extra publications on a processor edit. Both choices need the same release record, selection of publish tasks, two explicit cross-build BOM versions and a consumer check. No adoption decision follows from this trial.
 
 Reproduce in a disposable export of that revision on macOS with its Gradle 9.9.4 wrapper, default targets and no configuration cache. The local probe removed the signing block from `publication-signing.gradle.kts`, disabled remaining `Sign` tasks and used only file-repository tasks. Leave signing and credentials alone in real delivery. Append this to both included roots, using a common absolute directory. The probe passed the map as `-Pkeep-<project>=<assigned>` for all 14 producers, including advancing projects. For the initial uniform run supply 1.2.3 throughout. In ordinary non-selective builds keep the existing version defaults.
 
