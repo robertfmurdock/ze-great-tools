@@ -12,6 +12,12 @@ Date the entry and link relevant evidence. Explain the original intent, what the
 
 Keep the full account here. If a lesson applies beyond the incident, add the smallest useful reminder to the [owning guidance](context/index.md#maintaining-guidance) and link back to the entry.
 
+## TOOL-237
+
+**2026-12-22 — I closed the investigation without asking RoB for a decision.** [TOOL-237](work_completed/TOOL-237-fingerprint-publication-selection.md) delivered a verified 5.x configuration and [evidence for changing January’s default](selective-publication-ideas.md#publication-project-selection). I called the choice open and pointed to the transition card. RoB had to ask what we delivered, what we learned and whether I needed his agreement before I asked for approval. Repeating that handoff across a release would leave him to rediscover the choices and reconstruct their context in January.
+
+I checked that I had authority for every claimed decision but never checked whether I had asked for the decisions outside my authority. The major candidate was needed to verify the change. We already had the evidence to choose the default. RoB approved independent Maven project selection when asked. [TOOL-156](work/TOOL-156-january-major-removals.md#fingerprint-maven-inclusion) now records the decision, implementation and candidate checks. No further approval is needed for that choice.
+
 ## TOOL-242
 
 **2026-12-22 — I used a disposable rehearsal as the first check of known behavior.** [TOOL-242](work_completed/TOOL-242-stage-selective-plugin-update.md) already specified transitive advancement across builds, module redirects and constraints, and stopping when evidence is missing. Before implementation I chose a one-hop Java fixture and reserved those requirements for the TestMints trial. That bypassed [tests before experiments](context/TESTING.md#tests-and-temporary-experiments). The trial passed, but the committed suite could lose those behaviors and stay green.
