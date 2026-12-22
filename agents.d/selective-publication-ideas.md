@@ -108,6 +108,75 @@ An inventory-and-project-version filter mapped both a managed Action 1.6 and an 
 
 A configuration-wide opt-in saves the notation edit only if the producer reserves that configuration for managed constraints and keeps future pins out. Otherwise it needs explicit membership, rejection of unsupported rich versions and missing assignments, and installation before any reader snapshots values. Selecting each declaration already costs the helper edit. For this producer there is no remaining integration gap that warrants another API. Keep the consumer check alongside metadata verification whichever path supplies the versions.
 
+### Declaring generated requests from scratch
+
+**For a new producer, group fixed runtime constraints by where the plugin adds them.** Each module has one entry. The release owner can follow it from the marker and the plugin author controls its destination. Keep a shared platform when other consumers use its alignment. A direct dependency is appropriate when the plugin itself needs the library at runtime.
+
+#### Producer changes from TestMints af213ca
+
+Before migration, the published plugin convention used `rootProject.version` as the `copyTemplates` input and `TESTMINTS_BOM_VERSION` replacement. Both templates exposed `PluginVersions.bomVersion`. Action Mint interpolated it into three common main requests and one processor request. Mint Logs repeated one request at four sites. Neither implementation published those relationships.
+
+For every option keep the [root and CI changes](../docs/fingerprint-plugin-bom.md#what-changed-in-the-testmints-rehearsal). Upgrade Fingerprint on all three roots. Keep the included builds and eleven library source projects. Select those eleven and the umbrella in the library publication inventory, both plugin projects including markers in the plugin inventory. Replace both umbrella plugin version strings with `api(publicationDependency("com.zegreatrob.testmints:<plugin-artifact>"))`. Keep the umbrella's existing library constraints. Give plugin resolution of staged libraries or platforms access to the staging repository in plugin build settings. Constraints alone need no artifacts to generate the strings.
+
+In the shared convention keep the Copy task, UTF-8, template directory, output and generated source wiring. Remove the old input and filter. Add this producer-local function in convention Kotlin source and import it in both plugin builds.
+
+```kotlin
+fun Project.requests(tokens: Map<String, String>) {
+    tasks.named("copyTemplates", Copy::class.java).configure {
+        inputs.property("requests", tokens)
+        filter(mapOf("tokens" to tokens), ReplaceTokens::class.java)
+    }
+}
+```
+
+Use Gradle's `Project`, `org.gradle.api.tasks.Copy` and Ant's `org.apache.tools.ant.filters.ReplaceTokens`. In each plugin build import `com.zegreatrob.tools.publicationDependency` and declare the managed requests before task realization. This small adapter reads only the constraints it adds. It never resolves the classpath. Comma separation here assumes fixed coordinates without commas.
+
+```kotlin
+fun managed(vararg names: String) = names.joinToString(",") { name ->
+    val c = dependencies.constraints.add("runtimeOnly", publicationDependency("com.zegreatrob.testmints:$name"))
+    "${c.group}:${c.name}:${c.version}"
+}
+
+// action-mint-plugin/build.gradle.kts
+requests(mapOf(
+    "MAIN" to managed("action", "action-async", "action-annotation"),
+    "KSP" to managed("action-processor")
+))
+
+// mint-logs-plugin/build.gradle.kts instead
+requests(mapOf("LOGS" to managed("mint-logs")))
+```
+
+In Action Mint's `PluginVersions.kt` template replace the version with `val main = "@MAIN@".split(',')` and `val processor = "@KSP@"`. Inside the existing Kotlin Multiplatform callback use these two routes.
+
+```kotlin
+configurations.matching { it.name.startsWith("ksp") && it.name != "ksp" }.all {
+    dependencies.add(project.dependencies.create(PluginVersions.processor))
+}
+PluginVersions.main.forEach { dependencies.add("commonMainImplementation", it) }
+```
+
+Mint Logs needs just `val logs = "@LOGS@"`. Pass `PluginVersions.logs` to JVM `testImplementation`, JS `hooks` and both JS and JVM test source set implementation calls. Keep hook extraction and test setup unchanged.
+
+#### What changes with the alternatives?
+
+| Choice | Initial difference from the grouped example | Adding an already inventoried module |
+| --- | --- | --- |
+| Grouped constraints | Zero new publications. Five names across two scripts, no repeated request list. The probe repeated the small adapter in each script. | Append one name for common main. No convention, template or plugin edit. The scalar KSP and Logs examples need a split and loop when growing into lists. A new destination needs its own wiring. |
+| [Action Mint platform](../docs/fingerprint-plugin-bom.md#2-use-the-same-coordinate-twice) | Add one project to library settings and inventory, one Java platform Maven publication and four API project constraints. Use one assigned BOM coordinate for both implementation platform and template. Add the platform to common main and each KSP graph, retaining all four names as versionless requests. | Add a platform constraint and a plugin request. The platform cannot tell the plugin which members to request or where. An existing shared platform saves the project and publication setup. |
+| Mint Logs direct | Zero new publications. Replace the constraint with `val logs = publicationDependency("com.zegreatrob.testmints:mint-logs")`, `dependencies { runtimeOnly(logs) }` and `requests(mapOf("LOGS" to logs))`. Same four consumer sites. | A second library needs another dependency and a way to pass and consume it. The direct approach still loads every requested library into the plugin classpath. |
+
+A new publication also needs inventory coverage in every design. The umbrella's membership serves its own consumers. Reusing a broad platform solely for discovery would also connect unrelated changes to the plugin.
+
+#### Discovery and execution checks
+
+Offline Gradle 9.9.4, disposable copies of the [TOOL-249 producer](work_completed/TOOL-249-selective-release-workflow.md) and local TestMints fixture artifacts. Compared both pairs from the same producer using the same token map mechanism. Supplied the helper's assignment map directly and published a local platform with the equivalent four fixed constraints. Versions below identify independent fixtures, not a single planned release. No signing, hosting or sibling edits.
+
+- **Discovery.** Both markers had POMs pointing to implementations. For Action Mint 2.1 the implementation POM's dependency management and runtime module constraints exposed Action 1.0, Async 1.1, Annotation 1.2 and Processor 1.5 directly. For 2.3 the POM import and module platform dependency led through BOM 2.0 to the same four. Mint Logs 2.1 exposed `mint-logs:1.2.3` as a constraint in both. Direct 2.3 exposed `mint-logs-jvm` in the runtime POM and the multiplatform root in module dependencies. [Fingerprint reads both](../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/PublicationReferences.kt).
+- **Execution.** A separate Kotlin 2.5.0 build applied both IDs without substitution or a consumer BOM. Clean `verifyAction` runs resolved the three versions on JVM and JS compile classpaths, processor 1.5 on JVM KSP, generated `AddDispatcherExecuteKt.kt` and excluded the processor from JVM runtime. Inspected JVM and JS test compile files and JS hooks for Mint Logs 1.2.3. Only the direct variant pulled Mint Logs, Standard and Report JVM artifacts into `buildEnvironment`. This checks resolution, not browser execution.
+- **Drift.** Action Mint 2.2 hard-coded processor 1.3 in the template while publishing 1.5. Both metadata paths still said 1.5. KSP and JVM compilation succeeded. Only comparing the actual processor classpath with 1.5 in `verifyAction` caught the old, available version.
+- **Isolation.** Adding Standard to MAIN at fixed plugin version reran Action Mint's copy, compile and JAR tasks. All three Mint Logs tasks stayed up to date. For actual processor selection reuse [the constraint plan](#what-each-reader-saw) and [the platform release](work_completed/TOOL-249-selective-release-workflow.md#execution-log). Both advanced the processor pair and Action Mint pair. The full platform run also advanced the feature and umbrella BOMs, retained Mint Logs and ran its Kotlin compilation during planning with its JAR up to date. The smaller constraint plan excluded Mint Logs and the umbrella. With both present the same reference walk predicts an umbrella advance and retained Mint Logs. That combined plan was not rerun.
+
 ### TestMints release rehearsal
 
 At TestMints `af213ca5`, start with the release owner’s two questions. Which projects need a new version? Which versions can the next consumer actually fetch? A GitHub draft can answer the first. During the Central quota pause it gives no assurance about the second.

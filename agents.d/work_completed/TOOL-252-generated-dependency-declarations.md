@@ -19,11 +19,16 @@ Help RoB choose the smallest producer change that makes generated dependencies d
 - Reuse [TOOL-249](../work_completed/TOOL-249-selective-release-workflow.md) evidence where equivalent. With distinct retained versions and an advancing processor, compare marker discovery through POM and Gradle metadata with independent JVM, JS and KSP resolution. Keep the processor off application runtime. Check whether the unrelated plugin rebuilds or advances. Exercise a stale template value to identify which check would catch drift.
 - Prefer ordinary Gradle declarations when equally clear and safe. Explain any tradeoff between initial migration and later maintenance, including whether the recommendation changes for an existing platform owner. Use disposable builds and local repositories only.
 
-## Plan
+## Outcome and evidence walkthrough
 
-1. Reconstruct the two original producer declarations at TestMints af213ca. Sketch the smallest before/after example for each and identify which claims still need a local probe.
-2. Exercise the unresolved cases, publish the examples and costs, and bring RoB the decision. Create delivery cards for warranted gaps.
+RoB adopted the [producer guidance](../context/TOOL_DESIGN.md#selective-publication-of-generated-dependency-requests). The [worked example](../selective-publication-ideas.md#declaring-generated-requests-from-scratch) uses ordinary Gradle constraints and the existing helper. No new supported API, migration or delivery card needed.
+
+1. **Producer** — [Before and after](../selective-publication-ideas.md#producer-changes-from-testmints-af213ca). The shared Copy task takes the same map for its input and filter. Each plugin supplies its own constraint-derived strings. The generated values feed the existing consumer configurations.
+2. **Alternatives** — [Edit costs](../selective-publication-ideas.md#what-changes-with-the-alternatives). Adding Standard to Action Mint's main list rebuilt just that plugin. A platform repeats the member names but shares alignment. A direct Logs dependency adds JVM libraries to the build classpath.
+3. **Release owner and consumer** — [Discovery and execution](../selective-publication-ideas.md#discovery-and-execution-checks). POM and module paths exposed the expected versions. Independent JVM, JS and KSP checks passed for both designs. A stale processor still compiled and failed the exact classpath assertion. Prior plans establish release propagation separately. Retention of Logs in a full constraints release is inferred.
 
 ## Execution log
 
 - 2026-12-22 — RoB invited adoption-cost follow-up after TOOL-249. The rehearsal proved the platform works. It left open how much producer configuration a new adopter needs.
+- 2026-12-22 — Compared disposable producers from the af213ca rehearsal and reviewed Gradle wiring, consumer assertions and the complete guidance change. Limited the one-edit claim to a list-valued destination. A scalar needs a loop to accept a second module.
+- 2026-12-22 — RoB chose grouped runtimeOnly constraints for new producers and retention of shared platforms in conversation. This avoids duplicate request lists and incidental classpath additions while preserving existing alignment consumers.

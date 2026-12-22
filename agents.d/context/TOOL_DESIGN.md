@@ -28,6 +28,8 @@ brief: Kotlin Multiplatform defaults, adapter parity, CLI configuration, outside
 
 ## Selective publication of generated dependency requests
 
+For [new generated requests](../selective-publication-ideas.md#declaring-generated-requests-from-scratch), group fixed `runtimeOnly` constraints by consumer destination and derive template inputs from the returned constraints. Keep existing shared platforms for alignment. Use a direct runtime dependency only when the plugin itself needs the library on its classpath.
+
 When a plugin generates dependency requests from existing Gradle constraints, use `publicationDependency("group:artifact")` at declaration time for each release-managed constraint. Generate requests from those same constraints. Leave intentional pins and rich version rules under producer control. Inventory membership and version equality cannot establish ownership. Verify published metadata and plugin execution separately. See the [Action Mint example](../selective-publication-ideas.md#assigning-versions-to-existing-constraints).
 
 ## Feature parity across adapters
