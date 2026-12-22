@@ -41,7 +41,7 @@ fun Project.selectivePublication(previous: File, repository: File, uniformVersio
     }
 }
 
-internal fun Project.participateInStaging(extension: FingerprintExtension) {
+internal fun Project.participateInStaging() {
     val parent = gradle.parent ?: return
     if (!parent.startParameter.taskNames.requests(STAGE)) return
     val records = parent.startParameter.currentDir.resolve("build/selective")
@@ -53,7 +53,7 @@ internal fun Project.participateInStaging(extension: FingerprintExtension) {
     // Included roots can run before the composite script. Apply after their defaults, before children.
     afterEvaluate {
         val staging = StagingPlan(records)
-        extension.assignedVersions.set(stagePublications(staging, repository))
+        stagePublications(staging, repository)
         staging.upstreamBuilds(this).forEach { (producer, builds) ->
             val prerequisites = builds.map { parent.includedBuild(it.removePrefix(":")).task(":$STAGE") }
             producer.tasks.configureEach { it.dependsOn(prerequisites) }

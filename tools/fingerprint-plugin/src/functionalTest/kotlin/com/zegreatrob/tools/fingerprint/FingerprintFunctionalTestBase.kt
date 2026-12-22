@@ -52,6 +52,14 @@ abstract class FingerprintFunctionalTestBase {
 
     protected fun projectDir(name: String): File = testProjectDir.resolve(name).apply { mkdirs() }
 
+    protected fun runRoot(vararg args: String, failure: Boolean = false) = GradleRunner.create().withProjectDir(testProjectDir)
+        .withPluginClasspath(listOf(File(System.getProperty("fingerprint.jar"))))
+        .withArguments(*args, "--no-watch-fs")
+        .let { if (failure) it.buildAndFail() else it.build() }
+
+    protected fun consumerClasspath() = GradleRunner.create().withProjectDir(projectDir("consumer"))
+        .withArguments("dependencies", "--configuration", "compileClasspath").build()
+
     protected fun gradle(
         projectDir: File = testProjectDir,
         vararg arguments: String,

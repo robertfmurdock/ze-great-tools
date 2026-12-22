@@ -2,12 +2,75 @@ package com.zegreatrob.tools.fingerprint
 
 import com.zegreatrob.minassert.assertIsEqualTo
 import com.zegreatrob.testmints.setup
-import org.gradle.testkit.runner.GradleRunner
 import org.gradle.testkit.runner.TaskOutcome
 import org.junit.jupiter.api.Test
-import java.io.File
 
 class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
+    @Test
+    fun `missing assignment names the managed coordinate instead of using the uniform version`() = setup(object {}) {
+        writeProject(
+            buildScript = """
+            import com.zegreatrob.tools.publicationDependency
+            plugins { id("com.zegreatrob.tools.fingerprint") }
+            version = "1"
+            fingerprintConfig { assignedVersions.set(mapOf("sample:plugin" to "2")) }
+            publicationDependency("sample:missing")
+            """,
+        )
+    } exercise {
+        runRoot("help", failure = true)
+    } verify { result ->
+        result.output.contains("Missing selective publication assignment for sample:missing")
+            .assertIsEqualTo(true, result.output)
+    }
+
+    @Test
+    fun `advanced plugin publishes and injects the retained platform in an independent build`() = setup(object {}) {
+        changePlatformAfterUniformRelease()
+        runRoot("planSelectivePublication", "--candidate=2")
+        runRoot("stageSelectivePublication")
+        fileUnderProject("build/selective").copyRecursively(fileUnderProject("previous"), overwrite = true)
+        optIn(uniformVersion = null)
+        writeProjectFile("plugins/plugin/src/main/resources/bom.txt", "\$bom")
+        writeProjectFile(
+            "plugins/plugin/src/main/java/sample/Example.java",
+            """
+            package sample;
+            import org.gradle.api.*;
+            public class Example implements Plugin<Project> {
+                public void apply(Project project) {
+                    try (var input = Example.class.getResourceAsStream("/bom.txt")) {
+                        var dependencies = project.getDependencies();
+                        dependencies.add("implementation", dependencies.platform(new String(input.readAllBytes())));
+                    } catch (java.io.IOException e) { throw new RuntimeException(e); }
+                }
+            }
+            """,
+        )
+        runRoot("planSelectivePublication", "--candidate=3")
+        runRoot("stageSelectivePublication")
+        writeProjectFile("consumer/settings.gradle", "")
+        writeProjectFile(
+            "consumer/build.gradle",
+            """
+            buildscript {
+                repositories { maven { url = uri('../repo') } }
+                dependencies { classpath 'sample:plugin:3' }
+            }
+            apply plugin: 'java'
+            apply plugin: sample.Example
+            repositories { maven { url = uri('../repo') } }
+            """,
+        )
+    } exercise {
+        consumerClasspath()
+    } verify { consumer ->
+        consumer.output.lines().filter { "sample:bom" in it }.map { it.substringAfter("sample:") }
+            .assertIsEqualTo(listOf("bom:2"))
+        fileUnderProject("repo/sample/plugin/3/plugin-3.pom").readLines().map { it.trim() }.filter { it.startsWith("<version>") }
+            .assertIsEqualTo(listOf("<version>3</version>", "<version>2</version>"))
+    }
+
     @Test
     fun `root stages the changed platform before the plugin resolves it and retains the independent library`() = setup(object {}) {
         changePlatformAfterUniformRelease()
@@ -74,11 +137,6 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
             .assertIsEqualTo(true, result.output)
     }
 
-    private fun runRoot(vararg args: String, failure: Boolean = false) = GradleRunner.create().withProjectDir(testProjectDir)
-        .withPluginClasspath(listOf(File(System.getProperty("fingerprint.jar"))))
-        .withArguments(*args, "--no-watch-fs")
-        .let { if (failure) it.buildAndFail() else it.build() }
-
     private fun compositeSettings() {
         settingsFile.writeText("includeBuild(\"plugins\")\nincludeBuild(\"libraries\")")
         writeProjectFile("libraries/settings.gradle.kts", "include(\"bom\", \"other\")")
@@ -116,15 +174,17 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
         writeProjectFile(
             "plugins/plugin/build.gradle.kts",
             """
-            import com.zegreatrob.tools.fingerprint.FingerprintExtension
+            import com.zegreatrob.tools.publicationDependency
             plugins { `java-gradle-plugin`; `maven-publish` }
             repositories.maven { url = uri("../../repo") }
             configurations.configureEach { resolutionStrategy.useGlobalDependencySubstitutionRules = false }
-            val versions = rootProject.extensions.getByType<FingerprintExtension>().assignedVersions.get()
-            val platformVersion = versions.getOrDefault("sample:bom", rootProject.version.toString())
-            dependencies { implementation(platform("sample:bom:" + platformVersion)) }
+            val bom = publicationDependency("sample:bom")
+            dependencies { implementation(platform(bom)) }
+            tasks.processResources {
+                inputs.property("bom", bom)
+                filesMatching("bom.txt") { expand("bom" to bom) }
+            }
             tasks.jar {
-                inputs.property("platform", platformVersion)
                 val graph = configurations.compileClasspath.get().incoming.resolutionResult
                 doFirst { graph.allComponents.forEach { println("resolved " + it.id.displayName) } }
             }
@@ -139,13 +199,13 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
         optIn()
     }
 
-    private fun optIn() {
+    private fun optIn(uniformVersion: String? = "1") {
         writeBuild(
             """
             import com.zegreatrob.tools.selectivePublication
             plugins { id("com.zegreatrob.tools.fingerprint") }
             fingerprintConfig { includedBuilds.set(setOf("plugins", "libraries")) }
-            selectivePublication(file("previous"), file("repo"), uniformVersion = "1")
+            selectivePublication(file("previous"), file("repo"), uniformVersion = ${uniformVersion?.let { "\"$it\"" }})
             """,
         )
     }

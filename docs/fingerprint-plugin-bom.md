@@ -167,14 +167,32 @@ selectivePublication(file("../previous"), file("../repo"), uniformVersion = "1.2
 
 Keep ordinary version defaults in the included roots. Fingerprint assigns project versions after
 each included root script and before its subprojects run. Keep subprojects from overriding them.
-In the plugin subproject, use the assigned version for the single `bom` value in step 2.
-Keep your ordinary fallback for builds without assignments.
+In a subproject, pass a managed `group:artifact` to `publicationDependency`. It returns the full
+dependency notation using the included root's version for ordinary builds and planning. During staging
+it uses the assignment from any participating build and fails if the coordinate is missing.
+The direct `stageSelectivePublication` helper also supplies these assignments when called on the
+Fingerprint root before subprojects run.
+
+In the plugin subproject, use the same value for the dependency and the generator in step 2.
 
 ```kotlin
-import com.zegreatrob.tools.fingerprint.FingerprintExtension
+import com.zegreatrob.tools.publicationDependency
 
-val versions = rootProject.extensions.getByType<FingerprintExtension>().assignedVersions.get()
-val platformVersion = versions.getOrDefault("com.zegreatrob.testmints:action-mint-bom", rootProject.version.toString())
+val bom = publicationDependency("com.zegreatrob.testmints:action-mint-bom")
+dependencies { implementation(platform(bom)) }
+```
+
+An umbrella platform can constrain plugins from another build even when only one advances.
+
+```kotlin
+import com.zegreatrob.tools.publicationDependency
+
+dependencies {
+    constraints {
+        api(publicationDependency("sample:lib"))
+        api(publicationDependency("sample:other"))
+    }
+}
 ```
 
 Run exactly two Gradle requests from the composite root. Planning needs the original comparison

@@ -1,9 +1,18 @@
 package com.zegreatrob.tools
 
+import com.zegreatrob.tools.fingerprint.FingerprintExtension
 import org.gradle.api.Project
 import org.gradle.api.publish.PublishingExtension
 import org.gradle.api.publish.maven.tasks.PublishToMavenRepository
 import java.io.File
+
+/** Dependency notation for a managed group:artifact, using the root version outside staging. */
+fun Project.publicationDependency(coordinate: String): String {
+    val assignments = rootProject.extensions.getByType(FingerprintExtension::class.java).assignedVersions.get()
+    if (assignments.isEmpty()) return "$coordinate:${rootProject.version}"
+    val assigned = assignments[coordinate] ?: error("Missing selective publication assignment for $coordinate")
+    return "$coordinate:$assigned"
+}
 
 fun Project.stageSelectivePublication(records: File, repository: File): Map<String, String> = stagePublications(StagingPlan(records), repository)
 
@@ -43,7 +52,9 @@ internal fun Project.stagePublications(staging: StagingPlan, repository: File): 
             }
         }
     }
-    return versions.mapKeys { it.key.toString() }
+    val assignments = versions.mapKeys { it.key.toString() }
+    extensions.findByType(FingerprintExtension::class.java)?.assignedVersions?.set(assignments)
+    return assignments
 }
 
 private fun Project.addStagingRepository(repository: File) {

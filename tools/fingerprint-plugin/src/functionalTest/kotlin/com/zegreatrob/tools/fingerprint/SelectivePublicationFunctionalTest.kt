@@ -6,23 +6,48 @@ import org.junit.jupiter.api.Test
 
 class SelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
     @Test
-    fun `stage a changed library and its client in another build once while retaining an independent library`() = setup(object {
+    fun `cross-build BOM constrains advanced and retained plugins and stages only once`() = setup(object {
         val stage = arrayOf(":libraries:stageSelectivePublication", ":clients:stageSelectivePublication", "-Pstage")
     }) {
         settingsFile.writeText("includeBuild(\"libraries\")\nincludeBuild(\"clients\")")
         publishingBuild("libraries", "lib", "other")
+        for (plugin in listOf("lib", "other")) {
+            writeProjectFile("libraries/$plugin/build.gradle.kts", "plugins { `java-gradle-plugin`; `maven-publish` }")
+        }
         publishingBuild("clients", "client")
-        fileUnderProject("clients/client/build.gradle.kts").appendText(
-            "\ndependencies { implementation(\"sample:lib:\" + rootProject.extra[\"libraryVersion\"]) }",
+        writeProjectFile(
+            "clients/client/build.gradle.kts",
+            """
+            import com.zegreatrob.tools.publicationDependency
+            plugins { `java-platform`; `maven-publish` }
+            publishing { publications.create<MavenPublication>("main") { from(components["javaPlatform"]) } }
+            dependencies {
+                constraints {
+                    api(publicationDependency("sample:lib"))
+                    api(publicationDependency("sample:other"))
+                }
+            }
+            """,
         )
-        gradle(
-            arguments = arrayOf(
-                ":libraries:generatePublicationFingerprints",
-                ":clients:generatePublicationFingerprints",
-                ":libraries:lib:publish",
-                ":clients:client:publish",
-                ":libraries:other:publish",
-            ),
+        writeProjectFile("consumer/settings.gradle", "")
+        writeProjectFile(
+            "consumer/build.gradle",
+            """
+            plugins { id 'java' }
+            repositories { maven { url = uri('../repo') } }
+            dependencies {
+                implementation platform('sample:client:2')
+                implementation 'sample:lib'
+                implementation 'sample:other'
+            }
+            """,
+        )
+        runRoot(
+            ":libraries:generatePublicationFingerprints",
+            ":clients:generatePublicationFingerprints",
+            ":libraries:lib:publish",
+            ":clients:client:publish",
+            ":libraries:other:publish",
         )
         for (build in listOf("libraries", "clients")) {
             fileUnderProject("$build/build/publication-fingerprints.tsv").copyTo(fileUnderProject("previous/$build.tsv"))
@@ -36,16 +61,30 @@ class SelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
             """,
         )
     } exercise {
-        gradle(arguments = arrayOf("planSelectivePublication", "--candidate=2", "-Puniform=1"))
-        val staged = gradle(arguments = stage)
+        runRoot("planSelectivePublication", "--candidate=2", "-Puniform=1")
+        val staged = runRoot(*stage)
         fileUnderProject("build/selective").copyRecursively(fileUnderProject("previous"), overwrite = true)
-        gradle(arguments = arrayOf("planSelectivePublication", "--candidate=3"))
-        staged to gradle(arguments = stage)
-    } verify { (staged, replay) ->
+        runRoot("planSelectivePublication", "--candidate=3")
+        val replay = runRoot(*stage)
+        val consumer = consumerClasspath()
+        Triple(staged, replay, consumer)
+    } verify { (staged, replay, consumer) ->
+        consumer.output.lines().filter { "sample:" in it && " -> " in it }.map { it.substringAfter("sample:") }
+            .assertIsEqualTo(listOf("lib -> 2", "other -> 1"))
         staged.tasks.map { it.path }.filter { "ToSelectiveRepository" in it }.sorted()
-            .assertIsEqualTo(listOf(":clients:client:publishMainPublicationToSelectiveRepository", ":libraries:lib:publishMainPublicationToSelectiveRepository"))
-        fileUnderProject("repo/sample/client/2/client-2.pom").readLines().map { it.trim() }.filter { it.startsWith("<version>") }
-            .assertIsEqualTo(listOf("<version>2</version>", "<version>2</version>"))
+            .assertIsEqualTo(listOf(":clients:client:publishMainPublicationToSelectiveRepository", ":libraries:lib:publishPluginMavenPublicationToSelectiveRepository"))
+        fileUnderProject("repo/sample/client/2/client-2.pom").readLines().map { it.trim() }
+            .filter { it.startsWith("<version>") || it.startsWith("<artifactId>") }
+            .assertIsEqualTo(
+                listOf(
+                    "<artifactId>client</artifactId>",
+                    "<version>2</version>",
+                    "<artifactId>lib</artifactId>",
+                    "<version>2</version>",
+                    "<artifactId>other</artifactId>",
+                    "<version>1</version>",
+                ),
+            )
         fileUnderProject("previous/plan.tsv").readLines().drop(1).map { it.split('\t').take(4) }.sortedBy { it.first() }
             .assertIsEqualTo(
                 listOf(
@@ -74,26 +113,19 @@ class SelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
             import com.zegreatrob.tools.stageSelectivePublication
             plugins { id("com.zegreatrob.tools.fingerprint") }
             version = "1"
-            subprojects { version = rootProject.version }
+            subprojects {
+                group = "sample"
+                version = rootProject.version
+                pluginManager.withPlugin("maven-publish") {
+                    extensions.configure<PublishingExtension> { repositories.maven { name = "Initial"; url = uri("../../repo") } }
+                }
+            }
             fingerprintConfig { publicationProjects.set(setOf($names)) }
-            val assignments = if (providers.gradleProperty("stage").isPresent)
+            if (providers.gradleProperty("stage").isPresent) {
                 stageSelectivePublication(file("../build/selective"), file("../repo"))
-            else null
-            extra["libraryVersion"] = assignments?.getValue("sample:lib") ?: version.toString()
+            }
             """,
         )
-        projects.forEach {
-            writeProjectFile(
-                "$build/$it/build.gradle.kts",
-                """
-                plugins { java; `maven-publish` }
-                group = "sample"
-                publishing {
-                    repositories.maven { name = "Initial"; url = uri("../../repo") }
-                    publications.create<MavenPublication>("main") { from(components["java"]) }
-                }
-                """,
-            )
-        }
+        projects.forEach { projectDir("$build/$it") }
     }
 }
