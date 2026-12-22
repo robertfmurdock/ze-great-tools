@@ -1,9 +1,11 @@
 package com.zegreatrob.tools.fingerprint
 
 import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.provider.MapProperty
 import org.gradle.api.provider.SetProperty
 
 interface FingerprintExtension {
+    val assignedVersions: MapProperty<String, String>
     val includedProjects: SetProperty<String>
     val publicationProjects: SetProperty<String>
     val publicationNames: SetProperty<String>

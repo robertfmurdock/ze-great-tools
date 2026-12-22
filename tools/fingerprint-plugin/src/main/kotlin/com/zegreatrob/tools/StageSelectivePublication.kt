@@ -5,11 +5,18 @@ import org.gradle.api.publish.PublishingExtension
 import org.gradle.api.publish.maven.tasks.PublishToMavenRepository
 import java.io.File
 
-fun Project.stageSelectivePublication(records: File, repository: File): Map<String, String> {
+fun Project.stageSelectivePublication(records: File, repository: File): Map<String, String> = stagePublications(StagingPlan(records), repository)
+
+internal class StagingPlan(records: File) {
     val plan = records.resolve("plan.tsv").decisions()
+    val inventory = records.validatedInventories(plan)
+}
+
+internal fun Project.stagePublications(staging: StagingPlan, repository: File): Map<String, String> {
+    val plan = staging.plan
+    val inventory = staging.inventory
     val local = plan.filterValues { it.owner.build == buildTreePath }
     require(local.isNotEmpty()) { "No assignments for $buildTreePath" }
-    val inventory = records.validatedInventories(plan)
     val versions = plan.mapValues { it.value.version }
     inventory.filterKeys { plan.getValue(it).action == PublicationAction.RETAIN }.forEach { (id, publication) ->
         repository.verifyStagedPublication(id, publication.files.keys, versions)

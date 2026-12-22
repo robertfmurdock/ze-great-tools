@@ -142,7 +142,8 @@ Conflicting constraints, a composed umbrella BOM and hosted publication remain s
 ## 6. Plan and stage a selective update locally
 
 This opt-in Fingerprint workflow assumes fixed versions, stable membership and one assigned version
-per project. Reserve the name `plan` for the assignment file. Use Gradle's default project layout, publication descriptor locations and build directories.
+per project. Reserve the name `plan` for the assignment file. Use Gradle's default project layout, publication
+descriptor locations and build directories.
 Use the same targets and reproducible checkout paths for each comparison. Kotlin archives can embed
 absolute source paths. A path change can legitimately change many fingerprints.
 
@@ -158,42 +159,33 @@ Start with a trusted uniform release staged in `repo/` beside the checkout. Save
 `previous/plugins.tsv` beside the checkout. In the composite root add this configuration.
 
 ```kotlin
-import com.zegreatrob.tools.planSelectivePublication
+import com.zegreatrob.tools.selectivePublication
 
-// After plugins
-planSelectivePublication(
-    listOf("libraries", "plugins"),
-    file("../previous"),
-    file("../repo"),
-    uniformVersion = providers.gradleProperty("uniform").orNull,
-)
+// After plugins and the existing fingerprintConfig { includedBuilds.set(...) }
+selectivePublication(file("../previous"), file("../repo"), uniformVersion = "1.2.3")
 ```
 
-In both included roots, after setting ordinary version defaults and before configuring producers,
-add the following. Keep subprojects from overriding assigned versions.
+Keep ordinary version defaults in the included roots. Fingerprint assigns project versions after
+each included root script and before its subprojects run. Keep subprojects from overriding them.
+In the plugin subproject, use the assigned version for the single `bom` value in step 2.
+Keep your ordinary fallback for builds without assignments.
 
 ```kotlin
-import com.zegreatrob.tools.stageSelectivePublication
+import com.zegreatrob.tools.fingerprint.FingerprintExtension
 
-// After plugins and version defaults
-val assignments = if (providers.gradleProperty("stage").isPresent)
-    stageSelectivePublication(file("../build/selective"), file("../../repo"))
-else null
+val versions = rootProject.extensions.getByType<FingerprintExtension>().assignedVersions.get()
+val platformVersion = versions.getOrDefault("com.zegreatrob.testmints:action-mint-bom", rootProject.version.toString())
 ```
 
-In the plugin build root, pass the assigned version to the convention that supplies the single
-`bom` value in step 2. For example, set `extra["platformVersion"]` to
-`assignments?.getValue("com.zegreatrob.testmints:action-mint-bom") ?: version.toString()`.
-Read `rootProject.extra["platformVersion"]` in that convention. Keep the existing fallback if
-ordinary builds obtain the platform version another way.
-
-Run from the composite root with the original comparison version. Use a fresh candidate and keep
-the source, settings and records fixed through staging. Start with an empty `build/selective/`.
-Stop on any failure. A failed prerequisite can leave an older plan in place. If staging fails after
-writing files, restore the original repository before retrying.
+Run exactly two Gradle requests from the composite root. Planning needs the original comparison
+version and a fresh candidate. Staging reads the plan during configuration and orders advancing
+builds using the dependencies in their published descriptors. Use separate builds for each step
+in an acyclic chain. Resolve dependencies during task execution. Keep the checkout, Gradle
+properties, targets, external inputs and repository fixed through staging.
 
 ```shell
-./gradlew --no-configuration-cache -Pversion=1.2.3 -Puniform=1.2.3 planSelectivePublication --candidate=1.2.4
+./gradlew --no-configuration-cache -Pversion=1.2.3 planSelectivePublication --candidate=1.2.4
+./gradlew --no-configuration-cache -Pversion=1.2.3 stageSelectivePublication
 ```
 
 Review `build/selective/plan.tsv`. Each row identifies the coordinate, assigned version, action,
@@ -201,20 +193,18 @@ reason and producer. The planner follows published dependencies, constraints and
 back to dependents. It checks retained files in the local repository. Missing inventory members in
 both snapshots can look like external dependencies, so check coverage first.
 
-Run these separate builds in order. The plan must exist before version selection, and the platform
-must be available before the plugin resolves it. Use only these staging tasks with `-Pstage`.
-
-```shell
-./gradlew --no-configuration-cache -Pversion=1.2.3 -Pstage :libraries:stageSelectivePublication
-./gradlew --no-configuration-cache -Pversion=1.2.3 -Pstage :plugins:stageSelectivePublication
-```
+The local `build/selective/staging.txt` binds the plan to the selected builds, records, repository
+location, comparison version, source trees and Gradle scripts. Replan after changes. Keep custom
+inputs outside those paths fixed. Stop on failure and restore any partial writes before retrying.
+The direct `planSelectivePublication` and `stageSelectivePublication` helpers remain available
+for builds managing their own orchestration.
 
 Each staging task checks that the planned files exist and that internal references use the assigned
 versions. A missing dependency declaration still needs the discovery check in step 5.
 
 After the independent checks in step 5, replace `previous/` with the whole `build/selective/`
 directory. The inventories describe comparison bytes at 1.2.3. The plan records delivered versions.
-For the next run omit `-Puniform`, keep `-Pversion=1.2.3` and offer `--candidate=1.2.5`.
+For the next run remove the `uniformVersion` argument, keep `-Pversion=1.2.3` and offer `--candidate=1.2.5`.
 Unchanged inputs retain every assignment and the same staging commands select no publications.
 Keep the records and repository together across checkouts. This workflow leaves hosted publication,
 signing and release approval with the owner.

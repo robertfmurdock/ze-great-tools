@@ -106,3 +106,13 @@ publishing.publications.withType<MavenPublication>().configureEach {
                 developerConnection.set("git@github.com:robertfmurdock/ze-great-tools.git")
             }
 }
+
+testing.suites.named<JvmTestSuite>("functionalTest") {
+    targets.all {
+        testTask.configure {
+            val pluginJar = tasks.named<Jar>("jar").flatMap { it.archiveFile }
+            inputs.file(pluginJar)
+            systemProperty("fingerprint.jar", pluginJar.get().asFile)
+        }
+    }
+}
