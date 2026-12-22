@@ -17,6 +17,8 @@ Deliver upgrade guidance with the major release so callers can identify changes 
 
 ## Compatible additions
 
+- Proposed signed selective release work from [TOOL-255](TOOL-255-signed-selective-release.md) covers [trusted delivery](TOOL-258-signed-delivery-evidence.md) and [retry after re-signing](TOOL-259-signed-staging-retry.md). If adopted, check signed and unsigned replay separately. No default change proposed.
+
 - Selective release targets [one root opt-in and two requests](../work_completed/TOOL-249-selective-release-workflow.md). Carry the delivered examples for [portable records](../work_completed/TOOL-243-selective-release-record.md), [local retry](../work_completed/TOOL-244-resume-selective-staging.md), [version references](../work_completed/TOOL-245-selective-version-references.md), [root staging](../work_completed/TOOL-246-root-selective-publication.md), [verified baselines](../work_completed/TOOL-247-verified-release-baseline.md) and [distribution](../work_completed/TOOL-248-selective-release-delivery.md) into the candidate check. Verify ordinary publication remains unchanged. No removal or selective default approved.
 - [TOOL-253](../work_completed/TOOL-253-selective-comparison-handoff.md) exports the comparison version during stable verification. Carry the simplified example and explicit local planning control into candidate verification.
 - [TOOL-242](../work_completed/TOOL-242-stage-selective-plugin-update.md) adds opt-in [planning and local staging](../../docs/fingerprint-plugin-bom.md#6-plan-and-stage-a-selective-update-locally). The TestKit baseline published normally without staging. At upgrade, repeat ordinary publication and selective replay with the released plugin. No default change or removal approved.

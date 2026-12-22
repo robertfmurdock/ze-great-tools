@@ -20,13 +20,15 @@ Decide whether a release owner can keep ordinary Gradle publication signing enab
 
 ## Plan
 
-1. Trace signing inputs and evidence through the existing [retry checks](../work_completed/TOOL-244-resume-selective-staging.md). Reproduce the sequence and isolate any divergence on this card.
-2. Publish the signed procedure and limits in the [release notes](../selective-publication-ideas.md). State which files and keys must survive a retry and where a release owner must stop. Replay from the owner's starting point without investigator repairs.
+1. Await RoB's decision on supported signed delivery. [Local procedure and evidence](../selective-publication-ideas.md#signed-selective-release) cover direct delivery, interruption, regenerated signatures and unchanged replay.
+2. Record the decision here and reconcile the proposed cards before archiving.
 
 ## Decision before archive
 
-Give a verdict for first delivery, interrupted retry and unchanged replay. Recommend retaining the current path only where valid signatures, selection and recovery hold together. For each gap identify the failing boundary and write a delivery card with the smallest discriminating regression check, including any manual signing or repair step the next owner would otherwise inherit. If the existing path suffices, link its verified steps and explain why no feature is needed. Ask RoB to choose the supported path with the tradeoffs and record the answer here before closing. Keep unanswered choices active.
+Recommend opt-in [signature verification](TOOL-258-signed-delivery-evidence.md) and [retry after re-signing](TOOL-259-signed-staging-retry.md). This adds trusted-key configuration and verification work but removes a repeated manual audit and dependence on Gradle retaining exact signing outputs. Verification alone still requires those outputs. Keeping today's path requires both an external audit and preserved outputs. No policy change approved.
 
 ## Execution log
 
 - 2026-12-22 — RoB requested conclusive investigations after [TOOL-254](../work_completed/TOOL-254-testmints-selective-release-rehearsal.md). Its partial staging retry succeeded with signing omitted.
+
+- 2026-12-22 — Reused the grouped TestMints fixture with ordinary signing restored and a disposable key. Checked the [107-coordinate plan and delivered signatures](../selective-publication-ideas.md#what-the-checks-established). Direct and intact retry deliveries matched, and unchanged replay made no uploads. Regenerating signatures blocked reuse. Missing and incorrect retained signatures passed delivery. Asked RoB which workflow to support.
