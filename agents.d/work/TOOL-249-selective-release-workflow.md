@@ -36,7 +36,7 @@ fingerprintConfig {
 
 1. Integrate the existing Tagger version policy with local planning and the root release entry point. Preserve ordinary releases with selection off.
 2. Replace manual handoffs as [root staging](../work_completed/TOOL-246-root-selective-publication.md), [version references](../work_completed/TOOL-245-selective-version-references.md), [baseline retrieval](TOOL-247-verified-release-baseline.md) and [delivery](TOOL-248-selective-release-delivery.md) become callable. Full replay requires those capabilities because it must consume the preceding delivery.
-3. Deliver the runnable consumer guide and verify the complete path. Reuse [local retry](TOOL-244-resume-selective-staging.md) for interrupted staging. Stop at two requests. Do not open a separate feasibility study for one.
+3. Deliver the runnable consumer guide and verify the complete path. Reuse [local retry](../work_completed/TOOL-244-resume-selective-staging.md) for interrupted staging. Stop at two requests. Do not open a separate feasibility study for one.
 
 ## Execution log
 

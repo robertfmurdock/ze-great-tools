@@ -4,18 +4,28 @@ import com.zegreatrob.tools.fingerprint.toHex
 import java.io.File
 import java.security.MessageDigest
 
+internal data class PublicationPlan(val assignments: Map<Coordinate, Assignment>, val prerequisites: List<String>)
+
 internal fun planFromInventories(
     inputs: Map<String, File>,
     baseline: File,
     uniformVersion: String?,
     next: String,
     repository: File,
-): Map<Coordinate, Assignment> {
+): PublicationPlan {
     val publications = compareBuilds(inputs, baseline)
     val previous = baseline.previousVersions(uniformVersion, publications)
-    val plan = planPublications(publicationCandidates(publications, inputs), previous, next)
+    val candidates = publicationCandidates(publications, inputs)
+    val plan = planPublications(candidates, previous, next)
     repository.checkDestinations(plan, publications)
-    return plan
+    val advancing = plan.filterValues { it.action == PublicationAction.ADVANCE }
+    val prerequisites = advancing.flatMap { (id, decision) ->
+        val owner = decision.owner
+        candidates.getValue(id).references.mapNotNull { advancing[it]?.owner?.build }
+            .filter { it != owner.build }
+            .map { "${owner.build}\t${owner.project}\t$it" }
+    }
+    return PublicationPlan(plan, prerequisites.distinct().sorted())
 }
 
 private data class ComparedPublication(val publication: Publication, val changedFiles: Set<Role>)

@@ -104,6 +104,54 @@ class SelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
             )
     }
 
+    @Test
+    fun `retry refuses a same-size replacement of the staged jar`() = setup(object {
+        val jar = testProjectDir.resolve("repo/sample/lib/2/lib-2.jar")
+    }) {
+        stageLibrary()
+    } exercise {
+        val replacement = jar.readBytes().apply { this[0] = (first() + 1).toByte() }
+        jar.writeBytes(replacement)
+        replacement to runRoot(":libraries:stageSelectivePublication", "-Pstage", failure = true)
+    } verify { (replacement, failure) ->
+        failure.output.contains("Conflicting staged publication sample:lib:2")
+            .assertIsEqualTo(true, failure.output)
+        jar.readBytes().contentEquals(replacement).assertIsEqualTo(true)
+    }
+
+    @Test
+    fun `retry refuses changed producer bytes even when the staged jar is intact`() = setup(object {
+        val jar = testProjectDir.resolve("repo/sample/lib/2/lib-2.jar")
+    }) {
+        stageLibrary()
+        writeProjectFile("libraries/lib/src/main/resources/content", "another")
+    } exercise {
+        val original = jar.readBytes()
+        original to runRoot(":libraries:stageSelectivePublication", "-Pstage", failure = true)
+    } verify { (original, failure) ->
+        failure.output.contains("Conflicting staged publication sample:lib:2")
+            .assertIsEqualTo(true, failure.output)
+        jar.readBytes().contentEquals(original).assertIsEqualTo(true)
+    }
+
+    private fun stageLibrary() {
+        settingsFile.writeText("includeBuild(\"libraries\")")
+        publishingBuild("libraries", "lib")
+        writeProjectFile("libraries/lib/build.gradle.kts", "plugins { `java-gradle-plugin`; `maven-publish` }")
+        runRoot(":libraries:generatePublicationFingerprints", ":libraries:lib:publish")
+        fileUnderProject("libraries/build/publication-fingerprints.tsv").copyTo(fileUnderProject("previous/libraries.tsv"))
+        writeProjectFile("libraries/lib/src/main/resources/content", "changed")
+        writeBuild(
+            """
+            import com.zegreatrob.tools.planSelectivePublication
+            plugins { id("com.zegreatrob.tools.fingerprint") }
+            planSelectivePublication(listOf("libraries"), file("previous"), file("repo"), uniformVersion = "1")
+            """,
+        )
+        runRoot("planSelectivePublication", "--candidate=2")
+        runRoot(":libraries:stageSelectivePublication", "-Pstage")
+    }
+
     private fun publishingBuild(build: String, vararg projects: String) {
         val names = projects.joinToString { "\"$it\"" }
         writeProjectFile("$build/settings.gradle.kts", "include($names)")

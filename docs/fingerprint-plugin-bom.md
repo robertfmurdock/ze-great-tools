@@ -213,7 +213,15 @@ both snapshots can look like external dependencies, so check coverage first.
 
 The local `build/selective/staging.txt` binds the plan to the selected builds, records, repository
 location, comparison version, source trees and Gradle scripts. Replan after changes. Keep custom
-inputs outside those paths fixed. Stop on failure and restore any partial writes before retrying.
+inputs outside those paths fixed.
+
+If staging stops, keep `build/selective/` and the repository together. Rerun the same
+`stageSelectivePublication` command without replanning or cleaning. Use one writer at a time.
+The helper checks completed versions against the original plan, current publication inputs and
+staged file hashes. It skips matching uploads, finishes pending Maven index updates and retries
+incomplete uploads in private directories. If a coordinate conflicts, inspect it before proceeding.
+Restore the original inputs for a retry or plan a fresh candidate version. Leave existing releases intact.
+
 The direct `planSelectivePublication` and `stageSelectivePublication` helpers remain available
 for builds managing their own orchestration.
 

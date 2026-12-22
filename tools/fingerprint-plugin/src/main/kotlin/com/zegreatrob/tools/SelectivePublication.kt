@@ -68,8 +68,9 @@ abstract class PlanSelectivePublication : DefaultTask() {
         val plan = destination.resolve("plan.tsv")
         plan.delete()
         val inputs = roots.get().mapValues { (_, path) -> inventories.files.single { it.parentFile.parentFile == File(path) } }
-        val assignments = planFromInventories(inputs, baseline, uniformVersion.orNull, candidate.get(), repository.get().asFile)
+        val (assignments, prerequisites) = planFromInventories(inputs, baseline, uniformVersion.orNull, candidate.get(), repository.get().asFile)
         inputs.forEach { (name, file) -> file.copyTo(destination.resolve("$name.tsv"), overwrite = true) }
+        destination.resolve("prerequisites.txt").writeText(prerequisites.joinToString("\n"))
         plan.writeDecisions(assignments)
     }
 }

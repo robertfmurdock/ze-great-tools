@@ -2,6 +2,7 @@ package com.zegreatrob.tools.fingerprint
 
 import com.zegreatrob.minassert.assertIsEqualTo
 import com.zegreatrob.testmints.setup
+import org.gradle.testkit.runner.GradleRunner
 import org.gradle.testkit.runner.TaskOutcome
 import org.junit.jupiter.api.Test
 
@@ -83,6 +84,70 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
         staged.output.contains("resolved sample:bom:2").assertIsEqualTo(true)
         fileUnderProject("repo/sample/plugin/2/plugin-2.pom").readLines().map { it.trim() }.filter { it.startsWith("<version>") }
             .assertIsEqualTo(listOf("<version>2</version>", "<version>2</version>"))
+    }
+
+    @Test
+    fun `retry finishes an interrupted plugin upload without rewriting the platform and replay skips both`() = setup(object {
+        val platform = testProjectDir.resolve("repo/sample/bom/2/bom-2.pom")
+        val plugin = testProjectDir.resolve("repo/sample/plugin/2/plugin-2.jar")
+        val interrupt = fileUnderProject("interrupt")
+        val foreign = writeProjectFile("repo/.selective-foreign/file", "unrelated")
+    }) {
+        changePlatformAfterUniformRelease()
+        fileUnderProject("plugins/plugin/build.gradle.kts").appendText(
+            """
+
+            tasks.withType<org.gradle.api.publish.maven.tasks.PublishToMavenRepository>().configureEach {
+                val signal = file("../../interrupt")
+                doFirst {
+                    if (signal.exists()) {
+                        val partial = File(repository.url).resolve("sample/plugin/2/plugin-2.jar")
+                        partial.parentFile.mkdirs()
+                        partial.writeText("partial")
+                        error("interrupted plugin upload")
+                    }
+                }
+            }
+            """,
+        )
+        writeProjectFile("consumer/settings.gradle", "")
+        writeProjectFile(
+            "consumer/build.gradle",
+            """
+            plugins { id 'java' }
+            repositories { maven { url = uri('../repo') } }
+            dependencies { implementation 'sample:plugin:+' }
+            tasks.register('resolvePlugin', Copy) {
+                from configurations.compileClasspath
+                into 'resolved'
+            }
+            """,
+        )
+        runRoot("planSelectivePublication", "--candidate=2")
+        interrupt.createNewFile()
+        val failure = runRoot("stageSelectivePublication", failure = true)
+        check("interrupted plugin upload" in failure.output) { failure.output }
+        check(platform.setLastModified(1000000L))
+        check(!plugin.exists())
+        interrupt.delete()
+    } exercise {
+        val retry = runRoot("stageSelectivePublication")
+        GradleRunner.create().withProjectDir(projectDir("consumer")).withArguments("resolvePlugin").build()
+        retry to runRoot("stageSelectivePublication")
+    } verify { (retry, replay) ->
+        foreign.readText().assertIsEqualTo("unrelated")
+        foreign.parentFile.parentFile.list().orEmpty().filter { it.startsWith(".selective-") }
+            .assertIsEqualTo(listOf(".selective-foreign"))
+        fileUnderProject("repo/sample/plugin/maven-metadata.xml").readLines().map { it.trim() }
+            .filter { it.startsWith("<latest>") || it.startsWith("<version>") }
+            .assertIsEqualTo(listOf("<latest>2</latest>", "<version>1</version>", "<version>2</version>"))
+        platform.lastModified().assertIsEqualTo(1000000L)
+        retry.task(":plugins:plugin:publishPluginMavenPublicationToSelectiveRepository")?.outcome
+            .assertIsEqualTo(TaskOutcome.SUCCESS)
+        plugin.readBytes().contentEquals(fileUnderProject("consumer/resolved/plugin-2.jar").readBytes())
+            .assertIsEqualTo(true)
+        replay.tasks.filter { "ToSelectiveRepository" in it.path }.map { it.outcome }
+            .assertIsEqualTo(listOf(TaskOutcome.SKIPPED, TaskOutcome.SKIPPED))
     }
 
     @Test

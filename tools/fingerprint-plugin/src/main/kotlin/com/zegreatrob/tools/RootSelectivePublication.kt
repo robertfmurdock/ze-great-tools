@@ -54,30 +54,17 @@ internal fun Project.participateInStaging() {
     afterEvaluate {
         val staging = StagingPlan(records)
         stagePublications(staging, repository)
-        staging.upstreamBuilds(this).forEach { (producer, builds) ->
+        upstreamBuilds(records).forEach { (producer, builds) ->
             val prerequisites = builds.map { parent.includedBuild(it.removePrefix(":")).task(":$STAGE") }
             producer.tasks.configureEach { it.dependsOn(prerequisites) }
         }
     }
 }
 
-private fun StagingPlan.upstreamBuilds(root: Project): Map<Project, Set<String>> {
-    val versions = inventory.mapValues { it.value.version }
-    val upstream = mutableMapOf<Project, MutableSet<String>>()
-    for ((id, assignment) in plan) {
-        val owner = assignment.owner
-        if (owner.build != root.buildTreePath || assignment.action != PublicationAction.ADVANCE) continue
-        val producer = root.project(owner.project)
-        val directory = producer.file("build/publications/${owner.publication}")
-        for (reference in inventory.getValue(id).references(id, directory, versions)) {
-            val dependency = plan.getValue(reference)
-            if (dependency.owner.build != owner.build && dependency.action == PublicationAction.ADVANCE) {
-                upstream.getOrPut(producer) { mutableSetOf() }.add(dependency.owner.build)
-            }
-        }
-    }
-    return upstream
-}
+private fun Project.upstreamBuilds(records: File) = records.resolve("prerequisites.txt").readLines()
+    .map { it.split('\t') }
+    .filter { it.first() == buildTreePath }
+    .groupBy({ project(it[1]) }, { it[2] })
 
 private class StagingInputs(
     val root: File,
@@ -92,7 +79,7 @@ private class StagingInputs(
         digest.update(listOf(builds, previous, repository, uniform, version).toString().toByteArray())
         val inputs = (builds.values + root).distinct().flatMap { it.productionFiles() }
         val recordFiles = (builds.keys + "plan").flatMap { listOf(records.resolve("$it.tsv"), previous.resolve("$it.tsv")) }
-        (inputs + recordFiles).distinct().sorted().forEach { file ->
+        (inputs + recordFiles + records.resolve("prerequisites.txt")).distinct().sorted().forEach { file ->
             digest.update(file.absolutePath.toByteArray())
             digest.update(0)
             if (file.isFile) {

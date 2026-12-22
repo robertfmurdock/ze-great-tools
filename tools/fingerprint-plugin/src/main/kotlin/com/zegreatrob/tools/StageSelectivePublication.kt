@@ -5,6 +5,7 @@ import org.gradle.api.Project
 import org.gradle.api.publish.PublishingExtension
 import org.gradle.api.publish.maven.tasks.PublishToMavenRepository
 import java.io.File
+import java.util.UUID
 
 /** Dependency notation for a managed group:artifact, using the root version outside staging. */
 fun Project.publicationDependency(coordinate: String): String {
@@ -16,9 +17,11 @@ fun Project.publicationDependency(coordinate: String): String {
 
 fun Project.stageSelectivePublication(records: File, repository: File): Map<String, String> = stagePublications(StagingPlan(records), repository)
 
-internal class StagingPlan(records: File) {
+internal class StagingPlan(val records: File) {
     val plan = records.resolve("plan.tsv").decisions()
     val inventory = records.validatedInventories(plan)
+    val versions = plan.mapValues { it.value.version }
+    val inputs = (plan.values.map { it.owner.build.removePrefix(":") }.distinct() + "plan").map { records.resolve("$it.tsv") }
 }
 
 internal fun Project.stagePublications(staging: StagingPlan, repository: File): Map<String, String> {
@@ -26,7 +29,7 @@ internal fun Project.stagePublications(staging: StagingPlan, repository: File): 
     val inventory = staging.inventory
     val local = plan.filterValues { it.owner.build == buildTreePath }
     require(local.isNotEmpty()) { "No assignments for $buildTreePath" }
-    val versions = plan.mapValues { it.value.version }
+    val versions = staging.versions
     inventory.filterKeys { plan.getValue(it).action == PublicationAction.RETAIN }.forEach { (id, publication) ->
         repository.verifyStagedPublication(id, publication.files.keys, versions)
     }
@@ -45,9 +48,10 @@ internal fun Project.stagePublications(staging: StagingPlan, repository: File): 
         producer.version = entries.map { it.value.version }.distinct().single()
         val advancing = entries.filter { it.value.action == PublicationAction.ADVANCE }
         if (advancing.isNotEmpty()) {
-            producer.addStagingRepository(repository)
+            val scratch = repository.resolve(".selective-${UUID.randomUUID()}")
+            producer.addStagingRepository(scratch)
             advancing.forEach { (coordinate, decision) ->
-                val taskName = producer.guardPublication(coordinate, decision, repository)
+                val taskName = producer.guardPublication(coordinate, decision, repository, scratch, staging)
                 stage.configure { it.dependsOn(producer.tasks.named(taskName, PublishToMavenRepository::class.java)) }
             }
         }
@@ -66,18 +70,20 @@ private fun Project.addStagingRepository(repository: File) {
     }
 }
 
-private fun Project.guardPublication(coordinate: Coordinate, decision: Assignment, repository: File): String {
+private fun Project.guardPublication(coordinate: Coordinate, decision: Assignment, repository: File, scratch: File, staging: StagingPlan): String {
     val publication = decision.owner.publication.replaceFirstChar { it.uppercaseChar() }
     val taskName = "publish${publication}PublicationToSelectiveRepository"
     tasks.withType(PublishToMavenRepository::class.java).named { it == taskName }.configureEach { task ->
-        task.doFirst {
+        val candidate = StagedCandidate(staging, coordinate, decision.version, repository, scratch)
+        task.onlyIf("Conflicting staged publication $coordinate:${decision.version}") {
             val actual = task.publication
             val id = Coordinate(actual.groupId, actual.artifactId)
-            require(task.repository.url == repository.toURI() && id == coordinate && actual.version == decision.version) {
+            require(task.repository.url == scratch.toURI() && id == coordinate && actual.version == decision.version) {
                 "Publication no longer matches $coordinate:${decision.version} in $repository"
             }
-            require(!repository.mavenDirectory(id, actual.version).exists()) { "Already staged $coordinate:${actual.version}" }
+            candidate.needsUpload(task.inputs.files.files)
         }
+        task.doLast { candidate.complete(task.inputs.files.files) }
     }
     return taskName
 }
