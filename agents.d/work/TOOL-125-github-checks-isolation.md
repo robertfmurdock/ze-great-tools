@@ -8,11 +8,11 @@ Deliver a GitHub Checks plugin that lets Gradle Isolated Projects consumers see 
 
 ## Flow
 
-allWork runs overlapping :work and :other:work. One check must show both, then only the survivor, then matching completions and success.
+The consumer applies the plugin once at the root. During `allWork`, one check shows overlapping `:work` and `:other:work`, then only the survivor, then matching completions and success. When included work runs before any root task starts, the check must show it while it is running.
 
 ## Constraints and acceptance evidence
 
-Reproduce with `ChecksTest.includedWorkSharesOneCheckWithSameNamedRootWorkOnFreshAndReusedGraphs` from [TOOL-124](../work_completed/TOOL-124-evaluate-gradle-isolated-projects.md). Apply the plugin by ID and exercise fresh and reused consumer graphs with isolation off and on. Verify the observable result in both modes, with strict isolation and no reported violations in the opt-in run.
+Reproduce with `ChecksTest.includedWorkSharesOneCheckWithSameNamedRootWorkOnFreshAndReusedGraphs` from [TOOL-124](../work_completed/TOOL-124-evaluate-gradle-isolated-projects.md). Apply the plugin by ID and exercise fresh and reused consumer graphs with isolation off and on. Verify both overlap and included work before root execution in both modes, with strict isolation and no reported violations in the opt-in run.
 
 ## Defect escape
 
@@ -20,9 +20,8 @@ Reproduce with `ChecksTest.includedWorkSharesOneCheckWithSameNamedRootWorkOnFres
 
 ## Plan
 
-Blocked on how to collect starts under isolation. Keep the single root application and live paths until a supported start source or a revised consumer contract is agreed. Verify the local HTTP sequence and diagnostic check traversal after the change.
-
-[TOOL-128](../work_completed/TOOL-128-investigate-explicit-github-checks-instrumentation.md) confirmed explicit participation during overlap, but the root reporter started after included-only work ended. Wait for a supported start source.
+1. Blocked on a supported way for a single root application to observe included task starts under strict isolation. [TOOL-128](../work_completed/TOOL-128-investigate-explicit-github-checks-instrumentation.md) showed why overlap alone is insufficient. When a candidate becomes available, exercise included-only work that spans a reporting interval and finishes before root task execution. Require a live update while that work runs, followed by its completion in the same check.
+2. Deliver the start observation through the plugin and verify the overlap sequence, included-only case and diagnostic traversal. If a solution requires launcher cooperation or weaker live coverage, bring that contract change to RoB with the failing sequence.
 
 ## Execution log
 

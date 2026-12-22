@@ -12,6 +12,18 @@ Date the entry and link relevant evidence. Explain the original intent, what the
 
 Keep the full account here. If a lesson applies beyond the incident, add the smallest useful reminder to the [owning guidance](context/index.md#maintaining-guidance) and link back to the entry.
 
+## TOOL-241
+
+**2026-12-22 — RoB flagged a recurring pattern of agents calling cards done before finding a strong ending point.** He plans to examine the pattern later. This is one observed sequence to revisit. Its frequency and causes across other work remain open.
+
+[TOOL-238](work_completed/TOOL-238-selective-distribution-consumer.md) showed a release owner could distribute mixed versions with manual assignments. [TOOL-241](work_completed/TOOL-241-plan-from-published-constraints.md) derived those assignments in a disposable build. I applied them and picked the publish tasks myself. The consumer passed, but the next release owner would have to reconstruct the planner and repeat my staging work. I closed the investigation without a delivery card.
+
+RoB asked when we would apply the findings. I initially offered another runnable example. Only when he asked whether I felt good about that card did I check what a caller would still have to implement. I had confused leaving adoption to RoB with leaving the next useful outcome undefined. The missing check was to replay the workflow from the next caller’s starting point, excluding my disposable code and manual decisions.
+
+RoB clarified that investigations should pursue new questions themselves. A further investigation is exceptional when a controversial choice needs his review. The [protocol](context/WORK_CHECKLIST.md#investigations) and [worked example](context/WORK_CARD_EXAMPLE.md#investigation-variant) now reflect that. [TOOL-242](work/TOOL-242-stage-selective-plugin-update.md) calls for packaged opt-in planning and staging, with a first run and replay. Delivery remains open.
+
+**For later review** — Compare the original stopping conditions with what the next caller could actually use. [TOOL-237](work/TOOL-237-fingerprint-publication-selection.md) allowed a recommendation and [TOOL-239](work/TOOL-239-tagger-asset-validation.md) allowed a local example. Both now require verified caller workflows. These were risks caught in active cards, not additional observed closeout failures. Check whether the wording of the original goal, acceptance evidence or closeout review let the agent defer the same unanswered question.
+
 ## TOOL-236
 
 **2026-12-21 — I treated a forced same-version retry as a normal release path.**

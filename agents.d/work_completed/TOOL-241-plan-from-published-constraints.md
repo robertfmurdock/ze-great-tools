@@ -19,14 +19,22 @@ Help a release owner decide whether a plugin needs custom dependency declaration
 - Check [metadata discovery and consumer resolution independently](../../docs/fingerprint-plugin-bom.md#5-verify-two-independent-contracts). Show how a missing published reference affects discovery even if plugin execution still succeeds. Distinguish what the planner can infer from what only a producer's expected dependency list can detect.
 - Verify that KSP gets the new processor while the application runtime omits it. Report any first failing handoff and the smallest remedy. A forced omission demonstrates check sensitivity only.
 
-## Plan
+## Outcome and component map
 
-1. Reproduce the mixed-version consumer and derive the processor update from the published graph. Compare the resulting producer work with local assignment and document whether any recurring gap warrants shared behavior.
+The [worked plan](../selective-publication-ideas.md#deriving-the-assignments) derives the update without a plugin-specific planning list. The producer owns expected coverage and release policy. The trial left application of the plan and selection of publish tasks to the operator. RoB retains adoption and product scope.
+
+1. The recipe publishes the generated BOM coordinate across the plugin and library builds. The earlier manual trial supplied assignments.
+2. Two Fingerprint comparisons supply one changed coordinate. Candidate POM and module readers join by inventory membership. The reverse walk assigns five advances and retains 30.
+3. [Staging and consumer checks](../selective-publication-ideas.md#checking-the-plan) separate the release owner's manual application of the map from forward discovery and plugin execution.
+
+## Evidence walkthrough
+
+- The JVM edit changed three file roles. The root redirect, constraint, import and marker dependency explain each subsequent advance. An unchanged replay retained the mixed map after separating comparison and delivery versions.
+- Marker-only discovery recovered all 35 assignments. Removing both implementation references left two reachable and failed the map comparison. JVM KSP still ran with 1.2.4 in both cases. JS and JVM selected the three libraries at 1.2.3 and JVM runtime omitted the processor.
+- Whole-change review checked the selection path and counts against the staged files, comparisons and resolution output. The trial covers the feature subset and local delivery. No maintained code or tests changed.
 
 ## Execution log
 
 - 2026-12-22 — The plugin BOM trial verified consumer resolution. The operator supplied assignments. TOOL-237 addresses inventory membership separately.
-
-## Cards to write
-
-- Only if a recurring gap remains, describe the first independently useful change with its caller inputs and observable outcome. Leave dependent release automation and adoption decisions open.
+- 2026-12-22 — TestMints #706 remained open. Used the local recipe in a disposable copy. Following the constraint added three publications beyond the processor pair. The missing-reference control demonstrated sensitivity only.
+- 2026-12-22 — Closeout correction after RoB asked when the findings would be applied. [TOOL-242](../work/TOOL-242-stage-selective-plugin-update.md) proposes automating assignment and staging for Gradle callers. RoB flagged a [recurring closeout concern](../failure-log.md#tool-241). Adoption remains open.

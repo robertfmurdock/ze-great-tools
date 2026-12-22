@@ -43,11 +43,37 @@ One option is a standalone planner with optional integrations. The main coupling
 
 ### What can a planner infer from published constraints?
 
-For a reusable planner, start with the producer's inventory and follow published dependencies, platform imports and constraints. The marker identifies the implementation. Its platform identifies the versions a plugin can request. Keep the module names and expected assignments in the [verification examples](../docs/fingerprint-plugin-bom.md#5-verify-two-independent-contracts) so a reader needs no Action Mint rules. A publication fingerprint identifies changed files. Reading the descriptors supplies the relationships.
+**Action Mint needed no extra dependency list for planning.** The [plugin BOM recipe](../docs/fingerprint-plugin-bom.md) made the processor reachable from the plugin marker. A release owner still has to decide whether every changed constraint should reach plugin users. Under that policy a JVM processor edit advanced five Maven coordinates and retained 30.
 
-A constraint identifies a **possible** dependency. The plugin still chooses when and where to request it. A planner that follows every changed constraint back to its dependents may advance the platform, plugin and marker for an optional processor even when some consumers never enable processing. That cost buys a path to the update for consumers who do. It does not put the processor on every classpath. Keep unrelated publications out of that chain.
+#### Deriving the assignments
 
-The [Tools reader](../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/PublicationPayload.kt) already collects internal POM dependencies and module constraints, but assumes the Tools group and build layout. [TOOL-241](work/TOOL-241-plan-from-published-constraints.md) asks how far the same approach works on another producer. A shared API and its selection policy remain open decisions.
+The [earlier rehearsal](#testmints-release-rehearsal) supplied versions by hand across the wider TestMints release. For this trial I used a disposable copy with the feature BOM in `libraries` and Action Mint in `plugins`. I selected the four library projects (including the processor), feature BOM and plugin for Fingerprint, including all their publications. This excludes the umbrella BOM and other plugins. The plugin used one BOM coordinate for its published platform dependency and generated template.
+
+1. Stage those 35 coordinates at 1.2.3 in a file repository. Save the group and artifact to version map and each build's `generatePublicationFingerprints` manifest. Make the platform available to the plugin build.
+2. Add a constant in the processor's JVM source set. Run [comparePublicationFingerprints](../tools/fingerprint-plugin/README.md#compare-saved-maven-publications) in each build against its saved manifest at 1.2.3 with the same default targets. Both reports were complete. Only the JVM processor's JAR, sources JAR and module metadata changed.
+3. Join the candidate inventories by group and artifact. For each owner, read its generated POM dependencies (including managed imports and constraints) and module component, variant dependencies, constraints and `available-at` links. Keep references to inventory members. Check their versions against the comparison inventory. Seed the advance set with changed coordinates and repeatedly add any owner referencing a member until the set stops growing. Record the first reason for each addition. Assign 1.2.4 to that set and copy other versions from the prior map.
+
+| Advance in discovery order | Evidence in the candidate |
+| --- | --- |
+| `action-processor-jvm` | Three changed file roles |
+| `action-processor` | Root module redirects to JVM via `available-at` |
+| `action-mint-bom` | Managed dependency and module constraint on the processor root |
+| `action-mint-plugin` | POM import and module platform dependency on the BOM |
+| `com.zegreatrob.testmints.action-mint.gradle.plugin` | Marker POM depends on the implementation |
+
+The marker lives in the plugin ID group. The other four use `com.zegreatrob.testmints`. The names above are outputs. The [Tools selection loop](../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/PreviewPublication.kt) works across these groups. Its [reader](../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/PublicationPayload.kt) filters targets to `com.zegreatrob.tools` and resolves project paths below one directory. The probe used inventory membership and the owning build, project and publication instead. It exercised fixed versions and stable membership. An omitted inventory member can look external.
+
+Following constraints cost **three additional publications** beyond the processor pair. The BOM exposes the update to platform users. The implementation and marker deliver it to users selecting the new plugin by ID. Consumers who never request processing get no processor benefit. The reverse walk leaves the BOM's other inputs alone. All ten publications each of `action`, `action-async` and `action-annotation` stayed at 1.2.3.
+
+#### Checking the plan
+
+I manually applied the map to project versions, BOM constraints and the plugin's generated BOM input. I staged only the processor pair and platform, then the plugin pair. Starting with the 1.2.4 marker and the repository alone, a forward walk recovered all 35 assigned versions. A separate Gradle 9.9.4 build applied the plugin by ID without substitution or a consumer BOM. Both `jsCompileClasspath` and `jvmRuntimeClasspath` selected the three libraries at 1.2.3. The JVM runtime omitted the processor. `kspKotlinJvm` ran with `action-processor-jvm-1.2.4.jar` on `kspKotlinJvmProcessorClasspath`.
+
+In a repository copy I removed the platform import and module dependency from the implementation while leaving the generated code intact. Discovery stopped after two coordinates and failed the expected-map check. The same consumer still ran KSP and resolved the same files. This forced omission shows [check sensitivity](../docs/fingerprint-plugin-bom.md#5-verify-two-independent-contracts). Only the producer can say which dependencies the plugin ought to expose. Publishing the same platform coordinate used by the template restores that handoff.
+
+For an unchanged rerun I saved the edited comparison manifests and compared again at 1.2.3. All 35 were unchanged. With 1.2.5 offered, the plan reproduced the mixed map exactly. Checking comparison descriptors against delivered versions initially rejected the BOM at 1.2.3. Use the comparison versions for that check and the assigned versions for staged metadata.
+
+Compared with hand assignment this removes the need to trace four dependent advances each time. It adds descriptor reading and a graph walk. The producer still selects inventory, declares four constraints and the platform, chooses configuration requests, saves both records, applies versions and stages in dependency order. [TOOL-242](work/TOOL-242-stage-selective-plugin-update.md) proposes an opt-in Gradle capability to generate the plan, apply assignments and stage the additions. TestMints supplies the acceptance scenario. Hosted delivery, conflicting constraints and adoption remain open.
 
 ### TestMints release rehearsal
 

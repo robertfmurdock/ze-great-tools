@@ -37,8 +37,8 @@ Let a reviewer see which pull requests still need their attention without openin
 If the maintainer first asks whether the service provides enough information, the [investigation](WORK_CHECKLIST.md#investigations) could use these excerpts.
 
 - **Goal** — Reviewers want to avoid reopening finished reviews. Can the CLI identify pending reviews using the service response alone? Update the review service design guide so the CLI maintainer can decide whether to ship a new command.
-- **Evidence** — Require correct classification of assigned pending and completed reviews. Also probe an unavailable service to learn what the CLI can observe. Offline support is an open question.
-- **Outcome** — Updated the [review service design guide](#review-service-design-guide-excerpt). A CLI contributor can now choose the filter and identify when the response is insufficient. The maintainer has yet to decide whether to ship the command or support offline access.
+- **Evidence** — Require correct classification of assigned pending and completed reviews. When the service is unavailable, determine whether the CLI can distinguish that failure from an empty result.
+- **Outcome** — Updated the [review service design guide](#review-service-design-guide-excerpt). The service exposes completion status and reports unavailability separately. The [delivery card above](#plan) gives the CLI contributor the filter, the failure behavior and packaged command checks. It leaves adoption with the maintainer.
 
 ### Review service design guide excerpt
 

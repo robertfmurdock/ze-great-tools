@@ -15,6 +15,12 @@ Deliver upgrade guidance with the major release so callers can identify changes 
 2. At the major boundary, reconcile each old contract with the released replacement and RoB’s explicit decision. Defer incomplete or rejected items with reasons.
 3. For approved, ready items only, remove the obsolete path and its dedicated tests together. An upgrading caller follows the migration guide and gets the intended result on the new major.
 
+## Compatible additions
+
+- [TOOL-242](TOOL-242-stage-selective-plugin-update.md) proposes opt-in Gradle planning and staging across builds. Carry forward the enablement example and verify ordinary publication with the option omitted. No removal or default switch proposed.
+- [TOOL-237](TOOL-237-fingerprint-publication-selection.md) verifies which Maven projects the caller selects. Carry its configurations into the [inclusion checks](#fingerprint-maven-inclusion). Changing selection when `publicationProjects` is omitted remains undecided.
+- [TOOL-239](TOOL-239-tagger-asset-validation.md) verifies required asset validation and recovery. If it introduces an opt-in, check the documented path and existing callers on the candidate. No earlier validation default approved.
+
 ## Candidate register
 
 For each entry record affected users, interfaces and targets, old behavior, migration example, shipped versions and evidence for both paths, implementation card, removable code and tests, decision source and disposition. For defaults show how to opt into the future behavior before upgrading. Record unknowns explicitly.
