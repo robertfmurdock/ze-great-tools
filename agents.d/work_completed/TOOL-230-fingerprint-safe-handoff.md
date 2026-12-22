@@ -22,7 +22,7 @@ Make the safest complete Fingerprint integration the easiest to adopt. Which cus
 
 ## Outcome
 
-[Worked handoffs and ranking](../selective-publication-ideas.md#safe-handoff-through-retry-and-readback) recommend retaining four files. Tools can keep its verified draft under trusted publication and immutability assumptions. A mutable upload alone cannot identify the winning attempt. Read an independently retained copy or withhold the override. No adoption decision or handoff cleanup proposed for TOOL-156. [TOOL-235](../work/TOOL-235-fingerprint-retained-copy.md) covers the remaining workflow rehearsal.
+[Worked handoffs and ranking](../selective-publication-ideas.md#safe-handoff-through-retry-and-readback) recommend retaining four files. Tools can keep its verified draft under trusted publication and immutability assumptions. A mutable upload alone cannot identify the winning attempt. Read an independently retained copy or withhold the override. No adoption decision or handoff cleanup proposed for TOOL-156. [TOOL-235](TOOL-235-fingerprint-retained-copy.md) covers the remaining workflow rehearsal.
 
 ## Closeout review
 

@@ -338,6 +338,8 @@ All 17 maps changed (1,316,371 → 1,291,220 bytes total). In `mordant-mordant.j
 
 - **2026-12-20** — For [TOOL-171](work_completed/TOOL-171-fingerprint-maven-publications.md), the three CI comparisons at 5.11.1 distinguished two causes of aggregate mismatch. Only the publication report named the two changed POMs after editing Fingerprint’s description. Only the project report located the Work Cards CLI help edit. Restoring the POM matched even with the prior inventory withheld.
 
+**2026-12-21** — [TOOL-235](work_completed/TOOL-235-fingerprint-retained-copy.md). On 5.20.0, `compareRelease --directory=… --reports=all --export-match` against restored B isolated A's POM edit in one invocation. A separate byte comparison caught a stale public Maven TSV even after the digest was replaced. The [rehearsal](selective-publication-ideas.md#retained-copy-on-5200) keeps those checks separate.
+
 ## Moving a source between roots
 
 2026-12-21 — [TOOL-193](work_completed/TOOL-193-fingerprint-source-roots.md), Gradle 9.9.4 at `124f228f`. **A standalone FingerprintTask can return the previous path and digest after a move.** Both file trees present `config.txt` to Gradle's relative snapshot. [FingerprintTask](../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/fingerprint/FingerprintTask.kt) hashes the longer path from `baseDir`. A clean build can restore the same stale result.

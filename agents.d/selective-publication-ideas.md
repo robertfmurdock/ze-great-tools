@@ -701,6 +701,71 @@ Use fail-fast Bash with brace expansion. A missing source fails before rename. A
 
 Keep the fresh false default and step outcome check. This answers whether the checkout matches the release even if the public upload failed. It says nothing about public completeness. To verify delivery, fetch the four exact names into a fresh directory, compare each byte stream to the retained copy and report missing or different names. Retry only from that copy against the confirmed destination, then repeat verification. Keep both operations outside release success. If only protected per-file hashes survive, verify each downloaded file against its own expected hash before admitting it to the reader's directory. Omit rejected reports, never substitute a later download after verification. Hashes alone cannot restore missing bytes.
 
+##### Retained copy on 5.20.0
+
+**Local result, 2026-12-21.** A release owner with a trusted publication record can recover all four files and use the existing reader even after an interrupted upload. A green release job alone leaves the winner unknown. The [Tagger create command](../tools/tagger-plugin/src/main/kotlin/com/zegreatrob/tools/tagger/GithubReleaseCreateArguments.kt) also succeeds when the release already exists and can reconcile a transient failure by finding the release. Neither path proves which attempt created it. The [publish step](../tools/tagger-plugin/src/main/kotlin/com/zegreatrob/tools/TaggerPlugin.kt#L214-L228) can likewise skip. No automatic attempt binding was available here.
+
+For a direct published release, a protected record of the successful create response tied to the executing attempt could supply the release ID. Check the published state, repository, tag and resolved commit independently. For a draft also trace the published ID back to the attempt supplying the bytes. A tag SHA alone cannot distinguish retries of one commit. Without that evidence leave the match false. Workflow adoption remains open.
+
+**Reproduce locally.** Use the [Java sample](#start-with-a-saved-digest) including the Maven provider. Substitute 5.20.0 throughout, using the [release bundle](work_completed/TOOL-233-fingerprint-maven-convention.md) central.zip member `com/zegreatrob/tools/fingerprint-plugin/5.20.0/fingerprint-plugin-5.20.0.jar` (SHA-256 prefix `a2d9563c8759`) in the flat directory. Add `tasks.assemble { dependsOn(tasks.aggregateFingerprints) }` if generation isn't already attached. Run Gradle 9.9.4 offline without configuration cache. Use separate roots for A (`one`) and B (`two`) and fresh copies of their sources for comparison. Keep the resource unchanged.
+
+Each block is a separate Bash step with `-eo pipefail`. Use absolute paths. Supply an empty private `store` per repository and tag, a unique single-word `attempt` and the consumer's `build` directory. This models a serialized, trusted operator. Protect the attempt directories, checksums and winner independently of the workspace and public files. Local permissions alone cannot enforce that trust.
+
+1. Require `./gradlew -Pversion=1.2.4 assemble check` before proceeding. Immediately capture each successful build in an optional step. Continue to the required release step even if capture fails.
+
+```bash
+files=(aggregate-fingerprint.txt aggregate-fingerprint-manifest.log project-fingerprints.tsv publication-fingerprints.tsv)
+mkdir "$store/$attempt"
+cd "$store/$attempt"
+mkdir pending
+cp "$build"/{aggregate-fingerprint.txt,aggregate-fingerprint-manifest.log,project-fingerprints.tsv,publication-fingerprints.tsv} pending/
+cd pending
+shasum -a 256 "${files[@]}" > ../sums
+cd ..
+chmod -R a-w pending sums
+mv pending candidate
+```
+
+2. After release, only the trusted publisher can supply `result=published` for the actual new publication and the corresponding attempt. In the trial A never published, B published with `identity="sample 1.2.4 42 bbb java-default"` (repository, tag, release ID, commit and selection including targets), C reran A successfully with `result=existing`. These are synthetic inputs. Keep binding optional and separate from release success.
+
+```bash
+cd "$store/$attempt"
+test "$result" = published
+test -d candidate
+( set -C; printf '%s %s\n' "$identity" "$attempt" > "$store/winner" )
+```
+
+3. For the resolved previous tag supply the independently expected `identity` and `previous=1.2.4`. Use single-word fields and trusted paths. Start with `FINGERPRINT_MATCHES_PREVIOUS=false` and a fresh GitHub environment file. Only honor an appended true after a successful step. Continue normal calculation on failure. Set `wrapper` to the absolute wrapper path and `consumer` to the fresh project.
+
+```bash
+files=(aggregate-fingerprint.txt aggregate-fingerprint-manifest.log project-fingerprints.tsv publication-fingerprints.tsv)
+read -r repo tag release commit scope attempt < "$store/winner"
+test "$repo $tag $release $commit $scope" = "$identity"
+saved="$store/$attempt"
+copy=$(mktemp -d)
+cd "$copy"
+cp "$saved"/candidate/{aggregate-fingerprint.txt,aggregate-fingerprint-manifest.log,project-fingerprints.tsv,publication-fingerprints.tsv} .
+shasum -a 256 "${files[@]}" | cmp - "$saved/sums"
+chmod -R a-w "$copy"
+"$wrapper" -p "$consumer" -q --continue -Pversion="$previous" :compareRelease --directory="$copy" --reports=all --export-match
+```
+
+For stable attachment or repair repeat step 3 against the confirmed destination identity, replacing the Gradle line with `cp -f "$copy"/* "$public/"` into a separate writable local directory. Model the [tolerant upload](#best-effort-after-release) separately from the audit, `diff -r "$copy" "$public"` on the four downloaded names. For snapshots attempt upload from the completed capture directly and never bind it.
+
+| Probe | Observation |
+| --- | --- |
+| Override publicationManifest with a missing build file | Aggregate failed validation. A release marker chained with `&&` was absent. |
+| Withhold publication TSV after generation | cp failed with three pending files, no candidate. The separate release marker succeeded. |
+| Rebuild B at 1.2.5-SNAPSHOT | Live digest changed from `2486e1585a88` to `ec434778c248`. Retained B still verified. Snapshot copy to an absent destination failed tolerably. |
+| Rerun C after B | C's bytes matched A (`128eaf8ef72a`). Existing result stopped binding. Even forcing published hit noclobber. Winner stayed B. |
+| Change expected ID to 43, hide B, substitute A's digest in B, or hide winner | Each isolated lookup left only false, even for checkout B. Without winner the other captures were still present. |
+| Restore intact B | Fresh B appended true. Fresh A stayed false with unchanged log and project and `example:sample:1.2.4 changed \| changed pom`. Only the POM row differed in the inventories. |
+| Seed public A, copy only B's digest then fail | Release marker survived. Audit found stale publication TSV, then also a missing project TSV when removed. Retrying all four from restored B matched retained B recursively. |
+
+**Measured customer work.** Against an already wired four-file build, the blocks above contain 10 capture, 4 binding and 10 lookup/comparison lines including repeated names (24 total, 23 additional). The final line replaces the existing compare command. The sample adds one assemble dependency. Inlining the nine restore lines again for upload brings the addition to 32 lines. Counts exclude supplied inputs, step wrappers, existing release and upload commands and provider setup. A stable cycle with verified attachment uses one capture, one bind and two restores (attachment and next comparison), plus one upload and an optional four-file audit. Two Gradle launches here for generation and comparison, one if lookup fails. Publication was a supplied result, so retain the real release invocation and version calculation separately. A manual operator runs capture, verifies and binds the winner, restores for upload, uploads, then looks up and restores for comparison (five actions counting each block once, plus audit). Repair adds restore, retry and audit.
+
+The digest, log, project and Maven files occupied 64 + 216 + 252 + 382 = 914 bytes per attempt. Add 379 checksum bytes per attempt and one 35-byte binding. B alone cost 1,328 bytes, A/B/C together 3,914, excluding filesystem allocation, temporary copies and external publication records. These are small sample payloads. The unresolved cost is obtaining and protecting the binding, including access control, retention and recovery. No hosted storage, remote writes or client edits.
+
 ##### What changes on recovery
 
 Use [the 16 observed comparisons](#partial-replacement) at 1.2.4. B is released, A differs only in POM description. Pairs are `-PtaggerForceSnapshot` for checkouts **A / B** with the existing success guard. The middle column uses today's reader on whatever arrived. The last column is a deduction for individually verified remote files with trusted B hashes. A complete trusted local B copy always gives the clean row.
@@ -746,7 +811,7 @@ gh release upload "$TAGGER_VERSION" \
 
 **Upgrade rehearsal.** Once, audit the four-file selection, pin compatible plugins across the composite and keep explicit Maven wiring across January's default change. Try the retained-directory diff on 5.x. Compare a trusted 5.x B directory at `-Pversion=1.2.4` with the upgraded reader on unchanged B and the A edit. Require the clean row and check the POM explanation before enabling export. Keep Tools' included inventory and publication versions separate. If evidence is absent, digest semantics changed or coverage differs, disable export for that baseline. The first usable replacement is the next actual stable release generated with the new selection and verified draft or independently bound capture, e.g. 1.2.5 read at 1.2.5 on the following run. A snapshot or unconfirmed retry cannot establish it.
 
-No handoff break recommended, even with migrated readers. A bundle still needs external identity, Tools planning consumes the individual Maven TSV, and removing loose files breaks old readers. Dual delivery adds a fifth asset, a second representation to verify and another upload failure mode. Reconsider only if measured transfer costs justify that change. Keep provider and directory APIs. The [rehearsal](work/TOOL-235-fingerprint-retained-copy.md) should measure the missing retention work before recommending workflow adoption. The examples are design sketches grounded in local evidence and source inspection. No remote order, atomic replacement, hosted retention or major-version interoperability was demonstrated.
+No handoff break recommended, even with migrated readers. A bundle still needs external identity, Tools planning consumes the individual Maven TSV, and removing loose files breaks old readers. Dual delivery adds a fifth asset, a second representation to verify and another upload failure mode. Reconsider only if measured transfer costs justify that change. Keep provider and directory APIs. The [rehearsal](work_completed/TOOL-235-fingerprint-retained-copy.md) measured local retention and left hosted binding open. The examples are design sketches grounded in local evidence and source inspection. No remote order, atomic replacement, hosted retention or major-version interoperability was demonstrated.
 
 #### Candidate attachment rehearsal
 
