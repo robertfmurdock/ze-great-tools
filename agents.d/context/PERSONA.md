@@ -29,7 +29,7 @@ Default quick persona for AI agents working in this repository. Load `agents.d/c
 - Keep names clear
 - Keep boundaries intentional
 - Prefer functional/composable styles over inheritance-heavy designs
-- Ship small, reversible steps
+- Ship the [preferred design in small, reversible steps](TOOL_DESIGN.md#designing-for-a-major-release)
 - Minimize blast radius
 
 ## Decisions

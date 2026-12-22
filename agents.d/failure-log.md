@@ -12,6 +12,16 @@ Date the entry and link relevant evidence. Explain the original intent, what the
 
 Keep the full account here. If a lesson applies beyond the incident, add the smallest useful reminder to the [owning guidance](context/index.md#maintaining-guidance) and link back to the entry.
 
+## TOOL-229
+
+**2026-12-21 — I let current-major compatibility decide the long-term Fingerprint recommendation.**
+
+RoB wanted the safest complete integration to be the easiest to adopt. I [reproduced a silent omission](selective-publication-ideas.md#reproduction-and-results). The audit verified all three Java publication files while the aggregate missed a POM edit because the caller had left out one provider. I counted that line as a small saving and recommended documenting the wiring. That left every caller responsible for preventing the same mistake.
+
+I had compared the alternatives, but my review bundled the one-time baseline change with ongoing producer work. I had evidence of extra tasks in Java and no measure of their cost in a large composite. I never checked how the [January release plan](work/TOOL-156-january-major-removals.md) could let callers try the safer behavior before a switch. RoB had to remind me of that opportunity after closeout.
+
+Asking which default I would recommend once callers had migrated would have exposed the gap. The [revised findings](selective-publication-ideas.md#declarative-adoption) prioritize evaluating Maven inclusion by default. [TOOL-232](work/TOOL-232-fingerprint-major-default.md) covers producer cost, opt-out and migration evidence. The default remains undecided.
+
 ## TOOL-152
 
 **2026-12-21 — I recommended keeping release orchestration local without measuring the customer's work.**

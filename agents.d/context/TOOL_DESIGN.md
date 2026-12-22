@@ -16,7 +16,9 @@ brief: Kotlin Multiplatform defaults, adapter parity, CLI configuration, outside
 
 ## Designing for a major release
 
-When a major release is approaching, compare the preferred long-term contract with the current one. Treat [compatibility](PLAYBOOK_CODE_STYLE.md#backward-compatibility) as a constraint on what ships this major. Consider incubating the new behavior now through an existing explicit setting or a compatible opt-in. Show how callers can migrate before the switch, what omission will do after it and which costs remain. Record candidates in the release plan and distinguish incubation from approval to break compatibility.
+**Design first.** What would we build for these callers today? When a default lets an ordinary caller silently miss the intended outcome, compare a design that prevents the mistake with one that asks each caller to avoid it. Judge both by the same user outcomes and recurring costs. If you favor keeping the default, explain what users gain by keeping it. Identify any unmeasured cost that could change the answer. See [TOOL-229](../failure-log.md#tool-229).
+
+**Plan a safe rollout.** Check the release plan before ruling out a breaking design. Separate one-time migration work from costs that persist after the switch. Preserve [current-major compatibility](PLAYBOOK_CODE_STYLE.md#backward-compatibility). Show what callers can try now through existing configuration or a compatible opt-in, how to verify migration and what an unchanged caller will experience at the major boundary. Record candidates in the release plan. Incubation and approval to change a default are separate decisions.
 
 ## Supported API boundaries
 - When assessing reuse for adoption, show the [customer change](../failure-log.md#tool-152) for equivalent behavior. Count what disappears, what replaces it and what customers still have to decide or maintain.
