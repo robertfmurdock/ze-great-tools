@@ -73,7 +73,7 @@ In a repository copy I removed the platform import and module dependency from th
 
 For an unchanged rerun I saved the edited comparison manifests and compared again at 1.2.3. All 35 were unchanged. With 1.2.5 offered, the plan reproduced the mixed map exactly. Checking comparison descriptors against delivered versions initially rejected the BOM at 1.2.3. Use the comparison versions for that check and the assigned versions for staged metadata.
 
-Compared with hand assignment this removes the need to trace four dependent advances each time. It adds descriptor reading and a graph walk. The producer still selects inventory, declares four constraints and the platform, chooses configuration requests, saves both records, applies versions and stages in dependency order. [TOOL-242](work/TOOL-242-stage-selective-plugin-update.md) proposes an opt-in Gradle capability to generate the plan, apply assignments and stage the additions. TestMints supplies the acceptance scenario. Hosted delivery, conflicting constraints and adoption remain open.
+Compared with hand assignment this removes the need to trace four dependent advances each time. It adds descriptor reading and a graph walk. The producer still selects inventory, declares four constraints and the platform, chooses configuration requests, saves both records, applies versions and stages in dependency order. [TOOL-242](work_completed/TOOL-242-stage-selective-plugin-update.md) delivers an opt-in Gradle capability to generate the plan, apply assignments and stage the additions. TestMints supplies the acceptance scenario. Hosted delivery, conflicting constraints and adoption remain open.
 
 ### TestMints release rehearsal
 

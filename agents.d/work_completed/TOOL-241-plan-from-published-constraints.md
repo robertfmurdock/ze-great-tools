@@ -37,4 +37,4 @@ The [worked plan](../selective-publication-ideas.md#deriving-the-assignments) de
 
 - 2026-12-22 — The plugin BOM trial verified consumer resolution. The operator supplied assignments. TOOL-237 addresses inventory membership separately.
 - 2026-12-22 — TestMints #706 remained open. Used the local recipe in a disposable copy. Following the constraint added three publications beyond the processor pair. The missing-reference control demonstrated sensitivity only.
-- 2026-12-22 — Closeout correction after RoB asked when the findings would be applied. [TOOL-242](../work/TOOL-242-stage-selective-plugin-update.md) proposes automating assignment and staging for Gradle callers. RoB flagged a [recurring closeout concern](../failure-log.md#tool-241). Adoption remains open.
+- 2026-12-22 — Closeout correction after RoB asked when the findings would be applied. [TOOL-242](../work_completed/TOOL-242-stage-selective-plugin-update.md) proposes automating assignment and staging for Gradle callers. RoB flagged a [recurring closeout concern](../failure-log.md#tool-241). Adoption remains open.

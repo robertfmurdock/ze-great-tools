@@ -4,6 +4,8 @@ Follow the [agent tool dogfooding guidance](context/WORK_CHECKLIST.md#agent-tool
 
 ## Covering the release graph
 
+- **2026-12-22** — [TOOL-242](work_completed/TOOL-242-stage-selective-plugin-update.md), local Fingerprint JAR on the TestMints subset at 1.2.3. Moving the checkout changed KLIBs and module metadata. The path warnings explained why the plan advanced all 35. Repeating from a uniform baseline at a stable path isolated five advances and a clean replay retained all 35.
+
 - **2026-12-22** — [TOOL-241](selective-publication-ideas.md#deriving-the-assignments), disposable TestMints subset, Fingerprint 9.9.1, default targets at 1.2.3. Both builds’ `comparePublicationFingerprints` reports together isolated one changed publication out of 35. Reading the candidate descriptors explained four further advances, including the unchanged plugin marker. The edited inventory replayed unchanged.
 
 - **2026-12-21** — In the [TestMints rehearsal](selective-publication-ideas.md#running-the-next-comparison), the two included builds’ `generatePublicationFingerprints` reports isolated the processor change to three of 474 rows at a fixed version. Neither plugin appeared in those changed rows. Applying Action Mint in a consumer exposed the additional dependency that the producer must declare for selection.

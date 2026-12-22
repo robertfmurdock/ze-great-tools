@@ -17,7 +17,7 @@ Deliver upgrade guidance with the major release so callers can identify changes 
 
 ## Compatible additions
 
-- [TOOL-242](TOOL-242-stage-selective-plugin-update.md) proposes opt-in Gradle planning and staging across builds. Carry forward the enablement example and verify ordinary publication with the option omitted. No removal or default switch proposed.
+- [TOOL-242](../work_completed/TOOL-242-stage-selective-plugin-update.md) adds opt-in [planning and local staging](../../docs/fingerprint-plugin-bom.md#6-plan-and-stage-a-selective-update-locally). The TestKit baseline published normally without staging. At upgrade, repeat ordinary publication and selective replay with the released plugin. No default change or removal approved.
 - [TOOL-237](TOOL-237-fingerprint-publication-selection.md) verifies which Maven projects the caller selects. Carry its configurations into the [inclusion checks](#fingerprint-maven-inclusion). Changing selection when `publicationProjects` is omitted remains undecided.
 - [TOOL-239](TOOL-239-tagger-asset-validation.md) verifies required asset validation and recovery. If it introduces an opt-in, check the documented path and existing callers on the candidate. No earlier validation default approved.
 

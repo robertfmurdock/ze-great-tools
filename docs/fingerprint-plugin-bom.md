@@ -138,3 +138,83 @@ libraries at 1.2.3. JVM KSP ran with processor 1.2.4. Direct application worked 
 the existing TestMints BOM 1.2.5. Child application with root `apply false` also worked and reused
 the configuration cache for JVM KSP. This exercised a compatible umbrella BOM and local repositories.
 Conflicting constraints, a composed umbrella BOM and hosted publication remain separate checks.
+
+## 6. Plan and stage a selective update locally
+
+This opt-in Fingerprint workflow assumes fixed versions, stable membership and one assigned version
+per project. Reserve the name `plan` for the assignment file. Use Gradle's default project layout, publication descriptor locations and build directories.
+Use the same targets and reproducible checkout paths for each comparison. Kotlin archives can embed
+absolute source paths. A path change can legitimately change many fingerprints.
+
+Apply `com.zegreatrob.tools.fingerprint` to the composite root and both included roots. In each
+included root set `fingerprintConfig.publicationProjects` explicitly. For example, select
+`setOf("action", "action-async", "action-annotation", "action-processor", "action-mint-bom")` in
+`libraries` and `setOf("action-mint-plugin")` in `plugins`. Include the marker. Use project constraints
+such as `api(project(":action-processor"))` in the platform. Add the local Maven repository to the
+plugin build's dependency repositories so it can resolve the platform.
+
+Start with a trusted uniform release staged in `repo/` beside the checkout. Save each included build's
+`build/publication-fingerprints.tsv` from that release as `previous/libraries.tsv` and
+`previous/plugins.tsv` beside the checkout. In the composite root add this configuration.
+
+```kotlin
+import com.zegreatrob.tools.planSelectivePublication
+
+// After plugins
+planSelectivePublication(
+    listOf("libraries", "plugins"),
+    file("../previous"),
+    file("../repo"),
+    uniformVersion = providers.gradleProperty("uniform").orNull,
+)
+```
+
+In both included roots, after setting ordinary version defaults and before configuring producers,
+add the following. Keep subprojects from overriding assigned versions.
+
+```kotlin
+import com.zegreatrob.tools.stageSelectivePublication
+
+// After plugins and version defaults
+val assignments = if (providers.gradleProperty("stage").isPresent)
+    stageSelectivePublication(file("../build/selective"), file("../../repo"))
+else null
+```
+
+In the plugin build root, pass the assigned version to the convention that supplies the single
+`bom` value in step 2. For example, set `extra["platformVersion"]` to
+`assignments?.getValue("com.zegreatrob.testmints:action-mint-bom") ?: version.toString()`.
+Read `rootProject.extra["platformVersion"]` in that convention. Keep the existing fallback if
+ordinary builds obtain the platform version another way.
+
+Run from the composite root with the original comparison version. Use a fresh candidate and keep
+the source, settings and records fixed through staging. Start with an empty `build/selective/`.
+Stop on any failure. A failed prerequisite can leave an older plan in place. If staging fails after
+writing files, restore the original repository before retrying.
+
+```shell
+./gradlew --no-configuration-cache -Pversion=1.2.3 -Puniform=1.2.3 planSelectivePublication --candidate=1.2.4
+```
+
+Review `build/selective/plan.tsv`. Each row identifies the coordinate, assigned version, action,
+reason and producer. The planner follows published dependencies, constraints and multiplatform links
+back to dependents. It checks retained files in the local repository. Missing inventory members in
+both snapshots can look like external dependencies, so check coverage first.
+
+Run these separate builds in order. The plan must exist before version selection, and the platform
+must be available before the plugin resolves it. Use only these staging tasks with `-Pstage`.
+
+```shell
+./gradlew --no-configuration-cache -Pversion=1.2.3 -Pstage :libraries:stageSelectivePublication
+./gradlew --no-configuration-cache -Pversion=1.2.3 -Pstage :plugins:stageSelectivePublication
+```
+
+Each staging task checks that the planned files exist and that internal references use the assigned
+versions. A missing dependency declaration still needs the discovery check in step 5.
+
+After the independent checks in step 5, replace `previous/` with the whole `build/selective/`
+directory. The inventories describe comparison bytes at 1.2.3. The plan records delivered versions.
+For the next run omit `-Puniform`, keep `-Pversion=1.2.3` and offer `--candidate=1.2.5`.
+Unchanged inputs retain every assignment and the same staging commands select no publications.
+Keep the records and repository together across checkouts. This workflow leaves hosted publication,
+signing and release approval with the owner.
