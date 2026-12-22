@@ -45,6 +45,67 @@ Revisit extraction after observing real selective releases here and finding a se
 
 ## Should release fingerprinting become a shared plugin?
 
+### Release cycle review
+
+**2026-12-21.** A maintainer can use the [public task](../tools/fingerprint-plugin/README.md#compare-a-release) for a boolean snapshot override if the previous digest is trusted and the selected inputs cover the release decision. The guide explains the parts. The customer still has to connect the audit, version decision and next baseline. In particular, a green comparison step proves neither equality nor publication coverage. I recommend a worked example first. The maintainer owns documentation, API and workflow decisions.
+
+The [Tools workflow](../.github/workflows/main.yml#L57-L143) at `ad93324c` still downloads individual files. Jsmints `afb9729d` still uses two files and Fingerprint 5.11.1. Below are **four-file adoption examples** using the [single-task substitutions](#single-task-rehearsal), with existing release policies. The older estimates and prototypes below describe earlier designs. No customer migration or published plugin version is assumed.
+
+#### From a trusted tag to the next baseline
+
+1. **Select once.** Use full history, fixed refs, compatible Fingerprint versions throughout the composite and default targets throughout comparison and candidate generation. Keep producers enabled. In [Tools](../build.gradle.kts#L335-L347) include command-line-tools, tools and tools-plugins for production inputs. Keep the explicit task dependency and deferred file for `includedPublicationManifest("tools")`. Only Tools supplies the Maven inventory. Linux CLI preparation and checks have their own target. In Jsmints include libraries and plugins, apply the [four selection lines](#consumer-patches) including only `bom` in dependency-bom and feed the root inventory into the aggregate. Adding Maven changes the digest. Establish a like-for-like baseline before interpreting differences.
+2. **Check scope independently.** Run the [audit](../tools/fingerprint-plugin/README.md#audit-maven-publication-coverage) at adoption and after selection or publishing changes. Compare the intended repository graph with the inventory. The [Jsmints dry run](fingerprint-dogfooding.md#jsmints-coverage-audit) verified 140 files across 31 publications using explicit included entry points during the root pause. The Tools candidate below had 228 Maven rows. A count alone cannot verify coverage. Neither inventory attests to signing, Portal uploads or execution-time decisions. A [new enabled publication absent on both sides](fingerprint-dogfooding.md#composite-replay) matched even with all reports requested.
+3. **Resolve and compare.** Initialize `FINGERPRINT_MATCHES_PREVIOUS` to false for each decision. Run `./gradlew -q previousVersion` once. Trust the repository and release source independently of tag syntax. Accept the numeric triple in these workflows. Only a successful empty tag listing confirms first release on null. Otherwise leave unresolved history uncertain. Skip retrieval in both cases. Tools records confirmed absence for planning. For a trusted previous tag run the applicable command below in its own tolerant step with authenticated gh. Tools exports a fresh empty absolute directory and the tag for later steps. Jsmints needs neither after comparison.
+4. **Calculate separately.** In a required step pass true only for this successful comparison's export. With Actions give the comparison an id, e.g. `id: compare`, and use `-PtaggerForceSnapshot=${{ steps.compare.outcome == 'success' && env.FINGERPRINT_MATCHES_PREVIOUS == 'true' }}` on `./gradlew calculateVersion -PexportToGithub=true`. This suggested guard handles a late failure after export. A repeated comparison in the same job also needs a fresh false default. Keep the release branch and detached-head rules. Stop on calculation failure. Use the exported `TAGGER_VERSION` for the candidate.
+
+```sh
+# Tools
+./gradlew -q --continue -Pversion="$PREVIOUS_VERSION" :compareRelease --github --directory="$PREVIOUS_ASSETS" --reports=all --export-match
+# Jsmints
+./gradlew -q --continue -Pversion="$previous" :compareRelease --github --reports=all --export-match
+```
+
+| Previous-version observation | Decision and next handoff |
+| --- | --- |
+| Unchanged, valid equal digest | Only the digest is requested. True forces snapshot. No new stable baseline. Tools skips the planned save. Jsmints still attempts its tolerant upload against the calculated tag. |
+| Selected POM description edited | Difference. Unchanged log and project report can coexist with a changed Maven POM. False leaves Tagger free to choose stable or snapshot. For stable use the handoff below. |
+| Digest missing or malformed | Unavailable also exits zero. False follows the same calculation and handoff rules as difference. Siblings are attempted independently. Missing project data can still leave a usable Maven report for Tools. |
+| Current producer fails with old outputs present | With `--continue` the build fails and stale outputs cannot authorize a match. Configuration failure can prevent retrieval entirely. Tolerate only the comparison. Required candidate generation must succeed before delivery. |
+
+**Tools stable.** Run `./gradlew saveCandidateFingerprints -Pversion="$TAGGER_VERSION"` before preview. Preserve `build/candidate` through mixed-version builds. Keep the separate versions retry, release listing and [evidence checks](../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/ReleaseEvidence.kt). A listed but incomplete Maven transfer blocks planning even when comparison was optional. The [receipt](../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/PlannedPublication.kt#L50-L82) binds the exact four names and bytes to sources and dashboard evidence. Keep the project header check and pass that saved tree to Tagger alongside other assets. Failed required validation or upload blocks draft publication. Use the uniform saved inventory for the next comparison, keeping publication versions separate.
+
+**Jsmints stable.** Run `./gradlew assemble check -Pversion="$TAGGER_VERSION"` then the existing release at that version. Assemble runs the aggregate. Preserve those outputs through release and use the [four explicit paths](#candidate-attachment-rehearsal) in the separate best-effort upload. There is no equivalent receipt. A wildcard can omit a missing file silently. A failed upload leaves the release standing and the remote set uncertain. Only reuse a digest with trusted provenance. Missing diagnostics alone cannot veto an equal digest. [TOOL-226](work/TOOL-226-partial-fingerprint-handoff.md) asks what an interrupted replacement could leave behind.
+
+**Evidence and limits.** The [edit and failure controls](#candidate-handoff-evidence) and [single-task runs](#single-task-rehearsal) cover file changes, incomplete reports and readback, including Jsmints 5.18.3. To check the intervening decision I used fresh local clones on main and master, the Jsmints four-file Gradle patch and the same local JAR as the handoff trial. Run previousVersion and then calculateVersion twice with separate scratch GITHUB_ENV files, literal false and true respectively, offline with scans and configuration cache disabled.
+
+| Checkout | Previous | False | True |
+| --- | --- | --- | --- |
+| Tools ad93324c | 5.18.2 | 5.19.0 | 5.19.0-SNAPSHOT (FORCED) |
+| Jsmints afb9729d | 6.19.14 | 6.19.14-SNAPSHOT (DIRTY, NO_NEW_VERSION) | Same version, also FORCED |
+
+Use the actual tag lookup for each clone. Earlier trial versions are local inputs, including the opposite pairing in the [consumer patches](#consumer-patches). The Jsmints patch dirtied the clone. It cannot predict a clean release. At the exported Tools stable version I ran the save then `./gradlew -q -Pversion=5.19.0 :compareRelease --directory="$PWD/build/candidate" --reports=all --export-match`. Both TSV headers named 5.19.0 and default. The exact saved handoff matched and exported true. These are separate local observations, with no hosted Actions, credentials, uploads or publication.
+
+#### Cost across the cycle
+
+Count each selected nonblank line once using the [setup ranges](#what-the-customer-maintains) and [single-task patches](#single-task-rehearsal). Move six checkout/token lines per customer to Actions. Include the existing candidate and delivery command lines omitted there (Tools workflow 136, 138–139, 143, 183–184 and Jsmints 88, 100). Count pins in Gradle. Exclude temporary resolver lines, unrelated job setup, internals of existing planning, receipt and publishing code. The proposed step id above adds one Actions line per workflow beyond these controls.
+
+| Stable path with resolved tag, difference or unavailable digest | Gradle | Actions | Local helpers | Total | Temporary resolver | Wrapper launches |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Tools | 122 | 48 | 0 | 170 | 0 | 9 |
+| Jsmints | 38 | 33 | 0 | 71 | 12 | 5 |
+
+These are selected integration totals, not savings. Tools keeps 14 Actions lines for the versions retry step alone and six added command lines for existing release policy. Jsmints keeps nine for best-effort upload and two build/release commands. Both launch lookup, comparison and calculation once regardless of result. Tools stable adds CLI inputs, save, preview, versions, check and distribution. Snapshot adds check and release only. Jsmints adds build and release on either path plus one non-Gradle upload. Exclude browser setup, smoke checks and the separate two-command audit. Skipping comparison saves one launch.
+
+Each workflow chooses the Maven producer once and report depth once. Tools reuses the inventory binding in its collection but separately enumerates four required names in the receipt. Jsmints repeats the plugin pin in three catalogs and spells out four upload paths. Each passes the previous version to comparison once. Tools also passes it to preview. The candidate appears in six Tools stable commands (including preview) and three Jsmints commands including upload. These repetitions cross process boundaries. A Gradle file collection cannot remove them.
+
+#### Ranked advice
+
+1. **Keep the API and connect the examples.** Replace the reader's reconstruction of the two version contexts, fresh flag, audit trigger and handoff with one worked guide. Zero runtime lines saved, no API commitment. Highest safety value given the observed hidden publication and false-to-snapshot result. Preserve customer trust, selection and release gates.
+2. **Check partial replacement before proposing upload changes.** A frozen copy or receipt could detect local drift, but cannot establish remote completeness. At equal coverage and failure policy the [attachment trial](#candidate-attachment-rehearsal) replaces one Tools source line with one, or adds four Gradle lines to Jsmints while retaining explicit paths. A local helper adds nine more. A shared staging API would commit to names and overwrite rules. Keep direct providers unless renamed outputs or demonstrated drift justify that cost. Moving Jsmints upload into Tagger changes failure policy.
+3. **Defer portable results for these callers.** Neither branches on difference versus unavailable. For a caller that does, the [optional file proposal](#portable-comparison-results) could replace console parsing or a Gradle writer with a token read. It still needs a fresh path and exit check and commits to a format and completion contract. No such API is needed for the example. Keep the existing comparison task over customer helpers. The earlier 59-line helpers also changed log presentation, so their size is not an exact equivalent-behavior saving.
+
+### Original proposal
+
 **Recommendation for adoption, 2026-12-21.** Offer one opt-in release comparison task in Fingerprint. A customer should be able to ask “does this checkout match that release, and if it differs, what changed?” without learning the asset filenames, download order, partial-file rules, comparison flags or log paths. Start with digest and log. Enable both inventories from the same entry point. Keep the existing local comparison tasks. The [consumer trial](#consumer-trial-at-2294b47d) separates measured patches from the original estimates below. Neither distribution nor a client migration has been approved.
 
 ### Customer code before and after
@@ -92,7 +153,7 @@ The larger adoption benefit is the **four-line increase** from 25 to 29 within t
 
 ### Consumer trial at 2294b47d
 
-**Finding, 2026-12-21.** For one Java publication the current plugin needed one plugin line and one additional line to cover Maven files. In a composite, deciding *which* files ship was the harder part. For comparison, moving the shell logic into each customer's build **increased** the selected code in all three trials. Sharing the same implementation could remove that duplication. The earlier 36/11/55 reductions are design estimates. This trial exercised two task names in one invocation and a simulated transport. No shared release task ships with Fingerprint.
+**Finding, 2026-12-21.** For one Java publication the current plugin needed one plugin line and one additional line to cover Maven files. In a composite, deciding *which* files ship was the harder part. For comparison, moving the shell logic into each customer's build **increased** the selected code in all three trials. Sharing the same implementation could remove that duplication. The earlier 36/11/55 reductions are design estimates. This trial exercised two task names in one invocation and a simulated transport. That revision predated the shared release comparison task.
 
 #### Start with a saved digest
 
@@ -271,6 +332,71 @@ The two-file trial previously kept the old plugin. Twelve local resolver lines o
 Using offline Gradle with configuration cache disabled and simulated gh, Tools at 6.19.14 compared a zero digest and retried the absent project inventory twice in total. The staged Maven file fed `comparePreviewInputs` (complete, 50 unchanged coordinates). The moved versions loop retried after a partial write and promoted the second file. Jsmints at 5.18.2 requested only the digest on equality and exported true. With four files and a zero digest, all 14 project and 31 publication rows were unchanged. Only the comparison and preview commands and isolated retry body ran. The rehearsals used local baselines and synthetic credentials. They did not run hosted jobs, recalculate versions, upload, or migrate either workflow.
 
 In the [sample](#start-with-a-saved-digest) at 1.2.3, use `compareRelease --directory="$d"` before Maven selection and add `--reports=all` after selection. The resource edit changed source and JAR entries in both cases, plus Maven JAR and module metadata with selection. The POM edit matched by default. With selection it changed only the POM, leaving project and log entries unchanged.
+
+#### Portable comparison results
+
+**Recommendation for the maintainer.** If both a Gradle task and an external pipeline need all three outcomes, offer one opt-in result file. A Gradle reader can consume the same bytes. A build-scoped value avoids stale files inside Gradle, but a separate process still needs a writer and a format. Keep today's interface for callers that only need the console or the Actions flag. No public contract has been adopted.
+
+**Control.** At `ad93324c`, I ran the [current comparison](../tools/fingerprint-plugin/README.md#compare-a-release) in a disposable Java root with the local plugin source, offline Gradle 9.9.4, configuration cache off, version 1.2.3 and default targets. No Maven plugin, Tagger, gh or GitHub variables. Run `./gradlew -Pversion=1.2.3 aggregateFingerprints` and copy only `build/aggregate-fingerprint.txt` outside the checkout. Run `./gradlew -q --continue -Pversion=1.2.3 compareRelease --directory="$saved"` with that copy, then 64 zeros, then `abc`. All exited zero. The console showed match, difference and unavailable respectively. Neither status nor the optional true-only export separates the latter two.
+
+**Where the value becomes available.** In [ReleaseComparison.kt](../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/ReleaseComparison.kt), `compareRelease` records a request. Its preparation finalizer records current paths in the build service only after successful production. The independent report finalizer runs after preparation and compares two distinct readable digests. A reader ordered only after the request can be early. In a scratch copy I returned the existing outcome from `ReleaseRequest.compare` after its normal printing, optional export and explanations. The report stored its lowercase name in `ReleaseRun` and optionally wrote just that token, UTF-8 without a newline. No request left the value absent. No second comparison, paths, credentials or transport diagnostics in the payload. This leaves optional retrieval on the non-match branch.
+
+**Worked callers (prototype only).** The file probe used an absolute `-Presult` path. The native probe exposed `run.map { it.decision }` as an extra property called `releaseDecision`. These scratch names and the internal finalizer name are unsupported. In the Groovy root choose one binding and request both `compareRelease --directory=…` and `readDecision` in that order.
+
+```groovy
+def result = file(findProperty('result'))
+def readToken = { result.isFile() ? result.text : null }
+// Native alternative replaces both lines above with
+// def decision = releaseDecision
+// def readToken = { decision.orNull }
+
+tasks.register('readDecision') {
+    mustRunAfter 'reportReleaseComparison'
+    doLast {
+        def value = readToken()
+        def override = value == 'match'
+        println "comparison=$value override=$override"
+    }
+}
+```
+
+Both cost two binding lines and the same seven-line reader, one extra requested task and one ordering rule. Ordering schedules nothing. Read during execution and treat null or unknown values as no usable result. For an external consumer of the native value I added a destination binding and a guarded write in that same task (`if (value != null) bridge.text = value`). The bridge then needs the same precautions as the plugin file. Direct file consumption drops the customer task entirely for external-only use. All options take one Gradle invocation per comparison, zero extra builds. A decision needed during configuration requires a later invocation.
+
+For the pipeline, allocate a private directory **before** launching Gradle. Use the same allocation for the Gradle file reader. Add `readDecision` after the directory argument when using both. Here `saved` is trusted and absolute. The shell preserves failure even when diagnostics are available.
+
+```sh
+override=false
+run=$(mktemp -d /tmp/comparison.XXXXXXXX) || exit 1
+rc=0
+./gradlew -q --continue -Pversion=1.2.3 -Presult="$run/result" \
+    compareRelease --directory="$saved" || rc=$?
+value=none
+for token in match difference unavailable; do
+    if printf %s "$token" | cmp -s - "$run/result"; then value=$token; break; fi
+done
+if [ "$rc" -eq 0 ] && [ "$value" = match ]; then override=true; fi
+printf 'comparison=%s override=%s\n' "$value" "$override"
+exit "$rc"
+```
+
+A missing or unrecognized result leaves the local sentinel `none`. Discard the directory after use. The caller still chooses the baseline, version, targets and release policy.
+
+**Observed reads.** The two Gradle readers ran together. After exit the shell read both the direct file and the native bridge. The table uses fresh paths.
+
+| Input | Native / Gradle file | Direct file / bridge after exit | Exit | Pipeline override |
+| --- | --- | --- | ---: | --- |
+| Saved copy | match / match | match / match | 0 | true |
+| 64 zeros, missing log | difference / difference | difference / difference | 0 | false |
+| Short digest, missing log | unavailable / unavailable | unavailable / unavailable | 0 | false |
+| Matching baseline, aggregate throws in `doFirst` with `--continue` | unavailable / unavailable | unavailable / unavailable | 1 | false |
+| Configuration throws | reader never ran | absent / absent | 1 | false |
+| Reader alone | null / null | absent / absent | 0 | false |
+
+Both Gradle overrides were true only on equality. The difference retained its missing-log diagnostic. In a separate scratch `GITHUB_ENV` initialized false for each run, `--export-match` appended true only for equality. Difference, malformed digest and equality without opt-in left false alone.
+
+**Why freshness belongs to the caller.** Reusing paths after a match, a difference replaced both files with `difference`. Forcing the aggregate to run and fail after another match replaced both with `unavailable`. Throwing during configuration after a match left **both old matches intact**. No cleanup task ran. Worse, invoking the reader alone on that path exited zero with native null and file `match`, enabling the file override. A fresh path prevents both mistakes even if no task runs. Keep producers enabled. An in-build reader cannot predict later build failures. Gate external effects on successful completion as well as an exact current match.
+
+**Compatibility cost.** Today's interface adds no obligations. A file commits the plugin to option syntax, location, encoding, vocabulary, completion timing and write-failure behavior. I would publish atomically from the report, fail on a requested write error and expose a supported producer-backed file provider for Gradle ordering. A native API instead commits to a provider type, absence semantics, service lifetime and a supported ordering hook. Calling the private finalizer by name would freeze an implementation detail. The rehearsal measured ordinary local writes and explicit ordering only. It did not verify atomic publication, concurrent readers, configuration-cache reuse, a public provider API or live transport.
 
 ### Proposed comparison contract
 

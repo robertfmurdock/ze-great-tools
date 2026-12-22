@@ -19,12 +19,17 @@ Can a release maintainer adopt Fingerprint safely using the existing public API 
 - Trace unchanged inputs, a shipped-file edit and an unavailable baseline through the version decision and next handoff. Identify where a stale match, missing diagnostic or failed producer could mislead the caller. Reuse representative evidence and rehearse only uncovered transitions in disposable local copies. No real credentials, live uploads, publishing, client edits or permanent prototypes.
 - For each material difficulty, show the customer code or decision that would disappear, its replacement, remaining responsibilities and compatibility cost. Weigh safety and diagnostic value alongside code savings. Include keeping the current interface and improving examples. Explain which findings justify follow-up work and which do not.
 
-## Plan
+## Outcome
 
-1. Assemble the two walkthroughs from the current [plugin guide](../../tools/fingerprint-plugin/README.md) and prior evidence. Mark unsupported assumptions and gaps between steps.
-2. Check those gaps locally. Incorporate [TOOL-224](TOOL-224-portable-fingerprint-results.md) findings when available. If still open, assess today's result handling and flag any recommendation that depends on portable results.
-3. Publish the comparison and recommendations in the design notes. Capture distinct follow-up investigations separately and leave adoption decisions with the maintainer.
+The [release cycle review](../selective-publication-ideas.md#release-cycle-review) shows how to use the public comparison for a snapshot override with trusted evidence and independently audited coverage. I recommend connecting the examples first. The maintainer retains all adoption decisions. [TOOL-226](../work/TOOL-226-partial-fingerprint-handoff.md) investigates partial replacement.
 
 ## Execution log
 
 - 2026-12-21 — The attachment trial found no line savings for either default workflow at equivalent behavior. This review asks whether looking across the whole cycle reveals costs missed by evaluating each step separately.
+- 2026-12-21 — Local Tagger runs showed why false cannot promise a stable version. The exported Tools stable candidate matched on direct readback. Current local tag lookups differed from earlier rehearsal inputs, so the review records each separately.
+
+## Component map and evidence walkthrough
+
+1. **Selection and comparison.** The [walkthrough](../selective-publication-ideas.md#from-a-trusted-tag-to-the-next-baseline) pairs the independent graph audit with the public task. The omitted publication matched. A selected POM edit differed even with unchanged project data. Missing diagnostics and failed producers exercised separate failure paths.
+2. **Version and delivery.** Both clones consumed explicit true and false inputs with scratch exports. Tools saved 5.19.0 and read the exact directory back. The [attachment evidence](../selective-publication-ideas.md#candidate-handoff-evidence) covers Jsmints paths and the Tools receipt. Hosted behavior and remote state remain unverified.
+3. **Review.** Checked the [counts](../selective-publication-ideas.md#cost-across-the-cycle), producer wiring, failure policy, links and decision ownership against the prior trials and current source. The simpler documentation option preserves both upload policies. No maintained tests, build logic or client changes.

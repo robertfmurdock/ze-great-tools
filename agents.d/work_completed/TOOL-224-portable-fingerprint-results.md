@@ -19,11 +19,17 @@ How can a Gradle build or external pipeline distinguish match, difference and un
 - Repeat after a match with stale result bytes present. Exercise a failed producer with `--continue` and a configuration failure before task execution. Preserve Gradle failures and demonstrate how a caller avoids accepting yesterday's match even when no cleanup task can run. Identify which guarantees require caller cooperation.
 - Preserve existing console output, exit behavior, deferred retrieval and opt-in export. Check agreement with the Actions flag using a scratch environment file. Keep credentials and raw transport errors out of results. No live services, client migrations or permanent prototype.
 
-## Plan
+## Outcome
 
-1. Trace task completion and result availability in [TOOL-223](../work_completed/TOOL-223-fingerprint-release-comparison.md), then demonstrate the control with a saved baseline.
-2. Rehearse the smallest viable alternatives against both callers and the failure cases. Document what each caller must do, any unverified guarantees and the recommendation.
+[Portable comparison results](../selective-publication-ideas.md#portable-comparison-results) gives both caller examples and the measured tradeoffs. For both audiences I recommend one optional file with a fresh caller-owned path. Adoption and API shape remain open. [TOOL-225](./TOOL-225-fingerprint-consumer-review.md) can use the findings.
 
 ## Execution log
 
 - Local comparison already worked without gh in the post-TOOL-223 rehearsal. The remaining question is how automation can consume all three outcomes independently of the human-readable log.
+- 2026-12-21 — At `ad93324c` all control outcomes exited zero. A disposable plugin copy exposed one decision through a build service and a file. Both retained a difference without the optional log and reported unavailable after failed production. Configuration failure left prior matches untouched.
+
+## Component map and evidence walkthrough
+
+1. To automate the version decision without parsing logs, compare the local control in Flow with the [worked callers and observed reads](../selective-publication-ideas.md#portable-comparison-results). The request selects the saved source, preparation supplies current paths and the independent report owns the digest decision. Both probes forwarded that decision after normal reporting. Only an opted-in match changed the scratch Actions flag.
+2. The Gradle reader and post-exit shell agreed on all three tokens in one invocation. The native value required a customer writer to cross the process boundary. Running only the reader with stale bytes accepted a match at exit zero. Fresh paths distinguished absence from reported unavailable even when configuration failed before cleanup.
+3. Whole-change review checked finalizer ordering, example bindings, failure propagation, links and decision ownership. No maintained build, test or plugin change. Atomic writes, cache reuse and hosted behavior remain unverified.

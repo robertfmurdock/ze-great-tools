@@ -4,6 +4,10 @@ Follow the [agent tool dogfooding guidance](context/WORK_CHECKLIST.md#agent-tool
 
 ## Covering the release graph
 
+- **2026-12-21** — [TOOL-225](selective-publication-ideas.md#release-cycle-review), Tools `ad93324c`. At Tagger’s calculated 5.19.0 with default targets, `compareRelease --directory="$PWD/build/candidate" --reports=all --export-match` read the saved handoff directly and exported true. No file remapping was needed. I still had to inspect the TSV headers separately to verify the saved version and target.
+
+- **2026-12-21** — [TOOL-224](selective-publication-ideas.md#portable-comparison-results) at `ad93324c`, local 1.2.3 default targets. With only a saved digest, `compareRelease` identified a valid difference despite a missing log. All three outcomes exited zero, so the pipeline still needed a separate signal.
+
 - **2026-12-21** — [TOOL-223](selective-publication-ideas.md#single-task-rehearsal) in the Tools 6.19.14 rehearsal at default targets. With the project baseline missing, one `compareRelease` request still staged the Maven inventory for preview. A successful preview comparison established readability. The workflow still needed its own versions retry.
 
 - **2026-12-21** — [TOOL-221](work_completed/TOOL-221-fingerprint-release-consumer-trial.md) at `2294b47d`. The sample POM description edit still matched with aggregate defaults. After wiring the Maven provider, the joint comparison reported an unchanged project and exactly one changed POM. The [three-file audit and reproduction](selective-publication-ideas.md#start-with-a-saved-digest) distinguish missing coverage from a comparator failure.
