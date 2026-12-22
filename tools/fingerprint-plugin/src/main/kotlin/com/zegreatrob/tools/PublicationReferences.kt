@@ -5,7 +5,9 @@ import org.w3c.dom.Element
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 
-internal fun Publication.references(id: Coordinate, directory: File, versions: Map<Coordinate, String>): Set<Coordinate> {
+internal data class PublicationReferences(val all: Set<Coordinate>, val dependencies: Set<Coordinate>)
+
+internal fun Publication.references(id: Coordinate, directory: File, versions: Map<Coordinate, String>): PublicationReferences {
     val pom = directory.resolve("pom-default.xml").checkedDescriptor(files.getValue(Role("pom", "")))
     val module = files[Role("module", "")]?.let { directory.resolve("module.json").checkedDescriptor(it) }
     return references(id, pom, module, versions)
@@ -18,41 +20,47 @@ internal fun File.verifyStagedPublication(id: Coordinate, roles: Set<Role>, vers
     references(id, files.getValue(Role("pom", "")), files[Role("module", "")], versions)
 }
 
-private fun references(id: Coordinate, pom: File, module: File?, versions: Map<Coordinate, String>): Set<Coordinate> = buildSet {
-    fun reference(group: String, artifact: String, version: String?) {
+private fun references(id: Coordinate, pom: File, module: File?, versions: Map<Coordinate, String>): PublicationReferences {
+    val all = mutableSetOf<Coordinate>()
+    val dependencies = mutableSetOf<Coordinate>()
+    fun reference(group: String, artifact: String, version: String?, constraint: Boolean) {
         val target = Coordinate(group, artifact)
         val expected = versions[target] ?: return
         require(version == expected) { "$id references $target:$version, expected $expected" }
-        if (target != id) add(target)
+        if (target == id) return
+        all.add(target)
+        if (!constraint) dependencies.add(target)
     }
     pom.pomReferences(::reference)
     module?.moduleReferences(::reference)
+    return PublicationReferences(all, dependencies)
 }
 
-private fun File.pomReferences(reference: (String, String, String?) -> Unit) {
+private fun File.pomReferences(reference: (String, String, String?, Boolean) -> Unit) {
     val factory = DocumentBuilderFactory.newInstance()
     factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
     val dependencies = factory.newDocumentBuilder().parse(this).getElementsByTagName("dependency")
     for (index in 0 until dependencies.length) {
         val dependency = dependencies.item(index) as Element
         fun field(key: String) = dependency.getElementsByTagName(key).item(0)?.textContent
-        reference(requireNotNull(field("groupId")), requireNotNull(field("artifactId")), field("version"))
+        val constraint = dependency.parentNode.parentNode.nodeName == "dependencyManagement" && field("scope")?.trim() != "import"
+        reference(requireNotNull(field("groupId")), requireNotNull(field("artifactId")), field("version"), constraint)
     }
 }
 
-private fun File.moduleReferences(reference: (String, String, String?) -> Unit) {
-    fun read(value: Any?) {
+private fun File.moduleReferences(reference: (String, String, String?, Boolean) -> Unit) {
+    fun read(value: Any?, constraint: Boolean = false) {
         val target = value as Map<*, *>
         val version = target["version"]
         val fixed = if (version is Map<*, *>) version["requires"] else version
-        reference(target["group"] as String, target["module"] as String, fixed as String?)
+        reference(target["group"] as String, target["module"] as String, fixed as String?, constraint)
     }
     val metadata = JsonSlurper().parse(this) as Map<*, *>
     read(metadata["component"])
     for (variant in metadata["variants"] as List<*>) {
         variant as Map<*, *>
-        variant["available-at"]?.let(::read)
-        (variant["dependencies"] as List<*>?)?.forEach(::read)
-        (variant["dependencyConstraints"] as List<*>?)?.forEach(::read)
+        variant["available-at"]?.let { read(it) }
+        (variant["dependencies"] as List<*>?)?.forEach { read(it) }
+        (variant["dependencyConstraints"] as List<*>?)?.forEach { read(it, constraint = true) }
     }
 }

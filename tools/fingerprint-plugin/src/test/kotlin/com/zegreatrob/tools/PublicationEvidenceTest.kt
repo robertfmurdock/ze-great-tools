@@ -106,7 +106,8 @@ class PublicationEvidenceTest {
     }) exercise {
         publication.references(root, directory, versions)
     } verify { targets ->
-        targets.assertIsEqualTo(setOf(jvm, library))
+        targets.all.assertIsEqualTo(setOf(jvm, library))
+        targets.dependencies.assertIsEqualTo(setOf(jvm))
     }
 
     @Test
@@ -224,10 +225,57 @@ class PublicationEvidenceTest {
         plan.assignments.assertIsEqualTo(mapOf(id to Assignment(owner, "2", PublicationAction.RETAIN, "unchanged")))
     }
 
-    private fun libraryInventory(build: String = "libraries", artifact: String = "lib", version: String = "1"): File {
+    @Test
+    fun `a BOM imported only in the POM remains a build dependency`() = setup(object {
+        val plugin = Coordinate("sample", "plugin")
+        val bom = Coordinate("sample", "bom")
+        val pom = descriptor(
+            "pom-default.xml",
+            """
+            <project><dependencyManagement><dependencies><dependency>
+              <groupId>sample</groupId><artifactId>bom</artifactId><version>1</version>
+              <type>pom</type><scope> import </scope>
+            </dependency></dependencies></dependencyManagement></project>
+            """.trimIndent(),
+        )
+        val publication = Publication("1", mapOf(Role("pom", "") to pom), PublicationOwner(":plugins", ":plugin", "main"))
+    }) exercise {
+        publication.references(plugin, directory, mapOf(bom to "1"))
+    } verify { targets ->
+        targets.dependencies.assertIsEqualTo(setOf(bom))
+        targets.all.assertIsEqualTo(setOf(bom))
+    }
+
+    @Test
+    fun `a plugin constraint advances the plugin without requiring the library upload to build it`() = setup(object {
+        val previous = directory.resolve("previous")
+        val plugin = libraryInventory(
+            "plugins",
+            "plugin",
+            pomText = """
+                <project><dependencyManagement><dependencies><dependency>
+                  <groupId>sample</groupId><artifactId>lib</artifactId><version>1</version>
+                </dependency></dependencies></dependencyManagement></project>
+            """.trimIndent(),
+        )
+        val inputs = mapOf("libraries" to libraryInventory(), "plugins" to plugin)
+    }) {
+        inputs.forEach { (build, file) -> file.copyTo(previous.resolve("$build.tsv")) }
+        val library = inputs.getValue("libraries")
+        library.writeText(library.readText().replace("a".repeat(64), "b".repeat(64)))
+    } exercise {
+        planFromInventories(inputs, previous, "1", "2", directory.resolve("repo"))
+    } verify { plan ->
+        plan.assignments.getValue(Coordinate("sample", "plugin")).action.assertIsEqualTo(PublicationAction.ADVANCE)
+        plan.prerequisites.assertIsEqualTo(
+            listOf(":plugins\t:plugin\t:libraries\t:lib:publishMainPublicationToSelectiveRepository\tpublishMainPublicationToSelectiveRepository"),
+        )
+    }
+
+    private fun libraryInventory(build: String = "libraries", artifact: String = "lib", version: String = "1", pomText: String = "<project/>"): File {
         val pom = directory.resolve("$build/$artifact/build/publications/main/pom-default.xml")
         pom.parentFile.mkdirs()
-        pom.writeText("<project/>")
+        pom.writeText(pomText)
         val digest = pom.evidence().digest
         val prefix = ":$build\t:$artifact\tmain\tsample\t$artifact\t$version"
         return directory.resolve("$build/build/publication-fingerprints.tsv").apply {

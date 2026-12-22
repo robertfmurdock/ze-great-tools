@@ -8,6 +8,7 @@ internal data class Candidate(
     val owner: PublicationOwner,
     val references: Set<Coordinate> = emptySet(),
     val changedFiles: Set<Role> = emptySet(),
+    val dependencies: Set<Coordinate> = references,
 )
 
 internal enum class PublicationAction { ADVANCE, RETAIN }

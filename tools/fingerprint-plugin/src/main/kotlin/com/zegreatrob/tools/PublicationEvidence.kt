@@ -29,16 +29,24 @@ internal fun planFromInventories(
     val advancing = plan.filterValues { it.action == PublicationAction.ADVANCE }
     val prerequisites = advancing.flatMap { (id, decision) ->
         val owner = decision.owner
-        candidates.upstreamPublications(id, advancing)
-            .map { "${owner.build}\t${owner.project}\t${it.build}\t${it.project}:${it.stagingTaskName()}" }
+        val candidate = candidates.getValue(id)
+        val buildInputs = candidates.upstreamPublications(owner.build, candidate.dependencies, advancing)
+        candidates.upstreamPublications(owner.build, candidate.references, advancing).map { upstream ->
+            // A constraint needs the assigned version during the build and the upload only at staging.
+            val stagingOnly = if (upstream in buildInputs) "" else "\t${owner.stagingTaskName()}"
+            "${owner.build}\t${owner.project}\t${upstream.build}\t${upstream.project}:${upstream.stagingTaskName()}$stagingOnly"
+        }
     }
     return PublicationPlan(plan, prerequisites.distinct().sorted())
 }
 
 // A module can redirect resolution to a target publication. Wait for the reachable
 // uploads, leaving unrelated producers (such as an umbrella BOM) free to depend on us.
-private fun Map<Coordinate, Candidate>.upstreamPublications(id: Coordinate, advancing: Map<Coordinate, Assignment>): Set<PublicationOwner> {
-    val consumer = getValue(id).owner.build
+private fun Map<Coordinate, Candidate>.upstreamPublications(
+    consumer: String,
+    references: Set<Coordinate>,
+    advancing: Map<Coordinate, Assignment>,
+): Set<PublicationOwner> {
     return buildSet {
         fun visit(target: Coordinate, build: String) {
             val owner = advancing[target]?.owner ?: return
@@ -46,7 +54,7 @@ private fun Map<Coordinate, Candidate>.upstreamPublications(id: Coordinate, adva
                 getValue(target).references.forEach { visit(it, build) }
             }
         }
-        getValue(id).references.forEach { target ->
+        references.forEach { target ->
             val build = getValue(target).owner.build
             if (build != consumer) visit(target, build)
         }
@@ -87,7 +95,8 @@ private fun publicationCandidates(
         val root = inputs.getValue(owner.build.removePrefix(":")).parentFile.parentFile
         val project = root.resolve(owner.project.removePrefix(":").replace(':', '/'))
         val directory = project.resolve("build/publications/${owner.publication}")
-        Candidate(owner, publication.references(id, directory, versions), changedFiles)
+        val references = publication.references(id, directory, versions)
+        Candidate(owner, references.all, changedFiles, references.dependencies)
     }
 }
 
