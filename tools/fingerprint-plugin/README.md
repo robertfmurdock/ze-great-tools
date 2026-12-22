@@ -238,7 +238,8 @@ Silence cannot establish reproducibility. The warning leaves reports and compari
 
 On Fingerprint 5.x, omitting `publicationManifest` keeps the aggregate production-only.
 The following choices were verified with Fingerprint 5.20.0 and Gradle 9.9.4.
-Choose one in the root `build.gradle.kts`. The next major's default is still undecided.
+Choose one in the root `build.gradle.kts`. The January 2027 major release is planned to
+include the selected Maven inventory by default.
 
 **Include Maven files.** Use the standard producer even if only an included build publishes.
 Configure `fingerprintConfig.includedBuilds` before realizing `aggregateFingerprints` so the

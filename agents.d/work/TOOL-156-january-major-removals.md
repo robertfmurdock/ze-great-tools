@@ -46,10 +46,12 @@ Follow [compatibility rules](../context/PLAYBOOK_CODE_STYLE.md#backward-compatib
 
 ### Fingerprint Maven inclusion
 
-[TOOL-233](../work_completed/TOOL-233-fingerprint-maven-convention.md) verified the [migration examples](../../tools/fingerprint-plugin/README.md#include-maven-files-in-the-aggregate-digest) with the 5.20.0 release JAR and Gradle 9.9.4 following [TOOL-232](../work_completed/TOOL-232-fingerprint-major-default.md)’s [two current-major choices](../selective-publication-ideas.md#january-maven-default). RoB confirmed incubation on 2026-12-21. The January switch remains undecided.
+[TOOL-233](../work_completed/TOOL-233-fingerprint-maven-convention.md) verified the [migration examples](../../tools/fingerprint-plugin/README.md#include-maven-files-in-the-aggregate-digest) with the 5.20.0 release JAR and Gradle 9.9.4 following [TOOL-232](../work_completed/TOOL-232-fingerprint-major-default.md)’s [two current-major choices](../selective-publication-ideas.md#january-maven-default).
+
+**Approved for the January 2027 major release.** When Gradle callers omit `publicationManifest`, include the selected Maven inventory by default. Keep omission production-only throughout 5.x. The following checks govern release readiness.
 
 1. Record shipped versions and verify both examples on supported Gradle versions. Check larger producer costs and rehearse real version changes separately from fixed-input parity. The plugin version contributes to the digest.
-2. If approved, have [FingerprintPlugin](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/FingerprintPlugin.kt) install the standard manifest as a lazy aggregate convention before caller configuration. Retire only the implicit production-only default and its dedicated expectations. Preserve explicit overrides and production-only coverage. No API removal proposed.
+2. At the major boundary, have [FingerprintPlugin](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/FingerprintPlugin.kt) install the standard manifest as a lazy aggregate convention before caller configuration. Retire only the implicit production-only default and its dedicated expectations. Preserve explicit overrides and production-only coverage. No API removal proposed.
 3. On the major candidate compare omitted wiring with explicit inclusion, including empty and included-only inventories. Verify cleared and custom inputs, producer dependencies, labels, independent selections, lifecycle costs and staged evidence against TOOL-233. Defer on failed migration.
 4. Deliver the upgrade diff showing when to drop the standard assignment, retain the opt-out or custom wiring, and establish a fresh trusted baseline before allowing a snapshot override.
 
@@ -84,3 +86,4 @@ CLI failures exited 1 with no data. Both Gradle tasks failed with the correspond
 - 2026-12-21 — The register separates removal candidates from possible default changes. RoB approved the TOOL-195 default switch for the next major. Delivery evidence is pending.
 - 2026-12-21 — After reviewing TOOL-190, RoB approved enabling Digger release tag verification by default in the January 2027 major. Public Gradle and major candidate checks remain pending.
 - 2026-12-21 — RoB assigned major transition checks and cleanup here so compatible incubation cards can close independently.
+- 2026-12-21 — RoB clarified after TOOL-233 that Maven inclusion by default is approved for the January major. Candidate verification remains pending.
