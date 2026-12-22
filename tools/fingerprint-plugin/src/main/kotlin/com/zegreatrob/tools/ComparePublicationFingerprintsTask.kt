@@ -42,7 +42,7 @@ abstract class ComparePublicationFingerprintsTask : DefaultTask() {
             return
         }
         output.writeText("publication-comparison-v1\tcomplete\n" + results.joinToString("") { it.tsv() })
-        logger.quiet(results.joinToString("\n") { it.summary() }.ifEmpty { "No publications" })
+        logger.quiet(results.summary())
     }
 }
 
@@ -58,6 +58,10 @@ internal data class Role(val extension: String, val classifier: String) {
 private data class Publication(val version: String, val files: Map<Role, Evidence>)
 internal data class Evidence(val bytes: Long, val digest: String)
 internal data class Entry(val owner: List<String>, val coordinate: Coordinate, val version: String, val role: Role, val evidence: Evidence)
+
+internal fun comparePublications(previous: List<String>, current: List<String>): String = compareManifests(parseManifest(previous, "baseline"), parseManifest(current, "candidate")).summary()
+
+private fun List<Finding>.summary() = joinToString("\n") { it.summary() }.ifEmpty { "No publications" }
 
 private fun RegularFileProperty.readManifest(side: String): Manifest {
     val file = orNull?.asFile

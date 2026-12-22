@@ -37,9 +37,9 @@ internal fun compareProjects(current: List<String>, previous: List<String>?): St
     val unavailable = "Project comparison unavailable"
     if (current.firstOrNull() == "incomplete") return "$unavailable: incomplete current manifest"
     if (previous == null) return "$unavailable: missing baseline"
+    val after = current.projects() ?: return "$unavailable: invalid current manifest"
     if (previous.firstOrNull() != current.first()) return "$unavailable: incompatible format, version or target selection (expected ${current.first()})"
     val before = previous.projects() ?: return "$unavailable: invalid baseline"
-    val after = checkNotNull(current.projects())
     return (before.keys + after.keys).sortedWith(compareBy(Owner::build, Owner::path)).joinToString("\n") { owner ->
         "${owner.build} ${owner.path} ${changes(before[owner], after[owner])}"
     }

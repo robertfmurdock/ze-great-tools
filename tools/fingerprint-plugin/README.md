@@ -33,6 +33,46 @@ Missing or incompatible baselines leave comparison unavailable. An older include
 project data produces an `incomplete` manifest. The separate `compareAggregateFingerprints` task
 continues to determine the repository-wide Tagger decision.
 
+## Compare a release
+
+Resolve the previous version before configuring Gradle. For a first release or unknown history, skip
+comparison and apply your own release policy. Use the same version, plugin and targets that produced
+the baseline. Run one of these commands from the checkout.
+
+```sh
+./gradlew -q -Pversion=1.2.3 compareRelease --directory=/absolute/saved --reports=log
+./gradlew -q --continue -Pversion=1.2.3 compareRelease --github --reports=all --export-match
+```
+
+For local use, save `aggregate-fingerprint.txt` and `aggregate-fingerprint-manifest.log` from a successful
+`aggregateFingerprints` run in a trusted directory outside build outputs. For all reports, include
+`project-fingerprints.tsv` and the selected producer's `publication-fingerprints.tsv`. The reader leaves
+saved files alone. Keep producers enabled and never exclude their tasks.
+
+GitHub mode uses authenticated `gh` on PATH in the checkout. The project version is the exact release tag.
+Use a tag beginning with a letter or digit and containing only ASCII letters, digits, dots, underscores,
+plus signs or hyphens. Each requested file gets up to two attempts. Only successful downloads move into
+place. Pass `--directory` with an existing empty directory to retain completed files for later steps
+such as publication planning. Use a fresh directory on every run. Otherwise the task creates a unique
+directory in system temporary storage.
+
+The task prints `Release fingerprint match`, `difference` or `unavailable`. All three are successful
+comparison outcomes. Only equal, complete lowercase SHA-256 digests match. A missing or malformed digest
+is unavailable. On either non-match, the default `log` report prints removed and added entries, ignoring
+order. With `all`, project and Maven summaries follow independently. Missing or incompatible reports
+leave the digest decision intact. Reports do not change digest inputs. Equality covers only selected
+inputs. [Include Maven files](#include-maven-files-in-the-aggregate-digest) to detect POM changes and
+[audit coverage](#audit-maven-publication-coverage) separately.
+
+Use `--continue` to collect diagnostics after a producer fails. Gradle still fails and the comparison
+ignores stale current files. Configuration or graph errors can prevent any retrieval. Invalid options,
+invalid staging and export errors can also fail the build.
+
+In Actions, initialize `FINGERPRINT_MATCHES_PREVIOUS` to `false`. Only an explicit `--export-match`
+on equality appends `FINGERPRINT_MATCHES_PREVIOUS=true` to `GITHUB_ENV`. Keep any failure tolerance
+on the comparison step. Run required version calculation separately, regenerate at the candidate
+version and upload the candidate files. No Tagger or Maven plugin is required for log comparison.
+
 ## Investigate a KLIB checkout path warning
 
 During project or Maven fingerprint generation, a warning names the build, project, archive and

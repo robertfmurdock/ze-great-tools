@@ -26,4 +26,4 @@ Before a pipeline uses a matching fingerprint to skip a release, what can an ord
 
 ## Execution log
 
-- [TOOL-221](../work_completed/TOOL-221-fingerprint-release-consumer-trial.md) skipped report downloads on equality. Measure any cost of changing that behavior separately. Use existing tasks independently of [TOOL-223](TOOL-223-fingerprint-release-comparison.md).
+- [TOOL-221](../work_completed/TOOL-221-fingerprint-release-consumer-trial.md) skipped report downloads on equality. Measure any cost of changing that behavior separately. Use existing tasks independently of [TOOL-223](../work_completed/TOOL-223-fingerprint-release-comparison.md).

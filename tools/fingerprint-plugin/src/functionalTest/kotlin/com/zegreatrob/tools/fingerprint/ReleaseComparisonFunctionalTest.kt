@@ -1,0 +1,165 @@
+package com.zegreatrob.tools.fingerprint
+
+import com.zegreatrob.minassert.assertIsEqualTo
+import com.zegreatrob.testmints.setup
+import org.gradle.testkit.runner.GradleRunner
+import org.gradle.testkit.runner.TaskOutcome
+import org.junit.jupiter.api.Test
+import java.io.File
+
+class ReleaseComparisonFunctionalTest : FingerprintFunctionalTestBase() {
+    @Test
+    fun failedProducerLeavesMatchingStaleDigestUnavailable() = setup(object {
+        val stage = projectDir("stage")
+        val env = writeProjectFile("env", "FINGERPRINT_MATCHES_PREVIOUS=false")
+        val bin = projectDir("bin")
+        val digest = "a".repeat(64)
+    }) {
+        writeProject(
+            "failed",
+            """
+            plugins { id("com.zegreatrob.tools.fingerprint") }
+            tasks.generateFingerprint { doFirst { error("producer failed") } }
+        """,
+        )
+        writeProjectFile("build/aggregate-fingerprint.txt", digest)
+        writeProjectFile("build/aggregate-fingerprint-manifest.log", "stale log")
+        writeProjectFile(
+            "bin/gh",
+            """
+            #!/bin/sh
+            case "$5" in
+              aggregate-fingerprint.txt) cp build/aggregate-fingerprint.txt "$7" ;;
+              *) echo "$5" > "$7" ;;
+            esac
+        """,
+        ).setExecutable(true)
+    } exercise {
+        githubRunner(bin, env).withArguments("compareRelease", "--github", "--directory=$stage", "--reports=all", "--export-match", "--continue", "-Pversion=1.2.3").buildAndFail()
+    } verify { result ->
+        result.task(":generateFingerprint")?.outcome.assertIsEqualTo(TaskOutcome.FAILED, result.output)
+        stage.resolve("aggregate-fingerprint.txt").readText().assertIsEqualTo(digest)
+        listOf("aggregate-fingerprint-manifest.log", "project-fingerprints.tsv", "publication-fingerprints.tsv").forEach {
+            stage.resolve(it).readText().assertIsEqualTo("$it\n")
+        }
+        result.output.contains("stale log").assertIsEqualTo(false)
+        env.readText().assertIsEqualTo("FINGERPRINT_MATCHES_PREVIOUS=false")
+        result.output.contains("Release fingerprint unavailable").assertIsEqualTo(true, result.output)
+    }
+
+    @Test
+    fun savedDifferenceExplainsRelocatedLogEvenWhenInventoriesAreUnavailable() = setup(object {
+        val saved = projectDir("saved")
+    }) {
+        writeProject(
+            "local",
+            """
+            plugins { id("com.zegreatrob.tools.fingerprint") }
+            tasks.aggregateFingerprints {
+                outputManifestFile.set(layout.buildDirectory.file("custom.log"))
+            }
+        """,
+        )
+        saved.resolve("aggregate-fingerprint.txt").writeText("0".repeat(64))
+        saved.resolve("aggregate-fingerprint-manifest.log").writeText("old entry\n")
+    } exercise {
+        gradle(testProjectDir, "compareRelease", "--directory=$saved", "--reports=all", "-Pversion=1.2.3", "--configuration-cache")
+    } verify { result ->
+        result.output.contains("Release fingerprint difference").assertIsEqualTo(true, result.output)
+        result.output.contains("-old entry").assertIsEqualTo(true, result.output)
+        result.output.contains("Project comparison unavailable").assertIsEqualTo(true, result.output)
+        result.output.contains("Publication comparison unavailable").assertIsEqualTo(true, result.output)
+        saved.resolve("aggregate-fingerprint-manifest.log").readText().assertIsEqualTo("old entry\n")
+    }
+
+    @Test
+    fun repeatedComparisonDiscardsInterruptedMatchingDownloadsAndKeepsIndependentReports() = setup(object {
+        val env = writeProjectFile("env", "FINGERPRINT_MATCHES_PREVIOUS=false").apply { appendText("\n") }
+        val requests = fileUnderProject("requests")
+        val bin = projectDir("bin")
+        val stage = projectDir("stage")
+        val runner = githubRunner(bin, env)
+            .withArguments("compareRelease", "--github", "--reports=all", "--export-match", "-Pversion=1.2.3", "--configuration-cache")
+    }) {
+        writeProject("remote", """plugins { id("com.zegreatrob.tools.fingerprint") }""")
+        writeProjectFile(
+            "bin/gh",
+            """
+            #!/bin/sh
+            echo "$1 $2 $3 $4 $5 $6" >> requests
+            printenv GH_TOKEN >&2
+            case "$5" in
+              aggregate-fingerprint.txt) cp build/aggregate-fingerprint.txt "$7" && test ! -f interrupt ;;
+              project-fingerprints.tsv) exit 1 ;;
+              *) echo "$5" > "$7" ;;
+            esac
+        """,
+        ).setExecutable(true)
+    } exercise {
+        val first = runner.build()
+        val afterMatch = env.readLines()
+        writeProjectFile("interrupt", "")
+        val second = runner.withArguments(runner.arguments + "--directory=$stage").build()
+        Triple(first.output, afterMatch, second.output)
+    } verify { (first, afterMatch, output) ->
+        first.contains("Release fingerprint match").assertIsEqualTo(true, first)
+        first.contains("secret-canary").assertIsEqualTo(false)
+        afterMatch.assertIsEqualTo(listOf("FINGERPRINT_MATCHES_PREVIOUS=false", "FINGERPRINT_MATCHES_PREVIOUS=true"))
+        output.contains("secret-canary").assertIsEqualTo(false)
+        output.contains("Release fingerprint unavailable").assertIsEqualTo(true, output)
+        env.readLines().assertIsEqualTo(afterMatch)
+        requests.readLines().assertIsEqualTo(
+            listOf(
+                "aggregate-fingerprint.txt",
+                "aggregate-fingerprint.txt",
+                "aggregate-fingerprint.txt",
+                "aggregate-fingerprint-manifest.log",
+                "project-fingerprints.tsv",
+                "project-fingerprints.tsv",
+                "publication-fingerprints.tsv",
+            ).map { "release download 1.2.3 -p $it -O" },
+        )
+        stage.list()?.sorted().assertIsEqualTo(listOf("aggregate-fingerprint-manifest.log", "publication-fingerprints.tsv"))
+        stage.resolve("publication-fingerprints.tsv").readText().assertIsEqualTo("publication-fingerprints.tsv\n")
+    }
+
+    @Test
+    fun checkoutOutputCannotServeAsItsOwnBaseline() = setup(object {
+        val output = projectDir("build")
+    }) {
+        writeProject("overlap", """plugins { id("com.zegreatrob.tools.fingerprint") }""")
+    } exercise {
+        gradle(testProjectDir, "compareRelease", "--directory=$output", "-Pversion=1.2.3")
+    } verify { result ->
+        result.output.contains("Release fingerprint unavailable").assertIsEqualTo(true, result.output)
+    }
+
+    @Test
+    fun malformedCurrentProjectReportStillAllowsMavenComparison() = setup(object {
+        val saved = projectDir("saved")
+    }) {
+        writeProject(
+            "broken",
+            """
+            plugins { id("com.zegreatrob.tools.fingerprint") }
+            tasks.aggregateFingerprints {
+                publicationManifest.set(layout.projectDirectory.file("current.tsv"))
+                doLast { projectManifest.get().asFile.writeText("") }
+            }
+            """,
+        )
+        writeProjectFile("current.tsv", "publication-fingerprints-v1\t1.2.3\tdefault\tcomplete")
+            .copyTo(saved.resolve("publication-fingerprints.tsv"))
+        saved.resolve("project-fingerprints.tsv").writeText("fingerprint-v1\t1.2.3\tdefault")
+        saved.resolve("aggregate-fingerprint.txt").writeText("abcd")
+    } exercise {
+        gradle(testProjectDir, "compareRelease", "--directory=$saved", "--reports=all", "-Pversion=1.2.3")
+    } verify { result ->
+        result.output.contains("Release fingerprint unavailable").assertIsEqualTo(true, result.output)
+        result.output.contains("Project comparison unavailable: invalid current").assertIsEqualTo(true, result.output)
+        result.output.contains("No publications").assertIsEqualTo(true, result.output)
+    }
+
+    private fun githubRunner(bin: File, env: File) = GradleRunner.create().withProjectDir(testProjectDir).withPluginClasspath()
+        .withEnvironment(System.getenv() + mapOf("GH_TOKEN" to "secret-canary", "PATH" to "$bin:${System.getenv("PATH")}", "GITHUB_ENV" to env.path))
+}

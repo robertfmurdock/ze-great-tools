@@ -4,6 +4,8 @@ Follow the [agent tool dogfooding guidance](context/WORK_CHECKLIST.md#agent-tool
 
 ## Covering the release graph
 
+- **2026-12-21** — [TOOL-223](selective-publication-ideas.md#single-task-rehearsal) in the Tools 6.19.14 rehearsal at default targets. With the project baseline missing, one `compareRelease` request still staged the Maven inventory for preview. A successful preview comparison established readability. The workflow still needed its own versions retry.
+
 - **2026-12-21** — [TOOL-221](work_completed/TOOL-221-fingerprint-release-consumer-trial.md) at `2294b47d`. The sample POM description edit still matched with aggregate defaults. After wiring the Maven provider, the joint comparison reported an unchanged project and exactly one changed POM. The [three-file audit and reproduction](selective-publication-ideas.md#start-with-a-saved-digest) distinguish missing coverage from a comparator failure.
 
 - **2026-12-21** — Reviewing Jsmints at `afb9729d`, searching the existing `build/aggregate-fingerprint-manifest.log` for `wdiorunner` and `executable` showed the JS KLIB and metadata JAR only. Reading the runner build and WDIO plugin identified the extra classifier the consumer extracts. The saved log's revision and version are unknown. [TOOL-212](work_completed/TOOL-212-jsmints-wdio-executable.md) checks the publication inventory separately.

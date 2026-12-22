@@ -251,6 +251,27 @@ With the missing-project stage, [comparePreviewInputs](../build.gradle.kts#L176-
 
 **Limits.** The file copy stands in for authenticated transport. The driver injected failures, including interrupted writes, without killing a runner. No live tokens, GitHub requests, hosted Actions, configuration-cache proof, Tagger calculation, publication or client changes. The caller still owns trusted provenance, exact version and targets, first-release policy, fresh staging, false default, tolerant comparison, required calculation and candidate regeneration. A shared task would also need sanitized errors, independent retries on real I/O failures and a way to preserve retrieval if production fails. A configuration failure can prevent the entire graph. The two-task result leaves the single-task proposal and distribution decision open.
 
+### Single-task rehearsal
+
+TOOL-223 repeated the [consumer patches](#consumer-patches) in disposable source copies of the same revisions with the recorded versions and default targets. Use the [plugin commands](../tools/fingerprint-plugin/README.md#compare-a-release) with these substitutions in the trial hunks.
+
+- Tools keeps the version and directory step, removes the old success hook and moves the versions retry exactly as above. Replace the comparison command with `./gradlew -q -Pversion="$PREVIOUS_VERSION" --continue :compareRelease --github --directory="$PREVIOUS_ASSETS" --reports=all --export-match`.
+- For both Jsmints cases use the trial's three local pin replacements and twelve resolver lines for the new plugin JAR. Keep Tagger unchanged. Replace the last two lines of the comparison script with `./gradlew -q -Pversion="$previous" --continue :compareRelease --github --reports=log --export-match`. For four files, switch to `all` and retain the four selection lines and two upload paths. The separate best-effort upload still uses the calculated tag and `--clobber`.
+
+Nonblank lines by the [trial rules](#what-the-customer-maintains), retained / removed / added. Each comparison uses zero customer helper lines.
+
+| Consumer | Setup | Workflow | Trial with local helper → one task |
+| --- | ---: | ---: | ---: |
+| Tools | 128 / 6 / 0 | 28 / 38 / 8 | 223 → 164 |
+| Jsmints two | 37 / 3 / 15 | 13 / 16 / 10 | 112 → 75 |
+| Jsmints four | 37 / 3 / 19 | 13 / 16 / 12 | 141 → 81 |
+
+The two-file trial previously kept the old plugin. Twelve local resolver lines offset part of the 48-line helper saving. Both Jsmints scripts save one directory allocation. Tools compiled the plugin source through its existing bootstrap. These figures measure integration code, excluding plugin implementation. The new log comparison reports added and removed lines with multiplicity, without unified diff context or ordering.
+
+Using offline Gradle with configuration cache disabled and simulated gh, Tools at 6.19.14 compared a zero digest and retried the absent project inventory twice in total. The staged Maven file fed `comparePreviewInputs` (complete, 50 unchanged coordinates). The moved versions loop retried after a partial write and promoted the second file. Jsmints at 5.18.2 requested only the digest on equality and exported true. With four files and a zero digest, all 14 project and 31 publication rows were unchanged. Only the comparison and preview commands and isolated retry body ran. The rehearsals used local baselines and synthetic credentials. They did not run hosted jobs, recalculate versions, upload, or migrate either workflow.
+
+In the [sample](#start-with-a-saved-digest) at 1.2.3, use `compareRelease --directory="$d"` before Maven selection and add `--reports=all` after selection. The resource edit changed source and JAR entries in both cases, plus Maven JAR and module metadata with selection. The POM edit matched by default. With selection it changed only the POM, leaving project and log entries unchanged.
+
 ### Proposed comparison contract
 
 Use the configured project version as the exact GitHub release tag in these examples. The caller resolves it before Gradle configures the build. Keep the same targets for generation and comparison. With `--github` use authenticated gh in the checkout, allocate fresh staging by default or use the caller's fresh directory. Without it read a trusted saved directory locally at the same version. No Tagger dependency. Expose match, difference or unavailable with per-file diagnostics. Only `--export-match` writes the Actions match flag, and only a verified match can set it true. Preserve the existing false default even on task failure.

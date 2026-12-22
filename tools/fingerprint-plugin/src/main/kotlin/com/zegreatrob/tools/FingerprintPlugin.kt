@@ -127,6 +127,7 @@ class FingerprintPlugin @Inject constructor(private val features: BuildFeatures)
             task.outputs.upToDateWhen { false }
         }
         registerAggregateFingerprintsTask(project, extension)
+        project.registerReleaseComparison()
         registerCompareAggregateFingerprints(project, extension)
         project.tasks.register("compareProjectFingerprints", CompareProjectFingerprintsTask::class.java) { task ->
             task.group = "verification"
