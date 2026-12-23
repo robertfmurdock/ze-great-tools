@@ -15,6 +15,12 @@ internal fun StartParameter.deliveryKeyring() = projectProperties["selectiveDeli
     File(it).also { ring -> require(ring.isAbsolute) { "Expected an absolute public keyring path: $ring" } }
 }
 
+private const val STRICT_SECTION = ":strict"
+
+private fun List<String>.strictSection() = drop(4).dropWhile { it != STRICT_SECTION }
+
+private fun StartParameter.strictSelectiveInputs() = projectProperties["strictSelectiveInputs"]?.toBooleanStrict() ?: false
+
 private const val STAGE = "stageSelectivePublication"
 internal const val PLAN = "planSelectivePublication"
 
@@ -96,6 +102,7 @@ private fun Project.configureSelectivePublication(
         )
     }
     val inputs = StagingInputs(rootDir, roots, previous, repository, uniformVersion, destinations, githubTag, attempt, central)
+    val strict = gradle.startParameter.strictSelectiveInputs()
     val expected = providers.environmentVariable("VERIFIED_AGGREGATE")
     val requestedVersion = providers.gradleProperty("version").orNull.orEmpty()
     if (restore) {
@@ -106,7 +113,7 @@ private fun Project.configureSelectivePublication(
             task.doLast {
                 attempt.verify(requestedVersion, restore = true)
                 val saved = receipt.readLines()
-                require(saved == inputs.receipt(records, saved[2], requestedVersion)) { "Stale selective publication plan" }
+                require(saved == inputs.receipt(records, saved[2], requestedVersion, saved.strictSection())) { "Stale selective publication plan" }
             }
         }
         return
@@ -118,8 +125,18 @@ private fun Project.configureSelectivePublication(
         val saved = receipt.readLines()
         val comparison = if (release) saved.getOrNull(2).orEmpty() else requestedVersion
         val candidate = if (release) requestedVersion else saved.getOrNull(3).orEmpty()
-        fun verifyPlan() = require(saved == inputs.receipt(records, comparison, candidate)) { "Stale selective publication plan. Run planSelectivePublication again." }
-        verifyPlan()
+        val extra = saved.strictSection()
+        require(strict == extra.isNotEmpty()) { "Use the same strictSelectiveInputs setting or run planSelectivePublication again." }
+        fun verifyPlan() = require(saved == inputs.receipt(records, comparison, candidate, extra)) { "Stale selective publication plan. Run planSelectivePublication again." }
+        if (strict) {
+            gradle.taskGraph.whenReady {
+                // Diagnose overlapping resources before the broader source and script check.
+                verifySelectiveInputs(extra.drop(1), selectiveInputs(builds))
+                verifyPlan()
+            }
+        } else {
+            verifyPlan()
+        }
         val keyring = gradle.startParameter.deliveryKeyring()
         if (destinations != null) previous.verifyDelivery(previous.readReleaseRecord(), destinations, repository, keyring)
         if (attempt != null) {
@@ -162,11 +179,13 @@ private fun Project.configureSelectivePublication(
     } else {
         // A failed prerequisite must not leave an earlier plan eligible for staging.
         Files.deleteIfExists(receipt.toPath())
+        val extra = objects.listProperty(String::class.java)
+        if (strict) gradle.taskGraph.whenReady { extra.set(listOf(STRICT_SECTION) + selectiveInputs(builds)) }
         tasks.named(PLAN, PlanSelectivePublication::class.java).configure { task ->
             task.doLast {
                 attempt?.verifyAggregate(task.candidate.get(), expected.orNull)
                 records.resolve("destinations.tsv").writeText(destinations.orEmpty().entries.joinToString("\n") { "${it.key}\t${it.value.absolutePath}" })
-                receipt.writeText(inputs.receipt(records, requestedVersion, task.candidate.get()).joinToString("\n"))
+                receipt.writeText(inputs.receipt(records, requestedVersion, task.candidate.get(), extra.get()).joinToString("\n"))
             }
         }
     }
@@ -174,12 +193,14 @@ private fun Project.configureSelectivePublication(
 
 internal fun Project.participateInStaging() {
     val parent = gradle.parent ?: return
-    if (!parent.startParameter.taskNames.requests(STAGE) && !parent.startParameter.stageBeforeTag()) return
+    val staging = parent.startParameter.taskNames.requests(STAGE) || parent.startParameter.stageBeforeTag()
+    if ((staging || parent.startParameter.taskNames.requests(PLAN)) && parent.startParameter.strictSelectiveInputs()) exposeSelectiveInputs(parent)
+    if (!staging) return
     val records = parent.startParameter.currentDir.resolve("build/selective")
     val location = records.resolve("staging.txt")
     val policy = if (parent.startParameter.stageBeforeTag()) parent.startParameter.deliveryPolicy() else null
     val receipt = if (location.isFile) location.readLines() else emptyList()
-    if (!records.resolve("plan.tsv").isFile || buildTreePath.removePrefix(":") !in receipt.drop(4)) {
+    if (!records.resolve("plan.tsv").isFile || buildTreePath.removePrefix(":") !in receipt.drop(4).takeWhile { it != STRICT_SECTION }) {
         if (policy != null) blockUnplannedDelivery()
         return
     }
@@ -221,10 +242,11 @@ private class StagingInputs(
     val attempt: SelectiveAttempt?,
     val central: CentralDelivery?,
 ) {
-    fun receipt(records: File, comparison: String, candidate: String): List<String> {
+    fun receipt(records: File, comparison: String, candidate: String, extra: List<String>): List<String> {
         val digest = MessageDigest.getInstance("SHA-256")
         fun path(file: File) = if (attempt != null && file.startsWith(root)) "./" + file.relativeTo(root).path else file.absolutePath
         val context = listOf(builds.mapValues { path(it.value) }, path(previous), repository, uniform, comparison, candidate, destinations?.toSortedMap(), githubTag)
+        extra.forEach { digest.update((it + "\n").toByteArray()) }
         central?.let { digest.update(it.toString().toByteArray()) }
         digest.update(context.toString().toByteArray())
         attempt?.let {
@@ -243,7 +265,7 @@ private class StagingInputs(
                 digest.update(content.digest())
             }
         }
-        return listOf(repository.absolutePath, digest.digest().toHex(), comparison, candidate) + builds.keys
+        return listOf(repository.absolutePath, digest.digest().toHex(), comparison, candidate) + builds.keys + extra
     }
 
     private val ignored = setOf("build", ".gradle", ".git", ".kotlin", "node_modules")

@@ -32,6 +32,6 @@ The [uncached matrix and cache control](../selective-publication-ideas.md#fresh-
 
 ## Execution log
 
-- 2026-12-22 — RoB requested conclusive investigations following the fixed-path TestMints replay. A path change between releases is distinct from changing inputs between planning and staging in [TOOL-250](../work/TOOL-250-selective-plan-inputs.md).
+- 2026-12-22 — RoB requested conclusive investigations following the fixed-path TestMints replay. A path change between releases is distinct from changing inputs between planning and staging in [TOOL-250](TOOL-250-selective-plan-inputs.md).
 - 2026-12-22 — Against the grouped 1.2.4 baseline, fresh A selected 0 unchanged and 5 edited, B selected 105 and 107. B edited stopped after 34 staging uploads. Preserving the pre-plan aggregate fixed a separate same-path mismatch. A delivered five, passed the mixed consumer and replayed with zero uploads. The relative-base probe made inventories identical across paths but selected 105 against the old release. Source lookup remains unverified. RoB asked about tradeoffs and provider guarantees. No policy selected.
 - 2026-12-22 — After reviewing hosted workspace guarantees RoB explicitly agreed in chat to require checkout portability. This closes the investigation and leaves implementation with the delivery cards.

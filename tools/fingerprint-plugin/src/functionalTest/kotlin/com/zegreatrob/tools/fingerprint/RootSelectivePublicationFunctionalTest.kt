@@ -831,6 +831,163 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
     }
 
     @Test
+    fun `strict staging rejects a changed retained main resource before parallel uploads`() = staleInput("assets/a.txt")
+
+    @Test
+    fun `strict staging rejects a changed retained generator template before parallel uploads`() = staleInput("templates/g.txt")
+
+    private val strict = "-PstrictSelectiveInputs=true"
+
+    private fun prepareRetainedPlugin() {
+        writeProjectFile("plugins/plugin/assets/a.txt", "before")
+        writeProjectFile("plugins/plugin/templates/g.txt", "before")
+        changePlatformAfterUniformRelease(
+            changed = "other",
+            portable = true,
+            pluginInputs = """
+
+                sourceSets.main { resources.srcDir("assets") }
+                val generate = tasks.register<Copy>("generate") {
+                    from("templates")
+                    into(layout.buildDirectory.dir("generated"))
+                }
+                tasks.jar { from(generate) }
+            """,
+        )
+    }
+
+    private fun staleInput(path: String) = setup(object {
+        val plugin = projectDir("plugins/plugin")
+        val jar = plugin.resolve("build/libs/plugin-1.jar")
+        val module = plugin.resolve("build/publications/pluginMaven/module.json")
+        val plan = fileUnderProject("build/selective/plan.tsv")
+        fun action() = plan.readLines().single { it.startsWith("sample:plugin\t") }.split('\t')[2]
+        fun content() = java.util.zip.ZipFile(jar).use { zip ->
+            zip.getInputStream(zip.getEntry(File(path).name)).bufferedReader().readText()
+        }
+        fun checksum() = MessageDigest.getInstance("SHA-256").digest(jar.readBytes()).joinToString("") { "%02x".format(it) }
+        fun repository() = projectDir("repo").walk().filter { it.isFile }.associateWith { it.readBytes().toList() }
+    }) {
+        prepareRetainedPlugin()
+        runRoot("planSelectivePublication", "--candidate=2", strict)
+        check(action() == "retain")
+        check(plan.readLines().any { it.startsWith("sample:other\t2\tadvance\t") })
+        check(content() == "before" && checksum() in module.readText())
+        plugin.resolve(path).writeText("after")
+    } exercise {
+        val original = checksum()
+        val before = repository()
+        val rejected = runRoot("stageSelectivePublication", "--parallel", "--continue", strict, failure = true)
+        val after = repository()
+        runRoot("planSelectivePublication", "--candidate=2", strict)
+        object {
+            val failure = rejected
+            val untouched = before == after
+            val previous = original
+        }
+    } verify { result ->
+        result.failure.assertStaleInput(path)
+        result.untouched.assertIsEqualTo(true)
+        content().assertIsEqualTo("after")
+        checksum().assertIsNotEqualTo(result.previous)
+        module.readText().contains(checksum()).assertIsEqualTo(true)
+        action().assertIsEqualTo("advance")
+    }
+
+    private fun BuildResult.assertStaleInput(path: String) {
+        output.contains(":plugins:plugin $path").assertIsEqualTo(true, output)
+        output.contains("Run planSelectivePublication again").assertIsEqualTo(true)
+        tasks.filter { "ToSelectiveRepository" in it.path }.assertIsEqualTo(emptyList())
+    }
+
+    @Test
+    fun `strict staging cannot verify an unreadable retained resource`() = setup(object {
+        val asset = writeProjectFile("plugins/plugin/assets/a.properties", "label=before")
+    }) {
+        prepareRetainedPlugin()
+        runRoot("planSelectivePublication", "--candidate=2", strict)
+        check(asset.setReadable(false, false))
+    } exercise {
+        runRoot("stageSelectivePublication", strict, "--parallel", failure = true)
+    } verifyAnd { result ->
+        result.assertStaleInput("assets/a.properties")
+    } teardown {
+        asset.setReadable(true)
+    }
+
+    @Test
+    fun `strict staging rechecks membership of an owner declared file tree`() = setup(object {
+        val first = writeProjectFile("plugins/plugin/specs/one.txt", "one")
+    }) {
+        changePlatformAfterUniformRelease(changed = "other", pluginInputs = "extra[\"selectivePublicationInputs\"] = fileTree(\"specs\")")
+        runRoot("planSelectivePublication", "--candidate=2", strict)
+    } exercise {
+        val second = writeProjectFile("plugins/plugin/specs/two.txt", "two")
+        val added = runRoot("stageSelectivePublication", strict, "--parallel", failure = true)
+        check(second.delete() && first.delete())
+        added to runRoot("stageSelectivePublication", strict, "--parallel", failure = true)
+    } verify { (added, removed) ->
+        added.assertStaleInput("specs/two.txt")
+        removed.assertStaleInput("specs/one.txt")
+        testProjectDir.resolve("repo/sample/other/2").exists().assertIsEqualTo(false)
+    }
+
+    @Test
+    fun `strict replay from clean build directories stages only the independent advance`() = setup(object {}) {
+        prepareRetainedPlugin()
+        runRoot("planSelectivePublication", "--candidate=2", strict)
+        listOf("libraries", "plugins", "libraries/bom", "libraries/other", "plugins/plugin").forEach {
+            check(testProjectDir.resolve("$it/build").deleteRecursively())
+        }
+    } exercise {
+        runRoot("stageSelectivePublication", strict, "--parallel")
+    } verify { result ->
+        result.tasks.map { it.path }.filter { it.startsWith(":plugins:plugin:") || it.startsWith(":libraries:bom:") }
+            .assertIsEqualTo(emptyList())
+        result.task(":libraries:other:publishMainPublicationToSelectiveRepository")?.outcome
+            .assertIsEqualTo(TaskOutcome.SUCCESS)
+        fileUnderProject("repo/sample/other/2/other-2.pom").readText().contains("<version>2</version>").assertIsEqualTo(true)
+    }
+
+    @Test
+    fun `opting out skips extra files only after replanning and preserves the source guard`() = setup(object {
+        val optOut = "-PstrictSelectiveInputs=false"
+    }) {
+        prepareRetainedPlugin()
+        runRoot("planSelectivePublication", "--candidate=2", strict)
+    } exercise {
+        val downgrade = runRoot("stageSelectivePublication", optOut, failure = true)
+        runRoot("planSelectivePublication", "--candidate=2", optOut)
+        writeProjectFile("plugins/plugin/assets/a.txt", "after")
+        val testResource = writeProjectFile("plugins/plugin/src/test/resources/test.txt", "unplanned")
+        val edited = runRoot("stageSelectivePublication", optOut, failure = true)
+        check(testResource.delete())
+        val staged = runRoot("stageSelectivePublication", optOut)
+        object {
+            val rejected = downgrade
+            val sourceChange = edited
+            val replay = staged
+        }
+    } verify { result ->
+        result.rejected.output.contains("same strictSelectiveInputs").assertIsEqualTo(true)
+        result.sourceChange.output.contains("Stale selective publication plan").assertIsEqualTo(true)
+        result.replay.task(":libraries:other:publishMainPublicationToSelectiveRepository")?.outcome
+            .assertIsEqualTo(TaskOutcome.SUCCESS)
+    }
+
+    @Test
+    fun `strict staging still rejects a dependency script edit with unchanged authored resources`() = setup(object {}) {
+        prepareRetainedPlugin()
+        runRoot("planSelectivePublication", "--candidate=2", strict)
+        fileUnderProject("plugins/plugin/build.gradle.kts").appendText("\ndependencies { runtimeOnly(\"sample:external:2\") }")
+    } exercise {
+        runRoot("stageSelectivePublication", strict, "--parallel", failure = true)
+    } verify { result ->
+        result.output.contains("Stale selective publication plan").assertIsEqualTo(true, result.output)
+        result.tasks.filter { "ToSelectiveRepository" in it.path }.assertIsEqualTo(emptyList())
+    }
+
+    @Test
     fun `source changes after planning stop staging before any upload`() = setup(object {}) {
         changePlatformAfterUniformRelease()
         runRoot("planSelectivePublication", "--candidate=2")
@@ -909,7 +1066,7 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
         projectDir("libraries/other")
     }
 
-    private fun changePlatformAfterUniformRelease(portable: Boolean = false, changed: String? = "bom", marker: Boolean = false, signing: SignedRelease? = null, realPublisher: Boolean = false) {
+    private fun changePlatformAfterUniformRelease(portable: Boolean = false, changed: String? = "bom", marker: Boolean = false, signing: SignedRelease? = null, realPublisher: Boolean = false, pluginInputs: String = "") {
         compositeSettings()
         for (build in listOf("libraries", "plugins")) {
             writeProjectFile(
@@ -954,6 +1111,7 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
             }
             """,
         )
+        if (pluginInputs.isNotEmpty()) fileUnderProject("plugins/plugin/build.gradle.kts").appendText("\n" + pluginInputs.trimIndent())
         if (marker) {
             fileUnderProject("plugins/plugin/build.gradle.kts").appendText(
                 """

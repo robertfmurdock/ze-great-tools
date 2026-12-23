@@ -4,6 +4,8 @@ Follow the [agent tool dogfooding guidance](context/WORK_CHECKLIST.md#agent-tool
 
 ## Covering the release graph
 
+- **2026-12-22** — [TOOL-250](work_completed/TOOL-250-selective-plan-inputs.md), packaged e0730600 on Java at version 1. generateFingerprint showed a changed JAR without a changed source for a copied template, and no change for a runtimeOnly version edit. Comparing the publication files exposed the latter in both POM and module. Replanning the template edit advanced the library that staging had silently retained.
+
 - **2026-12-22** — [TOOL-261](work_completed/TOOL-261-selective-js-packaging.md), packaged Fingerprint on the grouped TestMints fixture. Comparing planSelectivePublication’s prerequisites.txt with release task order explained why building Action pulled in 32 library uploads. The same 107 advances delivered once each when constraint prerequisites applied only to staging.
 
 - **2026-12-22** — [TOOL-256](selective-publication-ideas.md#fresh-runners-and-checkout-paths), packaged Fingerprint at `0a84af76`, default targets. At the moved path `planSelectivePublication` separated 80 KLIB and module changes from 25 reference advances. With the original path's Gradle cache it retained all 107 without a checkout warning. Inspecting the restored IR string table explained why.

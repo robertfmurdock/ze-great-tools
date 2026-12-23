@@ -84,7 +84,7 @@ private fun Project.publicationInputs(): List<PublicationFiles> {
     return selectedPublications().map { publicationFiles(build, it) }
 }
 
-private fun Project.selectedPublications(): Collection<MavenPublication> {
+internal fun Project.selectedPublications(): Collection<MavenPublication> {
     val names = extensions.findByType(FingerprintExtension::class.java)?.publicationNames?.orNull.orEmpty()
     val publications = extensions.findByType(PublishingExtension::class.java)?.publications?.withType(MavenPublication::class.java)
     if (names.isEmpty()) return publications.orEmpty()

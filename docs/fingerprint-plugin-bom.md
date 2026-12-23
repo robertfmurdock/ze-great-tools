@@ -209,8 +209,8 @@ in an acyclic chain. Resolve dependencies during task execution. Keep the checko
 properties, targets, external inputs and repository fixed through staging.
 
 ```shell
-./gradlew --no-configuration-cache -Pversion=1.2.3 planSelectivePublication --candidate=1.2.4
-./gradlew --no-configuration-cache -Pversion=1.2.3 stageSelectivePublication
+./gradlew --no-configuration-cache -Pversion=1.2.3 -PstrictSelectiveInputs=true planSelectivePublication --candidate=1.2.4
+./gradlew --no-configuration-cache -Pversion=1.2.3 -PstrictSelectiveInputs=true stageSelectivePublication
 ```
 
 Review `build/selective/plan.tsv`. Each row identifies the coordinate, assigned version, action,
@@ -219,8 +219,37 @@ back to dependents. It checks retained files in the local repository. Missing in
 both snapshots can look like external dependencies, so check coverage first.
 
 The local `build/selective/staging.txt` binds the plan to the selected builds, records, repository
-location, comparison version, source trees and Gradle scripts. Replan after changes. Keep custom
-inputs outside those paths fixed.
+location, comparison version, source trees and Gradle scripts. Even test edits can invalidate the plan.
+
+Pass `-PstrictSelectiveInputs=true` on both requests to check additional files before any upload.
+For each selected Maven producer, including retained projects, Fingerprint checks Java main resources (including extra
+resource directories) and the source files of `Copy` tasks that the standard `jar`
+task depends on directly. For example, these existing declarations need no extra paths.
+
+```kotlin
+sourceSets.main { resources.srcDir("assets") }
+val generate = tasks.register<Copy>("generate") {
+    from("templates")
+    into(layout.buildDirectory.dir("generated"))
+}
+tasks.jar { from(generate) }
+```
+
+For other generators or custom publications, declare the authored inputs once in the producer
+project or its convention plugin. Use a Gradle file collection.
+
+```kotlin
+extra["selectivePublicationInputs"] = files("schema.json", fileTree("specs"))
+```
+
+Strict mode compares membership, project-relative paths and file contents. Automatic discovery
+skips the producer’s build directory. Keep generated outputs reproducible and freeze any remaining
+inputs, including environment values and files read by custom tasks. Keep files stable during each
+request. If verification fails, restore access, rerun `planSelectivePublication` and review the new plan.
+
+If you freeze custom inputs yourself, omit the flag or pass `-PstrictSelectiveInputs=false` on both
+requests. The original receipt checks still apply. You cannot disable strict checking for an existing
+strict plan.
 
 If staging stops, keep `build/selective/` and the repository together. Rerun the same
 `stageSelectivePublication` command without replanning or cleaning. Use one writer at a time.
@@ -249,8 +278,8 @@ In a fresh checkout, read each included build’s comparison version in the root
 when some publications now use 1.2.4. Keep that comparison version for both commands.
 
 ```shell
-./gradlew --no-configuration-cache -Pversion=1.2.3 planSelectivePublication --candidate=1.2.5
-./gradlew --no-configuration-cache -Pversion=1.2.3 stageSelectivePublication
+./gradlew --no-configuration-cache -Pversion=1.2.3 -PstrictSelectiveInputs=true planSelectivePublication --candidate=1.2.5
+./gradlew --no-configuration-cache -Pversion=1.2.3 -PstrictSelectiveInputs=true stageSelectivePublication
 ```
 
 Unchanged inputs retain every assignment and select no uploads. To keep using a directory instead,
