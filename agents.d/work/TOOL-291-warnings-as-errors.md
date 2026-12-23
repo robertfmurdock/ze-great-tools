@@ -33,8 +33,7 @@ Dogfood in this repository: enable the setting for every tool Tools applies to i
 
 ## Plan
 
-1. Resolve the findings of an independent whole-change review. Until now only each slice's author had reviewed its design.
-2. Write the component map and test walkthrough, and archive.
+1. Write the component map and test walkthrough, and archive.
 
 ## Execution log
 
@@ -48,3 +47,5 @@ Dogfood in this repository: enable the setting for every tool Tools applies to i
 - 2026-12-23 — The first Digger design never printed its deprecation warning under the configuration cache. Omission is now decided once at configuration time. See the [failure log](../failure-log.md#tool-291).
 - 2026-12-23 — Fingerprint keeps `configurationWarnings` on `FingerprintTask` and `IndexPublicationFiles`, which only tests set. Moving ownership to the shared build service failed: the configuration cache recreates services at execution and drops what configuration registered. Service parameters survive but are shared, so every task would print warnings that belong to another.
 - 2026-12-23 — Fingerprint's `configurationWarnings` changed from `@Internal` to `@Input`. A build cache hit from an explicit production-only run could otherwise skip the omission warning.
+- 2026-12-23 — An independent review of the whole change raised ten findings. Failing tests confirmed the seven product defects now fixed. A subproject applying Fingerprint lost the root setting. Setting Tagger push scope on the task still warned that it was omitted. Work Cards `skill --install` wrote before escalating. Digger's extension methods and caller-registered report tasks never warned under the configuration cache. A second Fingerprint task reading a flagged KLIB passed and could be cached clean. A Work Cards task registered without the plugin failed on a missing input. Tagger failed without first printing its new warnings. Tests now also cover warnings raised during Fingerprint and Work Cards work, and a real build failing on a synthetic GitHub Checks warning. Tagger's shipped formats and its export before failure stay, recorded in [TOOL-156](TOOL-156-january-major-removals.md#candidate-register).
+- 2026-12-23 — RoB asked that Gradle plugins follow Gradle conventions and CLIs follow CLI conventions. Gradle warnings now use `logger.warn`, so `-q` hides them. That reverses [TOOL-170](../work_completed/TOOL-170-work-cards-shallow-history.md) and the matching Digger choice, which logged incomplete-history warnings at quiet. An escalated failure still names each warning under `-q`.
