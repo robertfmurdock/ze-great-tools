@@ -12,4 +12,4 @@ testmints-standard = { module = "com.zegreatrob.testmints:standard" }
 
 [plugins]
 kotlinter = { id = "org.jmailen.kotlinter", version.ref = "kotlinter" }
-nl-littlerobots-version-catalog-update = "nl.littlerobots.version-catalog-update:1.1.2"
+nl-littlerobots-version-catalog-update = "nl.littlerobots.version-catalog-update:1.1.3"
