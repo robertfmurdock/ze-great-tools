@@ -104,6 +104,10 @@ Both contribution commands use local tags by default. Add `--require-fresh-tags`
 the sole configured Git remote. With multiple remotes, choose the publisher with `--tag-remote=origin`.
 Verification needs noninteractive access and times out after 30 seconds.
 
+To make any warning fail the report, add `--warnings-as-errors=true` or set `"warningsAsErrors": true` in `.digger`.
+The flag overrides the file. The command prints each warning, then exits 1 without writing data. With
+`--format=json` it returns code `WARNINGS_AS_ERRORS`.
+
 Patterns and the label can also be set in a `.digger` file or a shared `.ze-great-tools`/`.zegreattools`/`.zgt` file
 in the repository; see the [Digger Guide](../../tools/digger-guide/src/commonMain/resources/help/digger-guide.md) for
 precedence, and the [convention file schemas](../../docs/convention-file-schemas.md) for editor validation.

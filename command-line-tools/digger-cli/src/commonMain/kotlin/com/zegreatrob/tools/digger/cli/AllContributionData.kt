@@ -6,6 +6,7 @@ import com.github.ajalt.clikt.parameters.arguments.argument
 import com.github.ajalt.clikt.parameters.options.default
 import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.clikt.parameters.options.switch
+import com.github.ajalt.clikt.parameters.types.boolean
 import com.github.ajalt.clikt.parameters.types.enum
 import com.zegreatrob.tools.cli.loadHelpResource
 import com.zegreatrob.tools.cli.writeToFile
@@ -13,7 +14,9 @@ import com.zegreatrob.tools.digger.json.DiggerConfig
 import com.zegreatrob.tools.digger.json.toJsonString
 import kotlinx.serialization.json.Json
 
-class AllContributionData : CliktCommand() {
+class AllContributionData internal constructor(private val injectedWarnings: List<String>) : CliktCommand() {
+    constructor() : this(emptyList())
+
     private val dir by argument("git-repo")
     private val outputFile by option().default("allContributionData.json")
     private val label by option().default("")
@@ -32,11 +35,12 @@ class AllContributionData : CliktCommand() {
     private val requireFreshTags by option(help = "Verify release tags against the publisher before reporting.")
         .switch("--require-fresh-tags" to true, "--no-require-fresh-tags" to false)
     private val tagRemote by option(help = "Configured Git remote to verify when fresh tags are required.")
+    private val warningsAsErrors by option(help = "Fail with a nonzero status when Digger warns (default false).").boolean()
     private val format by option("--format", help = "Output format: text (writes to file, default) or json (stdout)")
         .enum<OutputFormat> { it.name.lowercase() }
         .default(OutputFormat.TEXT)
 
-    private fun createCore() = createDiggerCore(
+    private fun config() = loadConfig(
         directory = dir,
         options = DiggerConfig(
             majorRegex = majorRegex,
@@ -53,6 +57,7 @@ class AllContributionData : CliktCommand() {
             requireFreshTags = requireFreshTags,
             tagRemote = tagRemote,
             label = label.ifBlank { null },
+            warningsAsErrors = warningsAsErrors,
         ),
     )
 
@@ -63,7 +68,10 @@ class AllContributionData : CliktCommand() {
     """.trimIndent()
 
     override fun run() {
-        val jsonString = report(format) { createCore().allContributionData().toJsonString() }
+        val config = config()
+        val jsonString = reportWithWarnings(format, config.warningsAsErrors ?: false, injectedWarnings) { warn ->
+            createDiggerCore(dir, config, warn).allContributionData().toJsonString()
+        }
         when (format) {
             OutputFormat.JSON -> {
                 val dataElement = Json.parseToJsonElement(jsonString)

@@ -7,10 +7,13 @@ import com.zegreatrob.tools.cli.platformArgCorrection
 fun main(args: Array<String>) = cli()
     .main(platformArgCorrection(args))
 
-fun cli() = Digger()
+fun cli() = cli(injectedWarnings = emptyList())
+
+/** [injectedWarnings] enter the reports' warning channel, so tests can exercise escalation without relying on any real warning. */
+internal fun cli(injectedWarnings: List<String>) = Digger()
     .subcommands(
-        CurrentContributionData(),
-        AllContributionData(),
+        CurrentContributionData(injectedWarnings),
+        AllContributionData(injectedWarnings),
         GenerateSettingsFile(),
         Guide(),
     )

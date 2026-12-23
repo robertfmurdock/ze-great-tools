@@ -40,6 +40,8 @@ data class DiggerConfig(
     val requireFreshTags: Boolean? = null,
     @ConventionSetting("Configured Git remote publishing releases. Required for verification with multiple remotes.")
     val tagRemote: String? = null,
+    @ConventionSetting("Treat warnings as errors and exit with a nonzero status.")
+    val warningsAsErrors: Boolean? = null,
 )
 
 val diggerDefaultConfig = DiggerConfig(
@@ -50,6 +52,7 @@ val diggerDefaultConfig = DiggerConfig(
     storyIdRegex = MessageDigger.Defaults.storyIdRegex.pattern,
     easeRegex = MessageDigger.Defaults.easeRegex.pattern,
     tagRegex = DiggerCore.Defaults.tagRegex.pattern,
+    warningsAsErrors = false,
 )
 
 @InternalToolsApi
@@ -115,4 +118,5 @@ fun DiggerConfig.orElse(fallback: DiggerConfig) = DiggerConfig(
     annotatedTagsOnly = annotatedTagsOnly ?: fallback.annotatedTagsOnly,
     requireFreshTags = requireFreshTags ?: fallback.requireFreshTags,
     tagRemote = tagRemote ?: fallback.tagRemote,
+    warningsAsErrors = warningsAsErrors ?: fallback.warningsAsErrors,
 )

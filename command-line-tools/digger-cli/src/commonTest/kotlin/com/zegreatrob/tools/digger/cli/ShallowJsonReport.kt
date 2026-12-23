@@ -9,9 +9,8 @@ import kotlinx.serialization.json.jsonPrimitive
 
 internal fun CliktCommandTestResult.assertShallowWarningAndReadJsonData(): JsonElement? {
     statusCode.assertIsEqualTo(0, stderr)
-    stderr.trim().lines().singleOrNull()
-        ?.contains("This checkout is shallow")
-        .assertIsEqualTo(true, stderr)
+    stderr.lines().count { "This checkout is shallow" in it }
+        .assertIsEqualTo(1, stderr)
     val response = Json.parseToJsonElement(stdout).jsonObject
     response["status"]
         ?.jsonPrimitive

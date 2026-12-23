@@ -133,6 +133,11 @@ Extraction conventions:
   `tagger generate-settings-file --file=.zgt` and `digger generate-settings-file --file=.zgt --merge=true`, in either
   order. Digger will not write into `.tagger`.
 
+To make any warning fail the report, use `--warnings-as-errors=true`, set `{"warningsAsErrors":true}` in
+`.digger` or use `digger { warningsAsErrors.set(true) }` in Gradle. Flags and extension settings override the file.
+Warnings are still printed. The report then fails without data: the CLI exits 1, `--format=json` returns code
+`WARNINGS_AS_ERRORS` and Gradle stops before writing or exporting credits.
+
 Workflow philosophy:
 
 - Git history is the source of truth for extracted contribution signals.

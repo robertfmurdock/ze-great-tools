@@ -49,6 +49,7 @@ class CurrentContributionFunctionalTest : CurrentContributionTestSpec {
         versionRegex: String?,
         annotatedTagsOnly: Boolean?,
         showCommands: Boolean?,
+        requireFreshTags: Boolean?,
     ) {
         enableTransparency = showCommands == true
         setup()
@@ -69,6 +70,7 @@ class CurrentContributionFunctionalTest : CurrentContributionTestSpec {
                 ${if (versionRegex != null) """versionRegex.set(Regex("${versionRegex.replace("\\", "\\\\")}"))""" else ""}
                 ${if (annotatedTagsOnly != null) "annotatedTagsOnly.set($annotatedTagsOnly)" else ""}
                 ${if (showCommands != null) "showCommands.set($showCommands)" else ""}
+                ${if (requireFreshTags != null) "requireFreshTags.set($requireFreshTags)" else ""}
             }
             """.trimIndent(),
         )

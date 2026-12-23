@@ -26,6 +26,10 @@ Both contribution tasks and extension methods use local tags by default. To veri
 select the trusted publisher with `tagRemote.set("origin")` in the same block.
 The publisher query times out after 30 seconds. A failed check stops the report before output or export.
 
+To make any warning fail the report, set `digger { warningsAsErrors.set(true) }` or `"warningsAsErrors": true` in
+`.digger`. The extension overrides the file. Each warning is still logged, then the task fails before writing or
+exporting credits.
+
 ## Read and write contributions in Kotlin
 
 The `com.zegreatrob.tools:digger-json` library supports Kotlin/JVM and Kotlin/JS consumers of contribution files.

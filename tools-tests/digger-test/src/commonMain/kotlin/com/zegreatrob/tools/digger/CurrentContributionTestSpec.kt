@@ -170,6 +170,26 @@ interface CurrentContributionTestSpec : SetupWithOverrides {
     }
 
     @Test
+    fun omittedFreshTagsSettingWarnsOnceThatVerificationWillBecomeTheDefault() = longAsyncSetup(object {}) {
+        setupWithDefaults()
+        initializeGitRepo(directory = projectDir, addFileNames = addFileNames, commits = listOf("first"))
+    } exercise {
+        runCurrentContributionData()
+    } verify { result ->
+        result.output.freshTagsDefaultChangeWarnings().assertIsEqualTo(1, result.output)
+    }
+
+    @Test
+    fun explicitFreshTagsSettingDoesNotWarnOfTheDefaultChange() = longAsyncSetup(object {}) {
+        setupWithDefaults()
+        initializeGitRepo(directory = projectDir, addFileNames = addFileNames, commits = listOf("first"))
+    } exercise {
+        outputsWithExplicitFreshTags(projectDir, ::setupWithDefaults) { runCurrentContributionData().output }
+    } verify { outputs ->
+        outputs.assertNoFreshTagsDefaultChangeWarnings()
+    }
+
+    @Test
     fun shallowReleaseWarnsOnceUntilFetchingHistoryRestoresStoryAndCredit() = longAsyncSetup(object {
         val origin = createTempDirectory()
     }) {
@@ -1110,7 +1130,7 @@ interface CurrentContributionTestSpec : SetupWithOverrides {
     } exercise {
         runCurrentContributionData()
     } verify { result ->
-        result.output.contains("WARNING:").assertIsEqualTo(false)
+        result.output.contains("checkout is shallow").assertIsEqualTo(false)
         result.output.contains("git").assertIsEqualTo(
             false,
             "Expected no git commands in output when showCommands disabled. Output:\n${result.output}",

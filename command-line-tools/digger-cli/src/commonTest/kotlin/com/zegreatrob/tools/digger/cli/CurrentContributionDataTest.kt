@@ -44,6 +44,7 @@ class CurrentContributionDataTest : CurrentContributionTestSpec {
         versionRegex: String?,
         annotatedTagsOnly: Boolean?,
         showCommands: Boolean?,
+        requireFreshTags: Boolean?,
     ) {
         val baseFlags = if (showCommands == true) listOf("--show-commands") else emptyList()
         arguments = baseFlags + listOf(
@@ -60,6 +61,7 @@ class CurrentContributionDataTest : CurrentContributionTestSpec {
             easeRegex?.let { "--ease-regex=$it" },
             tagRegex?.let { "--tag-regex=$it" },
             annotatedTagsOnly?.let { if (it) "--annotated-tags-only" else "--no-annotated-tags-only" },
+            requireFreshTags?.let { if (it) "--require-fresh-tags" else "--no-require-fresh-tags" },
             versionRegex?.let { "--version-regex=$it" },
         )
     }
@@ -74,7 +76,8 @@ class CurrentContributionDataTest : CurrentContributionTestSpec {
     }
 
     override fun verifyOutput(result: CurrentContributionTestSpec.CurrentContributionDataResult) {
-        result.output.assertIsEqualTo("Data written to ${outputFile}\n")
+        result.output.lines().filterNot { it.startsWith("WARNING: ") }.joinToString("\n")
+            .assertIsEqualTo("Data written to ${outputFile}\n")
     }
 
     override fun runCurrentContributionDataExpectingFailure(): String = cli().test(arguments).stderr

@@ -1,8 +1,11 @@
 package com.zegreatrob.tools.digger
 
+import com.zegreatrob.tools.InternalToolsApi
 import com.zegreatrob.tools.adapter.git.GitAdapter
 import com.zegreatrob.tools.digger.core.DiggerCore
 import com.zegreatrob.tools.digger.core.MessageDigger
+import com.zegreatrob.tools.digger.core.WarningsEscalated
+import com.zegreatrob.tools.digger.core.reportWarnings
 import com.zegreatrob.tools.digger.json.ConventionFileException
 import com.zegreatrob.tools.digger.json.DiggerConfig
 import com.zegreatrob.tools.digger.json.loadDiggerConfig
@@ -66,9 +69,20 @@ open class DiggerExtension(private val objectFactory: ObjectFactory) {
     val annotatedTagsOnly: Property<Boolean> = objectFactory.property(Boolean::class.java)
         .convention(fileConfig.map { it.annotatedTagsOnly ?: DiggerCore.Defaults.ANNOTATED_TAGS_ONLY })
 
+    // Gradle cannot report whether a property was set explicitly, so the convention records when it supplies the default.
+    private var freshTagsDefaulted = false
+
     @Input
     val requireFreshTags: Property<Boolean> = objectFactory.property(Boolean::class.java)
-        .convention(fileConfig.map { it.requireFreshTags ?: DiggerCore.Defaults.REQUIRE_FRESH_TAGS })
+        .convention(
+            fileConfig.map {
+                it.requireFreshTags ?: DiggerCore.Defaults.REQUIRE_FRESH_TAGS.also { freshTagsDefaulted = true }
+            },
+        )
+
+    @Input
+    val warningsAsErrors: Property<Boolean> = objectFactory.property(Boolean::class.java)
+        .convention(fileConfig.map { it.warningsAsErrors ?: false })
 
     @Optional
     @Input
@@ -85,27 +99,32 @@ open class DiggerExtension(private val objectFactory: ObjectFactory) {
             workingDirectory = workingDirectory.get().absolutePath,
             commandLogger = if (showCommands.get()) logger else null,
         )
-    private val core
-        get() = DiggerCore(
-            label = label.get().ifBlank { null },
-            tagRegex = tagRegex.get(),
-            annotatedTagsOnly = annotatedTagsOnly.get(),
-            requireFreshTags = requireFreshTags.get(),
-            tagRemote = tagRemote.orNull,
-            gitWrapper = gitWrapper,
-            warn = { Logging.getLogger(DiggerExtension::class.java).quiet(it) },
-            messageDigger = MessageDigger(
-                majorRegex = majorRegex.get(),
-                minorRegex = minorRegex.get(),
-                patchRegex = patchRegex.get(),
-                noneRegex = noneRegex.get(),
-                storyIdRegex = storyIdRegex.get(),
-                easeRegex = easeRegex.get(),
-                versionRegex = versionRegex.orNull,
-                revertRegex = revertRegex.orNull,
-                versionRegexScope = versionRegexScope.orNull,
-            ),
-        )
+    private fun requireFreshTagsSetting(): Boolean? {
+        freshTagsDefaulted = false
+        val value = requireFreshTags.get()
+        return value.takeUnless { freshTagsDefaulted }
+    }
+
+    private fun core(warn: (String) -> Unit) = DiggerCore(
+        label = label.get().ifBlank { null },
+        tagRegex = tagRegex.get(),
+        annotatedTagsOnly = annotatedTagsOnly.get(),
+        requireFreshTags = requireFreshTagsSetting(),
+        tagRemote = tagRemote.orNull,
+        gitWrapper = gitWrapper,
+        warn = warn,
+        messageDigger = MessageDigger(
+            majorRegex = majorRegex.get(),
+            minorRegex = minorRegex.get(),
+            patchRegex = patchRegex.get(),
+            noneRegex = noneRegex.get(),
+            storyIdRegex = storyIdRegex.get(),
+            easeRegex = easeRegex.get(),
+            versionRegex = versionRegex.orNull,
+            revertRegex = revertRegex.orNull,
+            versionRegexScope = versionRegexScope.orNull,
+        ),
+    )
 
     private fun regexProperty(settingName: String, default: Regex, fromFile: (DiggerConfig) -> String?) = objectFactory
         .property(Regex::class.java)
@@ -117,9 +136,20 @@ open class DiggerExtension(private val objectFactory: ObjectFactory) {
         throw GradleException(exception.message ?: "", exception)
     }
 
-    fun allContributionData() = core.allContributionData()
+    fun allContributionData() = reportingWarnings { warn -> core(warn).allContributionData() }
 
-    fun currentContributionData() = core.currentContributionData()
+    fun currentContributionData() = reportingWarnings { warn -> core(warn).currentContributionData() }
 
     fun headId(): String = gitWrapper.headCommitId()
+}
+
+/** The extension's one warning channel. Reports and escalation tests both raise warnings through it. */
+@InternalToolsApi
+fun <T> DiggerExtension.reportingWarnings(report: (warn: (String) -> Unit) -> T): T = try {
+    reportWarnings(warningsAsErrors.get(), emit = { Logging.getLogger(DiggerExtension::class.java).quiet(it) }, report)
+} catch (escalated: WarningsEscalated) {
+    throw GradleException(
+        "Warnings are errors because warningsAsErrors is enabled. Resolve the warnings above or set warningsAsErrors to false.",
+        escalated,
+    )
 }

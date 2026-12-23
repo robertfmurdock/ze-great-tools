@@ -13,5 +13,6 @@ interface SetupWithOverrides {
         versionRegex: String? = null,
         annotatedTagsOnly: Boolean? = null,
         showCommands: Boolean? = null,
+        requireFreshTags: Boolean? = null,
     )
 }

@@ -14,10 +14,14 @@ class DiggerCore(
     private val warn: (String) -> Unit,
     private val tagRegex: Regex = Defaults.tagRegex,
     private val annotatedTagsOnly: Boolean = Defaults.ANNOTATED_TAGS_ONLY,
-    private val requireFreshTags: Boolean = Defaults.REQUIRE_FRESH_TAGS,
+    private val requireFreshTags: Boolean? = null,
     private val tagRemote: String? = null,
 ) {
-    private fun matchingTags() = gitWrapper.matchingTags(tagRegex, annotatedTagsOnly, requireFreshTags, tagRemote)
+    private fun matchingTags(): List<ReleaseTag> {
+        if (requireFreshTags == null) warn(FRESH_TAGS_DEFAULT_CHANGE)
+        val verify = requireFreshTags ?: Defaults.REQUIRE_FRESH_TAGS
+        return gitWrapper.matchingTags(tagRegex, annotatedTagsOnly, verify, tagRemote)
+    }
 
     private fun warnIfShallow() {
         if (gitWrapper.repositoryDepth() == RepositoryDepth.SHALLOW) {
@@ -45,6 +49,13 @@ class DiggerCore(
         tagName = tag?.ref?.name,
         tagDateTime = tag?.dateTime,
     )
+
+    companion object {
+        const val FRESH_TAGS_DEFAULT_CHANGE = "WARNING: requireFreshTags is not set. The next major release of Digger will verify " +
+            "release tags against the publisher by default. Set requireFreshTags to true to verify now, adding tagRemote when the " +
+            "repository has more than one remote, or to false to keep reporting from local tags: --require-fresh-tags or " +
+            "--no-require-fresh-tags, \"requireFreshTags\" in .digger, or digger { requireFreshTags.set(...) } in Gradle."
+    }
 
     object Defaults {
         const val ANNOTATED_TAGS_ONLY = false

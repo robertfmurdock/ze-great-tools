@@ -30,8 +30,8 @@ internal fun verifyReleaseRecovery(shallow: Contribution?, restored: Contributio
     restored?.tagName.assertIsEqualTo("v2")
     restored?.storyIds?.toSet().assertIsEqualTo(setOf("TOOL-167", "TOOL-168"))
     restored?.authors?.contains("ada@example.org").assertIsEqualTo(true)
-    before.lines().filter { "WARNING:" in it }.assertIsEqualTo(
+    before.lines().filter { "checkout is shallow" in it }.assertIsEqualTo(
         listOf("WARNING: This checkout is shallow. Digger may omit stories and credits. Fetch full history and tags, then rerun Digger."),
     )
-    after.contains("WARNING:").assertIsEqualTo(false)
+    after.contains("checkout is shallow").assertIsEqualTo(false)
 }

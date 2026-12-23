@@ -12,17 +12,20 @@ import com.zegreatrob.tools.digger.json.loadDiggerConfig
 import com.zegreatrob.tools.digger.json.orElse
 import com.zegreatrob.tools.digger.json.toConventionRegex
 
-fun CliktCommand.createDiggerCore(directory: String, options: DiggerConfig): DiggerCore = reportingErrors {
-    val config = options.orElse(loadDiggerConfig { fileName -> readFromFile("$directory/$fileName") })
+internal fun loadConfig(directory: String, options: DiggerConfig): DiggerConfig = reportingErrors {
+    options.orElse(loadDiggerConfig { fileName -> readFromFile("$directory/$fileName") })
+}
+
+internal fun CliktCommand.createDiggerCore(directory: String, config: DiggerConfig, warn: (String) -> Unit): DiggerCore = reportingErrors {
     DiggerCore(
         label = config.label ?: directory.split("/").lastOrNull(),
         tagRegex = config.tagRegex.toConventionRegex("tagRegex", DiggerCore.Defaults.tagRegex),
         gitWrapper = GitAdapter(directory, commandLogger = commandLogger()),
         annotatedTagsOnly = config.annotatedTagsOnly ?: DiggerCore.Defaults.ANNOTATED_TAGS_ONLY,
-        requireFreshTags = config.requireFreshTags ?: DiggerCore.Defaults.REQUIRE_FRESH_TAGS,
+        requireFreshTags = config.requireFreshTags,
         tagRemote = config.tagRemote,
         messageDigger = config.messageDigger(),
-        warn = { echo(it, err = true) },
+        warn = warn,
     )
 }
 

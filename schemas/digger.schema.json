@@ -114,6 +114,14 @@
             "string",
             "null"
           ]
+        },
+        "warningsAsErrors": {
+          "description": "Treat warnings as errors and exit with a nonzero status.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": false
         }
       }
     },
@@ -133,7 +141,8 @@
         "versionRegexScope": true,
         "annotatedTagsOnly": true,
         "requireFreshTags": true,
-        "tagRemote": true
+        "tagRemote": true,
+        "warningsAsErrors": true
       }
     }
   },
