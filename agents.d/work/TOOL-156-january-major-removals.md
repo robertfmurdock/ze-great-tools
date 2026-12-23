@@ -17,6 +17,8 @@ Deliver upgrade guidance with the major release so callers can identify changes 
 
 ## Compatible additions
 
+- [TOOL-278](TOOL-278-fingerprint-archive-planning-api.md) reviews the archive planning contract before narrowing it. Check the shipped surface and both client examples before any proposed removal. No breaking change approved.
+
 - [TOOL-272](../work_completed/TOOL-272-plugin-release-orchestration.md) uses [staged comparison assets](../../tools/fingerprint-plugin/README.md#compare-a-release) and [verified draft notes and asset digests](../../tools/tagger-plugin/README.md#verify-and-resume-a-github-draft). Replay the Tools comparison and signed recovery rehearsal alongside unchanged callers. No default switch.
 
 - [TOOL-271](../work_completed/TOOL-271-dogfood-major-defaults.md) exercises fresh Digger tags, required Tagger provenance, requested push scope, Maven inclusion and independent project selection in Tools. Repeat the strict signed rehearsal with the same setting through release and Portal resume. This is checkout evidence only. Keep the shipped and major candidate checks below.

@@ -6,6 +6,8 @@
 
 Can a build author use GitHub commit statuses for published-release recovery without writing a status reader and writer or adopting Tools’ release conventions? Give RoB a recommendation on whether to offer an adapter and the smallest useful opt-in. Judge it by the work removed across two consumers, safe recovery and the conventions Fingerprint would have to support. RoB owns adoption.
 
+[TOOL-278](TOOL-278-fingerprint-archive-planning-api.md) owns the planning API cleanup. Use its evidence boundary when available. Neither card requires the other to land first.
+
 ## Flow
 
 1. Start with [Tools at TOOL-276](../work_completed/TOOL-276-fingerprint-delivery-api.md). Trace the [workflow](../../.github/workflows/main.yml) through [history staging and status writes](../../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/DistributionHistory.kt), [Central](../../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/RecoverMaven.kt), [Portal](../../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/Distribution.kt) and [operator recovery](../context/GITHUB_ACTIONS_PLAYBOOK.md#deferred-tools-delivery). Include previews and retained origins.
