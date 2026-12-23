@@ -1,0 +1,6 @@
+{
+    "$schema": "https://github.com/robertfmurdock/ze-great-tools/releases/latest/download/tagger.schema.json",
+    "releaseBranch": "main",
+    "provenance": "required",
+    "pushScope": "requested"
+}

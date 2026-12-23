@@ -15,6 +15,8 @@ Reach for Digger first when you need to summarize commits for a release or hando
 
 ## Dogfooding in ze-great-tools
 
+[.digger](../../.digger) requires both reports to verify release tags against origin. Check that origin is the publisher in your clone. If Git cannot authenticate, fix read access and rerun. For a mismatch, follow the [recovery guide](../../tools/digger-guide/src/commonMain/resources/help/digger-guide.md). Ignore earlier JSON files after a failed run. Use the CLI flag `--no-require-fresh-tags` only for explicitly local evidence.
+
 - This build applies the Digger plugin: `./gradlew currentContributionData -q --console=plain` needs no install and writes `build/digger/current.json` (`allContributionData` writes `all.json` there) without printing it. Reuse a locally built CLI if it reflects the behavior you need. When checking changes to Digger, build the CLI from the checkout using [CLI execution](CLI_EXECUTION.md).
 - If output or range selection is surprising, retry with `digger --show-commands current-contribution-data . --format=json` or add the same global flag before the relevant subcommand. The trace goes to stderr. Compare the selected refs and output with Git when that helps explain the discrepancy.
 - Follow the [agent tool dogfooding guidance](WORK_CHECKLIST.md#agent-tool-dogfooding) for the [Digger log](../digger-dogfooding.md). Capture useful successes as well as friction. If you needed Git to finish, say what was missing.

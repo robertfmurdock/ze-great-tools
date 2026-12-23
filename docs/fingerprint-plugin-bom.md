@@ -222,6 +222,8 @@ The local `build/selective/staging.txt` binds the plan to the selected builds, r
 location, comparison version, source trees and Gradle scripts. Even test edits can invalidate the plan.
 
 Pass `-PstrictSelectiveInputs=true` on both requests to check additional files before any upload.
+Keep the same setting on every request that stages the plan, including `release` and
+`resumeSelectivePortal`. Restoring an attempt preserves the plan's original setting.
 For each selected Maven producer, including retained projects, Fingerprint checks Java main resources (including extra
 resource directories) and the source files of `Copy` tasks that the standard `jar`
 task depends on directly. For example, these existing declarations need no extra paths.
@@ -839,7 +841,8 @@ Central's signed files after activation. It also exercises a changed, unsigned m
 For this composite, combine the [local registry options](#rehearse-a-selected-plugin-portal-project-locally)
 with [protected storage](#recover-an-approved-stage-in-a-different-checkout). Keep the same
 absolute paths, endpoints and public keyring throughout the attempt. Use separate directories
-for the protected attempt and the registry journal. Pass the registry options from planning
+for the protected attempt and the registry journal. The rehearsal uses
+`-PstrictSelectiveInputs=true` from planning through recovery. Pass the registry options from planning
 onward, including during restore. After a registry interruption, check out the approved
 commit on a fresh runner. Use the previous published tag and candidate from the approval.
 For the sample, set `STORE` to the absolute rehearsal directory. Its `stage`, `central`,
@@ -850,7 +853,7 @@ client supplies test credentials internally. Only the release and publisher reco
 requests need the dummy Portal credentials. Consumers need only read access.
 
 ```bash
-approved=( "${localDelivery[@]}" --no-build-cache -Pstore="$STORE"
+approved=( "${localDelivery[@]}" --no-build-cache -Pstore="$STORE" -PstrictSelectiveInputs=true
   -PpreviousTag="$PREVIOUS_VERSION" -Pversion="$CANDIDATE" -PselectiveDelivery=approved )
 ./gradlew "${approved[@]}" restoreSelectiveAttempt
 ./gradlew "${approved[@]}" resumeSelectivePortal

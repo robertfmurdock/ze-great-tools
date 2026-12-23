@@ -94,6 +94,17 @@ kotlin.sourceSets {
 - Install: `./gradlew :command-line-tools:<cli>:jsLink`
 - Test: `npm exec <command>`
 
+## Audit the Tools Maven archive
+
+Run the [Fingerprint audit](../../tools/fingerprint-plugin/README.md#audit-maven-publication-coverage) from Tools for the full uniform candidate. The composite root also inventories the separately distributed Dashboard plugin. Use the same stable version and default targets for both requests.
+
+```sh
+./gradlew -p tools :preparePublicationAudit -Pversion=5.23.1
+./gradlew -p tools :prepareMavenArchive -Pversion=5.23.1 --dry-run --no-configuration-cache -I build/publication-audit.gradle -PfingerprintRepository=recovery
+```
+
+The dry run compares scheduled publications with inventory entries. It cannot verify signatures or delivery. Regenerate aggregate fingerprints from the composite before using them for release comparison because the standalone build uses a different build label.
+
 ## Diagnosing CLI selection
 
 Keep shared CLI check dependencies and test setup in [CliVerification.kt](../../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/CliVerification.kt). It consumes the distributions and stays outside publication fingerprints. Keep anything that changes shipped files in the fingerprinted [CLI build](../../command-line-tools/build.gradle.kts) or its listed packaging sources. When extracting packaging logic, include its new source in the same change.

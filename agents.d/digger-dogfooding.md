@@ -47,4 +47,6 @@ Follow the [agent tool dogfooding guidance](context/WORK_CHECKLIST.md#agent-tool
 
 ## Release boundary verification
 
+- **2026-12-22** — [TOOL-271](work_completed/TOOL-271-dogfood-major-defaults.md), local Gradle at 9f4003f1. Both reports refused an unavailable SSH publisher, then identified missing 5.23.0 over HTTPS. The earlier current.json still named 8ef186e3. After fetching just that tag, both reports and JVM CLI current agreed on one pending commit for TOOL-270.
+
 - **2026-12-20** — [TOOL-182](work_completed/TOOL-182-digger-tag-freshness.md), working build at ecf7968b with verification enabled during the trial. `./gradlew currentContributionData` reported that origin advertised 5.15.1 but the checkout lacked it. Git confirmed the target 395741fe was already an ancestor. The local 5.15.0..HEAD range contained 17 commits. After fetching only 5.15.1 at the same HEAD, `./gradlew currentContributionData allContributionData` reported eight pending commits and nine in 5.15.1. The failure identified the missing boundary without requiring us to know the release number in advance.

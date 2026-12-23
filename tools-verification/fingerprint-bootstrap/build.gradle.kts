@@ -4,8 +4,9 @@ plugins {
 }
 
 // The builds that compile Fingerprint and its conventions cannot resolve the plugin from themselves.
-kotlin.sourceSets.main {
+sourceSets.main {
     kotlin.srcDir("../../tools/fingerprint-plugin/src/main/kotlin")
+    resources.srcDir("../../tools/fingerprint-plugin/src/main/resources")
 }
 
 gradlePlugin.plugins.register("fingerprintBootstrap") {

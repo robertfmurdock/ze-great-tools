@@ -194,7 +194,7 @@ class CompositeRecoveryTest : FingerprintFunctionalTestBase() {
             val runner = GradleRunner.create().withProjectDir(checkout).withPluginClasspath(plugins)
                 .withEnvironment(cleanEnvironment + env + publisher + exports)
                 .withArguments(
-                    *args, "-Pstore=$store", "-PselectiveDeliveryKeyring=$ring",
+                    *args, "-PstrictSelectiveInputs=true", "-Pstore=$store", "-PselectiveDeliveryKeyring=$ring",
                     "-PselectiveCentralProfile=sample", "-PselectiveCentralJournal=$store/journal",
                     "-PselectiveCentralTestPort=${central.port}", "-PselectivePortalTestPort=${portal.port}",
                     "--no-watch-fs", "--no-configuration-cache", "--no-build-cache", "-q",

@@ -89,6 +89,8 @@ All nine check scans required activation. Parallel log timestamps give no critic
 
 ## Planned Tools publication
 
+[.tagger](../../.tagger) sets the release branch, requires calculation evidence and pushes only the requested tag. Run `calculateVersion` in the same clean checkout as the release. Preserve the stable calculation record in Git metadata throughout the job. Start a new build in a fresh checkout if the version or commit changes. Use `tagger tag --version X.Y.Z --dry-run=true` to verify the handoff without writing a tag.
+
 Every stable release requires a plan. The planner selects the full set when no reusable baseline exists, including the legacy all-unknown Tools record. It can retain everything. A failed download or inconsistent version record blocks release. Snapshot builds and ordinary checks run without deployment inputs.
 
 For local verification, use the [workflow](../../.github/workflows/main.yml) checkout and staged inputs. Set `TAGGER_VERSION` to the fresh candidate, `PREVIOUS_VERSION` to the previous tag and `PREVIOUS_ASSETS` to the absolute directory containing the successful release listing and downloaded files. `previewPublication --require-listing` refreshes distribution history when previous assets are configured. Use `./gradlew stageDistributionHistory` alone for diagnosis. Only a confirmed first release uses `PUBLICATION_ABSENCE=first-release` with both previous variables unset. From the repository root run:

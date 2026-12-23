@@ -254,7 +254,6 @@ val npmDownloads = files(cliCommands.map {
 val dashboardJar = files(portalBuild.projectDir.resolve("dashboard-test-summary/build/libs/dashboard-test-summary-$version.jar"))
     .builtBy(portalBuild.task(":dashboard-test-summary:jar"))
 tagger {
-    releaseBranch = "main"
     githubReleaseEnabled.set(true)
     githubReleaseDraft.set(true)
     userName = "github-actions[bot]"
