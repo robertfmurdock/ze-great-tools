@@ -12,6 +12,14 @@ Date the entry and link relevant evidence. Explain the original intent, what the
 
 Keep the full account here. If a lesson applies beyond the incident, add the smallest useful reminder to the [owning guidance](context/index.md#maintaining-guidance) and link back to the entry.
 
+## TOOL-271
+
+**2026-12-22 — I counted features exercised without checking which release code Tools could retire.** RoB asked us to dogfood as much as possible ahead of the major, especially pending defaults. In [TOOL-271](work_completed/TOOL-271-dogfood-major-defaults.md) I verified settings in the build and exercised strict selective recovery in a signed rehearsal. I knew Tools used a separate release path and stopped there. When RoB asked how much non-plugin orchestration this removed, the answer was very little. It took a second pass to identify both the work we could remove and the guarantees that prevented wider adoption.
+
+We had a reason to look sooner. The [earlier comparison](selective-publication-ideas.md#running-the-next-comparison) identified Tools’ transitive version selection as a candidate for reuse. We later built a [selective workflow](work_completed/TOOL-249-selective-release-workflow.md) without returning to that caller. My best guess is that the TestMints rehearsal became our working definition of success. It exercised interruptions and retries, but a passing recovery run told us little about changing the set of publications or completing a GitHub release while registry uploads were deliberately deferred.
+
+[TOOL-272](work_completed/TOOL-272-plugin-release-orchestration.md) moved an extra baseline download into Fingerprint, removed a duplicate comparison task and used Tagger to verify the release draft and notes. The local change removed 41 lines and added 16 in caller files. The plugins and tests grew. [Planning and delivery still differ](selective-publication-ideas.md#tools-as-a-fingerprint-customer). We could have exposed both gaps during design by walking the existing Tools release through the public API and naming the first step we could not safely delete.
+
 ## TOOL-237
 
 **2026-12-22 — I closed the investigation without asking RoB for a decision.** [TOOL-237](work_completed/TOOL-237-fingerprint-publication-selection.md) delivered a verified 5.x configuration and [evidence for changing January’s default](selective-publication-ideas.md#publication-project-selection). I called the choice open and pointed to the transition card. RoB had to ask what we delivered, what we learned and whether I needed his agreement before I asked for approval. Repeating that handoff across a release would leave him to rediscover the choices and reconstruct their context in January.

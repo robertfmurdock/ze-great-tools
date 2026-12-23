@@ -6,15 +6,23 @@ The [consumer trial](work_completed/TOOL-138-selective-release-consumers.md) res
 
 Before rollout, check that the BOM covers the dependencies consumers should declare directly and decide how users find the applicable BOM when its constraints stay unchanged. [Local upload estimates](work_completed/TOOL-137-central-publication-savings.md) and [registry history](work_completed/TOOL-139-confirmed-publication-history.md) address separate questions. Full publication remains the default.
 
+## Tools as a Fingerprint customer
+
+The [dogfooding review](failure-log.md#tool-271) found two places where replacing Tools code with the [protected selective workflow](work_completed/TOOL-249-selective-release-workflow.md) would change release behavior. Evaluate them independently.
+
+**Version selection.** Both [Tools preview](../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/PreviewPublication.kt) and [Fingerprint planning](../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/PublicationPlan.kt) advance changed publications and then advance anything that references an advanced version. Maven discovery can find a new module while [selective staging checks](../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/PublicationEvidence.kt) still require matching inventories and available retained files. Tools can add a module, retire one if no surviving reference needs it, and retain a verified deferred origin. [TOOL-273](work/TOOL-273-fingerprint-tools-planning.md) asks how to share the calculation while preserving each caller’s evidence checks and existing records.
+
+**Delivery order.** The protected workflow verifies registry delivery before promoting the GitHub release. [Tools distribution](context/GITHUB_ACTIONS_PLAYBOOK.md#stable-distribution) publishes the immutable GitHub release with its signed recovery archive first. During a [quota pause](context/GITHUB_ACTIONS_PLAYBOOK.md#deferred-tools-delivery), even a later release that selects nothing new may need to deliver those original bytes. Explicit deferral proves neither registry availability nor an interrupted upload. An ambiguous attempt requires investigation. [TOOL-274](work/TOOL-274-fingerprint-tools-distribution.md) asks how to resume from the published archive in a clean checkout without rebuilding, signing again or repeating successful channel writes.
+
 ## Comparison baseline
 
 Use the previous tag and its published GitHub release as the baseline. Selective planning requires a complete, compatible publication fingerprint manifest and version record for that tag. Registry delivery follows GitHub publication. The record describes intent. [Distribution history](context/GITHUB_ACTIONS_PLAYBOOK.md#stable-distribution) supplies separate evidence of channel completion.
 
-- With a valid baseline, plan selectively. Block deployment if any retained origin lacks successful delivery evidence on its channel. Never expand the upload to compensate for uncertain delivery.
+- With a valid baseline, plan selectively. For Tools, distinguish [explicitly deferred origins](#tools-as-a-fingerprint-customer) from successful deliveries. Block deployment when a retained origin has neither verified success nor a verified deferral on its channel. Never expand the upload to compensate for uncertain delivery.
 - On the first release, or when the previous release is confirmed absent, unpublished or missing required assets, plan a full Tools publication at the next eligible fresh stable version. Do the same for malformed, incomplete or incompatible baseline data, including unknown versions. Record the reason. The resulting complete release becomes the next baseline.
 - If access, an outage or an interrupted transfer leaves the baseline uncertain, retry or stop. A failed download or ambiguous 404 alone cannot justify a full upload.
 
-Following the original [TOOL-152](work_completed/TOOL-152-previous-release-assets.md), keep retrieval in the [release workflow](../.github/workflows/main.yml). Ask Tagger for the previous version once. Use a fresh directory per attempt and expose each file only after its download succeeds. Each consumer interprets its own files. [TOOL-143](work_completed/TOOL-143-release-publication-versions.md) consolidates retrieval alongside the version record.
+The [release workflow](../.github/workflows/main.yml) asks Tagger for the previous version once and confirms the release listing and asset sizes. Since [TOOL-272](work_completed/TOOL-272-plugin-release-orchestration.md), Fingerprint retrieves the additional version record during comparison when the fingerprints differ. Preserve the [original retrieval guarantees](work_completed/TOOL-152-previous-release-assets.md). Use a fresh directory per attempt and expose each file only after its download succeeds. Each consumer interprets its own files.
 
 ## Fingerprint plugin
 
