@@ -96,6 +96,7 @@ jobs:
       - name: Build 🔨
         env:
           GRADLE_CHECKS_TOKEN: ${{ github.token }}
+          GRADLE_CHECKS_WARNINGS_AS_ERRORS: "true"
         run: ./gradlew checkRelease --continue -PnativeCli=linuxX64 -Pversion=${{ env.TAGGER_VERSION }} --no-configuration-cache --scan
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: ${{ always() }}

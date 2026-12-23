@@ -59,6 +59,12 @@ configureCliVerification()
 
 fingerprintConfig {
     includedProjects = setOf("digger-cli", "tagger-cli", "work-cards-cli")
+    publicationProjects.set(emptySet())
+    warningsAsErrors.set(true)
+}
+
+tasks.aggregateFingerprints {
+    publicationManifest.set(tasks.generatePublicationFingerprints.flatMap { it.manifest })
 }
 
 tasks {

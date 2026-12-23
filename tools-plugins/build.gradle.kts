@@ -20,6 +20,12 @@ tasks.generateFingerprint { pluginVersion.set("3.9.13") }
 
 fingerprintConfig {
     includedProjects = setOf("dashboard-test-summary")
+    publicationProjects.set(emptySet())
+    warningsAsErrors.set(true)
+}
+
+tasks.aggregateFingerprints {
+    publicationManifest.set(tasks.generatePublicationFingerprints.flatMap { it.manifest })
 }
 
 gradlePlugin {

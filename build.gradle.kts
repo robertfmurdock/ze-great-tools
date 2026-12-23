@@ -27,6 +27,7 @@ plugins {
 
 workCards {
     exampleFile.set("agents.d/context/WORK_CARD_EXAMPLE.md")
+    warningsAsErrors.set(true)
 }
 
 val checkWorkCardsSkill = tasks.register("checkWorkCardsSkill") {
@@ -313,6 +314,7 @@ tasks.aggregateFingerprints {
 
 fingerprintConfig {
     includedBuilds = listOf("command-line-tools", "tools", "tools-plugins")
+    warningsAsErrors.set(true)
 }
 
 tasks {

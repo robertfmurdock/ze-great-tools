@@ -1,3 +1,4 @@
 {
-  "exampleFile": "agents.d/context/WORK_CARD_EXAMPLE.md"
+  "exampleFile": "agents.d/context/WORK_CARD_EXAMPLE.md",
+  "warningsAsErrors": true
 }

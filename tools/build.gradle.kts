@@ -45,6 +45,11 @@ fingerprintConfig {
         "work-cards-plugin",
     )
     publicationProjects.set(emptySet())
+    warningsAsErrors.set(true)
+}
+
+tasks.aggregateFingerprints {
+    publicationManifest.set(tasks.generatePublicationFingerprints.flatMap { it.manifest })
 }
 
 tasks.generatePublicationFingerprints {
