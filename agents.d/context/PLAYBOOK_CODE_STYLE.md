@@ -25,6 +25,7 @@ See `agents.d/context/TESTING.md` for complete TDD cycle, TestMints patterns, an
 ### Functions
 - Target <10 lines; break only when clarity demands
 - Name intent, not implementation
+- **Follow the component's existing mechanism.** When nearby code in the same component already solves the same problem, such as how sibling tasks skip snapshots, use its approach or record why it doesn't fit. See [TOOL-289](../failure-log.md#tool-289).
 
 ### Decisions and types
 - **Give each decision one owner.** When several branches answer the same question, evaluate the rule once where it belongs and pass the result forward. Recheck when relevant state changes or a trust boundary requires independent validation.
