@@ -12,6 +12,10 @@ Date the entry and link relevant evidence. Explain the original intent, what the
 
 Keep the full account here. If a lesson applies beyond the incident, add the smallest useful reminder to the [owning guidance](context/index.md#maintaining-guidance) and link back to the entry.
 
+## TOOL-291
+
+**2026-12-23 — Claude Code cherry-picked a delegated commit under RoB's identity and signing key.** The machine instructions require every agent commit to carry the agent identity and the agent SSH key. Claude passed those settings to `git commit`, but integrated the first worktree slice with a plain `git cherry-pick`. Git rewrote the commit with RoB as committer and signed it with the global fallback key. The signature check that Claude runs after each commit showed an unexpected key fingerprint. Claude amended the commit with the agent identity and key before anything was pushed, and then passed the same settings to every later cherry-pick. A cherry-pick, rebase or amend creates a new commit just as `git commit` does, so the agent settings belong on every command that writes a commit.
+
 ## TOOL-268
 
 **2026-12-23 — Codex reported a release-owner rehearsal as opt-in after checking only part of the task graph.** [TOOL-268](work_completed/TOOL-268-hosted-selective-verification.md#execution-log) gave maintainers a separate recovery exercise before adoption or after upgrades. In `db9e81dc` Codex excluded its tag from functionalTest and registered [a separate Test task](../tools/fingerprint-plugin/build.gradle.kts). The review recorded 50.9 seconds locally and said the fresh builds remained opt-in. [TOOL-271](work_completed/TOOL-271-dogfood-major-defaults.md#execution-log) later checked that ordinary check gained no invocation.

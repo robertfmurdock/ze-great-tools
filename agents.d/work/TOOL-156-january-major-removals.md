@@ -17,6 +17,7 @@ Deliver upgrade guidance with the major release so callers can identify changes 
 
 ## Compatible additions
 
+- [TOOL-291](TOOL-291-warnings-as-errors.md) warns on the current major when callers omit a setting whose default is approved to switch (Tagger push scope, Digger fresh tags, Fingerprint Maven inclusion and selection) or use Work Cards `--completion`. Callers can enforce migration with `warningsAsErrors`. At the boundary, remove each warning with its emission test when its default switches.
 - [TOOL-278](../work_completed/TOOL-278-fingerprint-archive-planning-api.md) narrowed the unshipped archive planning experiment. No shipped API removal or default switch proposed.
 
 - [TOOL-272](../work_completed/TOOL-272-plugin-release-orchestration.md) uses [staged comparison assets](../../tools/fingerprint-plugin/README.md#compare-a-release) and [verified draft notes and asset digests](../../tools/tagger-plugin/README.md#verify-and-resume-a-github-draft). Replay the Tools comparison and signed recovery rehearsal alongside unchanged callers. No default switch.
