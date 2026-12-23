@@ -13,6 +13,7 @@ Load cost: tokens shown are approximate full file size.
 - [GITHUB_ACTIONS_PLAYBOOK.md](GITHUB_ACTIONS_PLAYBOOK.md) (~1800t) — GitHub integration and release operations. Load alongside the Gradle playbook when adding or changing workflows.
 - [GIT_WORKFLOW.md](GIT_WORKFLOW.md) (~1500t) — feedback time and commit standards. Load when planning a commit-sized slice, creating commits, or analyzing Git history.
 - [REFACTOR_AGENT.md](REFACTOR_AGENT.md) (~400t) — before repeating mechanical edits or archiving a card.
+- [SUBAGENTS.md](SUBAGENTS.md) (~900t) — when delegation pays, briefs, checkpoints, independent review and integration. Load before starting a subagent or reporting a large change as done.
 - [TOOLING_LIFETIME.md](TOOLING_LIFETIME.md) (~250t) — when tooling earns a permanent home; remove it with its last use. Load when adding, retaining, or removing tooling or dependencies.
 
 ## Situational

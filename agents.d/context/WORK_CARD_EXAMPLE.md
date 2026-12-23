@@ -1,6 +1,6 @@
 # TOOL-123 — List unfinished reviews
 
-**Work card protocol: 7**
+**Work card protocol: 8**
 
 This fictional card illustrates the [work card protocol](WORK_CHECKLIST.md) in
 `agents.d/context/WORK_CHECKLIST.md`.
@@ -25,10 +25,20 @@ Let a reviewer see which pull requests still need their attention without openin
 ## Plan
 
 1. The CLI maintainer will add the query and command together, then verify the packaged output against the fixture.
+2. Before archiving, answer who checked the change besides its author. The CLI maintainer expects a fresh review, because hiding a request that still needs attention would be easy to miss.
 
 ## Execution log
 
 - 2026-12-10: The service already identifies completed reviews. Reuse that status so the CLI does not have to infer completion from comments.
+
+---
+
+## Closeout excerpt
+
+The outcome answers the question from the plan. Either form works.
+
+- **Independent review** — Reviewed. A read-only subagent checked the final diff and found that an unavailable service printed `No pending reviews.` The CLI now exits nonzero, with a test that failed first. Nothing changed after that fix except this card.
+- **Independent review** — Not reviewed. The likeliest mistake was hiding a request that still needs attention. The fixture has one excluded request per filter, and removing each filter in turn failed the exact output check.
 
 ---
 

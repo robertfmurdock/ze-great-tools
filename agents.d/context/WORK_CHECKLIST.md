@@ -12,11 +12,11 @@ cards relate to the repository's guidance. Other repositories can use their own 
 The [work card tooling](../../tools/work-cards-plugin/README.md) helps people and agents engage
 with tracked work in Git; it does not define this process.
 
-**Current version: 7**
+**Current version: 8**
 
 Review the project's [worked example](WORK_CARD_EXAMPLE.md) when updating this protocol.
 
-Use a card for requested planning, multi-slice work, or handoffs. A small standalone change can declare its design in the conversation. New or substantively revised cards put `**Work card protocol: 7**` below the title. Apply the current closeout rules to active and reopened cards. Preserve the recorded version on archived snapshots.
+Use a card for requested planning, multi-slice work, or handoffs. A small standalone change can declare its design in the conversation. New or substantively revised cards put `**Work card protocol: 8**` below the title. Apply the current closeout rules to active and reopened cards. Preserve the recorded version on archived snapshots.
 
 ## Card numbering
 
@@ -31,7 +31,7 @@ Use a card for requested planning, multi-slice work, or handoffs. A small standa
 - **Flow** — Trace a caller's intent from the ordinary entry point to the observable result. Name the command, task, or API when applicable, show what each boundary passes, and identify where the card ends and what can be exercised today. Update the flow when the design changes.
 - **Constraints and acceptance evidence** — State what observable outcome each check establishes and any essential behavior it leaves unverified. Prefer existing tests, task graphs, generated metadata, CI, and release records. For any required check that needs maintainer action, external access, or an observation window, surface it during planning or as soon as it becomes apparent. Name the decision it supports, why existing evidence is insufficient, and who can run it. Keep optional investigations separate from acceptance.
 - **Defect escape** — For a defect, state how it escaped and name the one check, preferably an existing one extended, that now catches it at the owning boundary, or say why normal delivery already would. Guard only the failure that happened. Before naming what exposed it, find the last passing run that went through the same path and explain the difference. See [TOOL-289](../failure-log.md#tool-289).
-- **Plan** — List remaining slices in order, with the next action and any concrete blocker first. Name each slice's independently useful outcome using the same terms as the flow. Consider [feedback time](GIT_WORKFLOW.md#feedback-time) when choosing the next slice and its acceptance checks. Keep required cross-module changes together so each slice is safe to merge and release if work stops there.
+- **Plan** — List remaining slices in order, with the next action and any concrete blocker first. Name each slice's independently useful outcome using the same terms as the flow. Consider [feedback time](GIT_WORKFLOW.md#feedback-time) when choosing the next slice and its acceptance checks. Keep required cross-module changes together so each slice is safe to merge and release if work stops there. End the plan with [who will check the work besides its author](#who-checked-this-besides-the-author).
 - **Execution log** — Record landed slices, consequential findings, and decisions that change scope, design, or validation in the order they happen. When direction changes, update the flow and plan as affected and record what prompted the change and what it means for delivery. Link evidence where useful.
 
 Keep Flow, Plan, and Execution Log in that order when present. Write for the next contributor deciding what to build, why, and how to verify it. Keep each requirement in one place. Omit routine commands, test-pass counts, editing commentary, and details already in linked evidence. Record exact revisions when they help reproduce evidence or explain a decision.
@@ -91,6 +91,15 @@ On resume, inspect Git state, delivery commits, tests, and prior evidence. Carry
 
 Once acceptance evidence is complete, perform the [whole-change refactor review](REFACTOR_AGENT.md) in the main session and use its delegation criteria for focused independent checks. Fix warranted in-scope findings through normal slice validation and [refresh the closeout review after fixes](REFACTOR_AGENT.md#after-a-review-fix). Reconcile old checklist items against valid delivery evidence or an explicit owner decision. If a tool helped or got in the way enough to warrant a [dogfooding observation](#agent-tool-dogfooding), make sure it's recorded. Give distinct follow-up outcomes their own cards.
 
+### Who checked this besides the author?
+
+Every card answers this in its outcome, under `**Independent review**`, before it is archived or reported to RoB as done. Whether to get a [fresh review](SUBAGENTS.md#independent-review) is the agent's decision. Leaving the question unanswered isn't.
+
+- **Reviewed:** who or what reviewed the final change, what it found, what changed, and what has changed since without a second look.
+- **Not reviewed:** the mistake most likely to have slipped past the author, and the evidence that would have caught it. "Small change" or "tests pass" doesn't answer that. If you can't name the evidence, get the review.
+
+An author's own review, a self-review by the subagent that wrote the code, and a passing check don't count as independent. Give RoB the same answer in the handoff, so he doesn't have to ask. See [TOOL-291](../failure-log.md#tool-291).
+
 ### Closeout review
 
 Before archiving, link the delivered outcome and verify that its intended audience can use it without reading the card.
@@ -120,6 +129,8 @@ Move any convention the work established into its owning guidance. Replace the r
 Treat an archived card as a snapshot of the work at closeout. Repair links as needed and preserve the original account. Give distinct later work its own card and link back to the snapshot. If work directly continues the same outcome or the maintainer explicitly reopens it, move the card back to `agents.d/work/`, update inbound links, and record why it reopened. On re-close, refresh the outcome, component map, and test walkthrough.
 
 ## Versions
+
+- **8** — Requires each card to say who checked the change besides its author, or what evidence stands in for that review.
 
 - **7** — Names an independently usable outcome during planning and checks its delivery before archive.
 

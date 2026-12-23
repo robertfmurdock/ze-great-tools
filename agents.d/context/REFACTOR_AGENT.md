@@ -32,6 +32,4 @@ Repeat after further fixes until the final patch has passed the affected reviews
 
 ## Delegation
 
-Use one read-only subagent when independent judgment would help resolve a specific consequential question, such as test sensitivity or downstream compatibility. Provide the relevant diff, contract, and existing evidence. Ask for actionable findings with file references and a verification step. Require Testmints for test review. The implementing agent verifies findings and owns validation.
-
-For the next few delegated reviews, record whether a finding changed the patch, elapsed time, and token usage when available.
+Follow [independent review](SUBAGENTS.md#independent-review) to decide whether this change needs a fresh reviewer and how to brief one. A narrow question, such as test sensitivity or downstream compatibility, can also justify one.
