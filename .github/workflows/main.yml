@@ -74,25 +74,11 @@ jobs:
         continue-on-error: true
         run: >-
           ./gradlew -q --continue -Pversion="$PREVIOUS_VERSION"
-          :compareRelease --github --directory="$PREVIOUS_ASSETS" --reports=all --export-match
+          :compareRelease --github --directory="$PREVIOUS_ASSETS" --reports=all --export-match --stage-asset=publication-versions.tsv
       - name: Version
         run: ./gradlew calculateVersion -PexportToGithub=true -PtaggerForceSnapshot=${{ steps.compare.outcome == 'success' && env.FINGERPRINT_MATCHES_PREVIOUS == 'true' }} --scan
-      - name: Stage previous publication versions
-        if: &stableWithPrevious ${{ env.PREVIOUS_ASSETS != '' && !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
-        continue-on-error: true
-        env:
-          ASSET: publication-versions.tsv
-        run: |
-          for attempt in 1 2; do
-            part="$PREVIOUS_ASSETS/$ASSET.$attempt.part"
-            if gh release download "$PREVIOUS_VERSION" -p "$ASSET" -O "$part"; then
-              mv "$part" "$PREVIOUS_ASSETS/$ASSET"
-              exit 0
-            fi
-          done
-          exit 1
       - name: Confirm previous release and asset sizes
-        if: *stableWithPrevious
+        if: ${{ env.PREVIOUS_ASSETS != '' && !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
         continue-on-error: true
         run: |
           releases="repos/$GITHUB_REPOSITORY/releases"

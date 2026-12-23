@@ -56,6 +56,13 @@ place. Pass `--directory` with an existing empty directory to retain completed f
 such as publication planning. Use a fresh directory on every run. Otherwise the task creates a unique
 directory in system temporary storage.
 
+To stage an additional release record for planning, add `--stage-asset=publication-versions.tsv`
+to a GitHub comparison with `--directory`. Supply a single filename beginning with a letter or
+digit and containing only ASCII letters, digits, dots, underscores or hyphens. A match skips
+the extra request. On a difference or unavailable comparison, the task tries each requested
+file at most twice, even if a report also uses it. A missing download leaves the comparison
+outcome intact. Verify the record against the release listing before relying on it.
+
 The task prints `Release fingerprint match`, `difference` or `unavailable`. All three are successful
 comparison outcomes. Only equal, complete lowercase SHA-256 digests match. A missing or malformed digest
 is unavailable. On either non-match, the default `log` report prints removed and added entries, ignoring

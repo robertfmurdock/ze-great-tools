@@ -4,6 +4,8 @@ Follow the [agent tool dogfooding guidance](context/WORK_CHECKLIST.md#agent-tool
 
 ## Covering the release graph
 
+- **2026-12-22** — [TOOL-272](work_completed/TOOL-272-plugin-release-orchestration.md), local comparison against GitHub 5.23.0. The staged version record and report files fed the 9.9.8 preview without a separate download loop. The standalone comparison task also served preview, removing the second registration. Tools still needed the release listing to distinguish missing assets from incomplete transfers.
+
 - **2026-12-22** — [TOOL-271](work_completed/TOOL-271-dogfood-major-defaults.md), local candidate 5.23.1. The root audit reported six extra Dashboard files against the Tools recovery graph. The [Tools-only audit](context/GRADLE_PLAYBOOK.md#audit-the-tools-maven-archive) exposed a missing bootstrap resource, then verified 50 publications and 228 files after packaging it. The signed rehearsal also needed strict mode on release and Portal resume because both stage the plan again.
 
 - **2026-12-22** — [TOOL-250](work_completed/TOOL-250-selective-plan-inputs.md), packaged e0730600 on Java at version 1. generateFingerprint showed a changed JAR without a changed source for a copied template, and no change for a runtimeOnly version edit. Comparing the publication files exposed the latter in both POM and module. Replanning the template edit advanced the library that staging had silently retained.

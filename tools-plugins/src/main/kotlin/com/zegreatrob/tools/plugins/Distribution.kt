@@ -375,7 +375,7 @@ internal fun PublicationVersions.releaseNotes(cli: String) = buildString {
     appendLine("```")
 }
 
-fun verifyUploadedAssets(version: String, files: Set<File>) {
+fun releaseNotes(version: String, files: Collection<File>): String {
     require(stable.matches(version))
     val versions = requireNotNull(readVersions(version, files.single { it.name == RECORD }.readText()))
     require(versions.hasCentral() == files.any { it.name == ARCHIVE }) { "Central payload differs from release plan" }
@@ -386,13 +386,5 @@ fun verifyUploadedAssets(version: String, files: Set<File>) {
     jars.singleOrNull()?.let {
         require(readDashboard(version, evidence.single()).jar == it.digest()) { "Dashboard JAR differs from candidate" }
     }
-    val query = """.[] | select(.tag_name == "$version" and .draft == true) | .assets | @json"""
-    val listing = gh("api", "--paginate", "repos/$REPO/releases?per_page=100", "--jq", query)
-    val assets = JsonSlurper().parseText(listing.lines().filter(String::isNotBlank).single()) as List<*>
-    val hashes = assets.map { it as Map<*, *> }.associate { it["name"] to it["digest"] }
-    require(hashes == files.associate { it.name to "sha256:${it.digest()}" }) {
-        "GitHub assets differ from local release $version. Inspect the draft before publishing."
-    }
-    val notes = files.single { it.name == "cli-downloads.md" }
-    gh("release", "edit", version, "--repo", REPO, "--notes", versions.releaseNotes(notes.readText()))
+    return versions.releaseNotes(files.single { it.name == "cli-downloads.md" }.readText())
 }

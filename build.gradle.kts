@@ -1,4 +1,3 @@
-import com.zegreatrob.tools.ComparePublicationFingerprintsTask
 import com.zegreatrob.tools.includedPublicationManifest
 import com.zegreatrob.tools.plugins.CliAssets
 import com.zegreatrob.tools.plugins.Destination
@@ -7,6 +6,7 @@ import com.zegreatrob.tools.plugins.cliAssets
 import com.zegreatrob.tools.plugins.plannedPublication
 import com.zegreatrob.tools.plugins.publicationReceipt
 import com.zegreatrob.tools.plugins.registerStage
+import com.zegreatrob.tools.plugins.releaseNotes
 import com.zegreatrob.tools.workcards.gradleWorkCardsSkill
 
 plugins {
@@ -164,15 +164,7 @@ tasks.generatePublicationVersions {
 tasks.comparePublicationFingerprints {
     dependsOn(toolsManifest.buildDependencies)
     candidate.convention(publicationManifestFile)
-}
-
-val previewComparison = tasks.register<ComparePublicationFingerprintsTask>("comparePreviewInputs") {
-    group = "verification"
-    description = "Compare the staged release against the current Tools inventory"
-    baseline.set(previousAssets.map { it.file("publication-fingerprints.tsv") })
-    dependsOn(toolsManifest.buildDependencies)
-    candidate.set(publicationManifestFile)
-    report.set(layout.buildDirectory.file("preview-comparison.tsv"))
+    baseline.convention(previousAssets.map { it.file("publication-fingerprints.tsv") })
 }
 
 tasks.previewPublication {
@@ -181,7 +173,7 @@ tasks.previewPublication {
     }
     dependsOn(toolsManifest.buildDependencies)
     manifest.set(publicationManifestFile)
-    comparison.set(previewComparison.flatMap { it.report })
+    comparison.set(tasks.comparePublicationFingerprints.flatMap { it.report })
     assets.set(previousAssets)
     toolsDirectory.set(layout.projectDirectory.dir("tools"))
     absence.convention(absenceReason)
@@ -259,6 +251,15 @@ tagger {
     userName = "github-actions[bot]"
     userEmail = "6215634+robertfmurdock@users.noreply.github.com"
     if (!project.version.toString().contains("SNAPSHOT")) {
+        requireGithubAssetDigests.set(true)
+        if (combinedRelease || gradle.startParameter.taskNames.singleOrNull()?.removePrefix(":") == "release") {
+            val sha = providers.environmentVariable("GITHUB_SHA").orNull
+            require(sha != null && sha.matches(Regex("[0-9a-f]{40}"))) { "Set GITHUB_SHA to the approved release commit" }
+            verifyGithubRelease(sha, layout.buildDirectory.file("github-release-$stableVersion.json").get().asFile)
+            verifiedGithubReleaseNotes.set(githubReleaseAssets.elements.map { assets ->
+                releaseNotes(stableVersion, assets.map { it.asFile })
+            })
+        }
         githubReleaseAssets.from(linuxDownloads, npmDownloads)
         if (deployment?.selectsDashboard == true) githubReleaseAssets.from(dashboardJar, dashboardRecord)
         if (deployment != null) githubReleaseAssets.from(
@@ -345,10 +346,6 @@ tasks {
             doFirst { require(verifyPreview != null) { "Use the prepared stable release graph" } }
         }
         dependsOn("validateGithubReleaseAssets")
-    }
-    named("githubReleasePublish") {
-        val assets = tagger.githubReleaseAssets
-        doFirst { com.zegreatrob.tools.plugins.verifyUploadedAssets(stableVersion, assets.files) }
     }
     release {
         dependsOn("check")

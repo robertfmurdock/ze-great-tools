@@ -26,6 +26,8 @@ open class TaggerExtension(
 
     val githubReleaseAssets = objectFactory.fileCollection()
 
+    val requireGithubAssetDigests = objectFactory.property(Boolean::class.java).convention(false)
+    val verifiedGithubReleaseNotes = objectFactory.property(String::class.java)
     internal val verification = objectFactory.property(ReleaseVerification::class.java).apply { finalizeValueOnRead() }
 
     fun verifyGithubRelease(expectedSha: String, attempt: File, resume: Boolean = false) {

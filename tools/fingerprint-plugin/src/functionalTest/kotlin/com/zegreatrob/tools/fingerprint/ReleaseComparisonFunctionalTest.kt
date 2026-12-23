@@ -28,6 +28,7 @@ class ReleaseComparisonFunctionalTest : FingerprintFunctionalTestBase() {
             "bin/gh",
             """
             #!/bin/sh
+            echo "$5" >> requests
             case "$5" in
               aggregate-fingerprint.txt) cp build/aggregate-fingerprint.txt "$7" ;;
               *) echo "$5" > "$7" ;;
@@ -35,9 +36,10 @@ class ReleaseComparisonFunctionalTest : FingerprintFunctionalTestBase() {
         """,
         ).setExecutable(true)
     } exercise {
-        githubRunner(bin, env).withArguments("compareRelease", "--github", "--directory=$stage", "--reports=all", "--export-match", "--continue", "-Pversion=1.2.3").buildAndFail()
+        githubRunner(bin, env).withArguments("compareRelease", "--github", "--directory=$stage", "--stage-asset=publication-fingerprints.tsv", "--reports=all", "--export-match", "--continue", "-Pversion=1.2.3").buildAndFail()
     } verify { result ->
         result.task(":generateFingerprint")?.outcome.assertIsEqualTo(TaskOutcome.FAILED, result.output)
+        fileUnderProject("requests").readLines().count { it == "publication-fingerprints.tsv" }.assertIsEqualTo(1)
         stage.resolve("aggregate-fingerprint.txt").readText().assertIsEqualTo(digest)
         listOf("aggregate-fingerprint-manifest.log", "project-fingerprints.tsv", "publication-fingerprints.tsv").forEach {
             stage.resolve(it).readText().assertIsEqualTo("$it\n")
@@ -73,13 +75,13 @@ class ReleaseComparisonFunctionalTest : FingerprintFunctionalTestBase() {
     }
 
     @Test
-    fun repeatedComparisonDiscardsInterruptedMatchingDownloadsAndKeepsIndependentReports() = setup(object {
+    fun onlyNonMatchesStageExtraAssetsAndDiscardInterruptedDownloads() = setup(object {
         val env = writeProjectFile("env", "FINGERPRINT_MATCHES_PREVIOUS=false").apply { appendText("\n") }
         val requests = fileUnderProject("requests")
         val bin = projectDir("bin")
         val stage = projectDir("stage")
-        val runner = githubRunner(bin, env)
-            .withArguments("compareRelease", "--github", "--reports=all", "--export-match", "-Pversion=1.2.3", "--configuration-cache")
+        fun compare(directory: File) = githubRunner(bin, env)
+            .withArguments("compareRelease", "--github", "--directory=$directory", "--stage-asset=versions.tsv", "--reports=all", "--export-match", "-Pversion=1.2.3", "--configuration-cache")
     }) {
         writeProject("remote", """plugins { id("com.zegreatrob.tools.fingerprint") }""")
         writeProjectFile(
@@ -91,15 +93,16 @@ class ReleaseComparisonFunctionalTest : FingerprintFunctionalTestBase() {
             case "$5" in
               aggregate-fingerprint.txt) cp build/aggregate-fingerprint.txt "$7" && test ! -f interrupt ;;
               project-fingerprints.tsv) exit 1 ;;
+              versions.tsv) if [ ! -f retry ]; then touch retry; echo partial > "$7"; exit 1; fi; echo complete > "$7" ;;
               *) echo "$5" > "$7" ;;
             esac
         """,
         ).setExecutable(true)
     } exercise {
-        val first = runner.build()
+        val first = compare(projectDir("matched")).build()
         val afterMatch = env.readLines()
         writeProjectFile("interrupt", "")
-        val second = runner.withArguments(runner.arguments + "--directory=$stage").build()
+        val second = compare(stage).build()
         Triple(first.output, afterMatch, second.output)
     } verify { (first, afterMatch, output) ->
         first.contains("Release fingerprint match").assertIsEqualTo(true, first)
@@ -117,9 +120,12 @@ class ReleaseComparisonFunctionalTest : FingerprintFunctionalTestBase() {
                 "project-fingerprints.tsv",
                 "project-fingerprints.tsv",
                 "publication-fingerprints.tsv",
+                "versions.tsv",
+                "versions.tsv",
             ).map { "release download 1.2.3 -p $it -O" },
         )
-        stage.list()?.sorted().assertIsEqualTo(listOf("aggregate-fingerprint-manifest.log", "publication-fingerprints.tsv"))
+        stage.list()?.sorted().assertIsEqualTo(listOf("aggregate-fingerprint-manifest.log", "publication-fingerprints.tsv", "versions.tsv"))
+        stage.resolve("versions.tsv").readText().assertIsEqualTo("complete\n")
         stage.resolve("publication-fingerprints.tsv").readText().assertIsEqualTo("publication-fingerprints.tsv\n")
     }
 

@@ -21,7 +21,7 @@ case "$1 $2" in
   "repo view") echo https://github.com/sample/project ;;
   "release view")
     if test "${4:-}" = --repo; then
-      printf '{"databaseId":%s,"tagName":"%s","isDraft":%s}' "$id" "$version" "$(test "$assets" = "$draft" && echo true || echo false)"
+      printf '{"body":"%s","databaseId":%s,"tagName":"%s","isDraft":%s}' "$(cat "$log/published-notes" 2>/dev/null || true)" "$id" "$version" "$(test "$assets" = "$draft" && echo true || echo false)"
     elif test -d "releases/$3"; then echo false
     elif test -d "$draft"; then echo true
     else echo 'release not found' >&2; exit 1
@@ -39,7 +39,8 @@ case "$1 $2" in
     for file in "$assets"/*; do
       test -f "$file" || continue
       id=$(ls -i "$file" | awk '{print $1}')
-      printf ',[{"id":%s,"name":"%s","state":"uploaded","size":%s}]' "$id" "${file##*/}" "$(wc -c < "$file")"
+      digest=$(shasum -a 256 "$file" | awk '{print $1}')
+      printf ',[{"digest":"sha256:%s","id":%s,"name":"%s","state":"uploaded","size":%s}]' "$digest" "$id" "${file##*/}" "$(wc -c < "$file")"
     done
     echo ']' ;;
   "api repos/sample/project/releases/assets/"*)
@@ -56,7 +57,8 @@ case "$1 $2" in
     cp "$6" "$draft/$name" ;;
   "api repos/sample/project/releases/$id")
     test "$3 $4 $5 $6" = '-X PATCH -F draft=false'
-    echo publish >> "$log/edits"
+    test "$7" = -f
+    echo "${8#body=}" >> "$log/published-notes"
     mv "$draft" "$published"
     exit 1 ;;
   *) echo "Unexpected gh $*" >&2; exit 2 ;;

@@ -25,6 +25,13 @@ abstract class GithubAssetsTask : Exec() {
     @get:Optional
     internal abstract val verification: Property<ReleaseVerification>
 
+    @get:Input
+    @get:Optional
+    internal abstract val notes: Property<String>
+
+    @get:Input
+    internal abstract val requireDigests: Property<Boolean>
+
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.NAME_ONLY)
     abstract val verifiedAssets: ConfigurableFileCollection
@@ -37,6 +44,8 @@ abstract class GithubAssetsTask : Exec() {
 
     internal fun configureVerification(tagger: TaggerExtension, tag: String, publish: Boolean) {
         verification.set(tagger.verification)
+        notes.set(tagger.verifiedGithubReleaseNotes)
+        requireDigests.set(tagger.requireGithubAssetDigests)
         releaseTag.set(tag)
         publishDraft.set(publish)
         if (verification.isPresent) {
@@ -46,9 +55,12 @@ abstract class GithubAssetsTask : Exec() {
     }
 
     override fun exec() {
-        val settings = verification.orNull ?: return super.exec()
+        val settings = verification.orNull ?: run {
+            require(!notes.isPresent && !requireDigests.get()) { "Release notes and digest checks require verifyGithubRelease" }
+            return super.exec()
+        }
         require(inputs.properties["verifiedDraft"] == true) { "Verified GitHub releases require draft mode" }
-        val release = VerifiedGithubRelease(releaseTag.get(), settings, verifiedAssets.files, ::gh)
+        val release = VerifiedGithubRelease(releaseTag.get(), settings, verifiedAssets.files, notes.orNull, requireDigests.get(), ::gh)
         if (publishDraft.get()) release.publish() else release.upload()
     }
 

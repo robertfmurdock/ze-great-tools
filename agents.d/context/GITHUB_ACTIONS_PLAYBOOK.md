@@ -89,6 +89,8 @@ All nine check scans required activation. Parallel log timestamps give no critic
 
 ## Planned Tools publication
 
+The [comparison](../../tools/fingerprint-plugin/README.md#compare-a-release) stages `publication-versions.tsv` with `--stage-asset` on a non-match. Keep the independent release listing for transfer and absence checks. Preview consumes `comparePublicationFingerprints` at the previous version.
+
 [.tagger](../../.tagger) sets the release branch, requires calculation evidence and pushes only the requested tag. Run `calculateVersion` in the same clean checkout as the release. Preserve the stable calculation record in Git metadata throughout the job. Start a new build in a fresh checkout if the version or commit changes. Use `tagger tag --version X.Y.Z --dry-run=true` to verify the handoff without writing a tag.
 
 Every stable release requires a plan. The planner selects the full set when no reusable baseline exists, including the legacy all-unknown Tools record. It can retain everything. A failed download or inconsistent version record blocks release. Snapshot builds and ordinary checks run without deployment inputs.
@@ -130,6 +132,8 @@ Sum only the four sequential build totals. Preparation took 83.56s first, then 3
 [Hosted Linux #1596](../work_completed/TOOL-200-cli-release-reuse.md#hosted-comparison) took 52s preparing and 342s checking. [#1598](#diagnosing-build-cache-reuse) took 57s and 633s. Different revisions and caches prevent attribution. Linux tests cannot run on this Mac. Any redesign would need matched Linux timings through check, including work shifted into package assembly and verification.
 
 ## Stable distribution
+
+Stable release commands require the approved 40-character lowercase `GITHUB_SHA` before tagging. [Tagger](../../tools/tagger-plugin/README.md#verify-and-resume-a-github-draft) records the attempt under `build/github-release-<version>.json`, verifies GitHub digests and downloaded bytes and promotes the draft with the CLI and Dashboard notes. Preserve the attempt, exact assets and notes for recovery. CI has no automatic cross-run draft restore. On interruption inspect GitHub and the original attempt before acting. Do not recreate missing evidence or rerun the release to retry distribution.
 
 The root `release` publishes one GitHub release. Tagger checks the uploaded asset set and SHA-256 values before publishing its draft. The release includes the version record, fingerprints, CLI download links and versions, selected CLI archives and npm tarballs, Dashboard JAR and, when Central has additions, `central.zip` from the same signed Gradle publications. Keep signing credentials and `GITHUB_SHA` available during preparation. Snapshots retain their earlier workflow.
 

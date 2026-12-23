@@ -261,6 +261,16 @@ It leaves conflicting assets untouched. On a mismatch, missing attempt or incomp
 release, stop and investigate. Never regenerate the attempt to bypass a conflict. Only pass
 the release to readers after verified publication succeeds.
 
+For release consumers that rely on GitHub's asset digests, add `requireGithubAssetDigests.set(true)`
+in the same `tagger` block. Each uploaded asset must also have a matching `sha256:` digest
+in the listing. The default checks downloaded bytes alone.
+
+To supply notes with verified promotion, set `verifiedGithubReleaseNotes` to a string or a
+Gradle provider of the Markdown text. Tagger saves its digest with the attempt and sends
+the body in the same request that publishes the draft. Keep the exact text and digest policy
+on retries. A changed note fails the attempt check. Tagger checks the published body even
+if the promotion response was lost. Omit the setting to keep the draft's existing notes.
+
 ### Supply Chain Security
 
 Draft mode lets Tagger upload files before publication. It does not enable repository immutability settings.

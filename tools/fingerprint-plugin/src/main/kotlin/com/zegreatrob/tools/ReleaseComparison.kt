@@ -62,6 +62,10 @@ abstract class CompareReleaseTask : DefaultTask() {
     abstract val github: Property<Boolean>
 
     @get:Internal
+    @get:Option(option = "stage-asset", description = "Also download this GitHub asset into --directory on non-match")
+    abstract val stageAsset: Property<String>
+
+    @get:Internal
     @get:Option(option = "export-match", description = "Append a verified match to GITHUB_ENV")
     abstract val exportMatch: Property<Boolean>
 
@@ -79,13 +83,18 @@ abstract class CompareReleaseTask : DefaultTask() {
     @TaskAction
     fun start() {
         val saved = directory.orNull?.asFile
+        val extra = stageAsset.orNull
+        if (extra != null) {
+            require(github.getOrElse(false) && saved != null) { "--stage-asset requires --github and --directory" }
+            require(extra.matches(Regex("[A-Za-z0-9][A-Za-z0-9._-]*"))) { "Expected a single GitHub asset name" }
+        }
         val source = if (github.getOrElse(false)) {
             GitHubRelease(tag.get(), checkout.get().asFile, saved)
         } else {
             requireNotNull(saved) { "Specify --directory or --github" }
             ReleaseSource { saved.resolve(it) }
         }
-        run.get().request = ReleaseRequest(source, reports.getOrElse(Reports.LOG), exportMatch.getOrElse(false))
+        run.get().request = ReleaseRequest(source, reports.getOrElse(Reports.LOG), exportMatch.getOrElse(false), extra)
     }
 }
 
@@ -100,9 +109,18 @@ internal abstract class ReleaseRun : BuildService<BuildServiceParameters.None> {
 
 internal data class CurrentFiles(val digest: File, val log: File, val projects: File, val publications: File?)
 
-internal class ReleaseRequest(private val source: ReleaseSource, private val reports: CompareReleaseTask.Reports, private val exportMatch: Boolean) {
+internal class ReleaseRequest(
+    private val source: ReleaseSource,
+    private val reports: CompareReleaseTask.Reports,
+    private val exportMatch: Boolean,
+    private val extra: String?,
+) {
+    private val requested = mutableSetOf<String>()
+
+    private fun read(name: String) = if (requested.add(name)) source.read(name) else null
+
     fun compare(current: CurrentFiles?) {
-        val outcome = compareDigest(source.read("aggregate-fingerprint.txt"), current?.digest)
+        val outcome = compareDigest(read("aggregate-fingerprint.txt"), current?.digest)
         println("Release fingerprint ${outcome.name.lowercase()}")
         if (outcome == Outcome.MATCH) {
             if (exportMatch) appendMatch()
@@ -114,10 +132,11 @@ internal class ReleaseRequest(private val source: ReleaseSource, private val rep
             explain("Project", "project-fingerprints.tsv", current?.projects) { before, after -> compareProjects(after, before) }
             explain("Publication", "publication-fingerprints.tsv", current?.publications, ::comparePublications)
         }
+        extra?.let(::read)
     }
 
     private fun explain(label: String, name: String, current: File?, compare: (List<String>, List<String>) -> String) {
-        val previous = source.read(name)
+        val previous = read(name)
         try {
             require(previous != null && previous.isFile) { "missing baseline" }
             require(current != null && current.isFile) { "missing current file" }

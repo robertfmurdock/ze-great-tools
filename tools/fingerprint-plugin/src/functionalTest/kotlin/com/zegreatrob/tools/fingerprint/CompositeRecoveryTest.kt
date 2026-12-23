@@ -86,7 +86,7 @@ class CompositeRecoveryTest : FingerprintFunctionalTestBase() {
             val log = store.resolve("drafts/${promotion.version}")
             val assets = pair + listOf("release.record", "delivery.tsv")
             log.resolve("transfers").readLines().assertIsEqualTo(assets + "delivery.tsv")
-            log.resolve("edits").readLines().assertIsEqualTo(listOf("publish"))
+            log.resolve("published-notes").readLines().assertIsEqualTo(listOf("Downloads for ${promotion.version}"))
             val reads = log.resolve("reads").readLines()
             reads.filter { it.startsWith("drafts/") }.takeLast(4).sorted()
                 .assertIsEqualTo(assets.map { "drafts/${promotion.version}/uploaded/$it" }.sorted())
@@ -277,6 +277,8 @@ class CompositeRecoveryTest : FingerprintFunctionalTestBase() {
                 tagger {
                     githubReleaseEnabled.set(true)
                     githubReleaseDraft.set(true)
+                    requireGithubAssetDigests.set(true)
+                    verifiedGithubReleaseNotes.set("Downloads for $version")
                     githubReleaseAssets.from("assets/aggregate-fingerprint.txt", "assets/aggregate-fingerprint-manifest.log", "assets/release.record", "assets/delivery.tsv")
                     verifyGithubRelease(
                         expectedSha = providers.environmentVariable("APPROVED_COMMIT").get(),

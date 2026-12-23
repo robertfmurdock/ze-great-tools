@@ -41,6 +41,7 @@ class AdditionalTasksFunctionalTest {
         val writes = File(projectDir, "writes")
         val sha = "a".repeat(40)
         val uploaded = """{"name":"report","id":3,"state":"uploaded","size":8}"""
+        val wrongDigest = uploaded.dropLast(1) + ""","digest":"sha256:${"0".repeat(64)}"}"""
         val starter = """{"name":"report","id":3,"state":"starter","size":0}"""
         val local = File(projectDir, "report")
         val inventory = File(projectDir, "pages")
@@ -57,7 +58,7 @@ class AdditionalTasksFunctionalTest {
                   "repo view") cat repository ;;
                   "api repos/sample/project/git/ref/tags/1.2.3") printf '{"object":{"type":"commit","sha":"%s"}}' "$(cat commit)" ;;
                   "api repos/sample/project/releases/9/assets") cat pages ;;
-                  "api repos/sample/project/releases/assets/3") printf modified ;;
+                  "api repos/sample/project/releases/assets/3") cat remote ;;
                   *) echo "$@" >> writes ;;
                 esac
                 """.trimIndent(),
@@ -72,6 +73,8 @@ class AdditionalTasksFunctionalTest {
                 githubReleaseDraft.set(true)
                 githubReleaseAssets.from("report")
                 verifyGithubRelease("$sha", file("attempt"))
+                requireGithubAssetDigests.set(true)
+                verifiedGithubReleaseNotes.set(providers.fileContents(layout.projectDirectory.file("notes")).asText)
             }
             tasks.withType<Exec>().configureEach { environment("PATH", "$projectDir:" + System.getenv("PATH")) }
             """.trimIndent(),
@@ -86,31 +89,44 @@ class AdditionalTasksFunctionalTest {
             target: String = sha,
             host: String = "github.com",
             content: String = "complete",
+            remote: String = "complete",
+            notes: String = "downloads",
+            body: String = "downloads",
         ): String {
             repository.writeText("https://$host/sample/project")
+            File(projectDir, "notes").writeText(notes)
             local.writeText(content)
+            File(projectDir, "remote").writeText(remote)
             commit.writeText(target)
-            release.writeText("""{"databaseId":$id,"tagName":"1.2.3","isDraft":$draft}""")
+            release.writeText("""{"databaseId":$id,"tagName":"1.2.3","isDraft":$draft,"body":"$body"}""")
             inventory.writeText(pages)
             return runner.buildAndFail().output
         }
         object {
             val incomplete = refusal("[[$starter]]")
-            val wrongBytes = refusal("[[$uploaded]]")
+            val wrongBytes = refusal("[[$uploaded]]", remote = "modified")
+            val missingDigest = refusal("[[$uploaded]]")
+            val changedDigest = refusal("[[$wrongDigest]]")
             val duplicate = refusal("[[$uploaded],[$uploaded]]")
             val movedTag = refusal(target = "b".repeat(40))
             val replacedRelease = refusal(id = 10)
             val published = refusal(draft = false)
+            val changedNotes = refusal(notes = "new links")
+            val wrongBody = refusal(draft = false, body = "old links")
             val changedInput = refusal("[[$uploaded]]", content = "modified")
             val wrongHost = refusal(host = "enterprise.example")
         }
     } verify { result ->
         result.incomplete.contains("Incomplete GitHub asset report").assertIsEqualTo(true, result.incomplete)
         result.wrongBytes.contains("Different GitHub asset report").assertIsEqualTo(true, result.wrongBytes)
+        result.missingDigest.contains("Missing GitHub digest for report").assertIsEqualTo(true, result.missingDigest)
+        result.changedDigest.contains("Different GitHub digest for report").assertIsEqualTo(true, result.changedDigest)
         result.duplicate.contains("Duplicate GitHub asset").assertIsEqualTo(true, result.duplicate)
         result.movedTag.contains("Remote tag mismatch").assertIsEqualTo(true, result.movedTag)
         result.replacedRelease.contains("GitHub release attempt changed").assertIsEqualTo(true, result.replacedRelease)
         result.published.contains("Incomplete published release").assertIsEqualTo(true, result.published)
+        result.changedNotes.contains("GitHub release attempt changed").assertIsEqualTo(true, result.changedNotes)
+        result.wrongBody.contains("Different GitHub release notes").assertIsEqualTo(true, result.wrongBody)
         result.changedInput.contains("GitHub release attempt changed").assertIsEqualTo(true, result.changedInput)
         result.wrongHost.contains("Expected a github.com repository").assertIsEqualTo(true, result.wrongHost)
         writes.exists().assertIsEqualTo(false)

@@ -823,7 +823,7 @@ of the completed draft and the next plan, retire closed attempts and abandoned
 
 ### Rehearse composite recovery with both registries
 
-Run this from the Tools checkout with Git, GnuPG (`gpg` and `gpgv`) and a POSIX shell.
+Run this from the Tools checkout with Git, GnuPG (`gpg` and `gpgv`), `shasum` and a POSIX shell.
 Allow loopback connections and Gradle dependency downloads. No release credentials are needed.
 
 ```shell
