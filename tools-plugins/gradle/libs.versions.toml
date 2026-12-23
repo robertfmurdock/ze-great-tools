@@ -3,4 +3,4 @@ org-apache-logging-log4j-log4j-core = "org.apache.logging.log4j:log4j-core:2.26.
 
 [plugins]
 com-gradle-plugin-publish = "com.gradle.plugin-publish:2.2.1"
-nl-littlerobots-version-catalog-update = "nl.littlerobots.version-catalog-update:1.1.2"
+nl-littlerobots-version-catalog-update = "nl.littlerobots.version-catalog-update:1.1.3"
