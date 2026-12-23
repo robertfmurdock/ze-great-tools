@@ -5,6 +5,7 @@ import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
 import org.gradle.api.model.ObjectFactory
 import org.gradle.api.tasks.Input
+import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.TaskAction
 import org.gradle.api.tasks.UntrackedTask
 import org.gradle.jvm.toolchain.JavaLanguageVersion
@@ -39,17 +40,21 @@ constructor(
 
     private val directory = project.layout.projectDirectory
 
+    /** Not a supported API. Warnings decided at configuration time, reported before any import. */
+    @InternalToolsApi
+    @Internal
+    val configurationWarnings = objectFactory.listProperty(String::class.java).convention(emptyList())
+
     private val warnings = mutableListOf<String>()
 
-    /** Not a supported API. Public only so builds can exercise escalation without relying on a production warning. */
-    @InternalToolsApi
-    fun warn(message: String) {
+    private fun warn(message: String) {
         logger.warn("WARNING: $message")
         warnings += message
     }
 
     @TaskAction
     fun installCertificate() {
+        configurationWarnings.get().forEach(::warn)
         failOnEscalatedWarnings()
         val cert = certificatePath.get()
         val home = resolveHome()
@@ -68,9 +73,7 @@ constructor(
 
     private fun failOnEscalatedWarnings() {
         if (warningsAsErrors.get() && warnings.isNotEmpty()) {
-            throw GradleException(
-                "Warnings are errors because warningsAsErrors is enabled. Resolve the warnings above or set warningsAsErrors to false.",
-            )
+            throw GradleException("Warnings escalated to errors because warningsAsErrors is enabled: ${warnings.joinToString("; ")}")
         }
     }
 

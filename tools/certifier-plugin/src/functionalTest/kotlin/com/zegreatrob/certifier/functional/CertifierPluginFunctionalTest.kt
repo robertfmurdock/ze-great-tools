@@ -250,20 +250,18 @@ $installCertConfig
         entry().assertIsEqualTo(null)
     }
 
-    // A synthetic warning keeps these tests independent of any particular production warning.
-    // The configuration cache cannot restore a build script action that refers to plugin classes, so these runs omit it.
+    // A synthetic warning added at configuration time keeps these tests independent of any particular production warning.
     private fun GradleRunner.withSyntheticWarning(warningsAsErrors: Boolean?) = apply {
-        buildFile.appendText(
-            """
+        buildFile.writeText(
+            "@file:OptIn(com.zegreatrob.tools.InternalToolsApi::class)\n" + buildFile.readText() +
+                """
 
-            @OptIn(com.zegreatrob.tools.InternalToolsApi::class)
-            tasks.installCert {
-                ${warningsAsErrors?.let { "warningsAsErrors.set($it)" } ?: ""}
-                doFirst { (this as com.zegreatrob.tools.certifier.InstallCertificate).warn("Synthetic warning") }
-            }
-            """.trimIndent(),
+                tasks.installCert {
+                    ${warningsAsErrors?.let { "warningsAsErrors.set($it)" } ?: ""}
+                    configurationWarnings.add("Synthetic warning")
+                }
+                """.trimIndent(),
         )
-        withArguments(arguments - "--configuration-cache")
     }
 
     @Test
@@ -287,7 +285,7 @@ $installCertConfig
         runner.buildAndFail()
     } verify { result ->
         result.output.contains("WARNING: Synthetic warning").assertIsEqualTo(true, result.output)
-        result.output.contains("Warnings are errors because warningsAsErrors is enabled.").assertIsEqualTo(true, result.output)
+        result.output.contains("Warnings escalated to errors because warningsAsErrors is enabled: Synthetic warning").assertIsEqualTo(true, result.output)
         entry().assertIsEqualTo(null)
     }
 
