@@ -648,6 +648,118 @@ version 1.2.3 and candidate 1.2.5. The umbrella can constrain the 1.2.4 plugin w
 the umbrella advance. Repeat with a fresh candidate and unchanged sources to check for zero
 uploads. In ordinary CI an aggregate match can instead send that run down the snapshot path.
 
+### Plan an archive before registry delivery
+
+Use this opt-in when one included build publishes Maven artifacts and plugin markers through a
+versioned GitHub archive. It supports a single managed Maven group, stable three-part versions,
+direct child projects in their default directories and the default Gradle build directories.
+Published markers follow their implementation. A retained origin needs confirmed delivery.
+Only enable `allowDeferred` if your release policy recognizes explicit postponement and can
+recover the original archive later. Existing `selectivePublication` builds keep their inventory
+and destination checks.
+
+The [Tools workflow](../.github/workflows/main.yml) is a runnable client. Its
+[shared convention](../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/PublicationPayload.kt)
+names the build, managed group, independently delivered Dashboard plugin and deferral policy.
+The [root](../build.gradle.kts) calls `archivePublication` once. It adds the uniform fingerprint
+assets and CLI files to the evidence, schedules history collection and supplies the Dashboard
+choice. The [producer](../tools/build.gradle.kts) applies the assignment before child configuration.
+[Release task selection](../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/PlannedPublication.kt)
+keeps ordinary checks, snapshots and retries outside that path.
+
+For a Maven-only client with Fingerprint applied in both roots, keep the existing producer
+declarations and comparison setup from step 6. Put this policy in shared build logic available
+to both scripts, with Fingerprint on its compile classpath.
+
+```kotlin
+package example
+
+import com.zegreatrob.tools.archive.ArchivePublication
+
+val publications = ArchivePublication("libraries", "org.example")
+```
+
+In the composite root, add the following imports and configuration. Include every checkout
+input that can affect your release in the source tree.
+
+```kotlin
+import com.zegreatrob.tools.archive.archivePublication
+import example.publications
+
+// After plugins and fingerprintConfig
+val sources = fileTree(rootDir) {
+    exclude("**/build/**", "**/.gradle/**", "**/.kotlin/**", ".git/**", ".idea/**")
+}
+val previous = providers.environmentVariable("PREVIOUS_VERSION")
+val assets = layout.dir(providers.environmentVariable("PREVIOUS_ASSETS").map { File(it) })
+archivePublication(publications, sources, previous, assets, providers.environmentVariable("PUBLICATION_ABSENCE"))
+tasks.register("verifyRelease") {
+    group = "verification"
+    description = "Check the planned archive without publishing"
+    dependsOn("verifyArchivePublication")
+}
+```
+
+In `libraries/build.gradle.kts`, before configuring the publishing projects, use the same policy.
+
+```kotlin
+import com.zegreatrob.tools.archive.applyArchivePublication
+import com.zegreatrob.tools.archive.archiveAssignment
+import example.publications
+
+// After plugins
+archiveAssignment(publications, rootDir.parentFile, setOf("verifyRelease", "release"))?.let {
+    applyArchivePublication(it)
+}
+```
+
+Try a first release in a clean checkout without previous release variables. Both commands are local.
+
+```shell
+export PUBLICATION_ABSENCE=first-release
+./gradlew planPublication -Pversion=1.0.0 --no-configuration-cache
+./gradlew verifyRelease -Pversion=1.0.0 --no-configuration-cache
+```
+
+For a later release, unset `PUBLICATION_ABSENCE`. Export the trusted `PREVIOUS_VERSION` and a
+fresh absolute `PREVIOUS_ASSETS` directory **before** running the ordinary comparison.
+Keep this directory outside the checkout. The comparison preserves checkout descriptors there
+before candidate generation replaces them.
+
+```shell
+./gradlew -Pversion="$PREVIOUS_VERSION" :compareRelease --github --directory="$PREVIOUS_ASSETS" \
+  --reports=all --stage-asset=publication-versions.tsv
+```
+
+Keep version selection and approval independent. For a stable candidate, supply the GitHub
+release listing as a JSON array in `release.json` and verified history in `distribution.tsv`
+in that directory. Each history row contains the origin version, `Central` or `Portal`, state
+and coordinate or plugin ID, separated by tabs. Use one row per origin and destination item.
+Only `success` or an explicitly permitted `deferred` authorizes retention. Tools gets these inputs
+from the workflow
+and [history adapter](../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/DistributionHistory.kt).
+Use your own trusted status source. A missing listing or uncertain delivery blocks reuse.
+
+Run `planPublication` at the candidate version. Review the reasons and estimated Central bytes
+in `build/publication-plan.tsv`. Keep the same checkout and evidence through release.
+For real delivery, make the tag and any independent upload tasks depend on
+`verifyArchivePublication` inside the approved `release` invocation. This gate checks the
+record, sources, policy, retained history and generated descriptors. It performs no writes to
+registries. Attach `build/publication-versions.tsv` and the saved uniform fingerprints to the
+archive. Tools runs the following two selective requests around its independent Linux
+`checkRelease` and approval gates.
+
+```shell
+./gradlew planPublication -Pversion="$TAGGER_VERSION" --no-configuration-cache
+# After checks and approval, with release credentials
+./gradlew releaseAndDistribute -I gradle/release.init.gradle.kts --parallel --continue \
+  -Pversion="$TAGGER_VERSION" --no-configuration-cache
+```
+
+The second command publishes. Add `--dry-run` to inspect the graph without publishing.
+GitHub publication
+precedes [registry delivery and retries](../tools/fingerprint-plugin/README.md#retry-delivery-from-a-published-release).
+
 ### Keep the verified aggregate for the next comparison
 
 A clean checkout compares every project at the published tag. Selective release assigns

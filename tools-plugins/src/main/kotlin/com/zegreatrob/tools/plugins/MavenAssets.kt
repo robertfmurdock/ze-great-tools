@@ -36,7 +36,7 @@ abstract class PrepareMavenArchive : DefaultTask() {
     fun prepare() {
         val version = candidate.get()
         val manifest = inventory.get().asFile
-        val rows = manifest.readLines().drop(1).map(::PublicationFile)
+        val rows = manifest.readLines().drop(1).map { PublicationFile(it, "tools") }
         val versions = rows.associate { it.coordinate to it.version }
         publicationFiles(manifest, version, versions::get)
         val root = repository.get().asFile

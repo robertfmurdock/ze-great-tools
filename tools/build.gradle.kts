@@ -1,6 +1,5 @@
 import com.zegreatrob.tools.plugins.Destination
 import com.zegreatrob.tools.plugins.RehearsePublication
-import com.zegreatrob.tools.plugins.VerifyPublication
 import com.zegreatrob.tools.plugins.assignPublicationVersions
 import com.zegreatrob.tools.plugins.configurePortalDistribution
 import com.zegreatrob.tools.plugins.configureReleasePortal
@@ -69,19 +68,7 @@ if (publishBeforeDistribution == true) {
 } else if (distributingRelease || "tools:distributePortal" in requestedTasks || "catchUpTools" in requestedTasks) {
     configurePortalDistribution(stagedRelease.resolve("Portal"))
 }
-val verifyDeployment = deployment?.let { planned ->
-    planned.assign(project)
-    val candidateVersion = version.toString()
-    tasks.register<VerifyPublication>("verifyPlannedPublication") {
-        group = "verification"
-        description = "Check the generated publication graph against the stable release plan"
-        candidate.set(candidateVersion)
-        plan.set(releaseRoot.resolve("build/publication-plan.tsv"))
-        preview.set(releaseRoot.resolve("build/planned/publication-fingerprints.tsv"))
-        generated.set(tasks.generatePublicationFingerprints.flatMap { it.manifest })
-        toolsDirectory.set(layout.projectDirectory)
-    }
-}
+val verifyDeployment = deployment?.assign(project)
 
 tasks {
     val nativeDependencies = register<WriteProperties>("nativeCliDependencies") {

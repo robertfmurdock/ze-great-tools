@@ -1,4 +1,4 @@
-package com.zegreatrob.tools.plugins
+package com.zegreatrob.tools.archive
 
 import groovy.json.JsonSlurper
 import java.io.File
@@ -17,7 +17,7 @@ internal fun releaseEvidence(version: String, directory: File?, absence: String?
         return ReleaseEvidence(null, "local")
     }
     val releases = JsonSlurper().parse(listing) as List<*>
-    val identity = listing.digest() + directory.resolve(HISTORY).takeIf { it.isFile }?.digest().orEmpty()
+    val identity = listing.digest() + directory.resolve("distribution.tsv").takeIf { it.isFile }?.digest().orEmpty()
     if (releases.isEmpty()) return ReleaseEvidence("unpublished", identity)
     val release = releases.single() as Map<*, *>
     require(release["tag_name"] == version)
@@ -35,5 +35,6 @@ internal fun releaseEvidence(version: String, directory: File?, absence: String?
         require(digest == null || digest == "sha256:${file.digest()}") { "Digest mismatch for $name" }
     }
     val missing = required.keys.firstOrNull { name -> assets.none { it["name"] == name } }
-    return ReleaseEvidence(missing?.let(required::getValue), identity)
+    if (missing != null) return ReleaseEvidence(required.getValue(missing), identity)
+    return ReleaseEvidence(null, identity + required.keys.joinToString(":", prefix = ":") { directory.resolve(it).digest() })
 }

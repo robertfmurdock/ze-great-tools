@@ -89,28 +89,26 @@ All nine check scans required activation. Parallel log timestamps give no critic
 
 ## Planned Tools publication
 
-The [comparison](../../tools/fingerprint-plugin/README.md#compare-a-release) stages `publication-versions.tsv` with `--stage-asset` on a non-match. Keep the independent release listing for transfer and absence checks. Preview consumes `comparePublicationFingerprints` at the previous version.
+The [comparison](../../tools/fingerprint-plugin/README.md#compare-a-release) stages `publication-versions.tsv` with `--stage-asset` on a non-match. Keep the independent release listing for transfer and absence checks. With `PREVIOUS_ASSETS` set, Fingerprint preserves the previous-version checkout inventory and descriptors there during `compareRelease`. Use a fresh directory for each comparison.
 
 [.tagger](../../.tagger) sets the release branch, requires calculation evidence and pushes only the requested tag. Run `calculateVersion` in the same clean checkout as the release. Preserve the stable calculation record in Git metadata throughout the job. Start a new build in a fresh checkout if the version or commit changes. Use `tagger tag --version X.Y.Z --dry-run=true` to verify the handoff without writing a tag.
 
 Every stable release requires a plan. The planner selects the full set when no reusable baseline exists, including the legacy all-unknown Tools record. It can retain everything. A failed download or inconsistent version record blocks release. Snapshot builds and ordinary checks run without deployment inputs.
 
-For local verification, use the [workflow](../../.github/workflows/main.yml) checkout and staged inputs. Set `TAGGER_VERSION` to the fresh candidate, `PREVIOUS_VERSION` to the previous tag and `PREVIOUS_ASSETS` to the absolute directory containing the successful release listing and downloaded files. `previewPublication --require-listing` refreshes distribution history when previous assets are configured. Use `./gradlew stageDistributionHistory` alone for diagnosis. Only a confirmed first release uses `PUBLICATION_ABSENCE=first-release` with both previous variables unset. From the repository root run:
+For local verification, use the [workflow](../../.github/workflows/main.yml) checkout and staged inputs. Set `TAGGER_VERSION` to the fresh candidate, `PREVIOUS_VERSION` to the previous tag and `PREVIOUS_ASSETS` to the absolute directory containing the successful release listing and downloaded files. `planPublication` refreshes distribution history when previous assets are configured. Use `./gradlew stageDistributionHistory` alone for diagnosis. Only a confirmed first release uses `PUBLICATION_ABSENCE=first-release` with both previous variables unset. From the repository root run:
 
 ```sh
 ./gradlew :command-line-tools:cliReleaseInputs -PnativeCli=linuxX64 -Pversion="$TAGGER_VERSION" --no-configuration-cache
-./gradlew saveCandidateFingerprints -Pversion="$TAGGER_VERSION" --no-configuration-cache
-./gradlew previewPublication --candidate="$TAGGER_VERSION" --require-listing --prepare -Pversion="${PREVIOUS_VERSION:-0.0.0}" --no-configuration-cache
-./gradlew generatePublicationVersions -Pversion="$TAGGER_VERSION" --no-configuration-cache
+./gradlew planPublication -Pversion="$TAGGER_VERSION" --no-configuration-cache
 ./gradlew checkRelease --continue -PnativeCli=linuxX64 -Pversion="$TAGGER_VERSION" --no-configuration-cache
 ./gradlew releaseAndDistribute -I gradle/release.init.gradle.kts --parallel --continue --dry-run -Pversion="$TAGGER_VERSION" --no-configuration-cache
 ```
 
-Keep the same checkout and inputs throughout. Collect CLI inputs with Linux enabled before preview. Save the uniform candidate fingerprints with native targets disabled to match the published inventory. Preview selects versions and generatePublicationVersions verifies the assigned metadata and writes the consumer record. The monitored checkRelease runs check and dashboardTestSummary with those assignments, including native verification. Snapshot checkRelease needs no plan. Keep signing and Maven archive generation in release. The final dry run selects publication tasks without uploading. Retry uncertain retrieval from a clean staging directory. Never substitute an absence override or fall back to full publication on retrieval failure.
+Keep the same checkout and inputs throughout. Collect CLI inputs with Linux enabled before preview. Save the uniform candidate fingerprints with native targets disabled to match the published inventory. The plan writes the consumer record. Release verifies the plan, evidence and generated metadata before tagging. The monitored checkRelease runs check and dashboardTestSummary with those assignments, including native verification. Snapshot checkRelease needs no plan. Keep signing and Maven archive generation in release. The final dry run selects publication tasks without uploading. Retry uncertain retrieval from a clean staging directory. Never substitute an absence override or fall back to full publication on retrieval failure.
 
 ### Cost of stable preparation
 
-At 1c9f65b6 no pair of the four commands above shared a compatible configuration. Combining task names alone cannot remove a build. No saving through monitored verification was established.
+At 1c9f65b6 no pair of the former four preparation commands shared a compatible configuration. Combining task names alone cannot remove a build. No saving through monitored verification was established.
 
 - [CLI input collection](../../command-line-tools/build.gradle.kts) resolves JVM, JS and Linux classpaths at the uniform candidate. Without Linux the task is absent. With Linux the [Tools inventory](../../tools/build.gradle.kts) records `linuxX64` and the [publication reader](../../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/PublicationPayload.kt) requires `default`. Running CLI collection with `:tools:generatePublicationFingerprints` produced 284 file rows including Linux publications, against 228 in the saved candidate.
 - [Candidate capture](../../build.gradle.kts) saves aggregate, project, publication and Dashboard evidence before comparison overwrites working files. Both the saved files and CLI hashes can be read at task execution. [Preview](../../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/PreviewPublication.kt) needs a fresh inventory configured at the previous version to distinguish payload changes from version changes. History and comparison can run alongside one another in this graph.

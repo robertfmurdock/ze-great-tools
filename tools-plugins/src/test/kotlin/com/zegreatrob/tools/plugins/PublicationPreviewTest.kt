@@ -68,7 +68,7 @@ class PublicationPreviewTest {
         }
     } verify { failures ->
         failures.forEach { (output, planExists) ->
-            assertTrue(output.contains("Unresolved Tools reference com.zegreatrob.tools:plugin -> com.zegreatrob.tools:runtime"))
+            assertTrue(output.contains("Unresolved managed reference com.zegreatrob.tools:plugin -> com.zegreatrob.tools:runtime"))
             assertFalse(planExists)
         }
     }
@@ -130,8 +130,7 @@ class PublicationPreviewTest {
         val record = previous.resolve("publication-versions.tsv")
         init {
             record.writeText(record.readText().replace("other\tretained\t0.9.0\t0.9.0", "other\tselected\t1.0.0\t1.0.0"))
-            val report = directory.resolve("comparison.tsv")
-            report.writeText(report.readText().replace("changed\tjar\t\tchanged", "unchanged"))
+            fixture.unchangedRuntime()
             fixture.history("failure")
         }
     }) exercise {
@@ -142,19 +141,31 @@ class PublicationPreviewTest {
     }
 
     @Test
+    fun conflictingDeliveryReportsCannotAuthorizeRetention() = setup(object {
+        val fixture = PreviewFixture(directory)
+        init {
+            directory.resolve("previous/distribution.tsv").appendText("\n0.9.0\tCentral\tfailure\tcom.zegreatrob.tools:other")
+        }
+    }) exercise {
+        fixture.runner().buildAndFail()
+    } verify { failure ->
+        assertTrue(failure.output.contains("Conflicting delivery history for com.zegreatrob.tools:other:0.9.0"))
+        assertFalse(fixture.plan.exists())
+    }
+
+    @Test
     fun deferredOriginsRemainReusableWithoutRegistrySuccess() = setup(object {
         val fixture = PreviewFixture(directory)
         init {
             fixture.history("deferred")
-            val report = directory.resolve("comparison.tsv")
-            report.writeText(report.readText().replace("changed\tjar\t\tchanged", "unchanged"))
+            fixture.unchangedRuntime()
         }
     }) exercise {
         fixture.preview()
     } verify {
         val rows = fixture.plan.readLines().drop(1)
         assertEquals(6, rows.size)
-        assertEquals("Portal\t${dashboard.name}\t2.0.0\tadvance\tunverified preview", rows.last())
+        assertEquals("Portal\t${dashboard.name}\t2.0.0\tadvance\tindependent selection", rows.last())
         assertTrue(rows.dropLast(1).all { it.contains("\t0.9.0\tretain\t") })
     }
 
@@ -210,7 +221,6 @@ private class PreviewFixture(val root: File, previousRuntime: String = "runtime"
             plugins { id("com.zegreatrob.tools.plugins.publication-versions") }
             tasks.previewPublication {
                 manifest.set(layout.projectDirectory.file("current.tsv"))
-                comparison.set(layout.projectDirectory.file("comparison.tsv"))
                 toolsDirectory.set(layout.projectDirectory.dir("tools"))
                 assets.set(layout.projectDirectory.dir("previous"))
                 requireListing.set(true)
@@ -240,16 +250,10 @@ private class PreviewFixture(val root: File, previousRuntime: String = "runtime"
         val assets = previous.listFiles().orEmpty().joinToString(",") { """{"name":"${it.name}","size":${it.length()}}""" }
         previous.resolve("release.json").writeText("""[{"tag_name":"1.0.0","draft":false,"assets":[$assets]}]""")
         history("success")
-        root.resolve("comparison.tsv").writeText(
-            "publication-comparison-v1\tcomplete\n" + modules.keys.joinToString("") {
-                val status = when {
-                    it != "runtime" -> "unchanged"
-                    previousRuntime == "runtime" -> "changed\tjar\t\tchanged"
-                    else -> "added\tjar\t\tadded\n$group\t$previousRuntime\t1.0.0\tremoved\tjar\t\tremoved"
-                }
-                "${owner(it)}\t$it\t1.0.0\t$status\n"
-            },
-        )
+    }
+
+    fun unchangedRuntime() {
+        root.resolve("previous/publication-fingerprints.tsv").copyTo(root.resolve("current.tsv"), overwrite = true)
     }
 
     fun history(state: String) {

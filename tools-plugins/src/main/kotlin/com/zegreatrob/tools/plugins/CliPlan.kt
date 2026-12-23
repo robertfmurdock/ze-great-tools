@@ -136,3 +136,11 @@ internal fun verifyCliOrigin(
     val tar = download(assets.npm)
     require(published(name, version.origin, tar)) { "Recover npm delivery of $name@${version.origin} before reuse" }
 }
+
+fun saveCliPlan(root: File, candidate: String, comparison: String, previous: File?, temp: File): String {
+    val inputs = root.resolve("command-line-tools/build/cli-inputs.tsv")
+    val cli = prepareCliPlan(candidate, comparison, inputs, previous, temp)
+    val directory = root.resolve("build/planned")
+    directory.resolve(CLI_RECORD).writeText(cli.record())
+    return cli.downloads().also { directory.resolve("cli-downloads.md").writeText(it) }
+}

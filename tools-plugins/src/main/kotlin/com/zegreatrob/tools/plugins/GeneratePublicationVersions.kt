@@ -41,8 +41,3 @@ abstract class GeneratePublicationVersions : DefaultTask() {
 }
 
 internal val dashboard = Publication(Channel.Portal, "com.zegreatrob.tools.dashboard-test-summary")
-
-internal fun PublicationAssignment.releaseVersions(current: String): PublicationVersions {
-    val sorted = publications.toSortedMap(compareBy(Publication::channel, Publication::name))
-    return PublicationVersions(current, sorted.mapValues { (_, number) -> Version(number, number) })
-}

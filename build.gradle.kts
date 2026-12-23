@@ -1,10 +1,12 @@
+import com.zegreatrob.tools.archive.archivePublication
+import com.zegreatrob.tools.plugins.archive
+import com.zegreatrob.tools.plugins.prepareDashboard
+import com.zegreatrob.tools.plugins.saveCliPlan
 import com.zegreatrob.tools.includedPublicationManifest
 import com.zegreatrob.tools.plugins.CliAssets
 import com.zegreatrob.tools.plugins.Destination
-import com.zegreatrob.tools.plugins.candidateReceipt
 import com.zegreatrob.tools.plugins.cliAssets
 import com.zegreatrob.tools.plugins.plannedPublication
-import com.zegreatrob.tools.plugins.publicationReceipt
 import com.zegreatrob.tools.plugins.registerStage
 import com.zegreatrob.tools.plugins.releaseNotes
 import com.zegreatrob.tools.workcards.gradleWorkCardsSkill
@@ -97,67 +99,32 @@ val portalBuild = gradle.includedBuild("tools-plugins")
 val dashboardInputs = files(portalBuild.projectDir.resolve("dashboard-test-summary/build/dashboard-publication"))
     .builtBy(portalBuild.task(":dashboard-test-summary:dashboardPublicationInputs"))
 val dashboardRecord = layout.buildDirectory.file("dashboard-publication.tsv")
-val candidateDigest = layout.buildDirectory.file("candidate.sha256")
-tasks.register<Sync>("saveCandidateFingerprints") {
+val saveCandidate = tasks.register<Sync>("saveCandidateFingerprints") {
     group = "publishing"
     description = "Preserve the uniform candidate fingerprints for subsequent release comparisons"
     from(fingerprintAssets)
     into(candidateAssets)
     inputs.files(releaseSources).withPathSensitivity(PathSensitivity.RELATIVE)
-    outputs.file(candidateDigest)
+    val savedAssets = candidateAssets
     val dashboardFiles = dashboardInputs
     val saved = dashboardRecord
     val candidate = project.version.toString()
     inputs.files(dashboardFiles).withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.property("candidate", candidate)
     outputs.file(saved)
-    val root = checkout
-    val sources = releaseSources
-    val digest = candidateDigest
     doLast {
+        val expected = setOf("publication-fingerprints.tsv", "aggregate-fingerprint.txt", "aggregate-fingerprint-manifest.log", "project-fingerprints.tsv")
+        require(savedAssets.get().asFile.list().orEmpty().toSet() == expected) { "Missing or unexpected candidate fingerprints" }
         com.zegreatrob.tools.plugins.saveDashboardPublication(candidate, dashboardFiles.singleFile, saved.get().asFile)
-        digest.get().asFile.writeText(candidateReceipt(root, sources.files))
-    }
-}
-
-val receipt = plannedInputs.map { it.file("preview.sha256") }
-val previewInventory = plannedInputs.map { it.file("publication-fingerprints.tsv") }
-val planFile = layout.buildDirectory.file("publication-plan.tsv")
-val verifyPreview = deployment?.let { planned ->
-    // Check the previous invocation's metadata before this graph can regenerate it.
-    if (gradle.startParameter.taskNames.single().removePrefix(":") != "generatePublicationVersions") planned.verifyPreflight(rootDir)
-    tasks.register("verifyPublicationPreview") {
-        group = "verification"
-        description = "Reject stale publication evidence before generating versions or tagging"
-        val sources = releaseSources
-        val root = checkout
-        val assets = previousAssets
-        val previous = previousVersion.orElse("0.0.0")
-        val absence = absenceReason
-        val expected = receipt
-        inputs.files(
-            sources, candidateAssets, candidateDigest, dashboardRecord, planFile, previewInventory, expected,
-            root.resolve("command-line-tools/build/cli-inputs.tsv"),
-            root.resolve("build/planned/cli-versions.tsv"),
-            root.resolve("build/planned/cli-downloads.md"),
-        )
-            .withPathSensitivity(PathSensitivity.RELATIVE)
-        inputs.files(assets.map { listOf(it) }.orElse(emptyList())).withPathSensitivity(PathSensitivity.RELATIVE)
-        inputs.property("previous", previous)
-        inputs.property("absence", absence).optional(true)
-        doLast {
-            val current = publicationReceipt(root, assets.orNull?.asFile, previous.get(), absence.orNull, sources.files)
-            require(expected.get().asFile.readText() == current) { "Stale publication preview" }
-        }
     }
 }
 
 tasks.generatePublicationVersions {
     if (deployment != null) {
-        dependsOn(requireNotNull(verifyPreview))
-        manifest.set(previewInventory)
-        plan.set(planFile)
-        dependsOn(gradle.includedBuild("tools").task(":verifyPlannedPublication"))
+        dependsOn("verifyArchivePublication")
+        record.set(layout.buildDirectory.file("verified/publication-versions.tsv"))
+        manifest.set(plannedInputs.map { it.file("publication-fingerprints.tsv") })
+        plan.set(layout.buildDirectory.file("publication-plan.tsv"))
     }
 }
 
@@ -173,14 +140,26 @@ tasks.previewPublication {
     }
     dependsOn(toolsManifest.buildDependencies)
     manifest.set(publicationManifestFile)
-    comparison.set(tasks.comparePublicationFingerprints.flatMap { it.report })
     assets.set(previousAssets)
     toolsDirectory.set(layout.projectDirectory.dir("tools"))
     absence.convention(absenceReason)
-    configurePreparation(releaseSources, previousVersion, absenceReason)
 }
 
 val stableVersion = version.toString()
+val cliInputs = checkout.resolve("command-line-tools/build/cli-inputs.tsv")
+val cliRecord = plannedInputs.map { it.file("cli-versions.tsv") }
+val cliDownloadsFile = plannedInputs.map { it.file("cli-downloads.md") }
+archivePublication(
+    archive, releaseSources, previousVersion, previousAssets, absenceReason,
+    files(fileTree(candidateAssets), dashboardRecord, cliInputs, cliRecord, cliDownloadsFile),
+) { candidate, previous, temp ->
+    logger.quiet(saveCliPlan(checkout, candidate, previousVersion.getOrElse("0.0.0"), previousAssets.orNull?.asFile, temp))
+    prepareDashboard(candidate, previous, dashboardRecord.get().asFile, temp)
+}.configure {
+    inputs.files(saveCandidate, cliInputs).withPathSensitivity(PathSensitivity.RELATIVE)
+    if (previousAssets.isPresent) dependsOn("stageDistributionHistory")
+    outputs.files(cliRecord, cliDownloadsFile)
+}
 val stagedRelease = rootDir.resolve("build/distribution/$stableVersion")
 tasks.register<com.zegreatrob.tools.plugins.StageDistributionHistory>("stageDistributionHistory") {
     group = "publishing"
@@ -343,7 +322,7 @@ tasks {
     named("tag") {
         if (!stableVersion.contains("SNAPSHOT")) {
             dependsOn("generatePublicationVersions")
-            doFirst { require(verifyPreview != null) { "Use the prepared stable release graph" } }
+            doFirst { require(deployment != null) { "Use the prepared stable release graph" } }
         }
         dependsOn("validateGithubReleaseAssets")
     }
@@ -356,7 +335,7 @@ tasks {
         finalizedBy(currentContributionData)
     }
     check {
-        if (deployment?.checking == true) dependsOn(requireNotNull(verifyPreview))
+        if (deployment?.checking == true) dependsOn("verifyPublicationPreview")
         if (project.version != Project.DEFAULT_VERSION && !project.version.toString().contains("SNAPSHOT")) {
             dependsOn("validateGithubReleaseAssets")
         }

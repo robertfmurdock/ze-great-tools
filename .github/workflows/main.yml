@@ -92,9 +92,7 @@ jobs:
         if: ${{ !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
         run: |
           ./gradlew -q :command-line-tools:cliReleaseInputs -PnativeCli=linuxX64 -Pversion="$TAGGER_VERSION" --no-configuration-cache
-          ./gradlew -q saveCandidateFingerprints -Pversion="$TAGGER_VERSION" --no-configuration-cache
-          ./gradlew -q previewPublication --candidate="$TAGGER_VERSION" --require-listing -Pversion="${PREVIOUS_VERSION:-0.0.0}" --prepare --no-configuration-cache
-          ./gradlew -q generatePublicationVersions -Pversion="$TAGGER_VERSION" --no-configuration-cache
+          ./gradlew -q planPublication -Pversion="$TAGGER_VERSION" --no-configuration-cache
       - name: Build 🔨
         env:
           GRADLE_CHECKS_TOKEN: ${{ github.token }}

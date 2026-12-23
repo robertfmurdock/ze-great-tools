@@ -72,6 +72,6 @@ class PublicationAssignmentTest {
     }) exercise {
         runCatching { pomReferences(bom, "com.zegreatrob.tools:bom", "2.0.0", versions::get) }.exceptionOrNull()
     } verify {
-        assertEquals("Unexpected Tools dependency version in com.zegreatrob.tools:bom", it?.message)
+        assertEquals("Unexpected managed dependency version in com.zegreatrob.tools:bom", it?.message)
     }
 }

@@ -1,5 +1,6 @@
 package com.zegreatrob.tools.plugins
 
+import com.zegreatrob.tools.archive.readPom
 import groovy.json.JsonOutput
 import groovy.json.JsonSlurper
 import org.w3c.dom.Element
@@ -96,7 +97,7 @@ internal fun readDashboard(version: String, file: File): DashboardPayload {
     return payload
 }
 
-internal fun prepareDashboard(next: String, previous: PublicationVersions?, saved: File, temp: File): String {
+fun prepareDashboard(next: String, previous: PublicationVersions?, saved: File, temp: File): String {
     val candidate = readDashboard(next, saved)
     return dashboardChoice(next, previous, candidate) { origin ->
         val release = PublishedRelease(origin)

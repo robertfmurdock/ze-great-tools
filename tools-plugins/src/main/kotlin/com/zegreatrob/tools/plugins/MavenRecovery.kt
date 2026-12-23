@@ -56,7 +56,7 @@ internal fun readArchive(version: String, asset: File, directory: File): MavenAr
     val inventory = lines("inventory.tsv")
     val header = inventory.first().split('\t')
     require(header.take(2) == listOf(FORMAT, version) && revision.matches(header[2]))
-    val rows = inventory.drop(1).map(::PublicationFile)
+    val rows = inventory.drop(1).map { PublicationFile(it, "tools") }
     require(rows.all { stable.matches(it.version) && ".." !in it.coordinate })
     val paths = rows.filter { it.version == version }.associateBy { it.mavenPath() }
     val required = paths.keys + paths.keys.map { "$it.asc" }

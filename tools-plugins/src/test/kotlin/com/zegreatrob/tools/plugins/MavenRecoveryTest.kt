@@ -377,7 +377,7 @@ class MavenRecoveryTest {
             val file = (files + retained).getValue(it)
             ":tools\t:${parts[3]}\tmain\tcom.zegreatrob.tools\t${parts[3]}\t${parts[4]}\t${it.substringAfterLast('.')}\t\t${file.length()}\t${file.digest()}"
         }
-        return directory.resolve("$version.zip").also { writeArchive(it, version, "a".repeat(40), rows.map(::PublicationFile), files) }
+        return directory.resolve("$version.zip").also { writeArchive(it, version, "a".repeat(40), rows.map { PublicationFile(it, "tools") }, files) }
     }
 
     private fun consumer(name: String, repository: File): GradleRunner {

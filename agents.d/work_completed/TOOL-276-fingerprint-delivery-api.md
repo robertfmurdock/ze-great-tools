@@ -4,7 +4,7 @@
 
 ## Goal
 
-Let a build author recover a published release without learning Tools’ status keys or implementing a retry policy. Give Fingerprint maintainers a small, explicit contract they can support as storage and publishing conventions change. Preserve the customer simplification from [TOOL-274](TOOL-274-fingerprint-tools-distribution.md) and fit the [minimal client goal](../work/TOOL-275-tools-selective-publication.md). This card owns delivery and can proceed against today’s planning output.
+Let a build author recover a published release without learning Tools’ status keys or implementing a retry policy. Give Fingerprint maintainers a small, explicit contract they can support as storage and publishing conventions change. Preserve the customer simplification from [TOOL-274](TOOL-274-fingerprint-tools-distribution.md) and fit the [minimal client goal](TOOL-275-tools-selective-publication.md). This card owns delivery and can proceed against today’s planning output.
 
 ## Flow and component map
 
