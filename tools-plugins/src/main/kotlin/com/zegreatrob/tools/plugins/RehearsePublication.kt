@@ -1,5 +1,8 @@
 package com.zegreatrob.tools.plugins
 
+import com.zegreatrob.tools.archive.internal.assign
+import com.zegreatrob.tools.archive.internal.estimatedBytes
+import com.zegreatrob.tools.archive.internal.validateMetadata
 import org.gradle.api.DefaultTask
 import org.gradle.api.Project
 import org.gradle.api.file.ConfigurableFileCollection
@@ -88,6 +91,6 @@ abstract class RehearsePublication : DefaultTask() {
             check(target.digest() == digest)
         }
         val bytes = additions.sumOf { it.second.length() }
-        logger.quiet("Staged ${additions.size} files, $bytes bytes (preview estimate ${assignment.selectedBytes})")
+        logger.quiet("Staged ${additions.size} files, $bytes bytes (preview estimate ${assignment.estimatedBytes})")
     }
 }

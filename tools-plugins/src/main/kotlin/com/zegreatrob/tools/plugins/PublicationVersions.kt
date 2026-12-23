@@ -1,13 +1,13 @@
 package com.zegreatrob.tools.plugins
 
 internal typealias Channel = com.zegreatrob.tools.archive.Channel
-internal typealias Publication = com.zegreatrob.tools.archive.Publication
-internal typealias Version = com.zegreatrob.tools.archive.Version
-internal typealias PublicationVersions = com.zegreatrob.tools.archive.PublicationVersions
+internal typealias Publication = com.zegreatrob.tools.archive.internal.Publication
+internal typealias Version = com.zegreatrob.tools.archive.internal.Version
+internal typealias PublicationVersions = com.zegreatrob.tools.archive.internal.PublicationVersions
 internal typealias PublicationAssignment = com.zegreatrob.tools.archive.PublicationAssignment
-internal typealias PublicationFile = com.zegreatrob.tools.archive.PublicationFile
+internal typealias PublicationFile = com.zegreatrob.tools.archive.internal.PublicationFile
 
-internal fun readVersions(expected: String, text: String) = com.zegreatrob.tools.archive.readVersions(expected, text)
+internal fun readVersions(expected: String, text: String) = com.zegreatrob.tools.archive.internal.readVersions(expected, text)
 internal fun PublicationVersions.summary() = buildString {
     append("Publication choices for $release. Registry availability is unverified.\n")
     append("\nMaven Central — dependencies block\n")

@@ -651,7 +651,7 @@ uploads. In ordinary CI an aggregate match can instead send that run down the sn
 ### Plan an archive before registry delivery
 
 Use this opt-in when one included build publishes Maven artifacts and plugin markers through a
-versioned GitHub archive. It supports a single managed Maven group, stable three-part versions,
+versioned archive. It supports a single managed Maven group, stable three-part versions,
 direct child projects in their default directories and the default Gradle build directories.
 Published markers follow their implementation. A retained origin needs confirmed delivery.
 Only enable `allowDeferred` if your release policy recognizes explicit postponement and can
@@ -663,12 +663,14 @@ The [Tools workflow](../.github/workflows/main.yml) is a runnable client. Its
 names the build, managed group, independently delivered Dashboard plugin and deferral policy.
 The [root](../build.gradle.kts) calls `archivePublication` once. It adds the uniform fingerprint
 assets and CLI files to the evidence, schedules history collection and supplies the Dashboard
-choice. The [producer](../tools/build.gradle.kts) applies the assignment before child configuration.
+choice. Its [evidence adapter](../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/ReleaseEvidence.kt)
+checks the GitHub listing and transfers, then translates staged delivery history.
+The [producer](../tools/build.gradle.kts) applies the assignment before child configuration.
 [Release task selection](../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/PlannedPublication.kt)
 keeps ordinary checks, snapshots and retries outside that path.
 
 For a Maven-only client with Fingerprint applied in both roots, keep the existing producer
-declarations and comparison setup from step 6. Put this policy in shared build logic available
+declarations and fingerprint configuration from step 6. Put this policy in shared build logic available
 to both scripts, with Fingerprint on its compile classpath.
 
 ```kotlin
@@ -679,11 +681,15 @@ import com.zegreatrob.tools.archive.ArchivePublication
 val publications = ArchivePublication("libraries", "org.example")
 ```
 
-In the composite root, add the following imports and configuration. Include every checkout
-input that can affect your release in the source tree.
+In the composite root, include every checkout input that can affect your release.
+This local rehearsal uses a trusted, read-only release store outside the checkout with a
+directory per version. It simulates one successful delivery. **Replace the fixture before
+publishing.** Read the actual delivery results from your trusted source each time the
+callback runs. Fail on lookup errors.
 
 ```kotlin
-import com.zegreatrob.tools.archive.archivePublication
+import com.zegreatrob.tools.archive.*
+import com.zegreatrob.tools.DeliveryState
 import example.publications
 
 // After plugins and fingerprintConfig
@@ -691,13 +697,24 @@ val sources = fileTree(rootDir) {
     exclude("**/build/**", "**/.gradle/**", "**/.kotlin/**", ".git/**", ".idea/**")
 }
 val previous = providers.environmentVariable("PREVIOUS_VERSION")
-val assets = layout.dir(providers.environmentVariable("PREVIOUS_ASSETS").map { File(it) })
-archivePublication(publications, sources, previous, assets, providers.environmentVariable("PUBLICATION_ABSENCE"))
-tasks.register("verifyRelease") {
-    group = "verification"
-    description = "Check the planned archive without publishing"
-    dependsOn("verifyArchivePublication")
-}
+val store = providers.environmentVariable("RELEASE_STORE")
+val first = providers.environmentVariable("FIRST_RELEASE")
+archivePublication(publications, sources, evidence = {
+    if (first.orNull == "true") {
+        require(!previous.isPresent)
+        ArchiveEvidence.firstRelease()
+    } else {
+        val version = previous.get()
+        val release = File(store.get(), version)
+        ArchiveEvidence.published(
+            version,
+            release.resolve("publication-fingerprints.tsv").readText(),
+            release.resolve("publication-versions.tsv").readText(),
+            // Local rehearsal only. Replace this fixture with current verified deliveries.
+            listOf(ArchiveDelivery("1.0.0", Channel.Central, "org.example:lib", DeliveryState.SUCCESS)),
+        )
+    }
+})
 ```
 
 In `libraries/build.gradle.kts`, before configuring the publishing projects, use the same policy.
@@ -708,7 +725,7 @@ import com.zegreatrob.tools.archive.archiveAssignment
 import example.publications
 
 // After plugins
-archiveAssignment(publications, rootDir.parentFile, setOf("verifyRelease", "release"))?.let {
+archiveAssignment(publications, rootDir.parentFile, setOf("verifyArchivePublication", "release"))?.let {
     applyArchivePublication(it)
 }
 ```
@@ -716,32 +733,46 @@ archiveAssignment(publications, rootDir.parentFile, setOf("verifyRelease", "rele
 Try a first release in a clean checkout without previous release variables. Both commands are local.
 
 ```shell
-export PUBLICATION_ABSENCE=first-release
+export FIRST_RELEASE=true
 ./gradlew planPublication -Pversion=1.0.0 --no-configuration-cache
-./gradlew verifyRelease -Pversion=1.0.0 --no-configuration-cache
+./gradlew verifyArchivePublication -Pversion=1.0.0 --no-configuration-cache
 ```
 
-For a later release, unset `PUBLICATION_ABSENCE`. Export the trusted `PREVIOUS_VERSION` and a
-fresh absolute `PREVIOUS_ASSETS` directory **before** running the ordinary comparison.
-Keep this directory outside the checkout. The comparison preserves checkout descriptors there
-before candidate generation replaces them.
+Use `firstRelease()` only after confirming there is no previous release. For a later
+release, supply the trusted previous version and the absolute path of your existing store.
+For example, with 1.0.0 already archived, try an unchanged checkout.
 
 ```shell
-./gradlew -Pversion="$PREVIOUS_VERSION" :compareRelease --github --directory="$PREVIOUS_ASSETS" \
-  --reports=all --stage-asset=publication-versions.tsv
+unset FIRST_RELEASE
+export PREVIOUS_VERSION=1.0.0
+./gradlew -Pversion="$PREVIOUS_VERSION" :compareRelease --directory="${RELEASE_STORE:?}/$PREVIOUS_VERSION"
+./gradlew planPublication -Pversion=1.0.1 --no-configuration-cache
+./gradlew verifyArchivePublication -Pversion=1.0.1 --no-configuration-cache
 ```
 
-Keep version selection and approval independent. For a stable candidate, supply the GitHub
-release listing as a JSON array in `release.json` and verified history in `distribution.tsv`
-in that directory. Each history row contains the origin version, `Central` or `Portal`, state
-and coordinate or plugin ID, separated by tabs. Use one row per origin and destination item.
-Only `success` or an explicitly permitted `deferred` authorizes retention. Tools gets these inputs
-from the workflow
-and [history adapter](../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/DistributionHistory.kt).
-Use your own trusted status source. A missing listing or uncertain delivery blocks reuse.
+The comparison saves checkout descriptors at the previous version under the root build
+directory. The aggregate report needs the archived aggregate files. Planning compares the
+publication manifests directly. For an unchanged library, look for `retain org.example:lib:1.0.0`
+and zero selected bytes in the plan output. Keep the same checkout, build outputs and
+evidence through approval.
 
-Run `planPublication` at the candidate version. Review the reasons and estimated Central bytes
-in `build/publication-plan.tsv`. Keep the same checkout and evidence through release.
+**Evidence contract.** Authenticate the release and verify complete transfers against the
+source before passing the original uniform `publication-fingerprints.tsv` and
+`publication-versions.tsv` contents to `published`. Report delivery at the selecting version
+for each Maven coordinate (`Channel.Central`) and plugin ID (`Channel.Portal`). Pass exactly
+one result per item and origin. Fingerprint checks the version, membership, marker pairs and
+references. Retention requires `SUCCESS` or, with `allowDeferred`, `DEFERRED`.
+Use `missing(version, reason)` only for confirmed nonpublication or a confirmed missing
+record on a legacy release. An unavailable source cannot establish absence.
+
+**Migrating the experimental setup.** Replace the three previous-release providers in
+`archivePublication` with the evidence callback. An independent plugin callback now receives
+the candidate, its previous origin or null, and a temporary directory. Return the candidate
+or the verified origin. Rerun comparison and planning. Only Tools needs its staged
+`release.json` and `distribution.tsv`. Treat the assignment as opaque and pass it directly
+to `applyArchivePublication`. The plan, receipt, comparison cache and `archive.internal`
+helpers are implementation details. Diagnostic previews cannot approve a release.
+
 For real delivery, make the tag and any independent upload tasks depend on
 `verifyArchivePublication` inside the approved `release` invocation. This gate checks the
 record, sources, policy, retained history and generated descriptors. It performs no writes to

@@ -1,5 +1,6 @@
 package com.zegreatrob.tools.plugins
 
+import com.zegreatrob.tools.archive.internal.releaseVersions
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.provider.Property

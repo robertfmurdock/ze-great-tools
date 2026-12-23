@@ -14,6 +14,23 @@ class PublicationPreviewTest {
     lateinit var directory: File
 
     @Test
+    fun diagnosticPreviewWithoutHistoryLeavesReleasePlanIntact() = setup(object {
+        val fixture = PreviewFixture(directory)
+        init {
+            directory.resolve("previous/distribution.tsv").delete()
+        }
+        val approved = directory.resolve("build/publication-plan.tsv").apply {
+            parentFile.mkdirs()
+            writeText("approved release")
+        }
+    }) exercise {
+        fixture.runner("--no-require-listing").build()
+    } verify { preview ->
+        assertTrue(preview.output.contains("retain com.zegreatrob.tools:other:0.9.0"))
+        assertEquals("approved release", approved.readText())
+    }
+
+    @Test
     fun confirmedAbsenceAdvancesEveryDestinationWithReason() = setup(object {
         val fixture = PreviewFixture(directory)
         val previous = directory.resolve("previous")
@@ -93,7 +110,7 @@ class PublicationPreviewTest {
 
         init {
             val current = directory.resolve("current.tsv")
-            current.writeText(current.readText().replace("a".repeat(64), "invalid"))
+            current.writeText(current.readText().replace("1.0.0", "2.0.0").replace("a".repeat(64), "invalid"))
         }
     }) exercise {
         fixture.runner("--absence=first-release").buildAndFail()
@@ -208,7 +225,7 @@ class PublicationPreviewTest {
 }
 
 private class PreviewFixture(val root: File, previousRuntime: String = "runtime") {
-    val plan = root.resolve("build/publication-plan.tsv")
+    val plan = root.resolve("build/diagnostic/publication-plan.tsv")
     private val group = "com.zegreatrob.tools"
     private val modules = mapOf("runtime" to null, "plugin" to "runtime", "$group.demo.gradle.plugin" to "plugin", "other" to null)
 

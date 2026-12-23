@@ -1,6 +1,6 @@
-package com.zegreatrob.tools.archive
+package com.zegreatrob.tools.archive.internal
 
-enum class Channel { Central, Portal }
+import com.zegreatrob.tools.archive.Channel
 
 data class Publication(val channel: Channel, val name: String)
 

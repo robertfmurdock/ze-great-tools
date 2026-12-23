@@ -13,6 +13,6 @@ tasks.register<PreviewPublication>("previewPublication") {
     group = "publishing"
     description = "Preview Tools publication versions and estimated Central payload without publishing"
     comparisonVersion.set(releaseVersion)
-    plan.set(layout.buildDirectory.file("publication-plan.tsv"))
+    plan.set(layout.buildDirectory.file("diagnostic/publication-plan.tsv"))
     outputs.upToDateWhen { false }
 }

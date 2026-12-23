@@ -6,7 +6,7 @@
 
 Can a build author use GitHub commit statuses for published-release recovery without writing a status reader and writer or adopting Tools’ release conventions? Give RoB a recommendation on whether to offer an adapter and the smallest useful opt-in. Judge it by the work removed across two consumers, safe recovery and the conventions Fingerprint would have to support. RoB owns adoption.
 
-[TOOL-278](TOOL-278-fingerprint-archive-planning-api.md) owns the planning API cleanup. Use its evidence boundary when available. Neither card requires the other to land first.
+[TOOL-278](../work_completed/TOOL-278-fingerprint-archive-planning-api.md) separates archive planning evidence from its source. Use that boundary when comparing adapters.
 
 ## Flow
 

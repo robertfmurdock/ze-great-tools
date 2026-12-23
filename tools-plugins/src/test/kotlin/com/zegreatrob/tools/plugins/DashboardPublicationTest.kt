@@ -62,14 +62,14 @@ class DashboardPublicationTest {
         val changed = payload.copy(jar = "changed")
         val origins = mutableListOf<String>()
     }) exercise {
-        var previous: PublicationVersions? = null
+        var previous: String? = null
         listOf(payload, payload, payload, changed, changed.copy(variants = "new JVM")).mapIndexed { index, candidate ->
             val next = "1.0.$index"
             val chosen = dashboardChoice(next, previous, candidate) { origin ->
                 origins.add(origin)
                 if (origin == "1.0.3") changed else payload
             }
-            previous = PublicationVersions(next, mapOf(dashboard to Version(chosen, chosen)))
+            previous = chosen
             chosen
         }
     } verify { choices ->

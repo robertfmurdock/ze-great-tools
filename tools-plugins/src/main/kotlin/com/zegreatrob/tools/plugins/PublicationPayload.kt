@@ -1,9 +1,9 @@
 package com.zegreatrob.tools.plugins
 
 import com.zegreatrob.tools.archive.ArchivePublication
-import com.zegreatrob.tools.archive.moduleReferences
-import com.zegreatrob.tools.archive.pomReferences
-import com.zegreatrob.tools.archive.publicationFiles
+import com.zegreatrob.tools.archive.internal.moduleReferences
+import com.zegreatrob.tools.archive.internal.pomReferences
+import com.zegreatrob.tools.archive.internal.publicationFiles
 import java.io.File
 
 val archive = ArchivePublication("tools", "com.zegreatrob.tools", independentPlugin = dashboard.name, allowDeferred = true)

@@ -1,7 +1,7 @@
 package com.zegreatrob.tools.plugins
 
 import com.zegreatrob.tools.PublishedModule
-import com.zegreatrob.tools.archive.markerId
+import com.zegreatrob.tools.archive.internal.markerId
 import org.gradle.api.DefaultTask
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Input

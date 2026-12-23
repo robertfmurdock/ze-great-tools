@@ -1,5 +1,7 @@
-package com.zegreatrob.tools.archive
+package com.zegreatrob.tools.archive.internal
 
+import com.zegreatrob.tools.archive.ArchivePublication
+import com.zegreatrob.tools.archive.digest
 import groovy.json.JsonSlurper
 import org.w3c.dom.Element
 import java.io.File

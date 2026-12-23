@@ -17,7 +17,7 @@ Deliver upgrade guidance with the major release so callers can identify changes 
 
 ## Compatible additions
 
-- [TOOL-278](TOOL-278-fingerprint-archive-planning-api.md) reviews the archive planning contract before narrowing it. Check the shipped surface and both client examples before any proposed removal. No breaking change approved.
+- [TOOL-278](../work_completed/TOOL-278-fingerprint-archive-planning-api.md) narrowed the unshipped archive planning experiment. No shipped API removal or default switch proposed.
 
 - [TOOL-272](../work_completed/TOOL-272-plugin-release-orchestration.md) uses [staged comparison assets](../../tools/fingerprint-plugin/README.md#compare-a-release) and [verified draft notes and asset digests](../../tools/tagger-plugin/README.md#verify-and-resume-a-github-draft). Replay the Tools comparison and signed recovery rehearsal alongside unchanged callers. No default switch.
 

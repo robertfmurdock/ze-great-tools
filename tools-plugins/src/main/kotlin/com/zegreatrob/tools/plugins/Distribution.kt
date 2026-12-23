@@ -140,7 +140,7 @@ internal fun stageRelease(version: String, directory: File, channel: Destination
     listing.writeText(release.listing)
 }
 
-private fun PublicationVersions.hasCentral() = entries.any { (publication, version) ->
+internal fun PublicationVersions.hasCentral() = entries.any { (publication, version) ->
     publication.channel == Channel.Central && version?.number == release
 }
 

@@ -1,5 +1,8 @@
 package com.zegreatrob.tools.plugins
 
+import com.zegreatrob.tools.archive.ArchiveEvidence
+import com.zegreatrob.tools.archive.MissingArchive
+import com.zegreatrob.tools.archive.internal.writePublicationPreview
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
@@ -58,9 +61,12 @@ abstract class PreviewPublication : DefaultTask() {
         val version = comparisonVersion.get()
         val next = candidate.get()
         val directory = assets.orNull?.asFile
-        val plan = archive.plan(next, version, manifest.get().asFile, toolsDirectory.get().asFile, directory, absence.orNull, requireListing.get(), next)
-        output.writeText(plan.record())
-        logger.quiet(plan.preview())
+        val evidence = when (val reason = absence.orNull) {
+            null -> stagedEvidence(version, requireNotNull(directory), requireListing.get())
+            "first-release" -> ArchiveEvidence.firstRelease()
+            else -> ArchiveEvidence.missing(version, MissingArchive.valueOf(reason.uppercase().replace('-', '_')))
+        }
+        logger.quiet(writePublicationPreview(archive, next, manifest.get().asFile, toolsDirectory.get().asFile, evidence, requireListing.get(), output))
     }
 }
 

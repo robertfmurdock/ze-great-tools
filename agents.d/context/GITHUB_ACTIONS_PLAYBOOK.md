@@ -89,7 +89,7 @@ All nine check scans required activation. Parallel log timestamps give no critic
 
 ## Planned Tools publication
 
-The [comparison](../../tools/fingerprint-plugin/README.md#compare-a-release) stages `publication-versions.tsv` with `--stage-asset` on a non-match. Keep the independent release listing for transfer and absence checks. With `PREVIOUS_ASSETS` set, Fingerprint preserves the previous-version checkout inventory and descriptors there during `compareRelease`. Use a fresh directory for each comparison.
+The [comparison](../../tools/fingerprint-plugin/README.md#compare-a-release) stages `publication-versions.tsv` with `--stage-asset` on a non-match. Keep the independent release listing for transfer and absence checks. Fingerprint preserves the previous-version checkout inventory and descriptors under the root build directory during `compareRelease`. Keep those outputs through planning. Use a fresh `PREVIOUS_ASSETS` directory for each comparison.
 
 [.tagger](../../.tagger) sets the release branch, requires calculation evidence and pushes only the requested tag. Run `calculateVersion` in the same clean checkout as the release. Preserve the stable calculation record in Git metadata throughout the job. Start a new build in a fresh checkout if the version or commit changes. Use `tagger tag --version X.Y.Z --dry-run=true` to verify the handoff without writing a tag.
 

@@ -1,48 +1,52 @@
 package com.zegreatrob.tools.archive
 
+import com.zegreatrob.tools.DeliveryState
 import com.zegreatrob.tools.advancementReasons
+import com.zegreatrob.tools.archive.internal.Publication
+import com.zegreatrob.tools.archive.internal.PublicationPayload
+import com.zegreatrob.tools.archive.internal.inventory
+import com.zegreatrob.tools.archive.internal.markerId
 import com.zegreatrob.tools.compareManifests
 import com.zegreatrob.tools.parseManifest
 import java.io.File
 import java.security.MessageDigest
 
 class ArchivePublication(
-    val build: String,
-    val group: String,
-    val independentPlugin: String? = null,
-    val allowDeferred: Boolean = false,
+    internal val build: String,
+    internal val group: String,
+    internal val independentPlugin: String? = null,
+    internal val allowDeferred: Boolean = false,
 ) {
-    fun plan(next: String, version: String, current: File, producer: File, directory: File?, absence: String?, requireListing: Boolean = true, independentVersion: String? = null): PublicationPlan {
+    internal fun plan(next: String, current: File, producer: File, release: ArchiveEvidence, independentVersion: String? = null): PublicationPlan {
+        val result = compare(next, current, producer, release, independentVersion)
+        val blocked = result.decisions.filter { decision ->
+            if (decision.action != "retain" || (decision.channel == Channel.Portal && decision.name == independentPlugin)) return@filter false
+            val rows = release.deliveries[Triple(decision.version, decision.channel, decision.name)].orEmpty()
+            require(rows.size <= 1) { "Conflicting delivery history for ${decision.name}:${decision.version}" }
+            val state = rows.singleOrNull()?.state
+            state != DeliveryState.SUCCESS && !(allowDeferred && state == DeliveryState.DEFERRED)
+        }
+        require(blocked.isEmpty()) {
+            blocked.joinToString("\n") { "Unconfirmed ${it.channel} delivery of ${it.name}:${it.version}. Check distribution before retaining." }
+        }
+        return result
+    }
+
+    internal fun compare(next: String, current: File, producer: File, release: ArchiveEvidence, independentVersion: String?): PublicationPlan {
+        val version = release.version
         require(stable.matches(next) && stable.matches(version) && newer(next, version)) { "Expected a fresh stable candidate after $version" }
 
-        val graph = inventory(current, producer, if (absence == "first-release" && version == "0.0.0") next else version)
+        val graph = inventory(current, producer, if (release.absence == "first-release" && version == "0.0.0") next else version)
 
-        val release = releaseEvidence(version, directory, absence, requireListing)
         val baseline = if (release.absence != null) {
             Baseline(release.identity, "full: ${release.absence}")
         } else {
-            baseline(version, requireNotNull(directory), current, release.identity)
+            baseline(release, current)
         }
         val result = publicationPlan(next, version, current.digest(), graph, baseline)
-        if (result.mode == "selective" && requireListing) {
-            val history = requireNotNull(directory).resolve("distribution.tsv")
-            require(history.isFile) { "Uncertain distribution history. Run stageDistributionHistory before planning." }
-            val states = history.readLines().map { it.split('\t') }.onEach {
-                require(it.size == 4) { "Malformed delivery history" }
-            }.groupBy { Triple(it[0], it[1], it[3]) }
-            val blocked = result.decisions.filter { decision ->
-                if (decision.action != "retain") return@filter false
-                val rows = states[Triple(decision.version, decision.channel.name, decision.name)].orEmpty()
-                require(rows.size <= 1) { "Conflicting delivery history for ${decision.name}:${decision.version}" }
-                val state = rows.singleOrNull()?.get(2)
-                state != "success" && !(allowDeferred && state == "deferred")
-            }
-            require(blocked.isEmpty()) {
-                blocked.joinToString("\n") { "Unconfirmed ${it.channel} delivery of ${it.name}:${it.version}. Check distribution before retaining." }
-            }
-        }
         val plugin = independentPlugin ?: return result
         val chosen = requireNotNull(independentVersion)
+        require(chosen == next || chosen == release.pluginOrigin(plugin)) { "Unexpected independent plugin origin" }
         val decision = if (chosen == next) {
             Decision(plugin, next, "advance", "independent selection", Channel.Portal)
         } else {
@@ -52,7 +56,7 @@ class ArchivePublication(
     }
 }
 
-class PublicationPlan internal constructor(
+internal class PublicationPlan(
     val candidate: String,
     val comparisonVersion: String,
     val inventoryDigest: String,
@@ -103,16 +107,15 @@ private data class Baseline(
     val changes: Map<String, String> = emptyMap(),
 )
 
-private fun ArchivePublication.baseline(version: String, directory: File, current: File, identity: String): Baseline {
-    val manifest = directory.resolve("publication-fingerprints.tsv")
-    val record = directory.resolve("publication-versions.tsv")
-    require(manifest.isFile && record.isFile) { "Uncertain previous release assets" }
-    val entries = requireNotNull(readVersions(version, record.readText())) { "Contradictory publication versions for $version" }.entries
+private fun ArchivePublication.baseline(release: ArchiveEvidence, current: File): Baseline {
+    val version = release.version
+    val identity = release.identity
+    val entries = requireNotNull(release.versions).entries
     val versions = entries.filterKeys { it.channel == Channel.Central }.mapKeys { it.key.name }
     val plugins = entries.filterKeys { it.channel == Channel.Portal && it.name != independentPlugin }.mapKeys { it.key.name }
     val markers = versions.keys.mapNotNull { name -> markerId(name)?.let { it to versions[name] } }.toMap()
     require(versions.isNotEmpty() && plugins == markers) { "Contradictory publication versions for $version" }
-    val before = parseManifest(manifest.readLines(), "baseline")
+    val before = parseManifest(requireNotNull(release.manifest).reader().readLines(), "baseline")
     val after = parseManifest(current.readLines(), "candidate")
     val findings = compareManifests(before, after)
     val previous = before.publications.keys.map { it.toString() }.toSet()
@@ -127,8 +130,6 @@ private fun ArchivePublication.baseline(version: String, directory: File, curren
     }
     return Baseline(identity, "selective", versions.mapValues { requireNotNull(it.value).number }, changes)
 }
-
-fun markerId(name: String) = name.substringBefore(':').takeIf { name == "$it:$it.gradle.plugin" }
 
 internal data class Decision(
     val name: String,
@@ -152,4 +153,11 @@ private fun select(graph: Map<String, PublicationPayload>, next: String, baselin
             else -> Decision(name, baseline.versions.getValue(name), "retain", "unchanged")
         }
     }
+}
+
+internal fun ArchiveEvidence.pluginOrigin(plugin: String): String? {
+    val previous = versions ?: return null
+    val origin = requireNotNull(previous.entries[Publication(Channel.Portal, plugin)]) { "Missing $plugin origin" }
+    require(stable.matches(origin.number) && origin.number == origin.origin && !newer(origin.number, version))
+    return origin.number
 }

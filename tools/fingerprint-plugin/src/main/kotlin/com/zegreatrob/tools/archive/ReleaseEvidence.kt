@@ -1,40 +1,61 @@
 package com.zegreatrob.tools.archive
 
-import groovy.json.JsonSlurper
-import java.io.File
+import com.zegreatrob.tools.DeliveryState
+import com.zegreatrob.tools.archive.internal.PublicationVersions
+import com.zegreatrob.tools.archive.internal.readVersions
+import java.security.MessageDigest
 
-internal data class ReleaseEvidence(val absence: String?, val identity: String)
+enum class Channel { Central, Portal }
 
-internal fun releaseEvidence(version: String, directory: File?, absence: String?, requireListing: Boolean): ReleaseEvidence {
-    if (absence != null) {
-        require(absence in setOf("first-release", "unpublished", "missing-manifest", "missing-versions"))
-        return ReleaseEvidence(absence, absence)
+class ArchiveDelivery(
+    internal val origin: String,
+    internal val channel: Channel,
+    internal val name: String,
+    internal val state: DeliveryState?,
+)
+
+enum class MissingArchive { UNPUBLISHED, MISSING_MANIFEST, MISSING_VERSIONS }
+
+/** A snapshot from the caller's trusted release store. Read again at each approval gate. */
+class ArchiveEvidence private constructor(
+    internal val version: String,
+    internal val absence: String?,
+    internal val manifest: String?,
+    internal val versions: PublicationVersions?,
+    history: List<ArchiveDelivery>,
+) {
+    internal val deliveries = history.groupBy { Triple(it.origin, it.channel, it.name) }
+
+    internal val identity = MessageDigest.getInstance("SHA-256").run {
+        fun include(value: String) {
+            val bytes = value.toByteArray()
+            update("${bytes.size}:".toByteArray())
+            update(bytes)
+        }
+        include(version)
+        include(absence.orEmpty())
+        include(manifest.orEmpty())
+        include(versions?.record().orEmpty())
+        history.sortedWith(compareBy(ArchiveDelivery::origin, ArchiveDelivery::channel, ArchiveDelivery::name)).forEach {
+            include(it.origin)
+            include(it.channel.name)
+            include(it.name)
+            include(it.state.toString())
+        }
+        digest().toHexString()
     }
-    require(directory != null) { "Uncertain previous release" }
-    val listing = directory.resolve("release.json")
-    if (!listing.isFile) {
-        require(!requireListing) { "Uncertain previous release: listing unavailable" }
-        return ReleaseEvidence(null, "local")
+
+    companion object {
+        fun firstRelease() = ArchiveEvidence("0.0.0", "first-release", null, null, emptyList())
+
+        fun missing(version: String, reason: MissingArchive) = ArchiveEvidence(version, reason.name.lowercase().replace('_', '-'), null, null, emptyList())
+
+        fun published(version: String, fingerprints: String, versions: String, history: List<ArchiveDelivery>) = ArchiveEvidence(
+            version,
+            null,
+            fingerprints,
+            requireNotNull(readVersions(version, versions)) { "Contradictory publication versions for $version" },
+            history,
+        )
     }
-    val releases = JsonSlurper().parse(listing) as List<*>
-    val identity = listing.digest() + directory.resolve("distribution.tsv").takeIf { it.isFile }?.digest().orEmpty()
-    if (releases.isEmpty()) return ReleaseEvidence("unpublished", identity)
-    val release = releases.single() as Map<*, *>
-    require(release["tag_name"] == version)
-    if (release["draft"] == true) return ReleaseEvidence("unpublished", identity)
-    require(release["draft"] == false)
-    val assets = (release["assets"] as List<*>).map { it as Map<*, *> }
-    val required = mapOf("publication-fingerprints.tsv" to "missing-manifest", "publication-versions.tsv" to "missing-versions")
-    for (name in required.keys) {
-        val matches = assets.filter { it["name"] == name }
-        if (matches.isEmpty()) continue
-        val asset = matches.single()
-        val file = directory.resolve(name)
-        require(file.isFile && file.length() == (asset["size"] as Number).toLong()) { "Incomplete transfer of $name" }
-        val digest = asset["digest"] as? String
-        require(digest == null || digest == "sha256:${file.digest()}") { "Digest mismatch for $name" }
-    }
-    val missing = required.keys.firstOrNull { name -> assets.none { it["name"] == name } }
-    if (missing != null) return ReleaseEvidence(required.getValue(missing), identity)
-    return ReleaseEvidence(null, identity + required.keys.joinToString(":", prefix = ":") { directory.resolve(it).digest() })
 }
