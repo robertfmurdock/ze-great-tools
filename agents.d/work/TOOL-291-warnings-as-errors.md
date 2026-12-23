@@ -33,7 +33,8 @@ Dogfood in this repository: enable the setting for every tool Tools applies to i
 
 ## Plan
 
-1. Write the component map and test walkthrough, and archive.
+1. Resolve the findings of an independent whole-change review. Until now only each slice's author had reviewed its design.
+2. Write the component map and test walkthrough, and archive.
 
 ## Execution log
 
@@ -43,3 +44,7 @@ Dogfood in this repository: enable the setting for every tool Tools applies to i
 - 2026-12-23 — Dogfooding enabled the setting in `.tagger`, `.digger`, `.work-cards`, every `fingerprintConfig` and CI. The Maven selection warning fired in `command-line-tools` and `tools-plugins`. Each already selects every subproject, so `publicationProjects.set(emptySet())` left their publication fingerprints byte-identical. The manifest warning fired in each sub-build's standalone `aggregateFingerprints`, which nothing consumes. Those now include the Maven inventory as the root does. `./gradlew check` passes.
 - 2026-12-23 — RoB confirmed that callers who enable Tagger `warningsAsErrors` are asking to fail on nonbreaking changes, so the push-scope warning escalates like any other.
 - 2026-12-23 — Three of GitHub Checks' five warnings were transient, so the CI gate could fail a passing build when GitHub was slow. RoB agreed that checks only decorate the build: failed exchanges with GitHub, whatever the status code, are now non-blocking errors that the setting never escalates. Only the configuration check remains a warning, and CI keeps `GRADLE_CHECKS_WARNINGS_AS_ERRORS`. The rule is in the [warnings guideline](../context/TOOL_DESIGN.md#warnings).
+- 2026-12-23 — RoB asked for consistent messages and seams. The [warnings guideline](../context/TOOL_DESIGN.md#warnings) now defines one format and one seam per adapter type, replacing the public `warn` functions and Digger's `reportingWarnings` described above. Digger, Work Cards and Certifier test escalation with the configuration cache on. Fingerprint tests it in-process. Tagger's tests ran without the cache until a follow-up added stored and reused runs, which passed without a production change.
+- 2026-12-23 — The first Digger design never printed its deprecation warning under the configuration cache. Omission is now decided once at configuration time. See the [failure log](../failure-log.md#tool-291).
+- 2026-12-23 — Fingerprint keeps `configurationWarnings` on `FingerprintTask` and `IndexPublicationFiles`, which only tests set. Moving ownership to the shared build service failed: the configuration cache recreates services at execution and drops what configuration registered. Service parameters survive but are shared, so every task would print warnings that belong to another.
+- 2026-12-23 — Fingerprint's `configurationWarnings` changed from `@Internal` to `@Input`. A build cache hit from an explicit production-only run could otherwise skip the omission warning.
