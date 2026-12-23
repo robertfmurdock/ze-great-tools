@@ -20,9 +20,9 @@ Enforce TDD discipline, TestMints patterns, and consistent test structure.
 
 ### Tests and temporary experiments
 
-Tests are executable documentation. Before writing a temporary experiment, ask which important properties future contributors should be able to learn from the tests. Document those first by adding or extending a test at the boundary that owns the behavior. Consider the [recurring cost](GIT_WORKFLOW.md#feedback-time) when choosing the smallest example that makes the rule clear.
+**Known behavior belongs in permanent automated tests.** Add or extend a test at the boundary that owns the behavior. Choose the smallest example that teaches the rule and consider its [recurring cost](GIT_WORKFLOW.md#feedback-time).
 
-Use a temporary experiment to explore an open question, compare designs, or take a measurement that does not belong in routine verification. If it reveals an important property we intend to preserve, capture it in a focused test.
+**Run a temporary experiment only for a specific open question.** What result would change the design or the next step? If the tests or [real consumer](TOOL_DESIGN.md#supported-api-boundaries) already answer it, skip the experiment. Capture any newly discovered behavior we intend to preserve in a focused test.
 
 When the open question is how several tools interact, try the packaged change early in a disposable copy of a real consumer. Keep its conventions and entry points. Record which steps ran, which were simulated or disabled, and what remains unverified.
 
