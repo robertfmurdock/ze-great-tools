@@ -113,12 +113,12 @@ abstract class FingerprintTask : DefaultTask() {
     @TaskAction
     fun execute() {
         val digest = MessageDigest.getInstance("SHA-256")
-        val warnings = FingerprintWarnings(warningsAsErrors.get(), logger::warn)
-        configurationWarnings.get().forEach(warnings::report)
-        val context = DigestContext(digestInputDumpFile.orNull?.asFile, ProjectEvidence(buildName.get(), ownership.get()), warnings)
         val manifest = StringBuilder()
-        processAllInputs(digest, context, manifest)
-        warnings.failIfEscalated()
+        val context = FingerprintWarnings.reporting(warningsAsErrors.get(), logger::warn) { warnings ->
+            configurationWarnings.get().forEach(warnings::report)
+            DigestContext(digestInputDumpFile.orNull?.asFile, ProjectEvidence(buildName.get(), ownership.get()), warnings)
+                .also { processAllInputs(digest, it, manifest) }
+        }
         writeOutputFiles(digest, manifest, context)
         projectManifest.get().asFile.writeToFile(context.projects.render())
     }

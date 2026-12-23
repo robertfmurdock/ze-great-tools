@@ -180,10 +180,10 @@ internal abstract class IndexPublicationFiles : DefaultTask() {
 
     @TaskAction
     fun write() {
-        val warnings = FingerprintWarnings(warningsAsErrors.get(), logger::warn)
-        configurationWarnings.get().forEach(warnings::report)
-        val rows = publications.get().flatMap { it.rows(klibWarnings.get(), warnings) }
-        warnings.failIfEscalated()
+        val rows = FingerprintWarnings.reporting(warningsAsErrors.get(), logger::warn) { warnings ->
+            configurationWarnings.get().forEach(warnings::report)
+            publications.get().flatMap { it.rows(klibWarnings.get(), warnings) }
+        }
         output.get().asFile.writeText(rows.sorted().joinToString("\n"))
     }
 }
@@ -220,9 +220,7 @@ abstract class PublicationFingerprintsTask : DefaultTask() {
 
     @TaskAction
     fun writeManifest() {
-        val warnings = FingerprintWarnings(warningsAsErrors.get(), logger::warn)
-        configurationWarnings.get().forEach(warnings::report)
-        warnings.failIfEscalated()
+        FingerprintWarnings.reporting(warningsAsErrors.get(), logger::warn) { configurationWarnings.get().forEach(it::report) }
         val header = row("publication-fingerprints-v1", buildVersion.get(), targetSelection.get(), "complete")
         val included = includedManifests.flatMap { file ->
             val lines = file.readLines()

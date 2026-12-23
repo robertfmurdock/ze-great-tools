@@ -354,8 +354,9 @@ fingerprintConfig {
 ```
 
 Any warning then fails the task that reports it, after the task logs its warnings. The setting is
-off by default and leaves reports and digests unchanged. With Isolated Projects, also set it in each
-subproject that applies the plugin. A task that is up to date or restored from cache doesn't repeat
+off by default and leaves reports and digests unchanged. A subproject that applies the plugin
+follows the root unless it sets its own value. With Isolated Projects, set it in each of those
+subprojects. A task that is up to date or restored from cache doesn't repeat
 its warnings. Changing the setting reruns the tasks it covers.
 
 ## Include Maven files in the aggregate digest

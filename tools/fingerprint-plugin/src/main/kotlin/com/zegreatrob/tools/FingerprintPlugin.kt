@@ -63,11 +63,16 @@ class FingerprintPlugin @Inject constructor(private val features: BuildFeatures)
         val extension = project.extensions.create("fingerprintConfig", FingerprintExtension::class.java)
         extension.includedProjects.convention(emptySet())
         extension.publicationProjects.convention(publicationProjectsUse.marking(extension.includedProjects))
-        extension.warningsAsErrors.convention(false)
+        extension.warningsAsErrors.convention(project.provider { project.rootWarningsAsErrors() })
         extension.includedBuilds.convention(emptySet())
         extension.compareToFile.convention(project.layout.file(project.providers.gradleProperty("fingerprintCompareToFile").map { project.file(it) }))
         return extension
     }
+
+    /** A subproject that applies the plugin follows the root unless isolation keeps it from reading the root. */
+    private fun Project.rootWarningsAsErrors(): Boolean = !isRoot() &&
+        !features.isolatedProjects.active.get() &&
+        rootProject.extensions.findByType(FingerprintExtension::class.java)?.warningsAsErrors?.get() == true
 
     private fun registerGenerateFingerprintTask(project: Project, version: org.gradle.api.provider.Provider<String>, extension: FingerprintExtension) {
         project.tasks.register("generateFingerprint", FingerprintTask::class.java) { task ->

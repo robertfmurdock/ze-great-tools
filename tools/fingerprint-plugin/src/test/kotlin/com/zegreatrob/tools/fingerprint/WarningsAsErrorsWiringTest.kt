@@ -29,6 +29,21 @@ class WarningsAsErrorsWiringTest {
         settings.assertIsEqualTo(allTasks(true))
     }
 
+    @Test
+    fun rootSettingReachesASubprojectThatAppliesThePluginUnlessItSetsItsOwn() = setup(object {
+        val root = rootWithSubproject()
+        val api = root.project(":api").also { it.pluginManager.apply(FingerprintPlugin::class.java) }
+    }) exercise {
+        root.extensions.getByType(FingerprintExtension::class.java).warningsAsErrors.set(true)
+        val inherited = api.warningSettings()
+        api.extensions.getByType(FingerprintExtension::class.java).warningsAsErrors.set(false)
+        inherited to api.warningSettings()
+    } verify { (inherited, overridden) ->
+        val tasks = listOf(":api:generateFingerprint", ":api:indexPublicationFiles")
+        inherited.assertIsEqualTo(tasks.associateWith { true })
+        overridden.assertIsEqualTo(tasks.associateWith { false })
+    }
+
     private fun rootWithSubproject(): Project {
         val root = ProjectBuilder.builder().withName("root").build()
         ProjectBuilder.builder().withName("api").withParent(root).build()

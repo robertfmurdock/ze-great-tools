@@ -74,9 +74,7 @@ abstract class AggregateFingerprintsTask : DefaultTask() {
 
     @TaskAction
     fun execute() {
-        val warnings = FingerprintWarnings(warningsAsErrors.get(), logger::warn)
-        configurationWarnings.get().forEach(warnings::report)
-        warnings.failIfEscalated()
+        FingerprintWarnings.reporting(warningsAsErrors.get(), logger::warn) { configurationWarnings.get().forEach(it::report) }
         writeAggregateFingerprint()
         writeMergedManifest()
         projectManifest.get().asFile.writeToFile(mergeProjectManifests())

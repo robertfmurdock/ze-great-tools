@@ -2,6 +2,7 @@ package com.zegreatrob.tools.fingerprint
 
 import com.zegreatrob.minassert.assertIsEqualTo
 import com.zegreatrob.testmints.setup
+import org.gradle.testkit.runner.TaskOutcome
 import org.junit.jupiter.api.Test
 import java.io.DataOutputStream
 import java.io.File
@@ -57,6 +58,27 @@ class KlibWarningFunctionalTest : FingerprintFunctionalTestBase() {
             ":libraries" to listOf(includedProducer),
         )
         warnings.adviceCountByBuild().assertIsEqualTo(mapOf("sample%build" to 1, ":libraries" to 1))
+    }
+
+    @Test
+    fun `every task that reads the same KLIB fails when warnings are errors`() = setup(object {
+        val shared = writeKlibWithCheckoutPath("shared.klib")
+        val tasks = listOf(":generateFingerprint", ":indexPublicationFiles")
+    }) {
+        writeProject(
+            "sample",
+            """
+            plugins { `maven-publish`; id("com.zegreatrob.tools.fingerprint") }
+            group = "example"
+            fingerprintConfig { warningsAsErrors.set(true) }
+            tasks.generateFingerprint { publishedArtifacts.from("$shared") }
+            publishing.publications.create<MavenPublication>("js") { artifact(file("$shared")) }
+            """,
+        )
+    } exercise {
+        gradle(testProjectDir, *tasks.toTypedArray(), "--continue", expectFailure = true)
+    } verify { result ->
+        tasks.map { result.task(it)?.outcome }.assertIsEqualTo(listOf(TaskOutcome.FAILED, TaskOutcome.FAILED), result.output)
     }
 
     private val advice = " Moving the checkout may change the bytes. " +

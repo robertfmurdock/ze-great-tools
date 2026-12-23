@@ -7,40 +7,42 @@ import kotlin.test.Test
 
 class FingerprintWarningsTest {
     @Test
-    fun warningIsLoggedAndWorkContinuesByDefault() = setup(object {
+    fun warningIsLoggedAndTheResultReturnedByDefault() = setup(object {
         val logged = mutableListOf<String>()
-        val warnings = FingerprintWarnings(escalate = false, log = logged::add)
     }) exercise {
-        warnings.report("Synthetic warning.")
-        runCatching { warnings.failIfEscalated() }
+        FingerprintWarnings.reporting(escalate = false, log = logged::add) {
+            it.report("Synthetic warning.")
+            "result"
+        }
     } verify { result ->
-        result.isSuccess.assertIsEqualTo(true)
+        result.assertIsEqualTo("result")
         logged.assertIsEqualTo(listOf("WARNING: Synthetic warning."))
     }
 
     @Test
-    fun reportedWarningsFailTheWorkAfterLoggingWhenWarningsAreErrors() = setup(object {
-        val logged = mutableListOf<String>()
-        val warnings = FingerprintWarnings(escalate = true, log = logged::add)
+    fun warningsReportedAtAnyPointInTheWorkFailItOnceAllAreLogged() = setup(object {
+        val events = mutableListOf<String>()
     }) exercise {
-        warnings.report("First synthetic warning.")
-        warnings.report("Second synthetic warning.")
-        runCatching { warnings.failIfEscalated() }
+        runCatching {
+            FingerprintWarnings.reporting(escalate = true, log = events::add) {
+                it.report("First synthetic warning.")
+                events += "work"
+                it.report("Second synthetic warning.")
+            }
+        }
     } verify { result ->
         val failure = result.exceptionOrNull()
         (failure is GradleException).assertIsEqualTo(true, "$failure")
         failure?.message.assertIsEqualTo(
             "Warnings escalated to errors because warningsAsErrors is enabled: First synthetic warning.; Second synthetic warning.",
         )
-        logged.assertIsEqualTo(listOf("WARNING: First synthetic warning.", "WARNING: Second synthetic warning."))
+        events.assertIsEqualTo(listOf("WARNING: First synthetic warning.", "work", "WARNING: Second synthetic warning."))
     }
 
     @Test
-    fun workWithoutWarningsSucceedsWhenWarningsAreErrors() = setup(object {
-        val warnings = FingerprintWarnings(escalate = true, log = {})
-    }) exercise {
-        runCatching { warnings.failIfEscalated() }
+    fun workWithoutWarningsReturnsItsResultWhenWarningsAreErrors() = setup(object {}) exercise {
+        FingerprintWarnings.reporting(escalate = true, log = {}) { "result" }
     } verify { result ->
-        result.isSuccess.assertIsEqualTo(true)
+        result.assertIsEqualTo("result")
     }
 }
