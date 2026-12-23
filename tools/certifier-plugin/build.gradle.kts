@@ -19,7 +19,12 @@ testing {
 
 configurations["functionalTestImplementation"].extendsFrom(configurations["testImplementation"])
 
+kotlin {
+    compilerOptions { optIn.add("com.zegreatrob.tools.InternalToolsApi") }
+}
+
 dependencies {
+    api(project(":tools-annotations"))
     testImplementation(kotlin("test-junit5", embeddedKotlinVersion))
     testImplementation(libs.testmints.minassert)
     testImplementation(libs.testmints.standard)

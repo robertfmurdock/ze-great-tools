@@ -1,6 +1,8 @@
 package com.zegreatrob.tools.certifier
 
+import com.zegreatrob.tools.InternalToolsApi
 import org.gradle.api.DefaultTask
+import org.gradle.api.GradleException
 import org.gradle.api.model.ObjectFactory
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.TaskAction
@@ -32,10 +34,23 @@ constructor(
     @Input
     val verifyInstallation = objectFactory.property(Boolean::class.java).convention(false)
 
+    @Input
+    val warningsAsErrors = objectFactory.property(Boolean::class.java).convention(false)
+
     private val directory = project.layout.projectDirectory
+
+    private val warnings = mutableListOf<String>()
+
+    /** Not a supported API. Public only so builds can exercise escalation without relying on a production warning. */
+    @InternalToolsApi
+    fun warn(message: String) {
+        logger.warn("WARNING: $message")
+        warnings += message
+    }
 
     @TaskAction
     fun installCertificate() {
+        failOnEscalatedWarnings()
         val cert = certificatePath.get()
         val home = resolveHome()
         val keytool = home.resolve("bin/keytool").absolutePath
@@ -48,6 +63,14 @@ constructor(
             )
         } else {
             validateResult(executeKeytool(keytool, cert))
+        }
+    }
+
+    private fun failOnEscalatedWarnings() {
+        if (warningsAsErrors.get() && warnings.isNotEmpty()) {
+            throw GradleException(
+                "Warnings are errors because warningsAsErrors is enabled. Resolve the warnings above or set warningsAsErrors to false.",
+            )
         }
     }
 

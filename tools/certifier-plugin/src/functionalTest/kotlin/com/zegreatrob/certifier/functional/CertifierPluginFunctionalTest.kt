@@ -250,6 +250,58 @@ $installCertConfig
         entry().assertIsEqualTo(null)
     }
 
+    // A synthetic warning keeps these tests independent of any particular production warning.
+    // The configuration cache cannot restore a build script action that refers to plugin classes, so these runs omit it.
+    private fun GradleRunner.withSyntheticWarning(warningsAsErrors: Boolean?) = apply {
+        buildFile.appendText(
+            """
+
+            @OptIn(com.zegreatrob.tools.InternalToolsApi::class)
+            tasks.installCert {
+                ${warningsAsErrors?.let { "warningsAsErrors.set($it)" } ?: ""}
+                doFirst { (this as com.zegreatrob.tools.certifier.InstallCertificate).warn("Synthetic warning") }
+            }
+            """.trimIndent(),
+        )
+        withArguments(arguments - "--configuration-cache")
+    }
+
+    @Test
+    fun warningsPrintAndInstallationProceedsByDefault() = setup(object {
+        val runner = isolatedRunner().withSyntheticWarning(warningsAsErrors = null)
+    }) {
+        input.writeBytes(original)
+    } exercise {
+        runner.build()
+    } verify { result ->
+        result.output.contains("WARNING: Synthetic warning").assertIsEqualTo(true, result.output)
+        entry().assertIsEqualTo(certificate(original))
+    }
+
+    @Test
+    fun warningsFailBeforeImportingWhenWarningsAreErrors() = setup(object {
+        val runner = isolatedRunner().withSyntheticWarning(warningsAsErrors = true)
+    }) {
+        input.writeBytes(original)
+    } exercise {
+        runner.buildAndFail()
+    } verify { result ->
+        result.output.contains("WARNING: Synthetic warning").assertIsEqualTo(true, result.output)
+        result.output.contains("Warnings are errors because warningsAsErrors is enabled.").assertIsEqualTo(true, result.output)
+        entry().assertIsEqualTo(null)
+    }
+
+    @Test
+    fun warningsAsErrorsInstallsWhenNothingWarns() = setup(object {
+        val runner = isolatedRunner().apply { buildFile.appendText("\ntasks.installCert { warningsAsErrors.set(true) }\n") }
+    }) {
+        input.writeBytes(original)
+    } exercise {
+        runner.build()
+    } verify {
+        entry().assertIsEqualTo(certificate(original))
+    }
+
     @Test
     fun willEmitErrorWhenNoJdkSelected() = setup(object {
         val runner = isolatedRunner(verify = false, jdkSelector = null)

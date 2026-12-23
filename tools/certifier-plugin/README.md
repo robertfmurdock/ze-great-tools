@@ -30,3 +30,14 @@ JDK or coordinate removal with its owner. Changing the alias leaves old trust in
 Trust persists for other clients of that store. Restart affected clients and check for trust store overrides.
 Store membership alone cannot establish endpoint identity or certificate validity. Keep TLS hostname verification
 enabled.
+
+## Fail on warnings
+
+Warnings print as `WARNING:` lines and the task continues by default. To make any warning fail `installCert`
+before it changes the trust store, enable warnings as errors.
+
+```kotlin
+tasks.installCert {
+    warningsAsErrors.set(true)
+}
+```
