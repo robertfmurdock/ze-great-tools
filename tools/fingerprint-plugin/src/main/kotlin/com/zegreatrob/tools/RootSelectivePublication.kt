@@ -124,7 +124,7 @@ private fun Project.configureSelectivePublication(
         if (destinations != null) previous.verifyDelivery(previous.readReleaseRecord(), destinations, repository, keyring)
         if (attempt != null) {
             if (release) {
-                attempt.verify(candidate)
+                attempt.verifyForDelivery(candidate, resuming = resumePortal)
                 tasks.named { it == "tag" }.configureEach { it.enabled = false }
                 tasks.withType(org.gradle.api.tasks.Exec::class.java).named { it.startsWith("githubRelease") }.configureEach { it.enabled = false }
                 tasks.named { it == "release" }.configureEach { task ->

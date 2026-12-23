@@ -12,7 +12,7 @@ class PublicationEvidenceTest {
     lateinit var directory: File
 
     @Test
-    fun `fresh checkout recovers approved files and pushes only the missing candidate tag`() = setup(object {
+    fun `fresh checkout requires a pushed tag for resume but first delivery pushes only the candidate`() = setup(object {
         val origin = directory.resolve("origin.git")
         val producer = directory.resolve("first/checkout")
         val runner = directory.resolve("second/checkout")
@@ -65,11 +65,15 @@ class PublicationEvidenceTest {
         check(producer.deleteRecursively())
         val recovery = runner.attempt()
         recovery.verify("2", restore = true)
+        val prematureResume = runCatching { recovery.verifyForDelivery("2", resuming = true) }
+        recovery.verifyForDelivery("2", resuming = false)
         recovery.ensurePushed("2")
         val firstPush = origin.git("rev-parse", "refs/tags/2")
         recovery.ensurePushed("2")
-        original to firstPush
-    } verify { (original, firstPush) ->
+        recovery.verifyForDelivery("2", resuming = true)
+        Triple(original, firstPush, prematureResume)
+    } verify { (original, firstPush, prematureResume) ->
+        prematureResume.exceptionOrNull()?.message.assertIsEqualTo("Missing remote tag 2")
         firstPush.assertIsEqualTo(runner.git("rev-parse", "HEAD"))
         runner.resolve("build").contents().assertIsEqualTo(original)
         origin.git("tag", "--list").assertIsEqualTo("2")

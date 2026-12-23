@@ -70,7 +70,8 @@ internal data class CentralDelivery(val profile: String, val journal: File, val 
             try {
                 CentralGroup(directory, service).submit(profile, stage, paths.sorted())
             } catch (failure: Exception) {
-                throw IllegalStateException("Inspect Central $build at $directory before resumeSelectiveCentral: ${failure.message}", failure)
+                val recovery = if (portal == null) "resumeSelectiveCentral" else RESUME_PORTAL
+                throw IllegalStateException("Inspect Central $build at $directory before $recovery: ${failure.message}", failure)
             }
         }
     }

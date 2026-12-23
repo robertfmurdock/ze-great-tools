@@ -1,0 +1,16 @@
+plugins {
+    id 'java'
+    id 'sample.action' version '1.0.1'
+}
+
+repositories { maven { url = new File(projectDir.parentFile, 'central') } }
+
+dependencies {
+    implementation platform("sample:umbrella:$umbrella")
+    implementation 'sample:library'
+}
+
+tasks.register('readOutputs', JavaExec) {
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'ReadOutputs'
+}

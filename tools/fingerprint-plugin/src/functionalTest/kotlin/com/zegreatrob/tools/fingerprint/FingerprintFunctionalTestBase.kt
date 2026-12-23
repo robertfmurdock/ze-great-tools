@@ -15,6 +15,18 @@ abstract class FingerprintFunctionalTestBase {
     protected val buildFile by lazy { testProjectDir.resolve("build.gradle.kts") }
     protected val settingsFile by lazy { testProjectDir.resolve("settings.gradle.kts") }
 
+    protected fun signingKey(home: File, name: String, ring: File) {
+        fun gpg(vararg args: String) {
+            val process = ProcessBuilder("gpg", "--homedir", home.path, "--batch", "--pinentry-mode", "loopback", "--passphrase", "", *args)
+                .redirectErrorStream(true).start()
+            val output = process.inputStream.bufferedReader().readText()
+            check(process.waitFor() == 0) { output }
+        }
+        gpg("--quick-generate-key", name, "rsa2048", "sign", "0")
+        gpg("--output", ring.path, "--export", name)
+        gpg("--armor", "--output", home.resolve("$name.asc").path, "--export-secret-keys", name)
+    }
+
     protected fun writeSettings(name: String? = null) {
         if (name == null) {
             settingsFile.writeText("")

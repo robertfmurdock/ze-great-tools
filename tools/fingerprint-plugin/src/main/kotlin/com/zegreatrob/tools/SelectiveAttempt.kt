@@ -126,6 +126,11 @@ internal class SelectiveAttempt(
         return true
     }
 
+    fun verifyForDelivery(candidate: String, resuming: Boolean) {
+        val pushed = verify(candidate)
+        require(!resuming || pushed) { "Missing remote tag $candidate" }
+    }
+
     fun ensurePushed(candidate: String) {
         if (!verify(candidate)) {
             val ref = "refs/tags/$candidate"

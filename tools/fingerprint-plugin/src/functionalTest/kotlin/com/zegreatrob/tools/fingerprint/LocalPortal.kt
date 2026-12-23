@@ -10,6 +10,10 @@ internal class LocalPortal(private val artifacts: File, private val centralVerif
     val downloads = mutableListOf<String>()
     val requests = mutableListOf<String>()
 
+    @Volatile var delayed = false
+
+    @Volatile var unsignedMarker = false
+
     @Volatile var reject = true
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
         createContext("/") { exchange ->
@@ -18,10 +22,12 @@ internal class LocalPortal(private val artifacts: File, private val centralVerif
                     check(it.requestHeaders["Authorization"] == null)
                     val path = it.requestURI.path.removePrefix("/m2/")
                     val file = artifacts.resolve(path)
-                    if (activated && file.isFile) {
+                    val marker = unsignedMarker && ".gradle.plugin/" in path
+                    if (activated && !delayed && file.isFile && !(marker && path.endsWith(".asc"))) {
                         downloads.add(path)
-                        it.sendResponseHeaders(200, file.length())
-                        it.responseBody.write(file.readBytes())
+                        val bytes = if (marker) file.readText().replace("<name>Producer</name>", "").toByteArray() else file.readBytes()
+                        it.sendResponseHeaders(200, bytes.size.toLong())
+                        it.responseBody.write(bytes)
                     } else {
                         it.sendResponseHeaders(404, -1)
                     }
@@ -37,7 +43,7 @@ internal class LocalPortal(private val artifacts: File, private val centralVerif
                     val response = if (reject) {
                         """{"failed":true,"errorMessage":"Portal rejected"}"""
                     } else {
-                        """{"failed":false,"warning":false,"pluginId":"$id","version":"2","publishTo":{}}"""
+                        """{"failed":false,"warning":false,"pluginId":"$id","version":"$version","publishTo":{}}"""
                     }.toByteArray()
                     it.sendResponseHeaders(if (reject) 400 else 200, response.size.toLong())
                     it.responseBody.write(response)

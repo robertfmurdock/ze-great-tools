@@ -110,9 +110,32 @@ publishing.publications.withType<MavenPublication>().configureEach {
 testing.suites.named<JvmTestSuite>("functionalTest") {
     targets.all {
         testTask.configure {
+            useJUnitPlatform { excludeTags("selective-rehearsal") }
             val pluginJar = tasks.named<Jar>("jar").flatMap { it.archiveFile }
             inputs.file(pluginJar)
             systemProperty("fingerprint.jar", pluginJar.get().asFile)
         }
+    }
+}
+
+val rehearsalPlugins = configurations.create("rehearsalPlugins") {
+    isCanBeConsumed = false
+    attributes.attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME))
+}
+dependencies {
+    rehearsalPlugins(project(":tagger-plugin"))
+}
+
+testing.suites.named<JvmTestSuite>("functionalTest") {
+    val suite = this
+    tasks.register<Test>("rehearseSelectiveRelease") {
+        group = "verification"
+        description = "Rehearse signed composite recovery against local registries"
+        testClassesDirs = suite.sources.output.classesDirs
+        classpath = suite.sources.runtimeClasspath
+        useJUnitPlatform { includeTags("selective-rehearsal") }
+        val plugins = files(tasks.named("jar"), rehearsalPlugins)
+        inputs.files(plugins).withNormalizer(ClasspathNormalizer::class.java)
+        jvmArgumentProviders.add(CommandLineArgumentProvider { listOf("-Drehearsal.plugins=${plugins.asPath}") })
     }
 }

@@ -790,6 +790,57 @@ all referenced Maven versions and the original keyring. After independent verifi
 of the completed draft and the next plan, retire closed attempts and abandoned
 `.saving-*` directories under the writer lock. Keep unresolved attempts intact.
 
+### Rehearse composite recovery with both registries
+
+Run this from the Tools checkout with Git, GnuPG (`gpg` and `gpgv`) and a POSIX shell.
+Allow loopback connections and Gradle dependency downloads. No release credentials are needed.
+
+```shell
+./gradlew :tools:fingerprint-plugin:rehearseSelectiveRelease --rerun -q --console=plain
+```
+
+The [rehearsal](../tools/fingerprint-plugin/src/functionalTest/kotlin/com/zegreatrob/tools/fingerprint/CompositeRecoveryTest.kt)
+runs packaged Tagger and Fingerprint against a temporary Git origin, two local services and a
+simulated published release reader.
+The [composite](../tools/fingerprint-plugin/src/functionalTest/resources/composite/build.gradle.kts)
+uses a generated signing key and a new environment file for each request. The ordinary uniform
+publication writes to separate file repositories. The compatible Portal simulation exposes
+Central's signed files after activation. It also exercises a changed, unsigned marker.
+
+For this composite, combine the [local registry options](#rehearse-a-selected-plugin-portal-project-locally)
+with [protected storage](#recover-an-approved-stage-in-a-different-checkout). Keep the same
+absolute paths, endpoints and public keyring throughout the attempt. Use separate directories
+for the protected attempt and the registry journal. Pass the registry options from planning
+onward, including during restore. After a registry interruption, check out the approved
+commit on a fresh runner. Use the previous published tag and candidate from the approval.
+For the sample, set `STORE` to the absolute rehearsal directory. Its `stage`, `central`,
+`portal`, `attempts` and `journal` directories persist across clones. The test harness
+keeps a disposable private key under `keys` for local signing. Never place real secrets
+in the attempt store. The reader uses a local `gh` substitute. The loopback Central
+client supplies test credentials internally. Only the release and publisher recovery
+requests need the dummy Portal credentials. Consumers need only read access.
+
+```bash
+approved=( "${localDelivery[@]}" --no-build-cache -Pstore="$STORE"
+  -PpreviousTag="$PREVIOUS_VERSION" -Pversion="$CANDIDATE" -PselectiveDelivery=approved )
+./gradlew "${approved[@]}" restoreSelectiveAttempt
+./gradlew "${approved[@]}" resumeSelectivePortal
+```
+
+Use `release` after restore if registry delivery has never started. Once the registry attempt
+exists, `resumeSelectivePortal` requires the matching pushed tag and reconciles Central first,
+even when the interruption occurred before any Portal request. Reserve `resumeSelectiveCentral`
+for Maven-only configurations. Stop on ambiguous identity or a missing tag. Follow the
+publisher reconciliation steps above before authorizing a rejected submission again.
+
+The processor change advances Action to 1.0.1. The next release advances only the library
+and umbrella to 1.0.2. Separate offline consumers apply Action 1.0.1 and Logs 1.0.0 using
+only the Portal repository for plugin resolution. Action requests an annotation processor
+that generates the Java class the consumer compiles. Logs registers a task that prints
+`logging enabled`. A patch commit without production changes must yield a matching
+aggregate and 1.0.3-SNAPSHOT. The rehearsal supplies completed four-file sets to the reader directly.
+It cannot establish GitHub draft recovery, hosted marker compatibility or rollout readiness.
+
 ### What changed in the TestMints rehearsal
 
 | Area                       | Before                                                               | Selective setup                                                                                                                                                                                                                |

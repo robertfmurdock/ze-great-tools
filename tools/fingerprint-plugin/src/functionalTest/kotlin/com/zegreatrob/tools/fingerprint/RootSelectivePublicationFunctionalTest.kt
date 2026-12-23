@@ -458,18 +458,6 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
         uploads().assertIsEqualTo(emptyList())
     }
 
-    private fun signingKey(home: File, name: String, ring: File) {
-        fun gpg(vararg args: String) {
-            val process = ProcessBuilder("gpg", "--homedir", home.path, "--batch", "--pinentry-mode", "loopback", "--passphrase", "", *args)
-                .redirectErrorStream(true).start()
-            val output = process.inputStream.bufferedReader().readText()
-            check(process.waitFor() == 0) { output }
-        }
-        gpg("--quick-generate-key", name, "rsa2048", "sign", "0")
-        gpg("--output", ring.path, "--export", name)
-        gpg("--armor", "--output", home.resolve("$name.asc").path, "--export-secret-keys", name)
-    }
-
     private fun BuildResult.uploads() = tasks.filter {
         ("ToInitialRepository" in it.path || it.path.endsWith(":publishPlugins")) && it.outcome == TaskOutcome.SUCCESS
     }.map { it.path }
