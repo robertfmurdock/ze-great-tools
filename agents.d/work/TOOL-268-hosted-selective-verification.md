@@ -22,7 +22,7 @@ Use the [hosted assessment](../selective-publication-ideas.md#hosted-selective-d
 
 ## Plan
 
-1. Connect [TOOL-267](TOOL-267-verify-release-draft.md) when packaged Tagger exposes verified draft transfer and asset-only resume. The current upload skips by name and protected Fingerprint release intentionally suppresses Tagger's GitHub Exec tasks. Replace the four-file handoff in [CompositeRecoveryTest](../../tools/fingerprint-plugin/src/functionalTest/kotlin/com/zegreatrob/tools/fingerprint/CompositeRecoveryTest.kt) with that opt-in after registry verification. Extend the local gh service only. Interrupt the fourth transfer, restore on a new runner, check one remaining upload and promotion, zero further registry effects and exact published bytes through the ordinary reader. Repeat for uniform and mixed evidence.
+1. Extend the [TOOL-267](../work_completed/TOOL-267-verify-release-draft.md) handoff in [CompositeRecoveryTest](../../tools/fingerprint-plugin/src/functionalTest/kotlin/com/zegreatrob/tools/fingerprint/CompositeRecoveryTest.kt) to uniform and library releases. The processor release now exercises the interrupted fourth upload, asset-only restart, lost publish reply and published readback after registry verification. Keep the same checks for the remaining sets and preserve protected Fingerprint suppression of Tagger's ordinary GitHub tasks.
 2. Recheck the [owner instructions](../../docs/fingerprint-plugin-bom.md#rehearse-composite-recovery-with-both-registries) through the next comparison and update the adoption checklist. Keep hosted rollout on hold.
 
 ## Execution log

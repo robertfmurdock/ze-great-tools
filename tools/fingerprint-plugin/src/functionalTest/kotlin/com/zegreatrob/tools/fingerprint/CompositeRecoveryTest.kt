@@ -13,7 +13,7 @@ import java.nio.file.attribute.PosixFilePermissions
 @Tag("selective-rehearsal")
 class CompositeRecoveryTest : FingerprintFunctionalTestBase() {
     @Test
-    fun `processor release resumes Action on a new runner and the library successor retains both plugin versions`() = setup(Rehearsal()) {
+    fun `processor release resumes Action and the fourth GitHub upload before the library successor retains both plugin versions`() = setup(Rehearsal()) {
         bootstrap()
     } exercise {
         edit("processor", "new processor")
@@ -47,7 +47,12 @@ class CompositeRecoveryTest : FingerprintFunctionalTestBase() {
         delivery("resumeSelectivePortal", processor)
         val afterRetry = central.uploads.toList()
         val first = consume(processor.version)
-        publishAssets(processor.version)
+        val beforeGithub = central.transitions + central.uploads + portal.requests
+        val saved = saveAssets(processor.version)
+        store.resolve("sha").writeText(git("rev-parse", "HEAD"))
+        val interruptedUpload = github(processor.version, saved, resume = false)
+        val retry = github(processor.version, saved, resume = true)
+        val afterGithub = central.transitions + central.uploads + portal.requests
         clone("successor")
         edit("library", "new library")
         val library = stage()
@@ -60,6 +65,10 @@ class CompositeRecoveryTest : FingerprintFunctionalTestBase() {
         val next = calculate()
         run("assemble", "check", "-Pversion=${next.version}")
         object {
+            val fourth = interruptedUpload
+            val resumed = retry
+            val before = beforeGithub
+            val after = afterGithub
             val paused = pause
             val writesDuringPause = pausedWrites
             val interruption = interrupted
@@ -74,6 +83,13 @@ class CompositeRecoveryTest : FingerprintFunctionalTestBase() {
             val snapshot = next
         }
     } verifyAnd { result ->
+        result.fourth.output.contains("Interrupted fourth upload").assertIsEqualTo(true, result.fourth.output)
+        result.resumed.tasks.map { it.path }.assertIsEqualTo(listOf(":validateGithubReleaseAssets", ":githubReleaseUpload", ":githubReleasePublish"))
+        result.after.assertIsEqualTo(result.before)
+        store.resolve("transfers").readLines().assertIsEqualTo(pair + listOf("release.record", "delivery.tsv", "delivery.tsv"))
+        store.resolve("edits").readLines().assertIsEqualTo(listOf("publish"))
+        store.resolve("reads").readLines().filter { it.startsWith("releases/1.0.1/") }.map { it.substringAfterLast('/') }.sorted()
+            .assertIsEqualTo((pair + listOf("release.record", "delivery.tsv")).sorted())
         result.paused.assertStop("requires current approval")
         result.writesDuringPause.assertIsEqualTo(emptyList())
         result.interruption.assertStop("before resumeSelectivePortal")
@@ -135,10 +151,11 @@ class CompositeRecoveryTest : FingerprintFunctionalTestBase() {
         val pair = listOf("aggregate-fingerprint.txt", "aggregate-fingerprint-manifest.log")
         val plugins = System.getProperty("rehearsal.plugins").split(File.pathSeparator).map(::File)
 
-        fun git(vararg args: String) {
+        fun git(vararg args: String): String {
             val process = ProcessBuilder("git", "-c", "user.name=Test", "-c", "user.email=test@example.org", *args).directory(checkout).redirectErrorStream(true).start()
             val output = process.inputStream.bufferedReader().readText()
             check(process.waitFor() == 0) { output }
+            return output.trim()
         }
 
         fun clone(name: String) {
@@ -199,19 +216,7 @@ class CompositeRecoveryTest : FingerprintFunctionalTestBase() {
             keys.mkdir()
             Files.setPosixFilePermissions(keys.toPath(), PosixFilePermissions.fromString("rwx------"))
             signingKey(keys, "release", ring)
-            store.resolve("gh").apply {
-                writeText(
-                    """
-                    #!/bin/sh
-                    case "$2" in
-                      view) test -d "$store/releases/$3" && echo false ;;
-                      download) cp "$store/releases/$3/$5" "$7" ;;
-                      *) exit 1 ;;
-                    esac
-                    """.trimIndent(),
-                )
-                check(setExecutable(true))
-            }
+            check(template.resolve("gh").copyTo(store.resolve("gh")).setExecutable(true))
             writeComposite()
             git("init", "--bare", origin.path)
             git("init", "-b", "main")
@@ -253,7 +258,36 @@ class CompositeRecoveryTest : FingerprintFunctionalTestBase() {
             .filter { it.startsWith("central\t") && "/$version/" in it }
             .map { it.split('\t')[1] }
 
+        fun github(version: String, saved: File, resume: Boolean): BuildResult {
+            checkout = projectDir(if (resume) "retry-assets" else "initial-assets")
+            checkout.resolve("settings.gradle.kts").writeText("")
+            saved.copyRecursively(checkout.resolve("assets"))
+            checkout.resolve("build.gradle.kts").writeText(
+                """
+                plugins { id("com.zegreatrob.tools.tagger") }
+                tagger {
+                    githubReleaseEnabled.set(true)
+                    githubReleaseDraft.set(true)
+                    githubReleaseAssets.from("assets/aggregate-fingerprint.txt", "assets/aggregate-fingerprint-manifest.log", "assets/release.record", "assets/delivery.tsv")
+                    verifyGithubRelease("${store.resolve("sha").readText()}", file("$store/attempt.json"), resume = $resume)
+                }
+                """.trimIndent(),
+            )
+            return if (resume) {
+                run("githubReleasePublish", "-Pversion=$version")
+            } else {
+                run("githubReleasePublish", "-Pversion=$version", "-x", "tag", failure = true)
+            }
+        }
+
         fun publishAssets(version: String, uniform: Boolean = false) {
+            val assets = saveAssets(version, uniform)
+            val published = store.resolve("releases/$version")
+            published.parentFile.mkdirs()
+            Files.move(assets.toPath(), published.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+        }
+
+        fun saveAssets(version: String, uniform: Boolean = false): File {
             val assets = store.resolve("drafts/$version")
             val build = checkout.resolve("build")
             val records = if (uniform) build else build.resolve("selective")
@@ -261,9 +295,7 @@ class CompositeRecoveryTest : FingerprintFunctionalTestBase() {
             pair.forEach { aggregate.resolve(it).copyTo(assets.resolve(it)) }
             records.resolve(if (uniform) "uniform.record" else "release.record").copyTo(assets.resolve("release.record"))
             records.resolve("delivery.tsv").copyTo(assets.resolve("delivery.tsv"))
-            val published = store.resolve("releases/$version")
-            published.parentFile.mkdirs()
-            Files.move(assets.toPath(), published.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+            return assets
         }
 
         fun source(name: String) = checkout.resolve("libraries/$name/src/main/resources/$name.txt")

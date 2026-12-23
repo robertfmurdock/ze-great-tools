@@ -2,6 +2,7 @@ package com.zegreatrob.tools
 
 import com.zegreatrob.tools.tagger.CalculateVersion
 import com.zegreatrob.tools.tagger.CommitReport
+import com.zegreatrob.tools.tagger.GithubAssetsTask
 import com.zegreatrob.tools.tagger.GithubReleaseCreateArguments
 import com.zegreatrob.tools.tagger.GithubReleaseUploadArguments
 import com.zegreatrob.tools.tagger.PreviousVersion
@@ -165,6 +166,9 @@ class TaggerPlugin : Plugin<Project> {
             "Side effect: create GitHub release (published by default, configurable via githubReleaseDraft) via gh CLI. Requires tag to run first. Disabled for -SNAPSHOT versions. Idempotent - skips if release exists."
         task.enabled = isGithubReleaseEnabled(isSnapshot, tagger)
         task.dependsOn(tag)
+        val verified = tagger.verification.isPresent
+        val draft = tagger.githubReleaseDraft
+        task.doFirst { require(!verified || draft.get()) { "Verified GitHub releases require draft mode" } }
         val arguments = project.objects.newInstance(GithubReleaseCreateArguments::class.java)
         arguments.version.set(project.version.toString())
         arguments.draft.set(tagger.githubReleaseDraft)
@@ -178,13 +182,14 @@ class TaggerPlugin : Plugin<Project> {
         githubRelease: Any,
         validateAssets: Any,
         isSnapshot: Boolean,
-    ) = project.tasks.register("githubReleaseUpload", Exec::class.java) { task ->
+    ) = project.tasks.register("githubReleaseUpload", GithubAssetsTask::class.java) { task ->
+        task.configureVerification(tagger, project.version.toString(), publish = false)
         task.group = "versioning"
         task.description =
             "Side effect: upload assets to GitHub release via gh CLI. Requires githubRelease to run first. Disabled for -SNAPSHOT versions or when no assets configured. Idempotent - skips files already uploaded."
         task.enabled = isGithubReleaseEnabled(isSnapshot, tagger)
         task.onlyIf("GitHub release assets are configured") { it.inputs.files.isEmpty.not() }
-        task.dependsOn(githubRelease)
+        if (tagger.verification.orNull?.resume != true) task.dependsOn(githubRelease)
         task.dependsOn(validateAssets)
         task.inputs.files(tagger.githubReleaseAssets)
         val arguments = project.objects.newInstance(GithubReleaseUploadArguments::class.java)
@@ -200,7 +205,8 @@ class TaggerPlugin : Plugin<Project> {
         tagger: TaggerExtension,
         githubReleaseUpload: Any,
         isSnapshot: Boolean,
-    ) = project.tasks.register("githubReleasePublish", Exec::class.java) { task ->
+    ) = project.tasks.register("githubReleasePublish", GithubAssetsTask::class.java) { task ->
+        task.configureVerification(tagger, project.version.toString(), publish = true)
         task.group = "versioning"
         task.description =
             "Side effect: publish draft GitHub release via gh CLI. Requires githubReleaseUpload to run first. Disabled for -SNAPSHOT versions or when githubReleaseDraft is false. Idempotent - skips if already published."

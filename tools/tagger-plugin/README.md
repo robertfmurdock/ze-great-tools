@@ -209,6 +209,58 @@ GitHub tasks without replaying unrelated `release` finalizers. Tagger reuses the
 names, so verify their contents before resuming. Stop on mismatched tags or assets. If the release is already
 public, check whether uploads are allowed before using `githubReleaseUpload` with the original version.
 
+### Verify and resume a GitHub draft
+
+Use this opt-in with a Tagger build containing `verifyGithubRelease`. Keep the original version,
+approved commit SHA, exact files and attempt file in protected storage. Give one job at a time
+write access. Check approval and pause policy before **each** run. Tagger checks file identity.
+Your release process still owns approval and signature verification.
+
+For an already pushed tag, use a separate Gradle build with an empty `settings.gradle.kts` and only
+the Tagger plugin. Set `GH_REPO=OWNER/REPO` for GitHub.com and authenticate `gh` as in
+[Release permissions](#release-permissions). Use a CLI with `gh api --paginate --slurp` and
+`gh release view --json databaseId`. Restore the four files under `assets/` and configure the
+build as follows after the plugins block.
+
+```kotlin
+tagger {
+    githubReleaseEnabled.set(true)
+    githubReleaseDraft.set(true)
+    githubReleaseAssets.from(
+        "assets/aggregate-fingerprint.txt", "assets/aggregate-fingerprint-manifest.log",
+        "assets/release.record", "assets/delivery.tsv"
+    )
+    verifyGithubRelease(
+        expectedSha = providers.environmentVariable("APPROVED_COMMIT").get(),
+        attempt = file("attempt.json"),
+        resume = providers.environmentVariable("RESUME_DRAFT").get().toBooleanStrict()
+    )
+}
+```
+
+Set `APPROVED_COMMIT` to the full lowercase commit SHA from the approved attempt. Use the
+original version in place of `1.0.1`. Keep the working files unchanged during the run.
+Arrange durable storage for `attempt.json` even if the first command fails.
+
+```bash
+RESUME_DRAFT=false ./gradlew githubReleasePublish -Pversion=1.0.1 -x tag
+```
+
+This creates or finds the draft and saves the repository, release ID, tag, commit and SHA-256
+hashes before the first transfer. On a fresh runner restore the same build, files, environment
+and `attempt.json`. To skip tag and draft creation and retry only missing transfers, run
+
+```bash
+RESUME_DRAFT=true ./gradlew githubReleasePublish -Pversion=1.0.1
+```
+
+Use distinct, nonempty files with names containing only letters, digits, dots, underscores
+and hyphens. Supply the complete asset set. Tagger checks all pages, uploaded state and
+downloaded bytes before promotion and again after the edit, even if the reply was lost.
+It leaves conflicting assets untouched. On a mismatch, missing attempt or incomplete published
+release, stop and investigate. Never regenerate the attempt to bypass a conflict. Only pass
+the release to readers after verified publication succeeds.
+
 ### Supply Chain Security
 
 Draft mode lets Tagger upload files before publication. It does not enable repository immutability settings.

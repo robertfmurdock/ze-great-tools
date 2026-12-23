@@ -37,6 +37,86 @@ class AdditionalTasksFunctionalTest {
     private val edit = "release|edit|1.2.3|--draft=false"
 
     @Test
+    fun conflictingDraftOrIncompletePublicationStopsWithoutWrites() = setup(object : TemporaryProject() {
+        val writes = File(projectDir, "writes")
+        val sha = "a".repeat(40)
+        val uploaded = """{"name":"report","id":3,"state":"uploaded","size":8}"""
+        val starter = """{"name":"report","id":3,"state":"starter","size":0}"""
+        val local = File(projectDir, "report")
+        val inventory = File(projectDir, "pages")
+        val release = File(projectDir, "release")
+        val commit = File(projectDir, "commit")
+        val repository = File(projectDir, "repository")
+    }) {
+        File(projectDir, "gh").apply {
+            writeText(
+                """
+                #!/bin/sh
+                case "$1 $2" in
+                  "release view") cat release ;;
+                  "repo view") cat repository ;;
+                  "api repos/sample/project/git/ref/tags/1.2.3") printf '{"object":{"type":"commit","sha":"%s"}}' "$(cat commit)" ;;
+                  "api repos/sample/project/releases/9/assets") cat pages ;;
+                  "api repos/sample/project/releases/assets/3") printf modified ;;
+                  *) echo "$@" >> writes ;;
+                esac
+                """.trimIndent(),
+            )
+            setExecutable(true)
+        }
+        File(projectDir, "build.gradle.kts").writeText(
+            """
+            plugins { id("com.zegreatrob.tools.tagger") }
+            tagger {
+                githubReleaseEnabled.set(true)
+                githubReleaseDraft.set(true)
+                githubReleaseAssets.from("report")
+                verifyGithubRelease("$sha", file("attempt"))
+            }
+            tasks.withType<Exec>().configureEach { environment("PATH", "$projectDir:" + System.getenv("PATH")) }
+            """.trimIndent(),
+        )
+    } exercise {
+        val runner = pluginRunner(projectDir)
+            .withArguments("githubReleasePublish", "-x", "githubRelease", "-Pversion=1.2.3", "--configuration-cache", "--no-watch-fs")
+        fun refusal(
+            pages: String = "[[]]",
+            id: Int = 9,
+            draft: Boolean = true,
+            target: String = sha,
+            host: String = "github.com",
+            content: String = "complete",
+        ): String {
+            repository.writeText("https://$host/sample/project")
+            local.writeText(content)
+            commit.writeText(target)
+            release.writeText("""{"databaseId":$id,"tagName":"1.2.3","isDraft":$draft}""")
+            inventory.writeText(pages)
+            return runner.buildAndFail().output
+        }
+        object {
+            val incomplete = refusal("[[$starter]]")
+            val wrongBytes = refusal("[[$uploaded]]")
+            val duplicate = refusal("[[$uploaded],[$uploaded]]")
+            val movedTag = refusal(target = "b".repeat(40))
+            val replacedRelease = refusal(id = 10)
+            val published = refusal(draft = false)
+            val changedInput = refusal("[[$uploaded]]", content = "modified")
+            val wrongHost = refusal(host = "enterprise.example")
+        }
+    } verify { result ->
+        result.incomplete.contains("Incomplete GitHub asset report").assertIsEqualTo(true, result.incomplete)
+        result.wrongBytes.contains("Different GitHub asset report").assertIsEqualTo(true, result.wrongBytes)
+        result.duplicate.contains("Duplicate GitHub asset").assertIsEqualTo(true, result.duplicate)
+        result.movedTag.contains("Remote tag mismatch").assertIsEqualTo(true, result.movedTag)
+        result.replacedRelease.contains("GitHub release attempt changed").assertIsEqualTo(true, result.replacedRelease)
+        result.published.contains("Incomplete published release").assertIsEqualTo(true, result.published)
+        result.changedInput.contains("GitHub release attempt changed").assertIsEqualTo(true, result.changedInput)
+        result.wrongHost.contains("Expected a github.com repository").assertIsEqualTo(true, result.wrongHost)
+        writes.exists().assertIsEqualTo(false)
+    }
+
+    @Test
     fun failedEditConfirmedPublished() = publicationWithGeneratedDraftSetting(
         true,
         "SUCCESS",

@@ -838,8 +838,12 @@ and umbrella to 1.0.2. Separate offline consumers apply Action 1.0.1 and Logs 1.
 only the Portal repository for plugin resolution. Action requests an annotation processor
 that generates the Java class the consumer compiles. Logs registers a task that prints
 `logging enabled`. A patch commit without production changes must yield a matching
-aggregate and 1.0.3-SNAPSHOT. The rehearsal supplies completed four-file sets to the reader directly.
-It cannot establish GitHub draft recovery, hosted marker compatibility or rollout readiness.
+aggregate and 1.0.3-SNAPSHOT. For 1.0.1, the rehearsal
+uses [verified draft recovery](../tools/tagger-plugin/README.md#verify-and-resume-a-github-draft)
+with a local stand-in for GitHub. It interrupts the fourth upload, starts a fresh Tagger build,
+loses the publish reply and checks that Tagger reads back all four published files without
+repeating registry writes. The uniform and library releases still supply complete sets directly.
+This cannot establish hosted marker compatibility or rollout readiness.
 
 ### What changed in the TestMints rehearsal
 

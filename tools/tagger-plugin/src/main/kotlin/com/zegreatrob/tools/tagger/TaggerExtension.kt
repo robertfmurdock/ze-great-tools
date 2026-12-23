@@ -26,6 +26,12 @@ open class TaggerExtension(
 
     val githubReleaseAssets = objectFactory.fileCollection()
 
+    internal val verification = objectFactory.property(ReleaseVerification::class.java).apply { finalizeValueOnRead() }
+
+    fun verifyGithubRelease(expectedSha: String, attempt: File, resume: Boolean = false) {
+        verification.set(ReleaseVerification(expectedSha, attempt, resume))
+    }
+
     private val fileConfig = workingDirectory.map { dir -> readTaggerFileFrom(dir.asFile) ?: TaggerConfig() }
     private val conventionConfig = workingDirectory.map { dir -> readConventionConfigFrom(dir.asFile) }
     private val mergedConfig = fileConfig.zip(conventionConfig, TaggerConfig::orElse)
