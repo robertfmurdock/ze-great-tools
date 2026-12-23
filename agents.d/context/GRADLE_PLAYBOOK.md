@@ -106,6 +106,8 @@ A release record contains only command hashes. Reproduce its manifest from the o
 
 When adding, renaming, moving or retiring a Tools Maven publication, review [tools-bom](../../tools/tools-bom/build.gradle.kts) in the same change. Update its project constraints for the coordinates consumers should be able to use without specifying versions. Remove stale constraints and explain intentional exclusions in the card or change summary. Keep version alignment separate from [standalone API support](TOOL_DESIGN.md#supported-api-boundaries).
 
+Include every Tools plugin implementation published to Maven Central by default so build logic can depend on it without a version. Leave plugin markers out. Consumers specify plugin versions in the `plugins {}` block.
+
 Check the generated POM's dependency management and Gradle module constraints against the intended artifact IDs and versions. Check plugin implementations separately from markers and multiplatform roots separately from target artifacts.
 
 ```sh

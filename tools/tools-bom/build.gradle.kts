@@ -12,7 +12,9 @@ dependencies {
         api(project(":digger-model"))
         api(project(":digger-plugin"))
         api(project(":fingerprint-plugin"))
+        api(project(":github-checks-plugin"))
         api(project(":tagger-plugin"))
+        api(project(":work-cards-plugin"))
     }
 }
 
