@@ -1,14 +1,12 @@
 package com.zegreatrob.tools.checks
 
-import org.gradle.api.logging.Logging
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
-internal class Reporter(client: ChecksClient, updateIntervalMillis: Long) {
+internal class Reporter(client: ChecksClient, updateIntervalMillis: Long, warnings: ChecksWarnings) {
     val activity = Activity()
-    private val logger = Logging.getLogger(Reporter::class.java)
     private val worker = Executors.newSingleThreadScheduledExecutor { Thread(it, "GitHub Checks").apply { isDaemon = true } }
-    private val run = CheckRun(client, activity, logger::warn)
+    private val run = CheckRun(client, activity, warnings::report)
 
     init {
         worker.execute { run.create() }

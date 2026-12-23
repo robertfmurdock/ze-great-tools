@@ -77,6 +77,12 @@ Without a token the plugin stays silent. It reads the environment at execution t
 configuration cache reuse. The default endpoint is GitHub.com. Override `GRADLE_CHECKS_API` only
 with a trusted HTTPS API base URL. It receives the token. HTTP on `127.0.0.1` is for local tests with dummy tokens.
 
+## Treat warnings as errors
+
+Set `GRADLE_CHECKS_WARNINGS_AS_ERRORS=true` in the same environment to make any plugin warning fail the build.
+Warnings are still logged as they happen, and the build fails once its work completes. A warning raised before
+the final update also concludes the check as failed. Without the variable, warnings never fail the build.
+
 ## What observers see
 
 The service creates an in-progress run with a random external ID and updates only the returned run ID.
@@ -105,7 +111,8 @@ The check omits configuration and dependency resolution phases, totals and perce
 Paths are sanitized and truncated to 240 characters. Task names can still reveal project details.
 Logs, exception text, command arguments and dependency coordinates are excluded.
 
-The final snapshot may miss late events. Gradle's build work result determines success or failure,
+The final snapshot may miss late events. Gradle's build work result and any
+[escalated warnings](#treat-warnings-as-errors) determine success or failure,
 including failures outside tasks after registration. A reported Gradle cancellation maps to cancelled.
 
 Requests run serially with a two-second request timeout and a three-second final wait budget.

@@ -71,7 +71,7 @@ class ChecksTest {
     @Test
     fun updateTimeoutIdentifiesItsRunWhileAnotherCheckIsOpenOnTheSameCommit() = setup(object {
         val api = ChecksApi()
-        val client = ChecksClient.fromEnvironment(api.environment) ?: error("Invalid fixture environment")
+        val client = ChecksClient.fromEnvironment(api.environment, ChecksWarnings.fromEnvironment(emptyMap()) {}) ?: error("Invalid fixture environment")
         val warnings = mutableListOf<String>()
         val timedOutIds = mutableListOf<Long>()
         val timingOutClient = object : CheckRequests by client {
@@ -100,7 +100,7 @@ class ChecksTest {
     @Test
     fun finalWaitTimeoutUsesOnlyItsOwnWorkerAcknowledgementOnTheSameCommit() = setup(object {
         val api = ChecksApi()
-        val client = ChecksClient.fromEnvironment(api.environment) ?: error("Invalid fixture environment")
+        val client = ChecksClient.fromEnvironment(api.environment, ChecksWarnings.fromEnvironment(emptyMap()) {}) ?: error("Invalid fixture environment")
         val warnings = mutableListOf<String>()
         val unacknowledged = CheckRun(client, Activity(), warnings::add)
         val first = CheckRun(client, Activity(), warnings::add)
@@ -133,7 +133,7 @@ class ChecksTest {
         api.requests.map { it.route }.assertIsEqualTo(listOf("POST "))
         api.responseReleased.assertIsEqualTo(false)
         result.output.lines().filter { it.contains("GitHub Checks request timed out") }
-            .assertIsEqualTo(listOf("GitHub Checks request timed out. Check endpoint and connectivity."))
+            .assertIsEqualTo(listOf("WARNING: GitHub Checks request timed out. Check endpoint and connectivity."))
     } teardown { api.close() }
 
     @Test
@@ -153,7 +153,7 @@ class ChecksTest {
     @Test
     fun rejectedLiveUpdateWarnsOnceAndSuppressesLaterUpdatesAndCompletion() = setup(object {
         val api = ChecksApi(rejectPatch = 429)
-        val client = ChecksClient.fromEnvironment(api.environment) ?: error("Invalid fixture environment")
+        val client = ChecksClient.fromEnvironment(api.environment, ChecksWarnings.fromEnvironment(emptyMap()) {}) ?: error("Invalid fixture environment")
         val warnings = mutableListOf<String>()
         val run = CheckRun(client, Activity(), warnings::add)
     }) exercise {
@@ -180,7 +180,7 @@ class ChecksTest {
             .assertIsEqualTo(listOf("success", "success"))
         results.zip(listOf(1, 3)).forEach { (result, id) ->
             result.output.lines().filter { it.contains("GitHub Checks stopped") }
-                .assertIsEqualTo(listOf("GitHub Checks stopped (HTTP 429), check run $id. Check checks:write and rate limits before retrying."))
+                .assertIsEqualTo(listOf("WARNING: GitHub Checks stopped (HTTP 429), check run $id. Check checks:write and rate limits before retrying."))
             result.output.contains("fixture-token").assertIsEqualTo(false)
             result.output.contains("private response").assertIsEqualTo(false)
         }
@@ -195,7 +195,7 @@ class ChecksTest {
     } verifyAnd { result ->
         api.requests.map { it.route }.assertIsEqualTo(listOf("POST "))
         result.output.lines().filter { it.contains("GitHub Checks stopped") }
-            .assertIsEqualTo(listOf("GitHub Checks stopped (HTTP 429). Check checks:write and rate limits before retrying."))
+            .assertIsEqualTo(listOf("WARNING: GitHub Checks stopped (HTTP 429). Check checks:write and rate limits before retrying."))
         result.output.contains("fixture-token").assertIsEqualTo(false)
         result.output.contains("private response").assertIsEqualTo(false)
     } teardown { api.close() }
@@ -214,7 +214,7 @@ class ChecksTest {
         api.requests.last().field("conclusion").assertIsEqualTo("failure")
         result.output.contains("original failure").assertIsEqualTo(true)
         result.output.lines().filter { it.contains("GitHub Checks stopped") }
-            .assertIsEqualTo(listOf("GitHub Checks stopped (HTTP 404), check run 1. Check credentials, repository and SHA."))
+            .assertIsEqualTo(listOf("WARNING: GitHub Checks stopped (HTTP 404), check run 1. Check credentials, repository and SHA."))
     } teardown { api.close() }
 
     @Test

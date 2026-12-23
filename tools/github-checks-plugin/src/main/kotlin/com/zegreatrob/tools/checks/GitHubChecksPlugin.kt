@@ -10,6 +10,7 @@ import org.gradle.api.flow.FlowAction
 import org.gradle.api.flow.FlowParameters
 import org.gradle.api.flow.FlowProviders
 import org.gradle.api.flow.FlowScope
+import org.gradle.api.logging.Logging
 import org.gradle.api.provider.Property
 import org.gradle.api.provider.Provider
 import org.gradle.api.services.BuildService
@@ -86,7 +87,11 @@ internal abstract class ChecksService :
         val updateIntervalMillis: Property<Long>
     }
 
-    private val reporter = ChecksClient.fromEnvironment()?.let { Reporter(it, parameters.updateIntervalMillis.get()) }
+    private val environment = System.getenv()
+    private val warnings = ChecksWarnings.fromEnvironment(environment, Logging.getLogger(ChecksService::class.java)::warn)
+    private val reporter = ChecksClient.fromEnvironment(environment, warnings)?.let {
+        Reporter(it, parameters.updateIntervalMillis.get(), warnings)
+    }
 
     fun started(path: String) {
         reporter?.activity?.started(path)
@@ -101,12 +106,13 @@ internal abstract class ChecksService :
     }
 
     fun finish(failure: Throwable?) {
-        reporter?.finish(
-            when {
-                failure == null -> "success"
-                generateSequence(failure) { it.cause }.take(64).any { it is BuildCancelledException } -> "cancelled"
-                else -> "failure"
-            },
-        )
+        reporter?.finish(conclusion(failure, warnings.escalated))
+        warnings.failIfEscalated()
     }
+}
+
+internal fun conclusion(failure: Throwable?, warningsEscalated: Boolean) = when {
+    failure == null -> if (warningsEscalated) "failure" else "success"
+    generateSequence(failure) { it.cause }.take(64).any { it is BuildCancelledException } -> "cancelled"
+    else -> "failure"
 }

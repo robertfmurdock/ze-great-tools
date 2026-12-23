@@ -7,7 +7,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 import kotlinx.serialization.json.put
-import org.gradle.api.logging.Logging
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
@@ -68,7 +67,7 @@ internal class ChecksClient private constructor(
     }
 
     companion object {
-        fun fromEnvironment(environment: Map<String, String> = System.getenv()): ChecksClient? {
+        fun fromEnvironment(environment: Map<String, String>, warnings: ChecksWarnings): ChecksClient? {
             val token = environment["GRADLE_CHECKS_TOKEN"]?.takeIf { it.isNotBlank() } ?: return null
             val api = (environment["GRADLE_CHECKS_API"] ?: "https://api.github.com").trimEnd('/')
             val repo = environment.target("REPOSITORY")
@@ -76,7 +75,7 @@ internal class ChecksClient private constructor(
             if (!validApi(api) || repo == null || !repo.matches(Regex("[a-zA-Z0-9_-]+/[a-zA-Z0-9_.-]+")) ||
                 sha == null || !sha.matches(Regex("[0-9a-fA-F]{40}"))
             ) {
-                Logging.getLogger(ChecksClient::class.java).warn("GitHub Checks disabled. Check GRADLE_CHECKS_REPOSITORY, GRADLE_CHECKS_SHA and GRADLE_CHECKS_API.")
+                warnings.report("GitHub Checks disabled. Check GRADLE_CHECKS_REPOSITORY, GRADLE_CHECKS_SHA and GRADLE_CHECKS_API.")
                 return null
             }
             return ChecksClient(token, "$api/repos/$repo/check-runs", sha)
