@@ -61,92 +61,53 @@ class FingerprintAggregateFunctionalTest : FingerprintFunctionalTestBase() {
     private data class ProductionEdits(val ordinary: String, val early: String, val excluded: String, val selected: String, val output: String)
 
     @Test
-    fun `aggregateFingerprints combines hashes from included builds`() = aggregate(false)
+    fun `aggregation runs both producers and combines their hashes and manifests once`() = aggregate(false)
 
     @Test
-    fun `aggregateFingerprints combines hashes from included builds under isolation`() = aggregate(true)
+    fun `aggregation runs both producers and combines their hashes and manifests once under isolation`() = aggregate(true)
 
     private fun aggregate(isolated: Boolean) = setup(object {
         val includedBuildName = "my-included-lib"
         val mainBuildName = "main-app"
-        val includedMarkerName = "included-marker.txt"
-        val includedMarkerContent = "lib-content"
-        val mainMarkerName = "main-marker.txt"
-        val mainMarkerContent = "app-content"
-        val pluginVersion = "1.0"
         val includedDir = projectDir(includedBuildName)
         val mainDir = projectDir(mainBuildName)
     }) {
         writeSettings(includedDir, includedBuildName)
-
-        includedDir.resolve("build.gradle.kts").writeText(
-            """
-            plugins { id("com.zegreatrob.tools.fingerprint") }
-
-            val includedMarker = file("$includedMarkerName").apply { writeText("$includedMarkerContent") }
-
-            tasks.named<com.zegreatrob.tools.fingerprint.FingerprintTask>("generateFingerprint") {
-                pluginVersion.set("$pluginVersion")
-                classpath.setFrom(files(includedMarker))
-            }
-            """.trimIndent(),
-        )
-
         writeSettings(mainDir, mainBuildName, includeBuildName = includedBuildName)
-
-        mainDir.resolve("build.gradle.kts").writeText(
-            """
-            plugins { id("com.zegreatrob.tools.fingerprint") }
-            fingerprintConfig { includedBuilds.add("$includedBuildName") }
-
-            val mainMarker = file("$mainMarkerName").apply { writeText("$mainMarkerContent") }
-
-            tasks.named<com.zegreatrob.tools.fingerprint.FingerprintTask>("generateFingerprint") {
-                pluginVersion.set("$pluginVersion")
-                classpath.setFrom(files(mainMarker))
-            }
-            """.trimIndent(),
+        writeProjectFile("$includedBuildName/build.gradle.kts", producer("included"))
+        writeProjectFile(
+            "$mainBuildName/build.gradle.kts",
+            producer("local") + "\nfingerprintConfig { includedBuilds.add(\"$includedBuildName\") }",
         )
     } exercise {
         cachedFingerprint(isolated, mainDir, ":aggregateFingerprints", aggregateFingerprintFile(mainDir))
     } verify { result ->
         result.assertReused()
-        val hashes = listOf(fingerprintFile(mainDir), fingerprintFile(includedDir)).map { it.readText().trim() }
-        val combined = hashes.sorted().joinToString("|")
+        result.fresh.task(":generateFingerprint")?.outcome.assertIsEqualTo(TaskOutcome.SUCCESS)
+        result.fresh.task(":$includedBuildName:generateFingerprint")?.outcome.assertIsEqualTo(TaskOutcome.SUCCESS)
+        val local = fingerprintFile(mainDir).readText().trim()
+        val included = fingerprintFile(includedDir).readText().trim()
+        included.assertIsNotEqualTo(local)
+        val combined = listOf(local, included).sorted().joinToString("|")
         result.hash.assertIsEqualTo(MessageDigest.getInstance("SHA-256").digest(combined.toByteArray()).toHexString())
+
+        val merged = aggregateFingerprintManifestFile(mainDir).readLines()
+        val contributions = fingerprintManifestFile(mainDir).readLines() + fingerprintManifestFile(includedDir).readLines()
+        merged.sorted().assertIsEqualTo(contributions.sorted())
+        merged.filter { it.startsWith("pluginVersion|") }.sorted()
+            .assertIsEqualTo(listOf("pluginVersion|included|", "pluginVersion|local|"))
+        merged.filter { it.startsWith("classpath|") }.map { it.split('|')[1] }.sorted()
+            .assertIsEqualTo(listOf("included-marker.txt", "local-marker.txt"))
     }
 
-    @Test
-    fun `aggregateFingerprints triggers generateFingerprint in included builds`() = setup(object {
-        val includedBuildName = "my-lib"
-        val mainBuildName = "my-app"
-        val includedDir = projectDir(includedBuildName)
-        val mainDir = projectDir(mainBuildName)
-    }) {
-        writeSettings(includedDir, includedBuildName)
-        includedDir.resolve("build.gradle.kts").writeText(
-            """
-            plugins { id("com.zegreatrob.tools.fingerprint") }
-            """.trimIndent(),
-        )
-
-        writeSettings(mainDir, mainBuildName, includeBuildName = includedBuildName)
-        mainDir.resolve("build.gradle.kts").writeText(
-            """
-            plugins { id("com.zegreatrob.tools.fingerprint") }
-            fingerprintConfig {
-                includedBuilds.add("$includedBuildName")
-            }
-            """.trimIndent(),
-        )
-    } exercise {
-        gradle(mainDir, "aggregateFingerprints")
-    } verify { result ->
-        val includedTaskResult = result.task(":$includedBuildName:generateFingerprint")
-        includedTaskResult.assertIsNotEqualTo(null, "Task in included build should have been triggered")
-        (includedTaskResult?.outcome == TaskOutcome.SUCCESS || includedTaskResult?.outcome == TaskOutcome.UP_TO_DATE)
-            .assertIsEqualTo(true, "Included task should have executed successfully")
-    }
+    private fun producer(name: String) = """
+        plugins { id("com.zegreatrob.tools.fingerprint") }
+        val marker = file("$name-marker.txt").apply { writeText("$name-content") }
+        tasks.named<com.zegreatrob.tools.fingerprint.FingerprintTask>("generateFingerprint") {
+            pluginVersion.set("$name")
+            classpath.setFrom(files(marker))
+        }
+    """.trimIndent()
 
     @Test
     fun `aggregateFingerprints skips included builds that do not have the plugin`() = setup(object {
@@ -171,82 +132,6 @@ class FingerprintAggregateFunctionalTest : FingerprintFunctionalTestBase() {
             .assertIsEqualTo(true, "Build should succeed even with non-plugin included builds")
         val aggregateFile = mainDir.resolve("build/aggregate-fingerprint.txt")
         aggregateFile.exists().assertIsEqualTo(true, "Aggregate file should still be generated")
-    }
-
-    @Test
-    fun `aggregateFingerprints merges included + local manifest logs into one aggregate manifest log file`() = setup(object {
-        val includedBuildName = "my-included-lib"
-        val mainBuildName = "main-app"
-        val includedMarkerName = "included-marker.txt"
-        val includedMarkerContent = "included-content"
-        val mainMarkerName = "main-marker.txt"
-        val mainMarkerContent = "main-content"
-        val includedPluginVersion = "included-1.0"
-        val mainPluginVersion = "main-1.0"
-        val includedDir = projectDir(includedBuildName)
-        val mainDir = projectDir(mainBuildName)
-    }) {
-        writeSettings(includedDir, includedBuildName)
-        includedDir.resolve("build.gradle.kts").writeText(
-            """
-            plugins { id("com.zegreatrob.tools.fingerprint") }
-
-            val includedMarker = file("$includedMarkerName").apply { writeText("$includedMarkerContent") }
-
-            tasks.named<com.zegreatrob.tools.fingerprint.FingerprintTask>("generateFingerprint") {
-                pluginVersion.set("$includedPluginVersion")
-                classpath.setFrom(files(includedMarker))
-            }
-            """.trimIndent(),
-        )
-
-        writeSettings(mainDir, mainBuildName, includeBuildName = includedBuildName)
-        mainDir.resolve("build.gradle.kts").writeText(
-            """
-            plugins { id("com.zegreatrob.tools.fingerprint") }
-
-            fingerprintConfig {
-                includedBuilds.add("$includedBuildName")
-            }
-
-            val mainMarker = file("$mainMarkerName").apply { writeText("$mainMarkerContent") }
-
-            tasks.named<com.zegreatrob.tools.fingerprint.FingerprintTask>("generateFingerprint") {
-                pluginVersion.set("$mainPluginVersion")
-                classpath.setFrom(files(mainMarker))
-            }
-            """.trimIndent(),
-        )
-    } exercise {
-        gradle(mainDir, "aggregateFingerprints", "--no-configuration-cache")
-    } verify {
-        aggregateFingerprintFile(mainDir).exists().assertIsEqualTo(
-            true,
-            "Aggregate fingerprint file should be generated at ${aggregateFingerprintFile(mainDir).path}",
-        )
-
-        val aggregateManifest = aggregateFingerprintManifestFile(mainDir)
-        aggregateManifest.exists().assertIsEqualTo(
-            true,
-            "Aggregate manifest log should be generated at ${aggregateManifest.path}",
-        )
-
-        val text = aggregateManifest.readText()
-
-        text.contains(includedMarkerName).assertIsEqualTo(
-            true,
-            "Aggregate manifest should include evidence from the included build manifest.\n--- aggregate ---\n$text",
-        )
-        text.contains(mainMarkerName).assertIsEqualTo(
-            true,
-            "Aggregate manifest should include evidence from the local/main manifest.\n--- aggregate ---\n$text",
-        )
-
-        val pluginVersionLines = text.lineSequence().filter { it.startsWith("pluginVersion|") }.toList()
-        (pluginVersionLines.size >= 2).assertIsEqualTo(
-            true,
-            "Aggregate manifest should contain pluginVersion lines from multiple manifests. Found=${pluginVersionLines.size}\n--- aggregate ---\n$text",
-        )
     }
 
     @Test

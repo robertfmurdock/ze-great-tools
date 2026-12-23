@@ -162,7 +162,7 @@ class FingerprintCoreFunctionalTest : FingerprintFunctionalTestBase() {
     }
 
     @Test
-    fun `task is retrieved from build cache on second run`() = setup(object {
+    fun `build cache restores the original fingerprint manifest after local outputs are removed`() = setup(object {
         val buildScript = kmpBuild()
     }) {
         writeProject(buildScript = buildScript)
@@ -170,15 +170,15 @@ class FingerprintCoreFunctionalTest : FingerprintFunctionalTestBase() {
         gradle(arguments = arrayOf("generateFingerprint", "--build-cache"))
         val firstManifest = fingerprintManifestFile().readText()
 
-        testProjectDir.resolve("build").deleteRecursively()
+        check(testProjectDir.resolve("build").deleteRecursively())
 
         val result = gradle(arguments = arrayOf("generateFingerprint", "--build-cache"))
         val secondManifest = fingerprintManifestFile().readText()
 
         CacheRunResult(result, firstManifest, secondManifest)
     } verify { data ->
-        data.firstManifest.isNotBlank().assertIsEqualTo(true)
-        data.secondManifest.isNotBlank().assertIsEqualTo(true)
+        assertManifestContainsDependencyIngredients(data.firstManifest, context = "original build")
+        data.secondManifest.assertIsEqualTo(data.firstManifest)
         data.result.task(":generateFingerprint")?.outcome.assertIsEqualTo(TaskOutcome.FROM_CACHE)
     }
 

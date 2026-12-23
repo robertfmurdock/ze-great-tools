@@ -86,28 +86,29 @@ abstract class FingerprintFunctionalTestBase {
         .apply { if (forwardOutput) forwardOutput() }
         .let { runner -> if (expectFailure) runner.buildAndFail() else runner.build() }
 
+    protected fun configurationCacheArgs(isolated: Boolean) = arrayOf(
+        "--configuration-cache",
+        "--configuration-cache-problems=fail",
+        if (isolated) "--isolated-projects" else "--no-isolated-projects",
+    )
+
     protected fun cachedFingerprint(
         isolated: Boolean,
         dir: File = testProjectDir,
         task: String = ":generateFingerprint",
         output: File = fingerprintFile(dir),
     ): CachedFingerprint {
-        val args = arrayOf(
-            task,
-            "--configuration-cache",
-            "--configuration-cache-problems=fail",
-            if (isolated) "--isolated-projects" else "--no-isolated-projects",
-        )
+        val args = arrayOf(task, *configurationCacheArgs(isolated))
         val fresh = gradle(dir, *args)
         val hash = output.readText()
-        output.delete()
+        check(output.delete())
         val reused = gradle(dir, *args)
-        return CachedFingerprint(hash, output.readText(), fresh.output, reused.output)
+        return CachedFingerprint(hash, output.readText(), fresh, reused.output)
     }
 
-    protected data class CachedFingerprint(val hash: String, val repeated: String, val fresh: String, val reused: String) {
+    protected data class CachedFingerprint(val hash: String, val repeated: String, val fresh: BuildResult, val reused: String) {
         fun assertReused() {
-            fresh.contains("Configuration cache entry stored").assertIsEqualTo(true, fresh)
+            fresh.output.contains("Configuration cache entry stored").assertIsEqualTo(true, fresh.output)
             reused.contains("Configuration cache entry reused").assertIsEqualTo(true, reused)
             repeated.assertIsEqualTo(hash)
         }

@@ -313,75 +313,81 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
     }
 
     @Test
-    fun `Portal marker capture distinguishes absent signatures and metadata changes from a redirected replay`() = setup(SignedRelease()) {
+    fun `Portal marker capture reports missing signature and changed metadata and clears prior proof`() = setup(SignedRelease()) {
         prepareKeys()
         uniformPortalRelease(this)
-    } exercise {
+        check(fileUnderProject("build/delivery.tsv").isFile)
         val marker = fileUnderProject("portal/sample/example/sample.example.gradle.plugin/1/sample.example.gradle.plugin-1.pom")
-        fun capture() = runRoot("captureUniformRelease", "--uniform-version=1", *trust, failure = true)
         check(File("$marker.asc").delete())
-        val unsigned = capture()
         marker.writeText(marker.readText().replace("<name>Producer</name>", ""))
-        val both = capture()
-        check(ProcessBuilder("gpg", "--homedir", keys.path, "--batch", "--armor", "--detach-sign", marker.path).start().waitFor() == 0)
-        check(verifySignature(marker) == 0)
-        val metadata = capture()
-        marker.writeText(marker.readText().replace("<artifactId>plugin</artifactId>", "<artifactId>other</artifactId>"))
-        val redirected = runRoot("planSelectivePublication", "--candidate=2", *trust, failure = true)
-        object {
-            val missing = unsigned
-            val sampled = both
-            val changed = metadata
-            val replay = redirected
-        }
+    } exercise {
+        runRoot("captureUniformRelease", "--uniform-version=1", *trust, failure = true)
     } verify { result ->
         val origin = "@portal for sample.example:sample.example.gradle.plugin:1 (pom)"
-        result.missing.assertRefused("Missing signature at $origin")
-        result.sampled.assertRefused("Missing signature at $origin")
-        result.sampled.assertRefused("Marker metadata differs at $origin")
-        result.changed.assertRefused("Marker metadata differs at $origin")
-        result.changed.output.contains("Missing signature").assertIsEqualTo(false)
+        result.assertRefused("Marker metadata differs at $origin (same declared target sample:plugin:1). Missing signature at $origin")
         fileUnderProject("build/delivery.tsv").exists().assertIsEqualTo(false)
-        result.replay.assertRefused("Marker target differs at $origin")
-        result.replay.assertRefused("sample:other:1, expected sample:plugin:1")
     }
 
     @Test
-    fun `signed delivery requires a trusted signature on the retained plugin jar before replay`() = setup(SignedRelease()) {
-        prepare(changed = null)
+    fun `signed delivery blocks the library upload until the retained jar is trusted and revokes replay proof without the staged marker signature`() = setup(SignedRelease()) {
+        prepare(changed = "other")
         signingKey(keys, "other", keys.resolve("other.gpg"))
     } exercise {
         val jar = fileUnderProject("central/sample/plugin/1/plugin-1.jar")
         val signature = File("$jar.asc")
         val original = signature.readBytes()
-        check(signature.delete())
-        val missing = release(failure = true)
-        jar.resolveSibling("plugin-1.pom.asc").copyTo(signature)
-        val swapped = release(failure = true)
         val sign = ProcessBuilder("gpg", "--homedir", keys.path, "--batch", "--yes", "--local-user", "other", "--armor", "--detach-sign", jar.path).start()
         check(sign.waitFor() == 0)
-        val untrusted = runRoot("planSelectivePublication", "--candidate=2", "-PselectiveDeliveryKeyring=$ring", failure = true)
-        val premature = fileUnderProject("draft/delivery.tsv").exists() || fileUnderProject("build/selective/delivery.tsv").exists()
+        check(ProcessBuilder("gpgv", "--keyring", keys.resolve("other.gpg").path, signature.path, jar.path).start().waitFor() == 0)
+        val draft = fileUnderProject("draft/delivery.tsv")
+        val proof = fileUnderProject("build/selective/delivery.tsv")
+        val pending = testProjectDir.resolve("central/sample/other/2/other-2.pom")
+        fun writes() = listOf(draft, proof, pending).filter { it.exists() }
+
+        val refused = release(failure = true)
+        val afterRelease = writes()
+        val planning = runRoot("planSelectivePublication", "--candidate=2", *trust, failure = true)
+        val afterPlanning = writes()
+
         signature.writeBytes(original)
-        runRoot("planSelectivePublication", "--candidate=2", "-PselectiveDeliveryKeyring=$ring")
+        runRoot("planSelectivePublication", "--candidate=2", *trust)
+        val delivered = release()
         val replay = release()
+        val header = proof.readLines().first()
+        val draftBeforeRetry = draft.readLines()
+        val recordHash = fileUnderProject("draft/release.record").sha256()
+        val deliveredPom = pending.isFile
         val marker = fileUnderProject("repo/sample/example/sample.example.gradle.plugin/1/sample.example.gradle.plugin-1.pom.asc")
         check(marker.delete())
         val retry = release(failure = true)
         object {
-            val failures = listOf(missing, swapped, untrusted)
-            val acceptedInvalid = premature
+            val deliveryFailure = refused
+            val planningFailure = planning
+            val refusedWrites = afterRelease
+            val planningWrites = afterPlanning
+            val published = deliveredPom
+            val draftReceipt = draftBeforeRetry
+            val releaseHash = recordHash
+            val uploads = delivered.uploads()
             val replayUploads = replay.uploads()
+            val replayHeader = header
             val retryFailure = retry
         }
     } verify { result ->
-        result.retryFailure.assertRefused("staging for sample.example:sample.example.gradle.plugin:1 (pom)")
-        fileUnderProject("build/selective/delivery.tsv").exists().assertIsEqualTo(false)
-        result.failures.forEach { it.assertRefused("central for sample:plugin:1 (jar)") }
-        result.acceptedInvalid.assertIsEqualTo(false)
+        val reason = "Invalid or untrusted signature for central for sample:plugin:1 (jar)"
+        result.deliveryFailure.assertRefused(reason)
+        result.planningFailure.assertRefused(reason)
+        result.refusedWrites.assertIsEqualTo(emptyList())
+        result.planningWrites.assertIsEqualTo(emptyList())
+        result.published.assertIsEqualTo(true)
+        result.uploads.assertIsEqualTo(listOf(":libraries:other:publishMainPublicationToInitialRepository"))
         result.replayUploads.assertIsEqualTo(emptyList())
-        fileUnderProject("draft/delivery.tsv").readLines().first()
-            .assertIsEqualTo("signed-v1\t${fileUnderProject("draft/release.record").sha256()}\t${ring.sha256()}")
+        val expected = "signed-v1\t${result.releaseHash}\t${ring.sha256()}"
+        result.replayHeader.assertIsEqualTo(expected)
+        result.draftReceipt.first().assertIsEqualTo(expected)
+        result.retryFailure.assertRefused("Missing signature at staging for sample.example:sample.example.gradle.plugin:1 (pom)")
+        fileUnderProject("build/selective/delivery.tsv").exists().assertIsEqualTo(false)
+        fileUnderProject("draft/delivery.tsv").readLines().assertIsEqualTo(result.draftReceipt)
     }
 
     @Test

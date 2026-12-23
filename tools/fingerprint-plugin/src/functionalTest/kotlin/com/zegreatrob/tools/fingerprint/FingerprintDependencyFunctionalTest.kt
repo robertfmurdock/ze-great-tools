@@ -126,10 +126,10 @@ class FingerprintDependencyFunctionalTest : FingerprintFunctionalTestBase() {
     }
 
     @Test
-    fun `root fingerprint reflects changes in subprojects`() = rootFingerprint(false)
+    fun `root fingerprint includes KMP child dependency changes after configuration cache reuse`() = rootFingerprint(false)
 
     @Test
-    fun `root fingerprint reflects changes in subprojects under isolation`() = rootFingerprint(true)
+    fun `root fingerprint includes KMP child dependency changes after configuration cache reuse under isolation`() = rootFingerprint(true)
 
     private fun rootFingerprint(isolated: Boolean) = setup(object {
         val appBuildFile = fileUnderProject("app/build.gradle.kts")
@@ -159,22 +159,28 @@ class FingerprintDependencyFunctionalTest : FingerprintFunctionalTestBase() {
             """.trimIndent(),
         )
     } exercise {
-        val baseline = cachedFingerprint(isolated)
+        val baseline = rootInputs(isolated)
         appBuildFile.appendText("\n$dependencyChange")
         baseline to cachedFingerprint(isolated)
     } verify { (baseline, changed) ->
-        baseline.assertReused()
         changed.assertReused()
         assertFingerprintChanged(baseline.hash, changed.hash, "Root must include app dependencies")
+        baseline.manifest.contains("kotlinx-coroutines-core").assertIsEqualTo(false)
+        fingerprintManifestFile().readText().contains("kotlinx-coroutines-core").assertIsEqualTo(true)
+    }
+
+    private fun rootInputs(isolated: Boolean): FingerprintRun {
+        gradle(testProjectDir, ":generateFingerprint", *configurationCacheArgs(isolated))
+        return FingerprintRun(fingerprintFile().readText(), fingerprintManifestFile().readText())
     }
 
     private fun childPlugin(isolated: Boolean) = if (isolated) """id("com.zegreatrob.tools.fingerprint")""" else ""
 
     @Test
-    fun `fingerprint ignores unconfigured subprojects`() = exclusions(false)
+    fun `root includes the same dependency edit only in the selected child`() = exclusions(false)
 
     @Test
-    fun `fingerprint ignores unconfigured subprojects under isolation`() = exclusions(true)
+    fun `root includes the same dependency edit only in the selected child under isolation`() = exclusions(true)
 
     private fun exclusions(isolated: Boolean) = setup(object {
         val appBuild = fileUnderProject("app/build.gradle.kts")
@@ -202,16 +208,17 @@ class FingerprintDependencyFunctionalTest : FingerprintFunctionalTestBase() {
         appBuild.writeText("""plugins { kotlin("jvm") version "2.3.0"; ${childPlugin(isolated)} } repositories { mavenCentral() }""")
         ignoredBuild.writeText("""plugins { kotlin("jvm") version "2.3.0" } repositories { mavenCentral() }""")
     } exercise {
-        val baseline = cachedFingerprint(isolated)
+        val baseline = rootInputs(isolated)
         ignoredBuild.appendText("\n$dependencyChange")
-        val ignored = cachedFingerprint(isolated)
+        val ignored = rootInputs(isolated)
         appBuild.appendText("\n$dependencyChange")
-        listOf(baseline, ignored, cachedFingerprint(isolated))
-    } verify { runs ->
-        runs.forEach { it.assertReused() }
-        val (baseline, ignored, configured) = runs
-        assertFingerprintUnchanged(baseline.hash, ignored.hash, "Excluded dependencies must not affect the root")
-        assertFingerprintChanged(ignored.hash, configured.hash, "Root must include app dependencies")
+        Triple(baseline, ignored, cachedFingerprint(isolated))
+    } verify { (baseline, ignored, selected) ->
+        ignored.assertIsEqualTo(baseline)
+        selected.assertReused()
+        assertFingerprintChanged(ignored.hash, selected.hash, "Root must include app dependencies")
+        ignored.manifest.contains("kotlinx-coroutines-core").assertIsEqualTo(false)
+        fingerprintManifestFile().readText().contains("kotlinx-coroutines-core").assertIsEqualTo(true)
     }
 
     @Test
