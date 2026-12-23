@@ -124,7 +124,7 @@ interface TagTestSpec {
         execute("1.2.1")
     } verifyAnd { result ->
         val message = result.assertIsOfType<TestResult.Success>().message
-        message.contains(warning).assertIsEqualTo(true, message)
+        message.contains("WARNING: $warning").assertIsEqualTo(true, message)
         GitAdapter(origin).listAllTagNames().assertIsEqualTo(listOf("1.2.1"))
     } teardown {
         removeDirectory(origin)
@@ -150,7 +150,7 @@ interface TagTestSpec {
         execute("1.2.1")
     } verifyAnd { result ->
         val reason = result.assertIsOfType<TestResult.Failure>().reason
-        reason.contains(warning).assertIsEqualTo(true, reason)
+        reason.contains("Warnings escalated to errors because warningsAsErrors is enabled: $warning").assertIsEqualTo(true, reason)
         git.listAllTagNames().assertIsEqualTo(listOf("1.2.0"))
         GitAdapter(origin).listAllTagNames().assertIsEqualTo(emptyList())
     } teardown {
@@ -168,7 +168,7 @@ interface TagTestSpec {
         execute("1.2.1")
     } verifyAnd { result ->
         val message = result.assertIsOfType<TestResult.Success>().message
-        message.contains(TagWarnings.OMITTED_PUSH_SCOPE).assertIsEqualTo(true, message)
+        message.contains("WARNING: ${TagWarnings.OMITTED_PUSH_SCOPE}").assertIsEqualTo(true, message)
         GitAdapter(origin).listAllTagNames().sorted().assertIsEqualTo(listOf("1.2.0", "1.2.1"))
     } teardown {
         removeDirectory(origin)

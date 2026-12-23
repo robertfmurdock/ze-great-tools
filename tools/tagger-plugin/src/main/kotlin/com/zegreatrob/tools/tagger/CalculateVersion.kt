@@ -1,13 +1,16 @@
 package com.zegreatrob.tools.tagger
 
+import com.zegreatrob.tools.InternalToolsApi
 import com.zegreatrob.tools.adapter.git.GitAdapter
 import com.zegreatrob.tools.tagger.core.TaggerCore
 import com.zegreatrob.tools.tagger.core.VersionRegex
 import com.zegreatrob.tools.tagger.core.VersionResult
+import com.zegreatrob.tools.tagger.core.WarningMessages
 import com.zegreatrob.tools.tagger.core.calculateNextVersion
 import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
 import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Input
@@ -83,10 +86,25 @@ abstract class CalculateVersion : DefaultTask() {
     @get:Optional
     abstract val provenanceFile: Property<String>
 
+    @InternalToolsApi
+    @get:Input
+    abstract val configurationWarnings: ListProperty<String>
+
+    init {
+        configurationWarnings.convention(emptyList())
+    }
+
     @TaskAction
-    fun execute() = when (val result = calculateVersion()) {
-        is VersionResult.Success -> result.outputSuccess()
-        is VersionResult.Failure -> throw GradleException(result.message)
+    fun execute() {
+        failIfEscalated(configurationWarnings.get())
+        when (val result = calculateVersion()) {
+            is VersionResult.Success -> result.outputSuccess()
+            is VersionResult.Failure -> throw GradleException(result.message)
+        }
+    }
+
+    private fun failIfEscalated(warnings: List<String>) {
+        if (warningsAsErrors.get() && warnings.isNotEmpty()) throw GradleException(WarningMessages.escalation(warnings))
     }
 
     private fun resolveAllowDetachedHead(): Boolean = allowDetachedHead.orNull ?: false
@@ -125,13 +143,12 @@ abstract class CalculateVersion : DefaultTask() {
         if (snapshotReasons.isNotEmpty()) {
             System.err.println(snapshotReasons.joinToString(","))
         }
+        configurationWarnings.get().forEach { System.err.println(WarningMessages.line(it)) }
         warnings.forEach { System.err.println(it) }
         val githubEnvFile = System.getenv("GITHUB_ENV")
         if (exportToGithubEnv.get() && githubEnvFile != null) {
             FileOutputStream(githubEnvFile, true).write("TAGGER_VERSION=$version".toByteArray())
         }
-        if (warningsAsErrors.get() && warnings.isNotEmpty()) {
-            throw GradleException("Warnings present with warningsAsErrors enabled")
-        }
+        failIfEscalated(warnings)
     }
 }

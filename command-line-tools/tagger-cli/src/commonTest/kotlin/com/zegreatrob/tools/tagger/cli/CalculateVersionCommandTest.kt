@@ -121,8 +121,14 @@ class CalculateVersionCommandTest : CalculateVersionConventionFileTestSpec {
             listOf("--release-branch=master", projectDir)
     }
 
+    private var injectedWarnings = emptyList<String>()
+
+    override fun injectWarning(message: String) {
+        injectedWarnings = injectedWarnings + message
+    }
+
     override fun execute(): TestResult {
-        val test = cli()
+        val test = cli(calculateVersion = CalculateVersion(injectedWarnings))
             .test(baseArguments)
         return if (test.statusCode == 0) {
             val stderr = test.stderr.trim()

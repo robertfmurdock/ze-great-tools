@@ -68,6 +68,39 @@ interface CalculateVersionTestSpec {
 
     fun execute(): TestResult
 
+    /** Adds [message] to the adapter's warning channel, independent of any production warning. */
+    fun injectWarning(message: String)
+
+    @Test
+    fun warningIsReportedAndCalculationContinuesWhenWarningsAreNotErrors() = setup(object {
+        val warning = "Synthetic warning for escalation"
+    }) {
+        configureWithDefaults()
+        injectWarning(warning)
+        initializeGitRepo(commits = listOf("init", "[patch] change"), initialTag = "1.2.0")
+    } exercise {
+        execute()
+    } verify { result ->
+        val success = result.assertIsOfType<TestResult.Success>()
+        success.message.assertIsEqualTo("1.2.1", "$success")
+        (success.details.lines() + success.warnings).contains("WARNING: $warning").assertIsEqualTo(true, "$success")
+    }
+
+    @Test
+    fun warningFailsBeforeCalculatingWhenWarningsAreErrors() = setup(object {
+        val warning = "Synthetic warning for escalation"
+    }) {
+        configureWithOverrides(warningsAsErrors = true)
+        injectWarning(warning)
+        initializeGitRepo(commits = listOf("init", "[patch] change"), initialTag = "1.2.0")
+    } exercise {
+        execute()
+    } verify { result ->
+        val reason = result.assertIsOfType<TestResult.Failure>().reason
+        reason.contains("Warnings escalated to errors because warningsAsErrors is enabled: $warning").assertIsEqualTo(true, reason)
+        reason.contains("1.2.1").assertIsEqualTo(false, reason)
+    }
+
     fun warningFeatureToken(feature: String): String = feature
 
     fun TestResult.Success.assertHasDeprecationWarning(

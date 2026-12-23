@@ -9,8 +9,8 @@ fun main(args: Array<String>) = cli()
 
 fun cli() = cli(Tag())
 
-internal fun cli(tag: Tag) = Tagger()
-    .subcommands(CalculateVersion())
+internal fun cli(tag: Tag = Tag(), calculateVersion: CalculateVersion = CalculateVersion()) = Tagger()
+    .subcommands(calculateVersion)
     .subcommands(tag)
     .subcommands(Guide())
     .subcommands(GenerateSettingsFile())

@@ -27,7 +27,7 @@ class LocalTaggerActionTest : TaggerActionTest("file:${System.getProperty("tagge
     } verify { result ->
         result.exit.assertIsEqualTo(0, result.log)
         result.outputs["outcome"].assertIsEqualTo("success", result.log)
-        result.log.contains("DEPRECATION: Push scope is omitted").assertIsEqualTo(true, result.log)
+        result.log.contains("WARNING: Push scope is omitted").assertIsEqualTo(true, result.log)
         origin.git("tag").assertIsEqualTo("1.0.0\n1.0.1\nprivate-note")
     }
 

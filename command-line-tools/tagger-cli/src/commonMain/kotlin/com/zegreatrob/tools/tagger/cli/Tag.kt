@@ -60,17 +60,8 @@ class Tag internal constructor(
     }
 
     private fun report(warnings: List<String>) {
-        if (warnings.isEmpty()) return
-        if (!warningsAsErrors) return warnings.forEach { echo(it, err = true) }
-        val message = "Warnings escalated to errors: ${warnings.joinToString("; ")}"
-        when (format) {
-            OutputFormat.JSON -> {
-                echo(errorResponse(message, "WARNINGS_AS_ERRORS"))
-                throw silentError(1)
-            }
-
-            OutputFormat.TEXT -> throw CliktError(message)
-        }
+        failIfEscalated(warnings, warningsAsErrors, format)
+        printWarnings(warnings)
     }
 
     private fun commandLogger(): ((String) -> Unit)? = if (currentContext.findObject<TaggerContext>()?.showCommands == true) {

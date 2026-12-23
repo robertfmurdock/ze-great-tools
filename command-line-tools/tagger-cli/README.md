@@ -472,11 +472,8 @@ tagger tag --version 1.2.3 --warnings-as-errors
    ```json
    {
      "status": "error",
-     "error": "Warnings treated as errors",
-     "code": "WARNINGS_AS_ERRORS",
-     "warnings": [
-       "Running with allowDetachedHead on release branch..."
-     ]
+     "error": "Warnings escalated to errors because warningsAsErrors is enabled: ⚠️  Running with allowDetachedHead on release branch...",
+     "code": "WARNINGS_AS_ERRORS"
    }
    ```
 3. **Stderr diagnostics**: Warnings remain visible for troubleshooting

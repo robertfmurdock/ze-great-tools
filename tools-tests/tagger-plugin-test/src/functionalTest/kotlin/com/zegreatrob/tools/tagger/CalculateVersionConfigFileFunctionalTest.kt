@@ -55,6 +55,18 @@ class CalculateVersionConfigFileFunctionalTest :
         )
     }
 
+    override fun injectWarning(message: String) {
+        File(projectDir, "build.gradle.kts").appendText(
+            """
+
+            tasks.named<com.zegreatrob.tools.tagger.CalculateVersion>("calculateVersion") {
+                @OptIn(com.zegreatrob.tools.InternalToolsApi::class)
+                configurationWarnings.add("$message")
+            }
+            """.trimIndent(),
+        )
+    }
+
     override fun execute(): TestResult {
         val args = if (enableTransparency) arrayOf("calculateVersion") else arrayOf("calculateVersion", "-q")
         val output = ConfigFileFunctionalTestSupport.gradleOutput(projectDir, *args)

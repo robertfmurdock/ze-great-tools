@@ -24,7 +24,10 @@ enum class OutputFormat {
     JSON,
 }
 
-class CalculateVersion : CliktCommand() {
+class CalculateVersion internal constructor(
+    private val configurationWarnings: List<String>,
+) : CliktCommand() {
+    constructor() : this(emptyList())
 
     init {
         context {
@@ -74,6 +77,7 @@ class CalculateVersion : CliktCommand() {
     )
 
     override fun run() {
+        failIfEscalated(configurationWarnings, warningsAsErrors, format)
         val taggerContext = currentContext.findObject<TaggerContext>()
         val commandLogger = if (taggerContext?.showCommands == true) {
             { command: String -> echo(command, err = true) }
@@ -105,26 +109,20 @@ class CalculateVersion : CliktCommand() {
     }
 
     private fun handleSuccess(result: VersionResult.Success, saved: String?) {
-        val shouldEscalate = warningsAsErrors && result.warnings.isNotEmpty()
         when (format) {
-            OutputFormat.JSON -> handleSuccessJson(result, shouldEscalate, saved)
+            OutputFormat.JSON -> handleSuccessJson(result, saved)
             OutputFormat.TEXT -> handleSuccessText(result)
-        }
-        if (shouldEscalate) {
-            throw CliktError("", printError = false, statusCode = 1)
         }
     }
 
-    private fun handleSuccessJson(result: VersionResult.Success, shouldEscalate: Boolean, saved: String?) {
-        if (shouldEscalate) {
-            echo(errorResponse("Warnings escalated to errors: ${result.warnings.joinToString("; ")}", "WARNINGS_AS_ERRORS"))
-        } else {
-            outputJson(saved, version = result.version, snapshotReasons = result.snapshotReasons, warnings = result.warnings)
-        }
+    private fun handleSuccessJson(result: VersionResult.Success, saved: String?) {
+        failIfEscalated(result.warnings, warningsAsErrors, format)
+        outputJson(saved, version = result.version, snapshotReasons = result.snapshotReasons, warnings = configurationWarnings + result.warnings)
     }
 
     private fun handleSuccessText(result: VersionResult.Success) {
         output(message = result.version, errorMessage = result.snapshotReasons, warnings = result.warnings)
+        failIfEscalated(result.warnings, warningsAsErrors, format)
     }
 
     private fun handleFailure(result: VersionResult.Failure) {
@@ -150,6 +148,7 @@ class CalculateVersion : CliktCommand() {
         if (errorMessage.isNotEmpty()) {
             errorMessage.forEach { echo(formatSnapshotReason(it), err = true) }
         }
+        printWarnings(configurationWarnings)
         warnings.forEach { echo(it, err = true) }
     }
 

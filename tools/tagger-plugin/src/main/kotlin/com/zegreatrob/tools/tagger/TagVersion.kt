@@ -4,6 +4,7 @@ import com.zegreatrob.tools.InternalToolsApi
 import com.zegreatrob.tools.adapter.git.GitAdapter
 import com.zegreatrob.tools.tagger.core.TagResult
 import com.zegreatrob.tools.tagger.core.TaggerCore
+import com.zegreatrob.tools.tagger.core.WarningMessages
 import com.zegreatrob.tools.tagger.core.tag
 import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
@@ -77,8 +78,8 @@ abstract class TagVersion : DefaultTask() {
 
     private fun report(warnings: List<String>) {
         if (warnings.isEmpty()) return
-        if (warningsAsErrors.get()) throw GradleException("Warnings escalated to errors: ${warnings.joinToString("; ")}")
-        warnings.forEach(logger::warn)
+        if (warningsAsErrors.get()) throw GradleException(WarningMessages.escalation(warnings))
+        warnings.forEach { logger.warn(WarningMessages.line(it)) }
     }
 
     private fun commandLogger(): ((String) -> Unit)? = if (showCommands.get()) {

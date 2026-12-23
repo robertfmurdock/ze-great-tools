@@ -95,8 +95,14 @@ class CalculateVersionCommandConfigFileTest :
             .writeToFile(taggerFile)
     }
 
+    private var injectedWarnings = emptyList<String>()
+
+    override fun injectWarning(message: String) {
+        injectedWarnings = injectedWarnings + message
+    }
+
     override fun execute(): TestResult {
-        val test = cli()
+        val test = cli(calculateVersion = CalculateVersion(injectedWarnings))
             .test(baseArguments, envvars = mapOf("PWD" to projectDir))
         return if (test.statusCode == 0) {
             val stderr = test.stderr.trim()

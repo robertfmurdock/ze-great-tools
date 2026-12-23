@@ -81,6 +81,18 @@ class CalculateVersionFunctionalTest : CalculateVersionConventionFileTestSpec {
         )
     }
 
+    override fun injectWarning(message: String) {
+        File(buildFile).appendText(
+            """
+
+            tasks.named<com.zegreatrob.tools.tagger.CalculateVersion>("calculateVersion") {
+                @OptIn(com.zegreatrob.tools.InternalToolsApi::class)
+                configurationWarnings.add("$message")
+            }
+            """.trimIndent(),
+        )
+    }
+
     override fun execute(): TestResult {
         val runner = GradleRunner.create()
         runner.withPluginClasspath()
