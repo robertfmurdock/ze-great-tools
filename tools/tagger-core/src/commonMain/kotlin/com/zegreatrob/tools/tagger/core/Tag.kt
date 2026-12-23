@@ -23,6 +23,7 @@ fun TaggerCore.tag(
         "requested" -> true
         else -> return TagResult.Failure("Invalid push scope '$pushScope'. Use all or requested.")
     }
+    if (version.isSnapshot()) return TagResult.Warning(TagErrors.wrapper(TagErrors.BEING_SNAPSHOT))
     val target = try {
         calculationRecord(provenance, provenanceFile)?.verify(version, adapter.headCommitId())
     } catch (error: Exception) {
@@ -95,10 +96,8 @@ private fun buildValidationErrors(
     head: String,
     wrongBranch: Boolean,
 ): List<String> {
-    val isSnapshot = version.isSnapshot()
     val alreadyTagged = tagState.headTag != null && tagState.headTag.name != version
     return mapOf(
-        isSnapshot to TagErrors.BEING_SNAPSHOT,
         alreadyTagged to TagErrors.alreadyTagged(tagState.headTag?.name),
         wrongBranch to TagErrors.skipMessageNotOnReleaseBranch(releaseBranch, head),
         tagState.existsOnDifferentCommit to "Tag $version already exists on a different commit",

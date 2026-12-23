@@ -114,7 +114,7 @@ tasks {
         description = "Checks that the JavaScript Tagger CLI runs"
         dependsOn("jsCliTar")
         workingDir(kotlin.js().compilations.getByName("main").npmProject.dir)
-        commandLine("kotlin/bin/tagger", "calculate-version")
+        commandLine("kotlin/bin/tagger", "calculate-version", "--provenance=disabled")
     }
     val confirmJvmTaggerCanRun = register<Exec>("confirmJvmTaggerCanRun") {
         group = "verification"

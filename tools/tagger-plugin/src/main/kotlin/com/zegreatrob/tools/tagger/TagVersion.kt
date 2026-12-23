@@ -63,10 +63,6 @@ abstract class TagVersion : DefaultTask() {
     @Input
     lateinit var version: String
 
-    override fun getEnabled(): Boolean = !isSnapshot()
-
-    private fun isSnapshot() = version.contains("SNAPSHOT")
-
     @TaskAction
     fun execute() {
         handle(tag())

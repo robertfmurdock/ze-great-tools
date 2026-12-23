@@ -1,7 +1,12 @@
 package com.zegreatrob.tools.tagger
 
+import com.zegreatrob.minassert.assertIsEqualTo
+import com.zegreatrob.testmints.setup
+import com.zegreatrob.tools.adapter.git.GitAdapter
 import org.gradle.testkit.runner.GradleRunner
+import org.gradle.testkit.runner.TaskOutcome
 import java.io.File
+import kotlin.test.Test
 
 class TagFunctionalTest : TagTestSpec {
 
@@ -61,16 +66,29 @@ class TagFunctionalTest : TagTestSpec {
     override fun calculate(): TestResult = ConfigFileFunctionalTestSupport.gradleOutput(projectDir, "calculateVersion")
         .fold({ TestResult.Success(it) }, { TestResult.Failure(it.message.orEmpty()) })
 
-    override fun execute(version: String): TestResult {
-        val runner = GradleRunner.create().withPluginClasspath()
-        runner.forwardOutput()
-        runner.withArguments("tag", "-Pversion=$version")
-        runner.withProjectDir(File(projectDir))
-        return try {
-            val result = runner.build()
-            result.output.trim().let(TestResult::Success)
-        } catch (e: Exception) {
-            TestResult.Failure(e.message!!.trim())
-        }
+    @Test
+    fun snapshotTagTaskIsSkippedEvenWhenWarningsAreErrors() = setup(object {
+        lateinit var git: GitAdapter
+    }) {
+        configureWithOverrides(releaseBranch = "master", warningsAsErrors = true)
+        git = initializeGitRepo(listOf("init", "[patch] change"))
+    } exercise {
+        tagRunner("1.0.1-SNAPSHOT", "--configuration-cache").build()
+    } verify { result ->
+        result.task(":tag")?.outcome.assertIsEqualTo(TaskOutcome.SKIPPED)
+        git.listAllTagNames().assertIsEqualTo(emptyList())
+    }
+
+    private fun tagRunner(version: String, vararg arguments: String) = GradleRunner.create()
+        .withPluginClasspath()
+        .forwardOutput()
+        .withArguments("tag", "-Pversion=$version", *arguments)
+        .withProjectDir(File(projectDir))
+
+    override fun execute(version: String): TestResult = try {
+        val result = tagRunner(version).build()
+        result.output.trim().let(TestResult::Success)
+    } catch (e: Exception) {
+        TestResult.Failure(e.message!!.trim())
     }
 }

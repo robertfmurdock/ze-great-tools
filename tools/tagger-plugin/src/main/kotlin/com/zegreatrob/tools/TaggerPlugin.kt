@@ -127,6 +127,7 @@ class TaggerPlugin : Plugin<Project> {
         tagger.allowDetachedHeadProperty.orNull?.let { task.allowDetachedHead.set(it) }
         task.showCommands.set(tagger.showCommands)
         task.version = "${project.version}"
+        task.enabled = !task.version.contains("SNAPSHOT")
         task.mustRunAfter(project.tasks.named("check"))
         task.mustRunAfter(project.provider { project.getTasksByName("check", true).toList() })
     }

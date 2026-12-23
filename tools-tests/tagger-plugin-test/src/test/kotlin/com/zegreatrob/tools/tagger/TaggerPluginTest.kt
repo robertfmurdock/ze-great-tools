@@ -410,6 +410,18 @@ class TaggerPluginTest {
     }
 
     @Test
+    fun `tag task disabled for SNAPSHOT versions`() = setup(object {
+        val project = ProjectBuilder.builder().build()
+    }) exercise {
+        project.version = "1.2.3-SNAPSHOT"
+        project.plugins.apply("com.zegreatrob.tools.tagger")
+        project.tasks.findByName("tag")!!
+    } verify { task ->
+        task.enabled
+            .assertIsEqualTo(false, "Expected tag to be disabled for SNAPSHOT versions")
+    }
+
+    @Test
     fun `githubReleasePublish task disabled for SNAPSHOT versions`() = setup(object {
         val project = ProjectBuilder.builder().build()
     }) exercise {

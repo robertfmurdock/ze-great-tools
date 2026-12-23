@@ -192,6 +192,23 @@ interface TagTestSpec {
     }
 
     @Test
+    fun snapshotVersionIsLeftUntaggedWithoutCheckingAnEarlierReleaseCalculation() = setup(object {
+        val origin = createTempDirectory()
+        lateinit var git: GitAdapter
+    }) {
+        git = trackingRelease(origin)
+        calculate().assertIsOfType<TestResult.Success>().message.contains("1.3.0").assertIsEqualTo(true)
+    } exercise {
+        execute("1.3.0-SNAPSHOT")
+    } verifyAnd { result ->
+        (result as? TestResult.Failure)?.reason.assertIsEqualTo(null)
+        git.listAllTagNames().assertIsEqualTo(listOf("1.2.0"))
+        GitAdapter(origin).listAllTagNames().assertIsEqualTo(emptyList())
+    } teardown {
+        removeDirectory(origin)
+    }
+
+    @Test
     fun requiredVerificationExplainsHowToTransferMissingRecordBeforeTagging() = setup(object {
         val version = "1.0.0"
         lateinit var git: GitAdapter
