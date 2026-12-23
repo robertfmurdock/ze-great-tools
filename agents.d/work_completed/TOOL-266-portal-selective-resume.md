@@ -22,7 +22,7 @@ Incubate as a compatible opt-in for the [v6 transition](../work/TOOL-156-january
 
 ## Outcome
 
-[Local signed Portal rehearsal](../../docs/fingerprint-plugin-bom.md#rehearse-a-selected-plugin-portal-project-locally) is available for [integrated verification](../work/TOOL-268-hosted-selective-verification.md). No hosted writes, authority change or change to strict marker policy. Keep the approved plan and workspace or restore them before recovery.
+[Local signed Portal rehearsal](../../docs/fingerprint-plugin-bom.md#rehearse-a-selected-plugin-portal-project-locally) is available for [integrated verification](TOOL-268-hosted-selective-verification.md). No hosted writes, authority change or change to strict marker policy. Keep the approved plan and workspace or restore them before recovery.
 
 ## Execution log
 

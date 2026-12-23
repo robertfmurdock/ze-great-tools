@@ -13,9 +13,11 @@ import java.nio.file.attribute.PosixFilePermissions
 @Tag("selective-rehearsal")
 class CompositeRecoveryTest : FingerprintFunctionalTestBase() {
     @Test
-    fun `processor release resumes Action and the fourth GitHub upload before the library successor retains both plugin versions`() = setup(Rehearsal()) {
+    fun `each release resumes the fourth GitHub upload and the library successor retains both plugin versions after Action recovery`() = setup(Rehearsal()) {
         bootstrap()
     } exercise {
+        val uniform = publishAssets("1.0.0", uniform = true)
+        clone("processor")
         edit("processor", "new processor")
         val processor = stage()
         val pause = stoppedDelivery("release", processor, decision = "paused")
@@ -47,28 +49,20 @@ class CompositeRecoveryTest : FingerprintFunctionalTestBase() {
         delivery("resumeSelectivePortal", processor)
         val afterRetry = central.uploads.toList()
         val first = consume(processor.version)
-        val beforeGithub = central.transitions + central.uploads + portal.requests
-        val saved = saveAssets(processor.version)
-        store.resolve("sha").writeText(git("rev-parse", "HEAD"))
-        val interruptedUpload = github(processor.version, saved, resume = false)
-        val retry = github(processor.version, saved, resume = true)
-        val afterGithub = central.transitions + central.uploads + portal.requests
+        val action = publishAssets(processor.version)
         clone("successor")
         edit("library", "new library")
         val library = stage()
         delivery("release", library)
         val second = consume(library.version)
-        publishAssets(library.version)
+        val successor = publishAssets(library.version)
         clone("unchanged")
         git("commit", "--allow-empty", "-m", "[patch] unchanged production inputs")
         git("push", "origin", "main")
         val next = calculate()
         run("assemble", "check", "-Pversion=${next.version}")
         object {
-            val fourth = interruptedUpload
-            val resumed = retry
-            val before = beforeGithub
-            val after = afterGithub
+            val promotions = listOf(uniform, action, successor)
             val paused = pause
             val writesDuringPause = pausedWrites
             val interruption = interrupted
@@ -83,13 +77,22 @@ class CompositeRecoveryTest : FingerprintFunctionalTestBase() {
             val snapshot = next
         }
     } verifyAnd { result ->
-        result.fourth.output.contains("Interrupted fourth upload").assertIsEqualTo(true, result.fourth.output)
-        result.resumed.tasks.map { it.path }.assertIsEqualTo(listOf(":validateGithubReleaseAssets", ":githubReleaseUpload", ":githubReleasePublish"))
-        result.after.assertIsEqualTo(result.before)
-        store.resolve("transfers").readLines().assertIsEqualTo(pair + listOf("release.record", "delivery.tsv", "delivery.tsv"))
-        store.resolve("edits").readLines().assertIsEqualTo(listOf("publish"))
-        store.resolve("reads").readLines().filter { it.startsWith("releases/1.0.1/") }.map { it.substringAfterLast('/') }.sorted()
-            .assertIsEqualTo((pair + listOf("release.record", "delivery.tsv")).sorted())
+        result.promotions.map { it.version }.assertIsEqualTo(listOf("1.0.0", "1.0.1", "1.0.2"))
+        result.promotions.forEach { promotion ->
+            promotion.interruption.contains("Interrupted fourth upload").assertIsEqualTo(true, promotion.interruption)
+            promotion.publishedDuringInterruption.assertIsEqualTo(false)
+            promotion.retryTasks.assertIsEqualTo(listOf(":validateGithubReleaseAssets", ":githubReleaseUpload", ":githubReleasePublish"))
+            promotion.registryWrites.assertIsEqualTo(false)
+            val log = store.resolve("drafts/${promotion.version}")
+            val assets = pair + listOf("release.record", "delivery.tsv")
+            log.resolve("transfers").readLines().assertIsEqualTo(assets + "delivery.tsv")
+            log.resolve("edits").readLines().assertIsEqualTo(listOf("publish"))
+            val reads = log.resolve("reads").readLines()
+            reads.filter { it.startsWith("drafts/") }.takeLast(4).sorted()
+                .assertIsEqualTo(assets.map { "drafts/${promotion.version}/uploaded/$it" }.sorted())
+            reads.filter { it.startsWith("releases/") }.sorted()
+                .assertIsEqualTo(assets.map { "releases/${promotion.version}/$it" }.sorted())
+        }
         result.paused.assertStop("requires current approval")
         result.writesDuringPause.assertIsEqualTo(emptyList())
         result.interruption.assertStop("before resumeSelectivePortal")
@@ -124,6 +127,14 @@ class CompositeRecoveryTest : FingerprintFunctionalTestBase() {
         central.stop()
         portal.stop()
     }
+
+    private data class Promotion(
+        val version: String,
+        val interruption: String,
+        val publishedDuringInterruption: Boolean,
+        val retryTasks: List<String>,
+        val registryWrites: Boolean,
+    )
 
     private data class Candidate(val previous: String, val version: String, val match: Boolean)
     private data class Stop(val output: String, val proof: Boolean) {
@@ -227,8 +238,6 @@ class CompositeRecoveryTest : FingerprintFunctionalTestBase() {
             git("push", "-u", "origin", "main", "--tags")
             run(":libraries:processor:publish", ":libraries:library:publish", ":libraries:umbrella:publish", ":plugins:action:publish", ":plugins:logs:publish", "aggregateFingerprints", "-Pversion=1.0.0")
             run("captureUniformRelease", "--uniform-version=1.0.0", "-Pversion=1.0.0")
-            publishAssets("1.0.0", uniform = true)
-            clone("processor")
         }
 
         private fun writeComposite() {
@@ -258,8 +267,8 @@ class CompositeRecoveryTest : FingerprintFunctionalTestBase() {
             .filter { it.startsWith("central\t") && "/$version/" in it }
             .map { it.split('\t')[1] }
 
-        fun github(version: String, saved: File, resume: Boolean): BuildResult {
-            checkout = projectDir(if (resume) "retry-assets" else "initial-assets")
+        fun github(version: String, saved: File, sha: String, resume: Boolean): BuildResult {
+            checkout = projectDir("assets-$version-" + if (resume) "retry" else "initial")
             checkout.resolve("settings.gradle.kts").writeText("")
             saved.copyRecursively(checkout.resolve("assets"))
             checkout.resolve("build.gradle.kts").writeText(
@@ -269,26 +278,35 @@ class CompositeRecoveryTest : FingerprintFunctionalTestBase() {
                     githubReleaseEnabled.set(true)
                     githubReleaseDraft.set(true)
                     githubReleaseAssets.from("assets/aggregate-fingerprint.txt", "assets/aggregate-fingerprint-manifest.log", "assets/release.record", "assets/delivery.tsv")
-                    verifyGithubRelease("${store.resolve("sha").readText()}", file("$store/attempt.json"), resume = $resume)
+                    verifyGithubRelease(
+                        expectedSha = providers.environmentVariable("APPROVED_COMMIT").get(),
+                        attempt = file(property("store")!!).resolve("drafts/${'$'}version/attempt.json"),
+                        resume = providers.environmentVariable("RESUME_DRAFT").get().toBooleanStrict()
+                    )
                 }
                 """.trimIndent(),
             )
+            val env = mapOf("APPROVED_COMMIT" to sha, "RESUME_DRAFT" to resume.toString(), "GH_REPO" to "sample/project")
             return if (resume) {
-                run("githubReleasePublish", "-Pversion=$version")
+                run("githubReleasePublish", "-Pversion=$version", exports = env)
             } else {
-                run("githubReleasePublish", "-Pversion=$version", "-x", "tag", failure = true)
+                run("githubReleasePublish", "-Pversion=$version", "-x", "tag", exports = env, failure = true)
             }
         }
 
-        fun publishAssets(version: String, uniform: Boolean = false) {
+        fun publishAssets(version: String, uniform: Boolean = false): Promotion {
             val assets = saveAssets(version, uniform)
-            val published = store.resolve("releases/$version")
-            published.parentFile.mkdirs()
-            Files.move(assets.toPath(), published.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+            val sha = git("rev-parse", "HEAD")
+            fun writes() = listOf(central.transitions.size, central.uploads.size, portal.requests.size)
+            val before = writes()
+            val interruption = github(version, assets, sha, resume = false)
+            val premature = store.resolve("releases/$version").exists()
+            val retry = github(version, assets, sha, resume = true)
+            return Promotion(version, interruption.output, premature, retry.tasks.map { it.path }, writes() != before)
         }
 
-        fun saveAssets(version: String, uniform: Boolean = false): File {
-            val assets = store.resolve("drafts/$version")
+        private fun saveAssets(version: String, uniform: Boolean): File {
+            val assets = store.resolve("drafts/$version/assets")
             val build = checkout.resolve("build")
             val records = if (uniform) build else build.resolve("selective")
             val aggregate = if (uniform) build else build.resolve("candidate")

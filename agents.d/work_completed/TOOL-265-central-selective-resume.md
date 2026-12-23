@@ -22,7 +22,7 @@ Incubate as a compatible opt-in for the [v6 transition](../work/TOOL-156-january
 
 ## Outcome
 
-[Signed Maven-only Central delivery](../../docs/fingerprint-plugin-bom.md#deliver-a-signed-maven-only-composite-to-central) is available for packaged local rehearsal. [Integrated verification](../work/TOOL-268-hosted-selective-verification.md) and the [hosted assessment](../selective-publication-ideas.md#hosted-acceptance-at-adoption) own broader adoption evidence. No hosted writes or endpoint change.
+[Signed Maven-only Central delivery](../../docs/fingerprint-plugin-bom.md#deliver-a-signed-maven-only-composite-to-central) is available for packaged local rehearsal. [Integrated verification](TOOL-268-hosted-selective-verification.md) and the [hosted assessment](../selective-publication-ideas.md#hosted-acceptance-at-adoption) own broader adoption evidence. No hosted writes or endpoint change.
 
 ## Execution log
 

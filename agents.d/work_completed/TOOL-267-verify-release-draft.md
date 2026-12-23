@@ -22,7 +22,7 @@ Incubate as a compatible opt-in for the [v6 transition](../work/TOOL-156-january
 
 ## Outcome
 
-[Verified draft recovery](../../tools/tagger-plugin/README.md#verify-and-resume-a-github-draft) is available as an opt-in for GitHub.com. Use a dedicated Tagger build after registry verification. The owner supplies approved files, protected storage and exclusive write access. Only advance the reader after the task succeeds. [TOOL-268](../work/TOOL-268-hosted-selective-verification.md) owns the remaining integrated adoption rehearsal.
+[Verified draft recovery](../../tools/tagger-plugin/README.md#verify-and-resume-a-github-draft) is available as an opt-in for GitHub.com. Use a dedicated Tagger build after registry verification. The owner supplies approved files, protected storage and exclusive write access. Only advance the reader after the task succeeds. [TOOL-268](TOOL-268-hosted-selective-verification.md) owns the remaining integrated adoption rehearsal.
 
 ## Execution log
 

@@ -1,8 +1,19 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")"
-draft=draft
-published=releases/1.0.1
+# Use the persistent attempt directory inode as the release ID, even after promotion.
+case "$2" in
+  */releases/assets/*) version=$(find releases drafts -inum "${2##*/}" | cut -d/ -f2) ;;
+  */releases/*) id=${2#*/releases/}
+    version=$(find drafts -type d -inum "${id%%/*}" | cut -d/ -f2) ;;
+  */git/ref/tags/*) version=${2##*/} ;;
+  *) version=${3:-} ;;
+esac
+log=drafts/$version
+draft=$log/uploaded
+published=releases/$version
+id=
+if test -d "$log"; then id=$(ls -di "$log" | awk '{print $1}'); fi
 assets=$draft
 if test -d "$published"; then assets=$published; fi
 
@@ -10,16 +21,19 @@ case "$1 $2" in
   "repo view") echo https://github.com/sample/project ;;
   "release view")
     if test "${4:-}" = --repo; then
-      printf '{"databaseId":9,"tagName":"1.0.1","isDraft":%s}' "$(test "$assets" = draft && echo true || echo false)"
+      printf '{"databaseId":%s,"tagName":"%s","isDraft":%s}' "$id" "$version" "$(test "$assets" = "$draft" && echo true || echo false)"
     elif test -d "releases/$3"; then echo false
-    elif test -d draft; then echo true
+    elif test -d "$draft"; then echo true
     else echo 'release not found' >&2; exit 1
     fi ;;
-  "release create") test "$3" = 1.0.1 && test "$5" = --draft && mkdir draft ;;
+  "release create") test "$4 $5" = "--verify-tag --draft"
+    git --git-dir=origin.git rev-parse --verify "refs/tags/$version" >/dev/null
+    mkdir -p releases
+    mkdir "$draft" ;;
   "release download") cp "releases/$3/$5" "$7" ;;
-  "api repos/sample/project/git/ref/tags/1.0.1")
-    printf '{"object":{"type":"commit","sha":"%s"}}' "$(git --git-dir=origin.git rev-parse '1.0.1^{}')" ;;
-  "api repos/sample/project/releases/9/assets")
+  "api repos/sample/project/git/ref/tags/$version")
+    printf '{"object":{"type":"commit","sha":"%s"}}' "$(git --git-dir=origin.git rev-parse "$version^{}")" ;;
+  "api repos/sample/project/releases/$id/assets")
     test "$3 $4" = "--paginate --slurp"
     printf '[[]'
     for file in "$assets"/*; do
@@ -31,19 +45,19 @@ case "$1 $2" in
   "api repos/sample/project/releases/assets/"*)
     test "$4" = 'Accept: application/octet-stream'
     asset=$(find "$assets" -inum "${2##*/}")
-    echo "$asset" >> reads
+    echo "$asset" >> "$log/reads"
     cat "$asset" ;;
-  "api https://uploads.github.com/repos/sample/project/releases/9/assets?name="*)
+  "api https://uploads.github.com/repos/sample/project/releases/$id/assets?name="*)
     name=${2##*=}
     test "$5 $7 $8" = "--input -X POST"
-    echo "$name" >> transfers
-    if test "$(wc -l < transfers)" -eq 4; then echo "Interrupted fourth upload" >&2; exit 1; fi
-    test ! -e "draft/$name"
-    cp "$6" "draft/$name" ;;
-  "api repos/sample/project/releases/9")
+    echo "$name" >> "$log/transfers"
+    if test "$(wc -l < "$log/transfers")" -eq 4; then echo "Interrupted fourth upload" >&2; exit 1; fi
+    test ! -e "$draft/$name"
+    cp "$6" "$draft/$name" ;;
+  "api repos/sample/project/releases/$id")
     test "$3 $4 $5 $6" = '-X PATCH -F draft=false'
-    echo publish >> edits
-    mv draft "$published"
+    echo publish >> "$log/edits"
+    mv "$draft" "$published"
     exit 1 ;;
   *) echo "Unexpected gh $*" >&2; exit 2 ;;
 esac

@@ -801,7 +801,7 @@ Allow loopback connections and Gradle dependency downloads. No release credentia
 
 The [rehearsal](../tools/fingerprint-plugin/src/functionalTest/kotlin/com/zegreatrob/tools/fingerprint/CompositeRecoveryTest.kt)
 runs packaged Tagger and Fingerprint against a temporary Git origin, two local services and a
-simulated published release reader.
+local GitHub substitute that handles drafts and published releases.
 The [composite](../tools/fingerprint-plugin/src/functionalTest/resources/composite/build.gradle.kts)
 uses a generated signing key and a new environment file for each request. The ordinary uniform
 publication writes to separate file repositories. The compatible Portal simulation exposes
@@ -838,12 +838,22 @@ and umbrella to 1.0.2. Separate offline consumers apply Action 1.0.1 and Logs 1.
 only the Portal repository for plugin resolution. Action requests an annotation processor
 that generates the Java class the consumer compiles. Logs registers a task that prints
 `logging enabled`. A patch commit without production changes must yield a matching
-aggregate and 1.0.3-SNAPSHOT. For 1.0.1, the rehearsal
-uses [verified draft recovery](../tools/tagger-plugin/README.md#verify-and-resume-a-github-draft)
-with a local stand-in for GitHub. It interrupts the fourth upload, starts a fresh Tagger build,
-loses the publish reply and checks that Tagger reads back all four published files without
-repeating registry writes. The uniform and library releases still supply complete sets directly.
-This cannot establish hosted marker compatibility or rollout readiness.
+aggregate and 1.0.3-SNAPSHOT.
+
+For **each** release (1.0.0, 1.0.1 and 1.0.2), follow
+[verified draft recovery](../tools/tagger-plugin/README.md#verify-and-resume-a-github-draft)
+after registry verification. Protected delivery skips Tagger's ordinary GitHub tasks.
+Give a separate Tagger job the approved commit, pushed version and four verified files.
+Use the uniform files described above for 1.0.0. For later releases take the aggregate pair
+from `build/candidate` and `release.record` and `delivery.tsv` from `build/selective`.
+Keep a separate protected `attempt.json` for each version. The job needs repository write
+access through `gh` and no registry credentials. Recheck approval and pause before retrying.
+
+The rehearsal interrupts the fourth upload and starts a fresh Tagger build with the saved
+attempt. Only `delivery.tsv` needs another transfer. The local service publishes the draft
+but drops the reply. Tagger must verify all four published files before the next checkout
+uses the release. No registry writes repeat. This cannot establish hosted marker compatibility
+or rollout readiness.
 
 ### What changed in the TestMints rehearsal
 

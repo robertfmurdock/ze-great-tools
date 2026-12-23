@@ -22,7 +22,7 @@ Incubate as a compatible opt-in for the [v6 transition](../work/TOOL-156-january
 
 ## Outcome
 
-Use the [protected file rehearsal](../../docs/fingerprint-plugin-bom.md#recover-an-approved-stage-in-a-different-checkout). Move the checkout freely. Mount the original stage, independent snapshots, attempt store and local origin at fixed paths. The release owner protects the approval, serializes writers and supplies current authorization. No hosted adoption or default switch. [Integrated verification](../work/TOOL-268-hosted-selective-verification.md) covers the downstream adapters.
+Use the [protected file rehearsal](../../docs/fingerprint-plugin-bom.md#recover-an-approved-stage-in-a-different-checkout). Move the checkout freely. Mount the original stage, independent snapshots, attempt store and local origin at fixed paths. The release owner protects the approval, serializes writers and supplies current authorization. No hosted adoption or default switch. [Integrated verification](TOOL-268-hosted-selective-verification.md) covers the downstream adapters.
 
 ## Execution log
 
