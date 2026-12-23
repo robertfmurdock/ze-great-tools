@@ -343,6 +343,21 @@ in archives up to 64 MiB. It skips dependencies, unreadable or unfamiliar layout
 reports. Gradle skips the inspection when the generating task is up to date or restored from cache.
 Silence cannot establish reproducibility. The warning leaves reports and comparison results unchanged.
 
+## Treat warnings as errors
+
+To fail on any Fingerprint warning instead of only logging it, set this in the root `build.gradle.kts`.
+
+```kotlin
+fingerprintConfig {
+    warningsAsErrors.set(true)
+}
+```
+
+Any warning then fails the task that reports it, after the task logs its warnings. The setting is
+off by default and leaves reports and digests unchanged. With Isolated Projects, also set it in each
+subproject that applies the plugin. A task that is up to date or restored from cache doesn't repeat
+its warnings. Changing the setting reruns the tasks it covers.
+
 ## Include Maven files in the aggregate digest
 
 On Fingerprint 5.x, omitting `publicationManifest` keeps the aggregate production-only.

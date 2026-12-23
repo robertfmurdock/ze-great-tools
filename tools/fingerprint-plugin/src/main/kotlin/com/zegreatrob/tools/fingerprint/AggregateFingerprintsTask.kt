@@ -4,11 +4,13 @@ import com.zegreatrob.tools.publicationContribution
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFile
 import org.gradle.api.tasks.InputFiles
+import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.Optional
 import org.gradle.api.tasks.OutputFile
 import org.gradle.api.tasks.PathSensitive
@@ -59,8 +61,22 @@ abstract class AggregateFingerprintsTask : DefaultTask() {
     @get:OutputFile
     abstract val projectManifest: RegularFileProperty
 
+    @get:Input
+    internal abstract val warningsAsErrors: Property<Boolean>
+
+    @get:Internal
+    internal abstract val majorDefaultWarnings: ListProperty<String>
+
+    init {
+        warningsAsErrors.convention(false)
+        majorDefaultWarnings.convention(emptyList())
+    }
+
     @TaskAction
     fun execute() {
+        val warnings = FingerprintWarnings(warningsAsErrors.get(), logger::warn)
+        majorDefaultWarnings.get().forEach(warnings::report)
+        warnings.failIfEscalated()
         writeAggregateFingerprint()
         writeMergedManifest()
         projectManifest.get().asFile.writeToFile(mergeProjectManifests())

@@ -27,8 +27,12 @@ abstract class FingerprintTask : DefaultTask() {
     @get:ServiceReference
     internal abstract val klibWarnings: Property<KlibWarnings>
 
+    @get:Input
+    internal abstract val warningsAsErrors: Property<Boolean>
+
     init {
         klibWarnings.set(project.klibWarnings())
+        warningsAsErrors.convention(false)
     }
 
     /** Non-secret strings printed in the manifest in key order. A later put replaces the same key. */
@@ -105,9 +109,11 @@ abstract class FingerprintTask : DefaultTask() {
     @TaskAction
     fun execute() {
         val digest = MessageDigest.getInstance("SHA-256")
-        val context = DigestContext(digestInputDumpFile.orNull?.asFile, ProjectEvidence(buildName.get(), ownership.get()))
+        val warnings = FingerprintWarnings(warningsAsErrors.get(), logger::warn)
+        val context = DigestContext(digestInputDumpFile.orNull?.asFile, ProjectEvidence(buildName.get(), ownership.get()), warnings)
         val manifest = StringBuilder()
         processAllInputs(digest, context, manifest)
+        warnings.failIfEscalated()
         writeOutputFiles(digest, manifest, context)
         projectManifest.get().asFile.writeToFile(context.projects.render())
     }
@@ -140,7 +146,7 @@ abstract class FingerprintTask : DefaultTask() {
 
     private fun processPublishedArtifacts(digest: MessageDigest, context: DigestContext, manifest: StringBuilder) {
         publishedArtifacts.files.sortedBy { it.name }.forEach { file ->
-            klibWarnings.get().inspect(file) { context.projects.artifactOwner(file) }
+            klibWarnings.get().inspect(file, context.warnings) { context.projects.artifactOwner(file) }
             processFileEntry(digest, context, manifest, file, "artifact")
         }
     }
@@ -268,7 +274,7 @@ private fun java.io.File.updateDirectoryHash(md: MessageDigest, file: java.io.Fi
     md.update(0)
 }
 
-private class DigestContext(private val dumpFile: java.io.File?, val projects: ProjectEvidence) {
+private class DigestContext(private val dumpFile: java.io.File?, val projects: ProjectEvidence, val warnings: FingerprintWarnings) {
     private val dump = if (dumpFile != null) StringBuilder() else null
     private var step = 0
 

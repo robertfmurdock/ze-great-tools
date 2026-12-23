@@ -66,7 +66,7 @@ class KlibWarningFunctionalTest : FingerprintFunctionalTestBase() {
         val expected = producersByBuild.flatMap { (build, archives) ->
             archives.map { "KLIB checkout path in $build : $it (default/ir/strings.knt)." }
         }
-        map { it.removeSuffix(advice) }.sorted().assertIsEqualTo(expected.sorted())
+        map { it.removePrefix("WARNING: ").removeSuffix(advice) }.sorted().assertIsEqualTo(expected.sorted())
     }
 
     private fun List<String>.adviceCountByBuild() = filter { it.endsWith(advice) }

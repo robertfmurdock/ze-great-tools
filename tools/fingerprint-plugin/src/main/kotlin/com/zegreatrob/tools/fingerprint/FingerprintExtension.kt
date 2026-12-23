@@ -2,6 +2,7 @@ package com.zegreatrob.tools.fingerprint
 
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.provider.MapProperty
+import org.gradle.api.provider.Property
 import org.gradle.api.provider.SetProperty
 
 interface FingerprintExtension {
@@ -11,4 +12,5 @@ interface FingerprintExtension {
     val publicationNames: SetProperty<String>
     val includedBuilds: SetProperty<String>
     val compareToFile: RegularFileProperty
+    val warningsAsErrors: Property<Boolean>
 }

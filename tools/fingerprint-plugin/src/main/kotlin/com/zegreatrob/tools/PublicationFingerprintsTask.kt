@@ -1,7 +1,10 @@
 package com.zegreatrob.tools
 
+import com.zegreatrob.tools.fingerprint.ConventionUse
 import com.zegreatrob.tools.fingerprint.FingerprintExtension
+import com.zegreatrob.tools.fingerprint.FingerprintWarnings
 import com.zegreatrob.tools.fingerprint.KlibWarnings
+import com.zegreatrob.tools.fingerprint.OMITTED_PUBLICATION_PROJECTS
 import com.zegreatrob.tools.fingerprint.klibWarnings
 import com.zegreatrob.tools.fingerprint.row
 import com.zegreatrob.tools.fingerprint.toHex
@@ -42,7 +45,10 @@ fun Project.includedPublicationManifest(buildName: String): FileCollection {
         .builtBy(build.task(":generatePublicationFingerprints"))
 }
 
-internal fun Project.registerPublicationFingerprints(extension: FingerprintExtension): TaskProvider<PublicationFingerprintsTask> {
+internal fun Project.registerPublicationFingerprints(
+    extension: FingerprintExtension,
+    publicationProjectsUse: ConventionUse,
+): TaskProvider<PublicationFingerprintsTask> {
     val local = publicationIndex()
     return tasks.register("generatePublicationFingerprints", PublicationFingerprintsTask::class.java) { task ->
         task.group = "verification"
@@ -61,6 +67,12 @@ internal fun Project.registerPublicationFingerprints(extension: FingerprintExten
             },
         )
         task.manifest.set(layout.buildDirectory.file("publication-fingerprints.tsv"))
+        task.majorDefaultWarnings.set(
+            provider {
+                val omitted = publicationProjectsUse.usedWhile { extension.publicationProjects.get() }
+                listOfNotNull(OMITTED_PUBLICATION_PROJECTS.takeIf { omitted && extension.includedProjects.get().isNotEmpty() })
+            },
+        )
     }
 }
 
@@ -122,7 +134,7 @@ internal class PublicationFiles(
     @get:InputFiles @get:PathSensitive(PathSensitivity.NONE) val metadata: Provider<RegularFile>,
     @get:Nested val artifacts: List<PublicationArtifact>,
 ) {
-    fun rows(warnings: KlibWarnings) = buildList {
+    fun rows(klibWarnings: KlibWarnings, warnings: FingerprintWarnings) = buildList {
         val descriptor = pom.get().asFile
         add(fingerprint(pomRole, descriptor))
         // Gradle registers a metadata task even for componentless publications, then skips it.
@@ -131,7 +143,7 @@ internal class PublicationFiles(
         }
         artifacts.forEach {
             val file = it.file.singleFile
-            warnings.inspect(file) { warningOwner }
+            klibWarnings.inspect(file, warnings) { warningOwner }
             add(fingerprint(it.role, file))
         }
     }
@@ -148,8 +160,12 @@ internal abstract class IndexPublicationFiles : DefaultTask() {
     @get:ServiceReference
     internal abstract val klibWarnings: Property<KlibWarnings>
 
+    @get:Input
+    internal abstract val warningsAsErrors: Property<Boolean>
+
     init {
         klibWarnings.set(project.klibWarnings())
+        warningsAsErrors.convention(false)
     }
 
     @get:Nested
@@ -160,7 +176,10 @@ internal abstract class IndexPublicationFiles : DefaultTask() {
 
     @TaskAction
     fun write() {
-        output.get().asFile.writeText(publications.get().flatMap { it.rows(klibWarnings.get()) }.sorted().joinToString("\n"))
+        val warnings = FingerprintWarnings(warningsAsErrors.get(), logger::warn)
+        val rows = publications.get().flatMap { it.rows(klibWarnings.get(), warnings) }
+        warnings.failIfEscalated()
+        output.get().asFile.writeText(rows.sorted().joinToString("\n"))
     }
 }
 
@@ -183,8 +202,22 @@ abstract class PublicationFingerprintsTask : DefaultTask() {
     @get:OutputFile
     abstract val manifest: RegularFileProperty
 
+    @get:Input
+    internal abstract val warningsAsErrors: Property<Boolean>
+
+    @get:Internal
+    internal abstract val majorDefaultWarnings: ListProperty<String>
+
+    init {
+        warningsAsErrors.convention(false)
+        majorDefaultWarnings.convention(emptyList())
+    }
+
     @TaskAction
     fun writeManifest() {
+        val warnings = FingerprintWarnings(warningsAsErrors.get(), logger::warn)
+        majorDefaultWarnings.get().forEach(warnings::report)
+        warnings.failIfEscalated()
         val header = row("publication-fingerprints-v1", buildVersion.get(), targetSelection.get(), "complete")
         val included = includedManifests.flatMap { file ->
             val lines = file.readLines()
