@@ -19,7 +19,7 @@ internal class ChecksWarnings private constructor(private val escalate: Boolean,
 
     fun failIfEscalated() {
         if (escalated) {
-            throw GradleException("Warnings are errors because $SETTING is enabled. Resolve the warnings above or set $SETTING to false.")
+            throw GradleException("Warnings escalated to errors because $SETTING is enabled: ${errors.joinToString("; ")}")
         }
     }
 

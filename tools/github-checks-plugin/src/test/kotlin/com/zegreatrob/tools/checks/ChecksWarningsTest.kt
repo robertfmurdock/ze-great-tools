@@ -31,8 +31,8 @@ class ChecksWarningsTest {
         val failure = result.exceptionOrNull()
         (failure is GradleException).assertIsEqualTo(true, "$failure")
         failure?.message.assertIsEqualTo(
-            "Warnings are errors because GRADLE_CHECKS_WARNINGS_AS_ERRORS is enabled. " +
-                "Resolve the warnings above or set GRADLE_CHECKS_WARNINGS_AS_ERRORS to false.",
+            "Warnings escalated to errors because GRADLE_CHECKS_WARNINGS_AS_ERRORS is enabled: " +
+                "First synthetic warning.; Second synthetic warning.",
         )
         warnings.escalated.assertIsEqualTo(true)
         logged.assertIsEqualTo(listOf("WARNING: First synthetic warning.", "WARNING: Second synthetic warning."))
