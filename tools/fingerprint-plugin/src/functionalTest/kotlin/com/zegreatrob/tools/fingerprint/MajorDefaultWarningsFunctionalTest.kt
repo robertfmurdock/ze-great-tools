@@ -5,15 +5,16 @@ import com.zegreatrob.testmints.setup
 import org.junit.jupiter.api.Test
 
 class MajorDefaultWarningsFunctionalTest : FingerprintFunctionalTestBase() {
-    private val manifestWarning = "Fingerprint: the next major release (January 2027) will include the Maven inventory " +
-        "in aggregateFingerprints when publicationManifest is omitted, which changes the aggregate digest. To adopt it, set " +
-        "tasks.aggregateFingerprints { publicationManifest.set(tasks.generatePublicationFingerprints.flatMap { it.manifest }) }. " +
-        "To keep the production-only digest, use tasks.aggregateFingerprints { publicationManifest.unsetConvention() }."
+    private val manifestWarning = "aggregateFingerprints omits publicationManifest, so its digest covers production files only. " +
+        "The next major release will include the Maven inventory by default, which changes the aggregate digest. " +
+        "To keep today's behavior, set tasks.aggregateFingerprints { publicationManifest.unsetConvention() }. " +
+        "To adopt the new default now, set " +
+        "tasks.aggregateFingerprints { publicationManifest.set(tasks.generatePublicationFingerprints.flatMap { it.manifest }) }."
 
-    private val projectsWarning = "Fingerprint: the next major release (January 2027) will select every subproject " +
-        "for the Maven inventory when fingerprintConfig.publicationProjects is omitted, instead of following includedProjects. " +
-        "To adopt it, set fingerprintConfig { publicationProjects.set(emptySet()) }. " +
-        "To keep Maven selection tied to production, set fingerprintConfig { publicationProjects.set(includedProjects) }."
+    private val projectsWarning = "fingerprintConfig omits publicationProjects, so the Maven inventory follows includedProjects. " +
+        "The next major release will select every subproject by default. " +
+        "To keep today's behavior, set fingerprintConfig { publicationProjects.set(includedProjects) }. " +
+        "To adopt the new default now, set fingerprintConfig { publicationProjects.set(emptySet()) }."
 
     @Test
     fun `aggregation with an omitted publication manifest warns even when the configuration cache is reused`() = setup(object {

@@ -30,7 +30,7 @@ class FingerprintWarningsTest {
         val failure = result.exceptionOrNull()
         (failure is GradleException).assertIsEqualTo(true, "$failure")
         failure?.message.assertIsEqualTo(
-            "Warnings are errors because warningsAsErrors is enabled. Resolve the warnings above or set warningsAsErrors to false.",
+            "Warnings escalated to errors because warningsAsErrors is enabled: First synthetic warning.; Second synthetic warning.",
         )
         logged.assertIsEqualTo(listOf("WARNING: First synthetic warning.", "WARNING: Second synthetic warning."))
     }

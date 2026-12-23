@@ -1,11 +1,12 @@
 package com.zegreatrob.tools.fingerprint
 
-internal const val OMITTED_PUBLICATION_MANIFEST = "Fingerprint: the next major release (January 2027) will include the Maven inventory " +
-    "in aggregateFingerprints when publicationManifest is omitted, which changes the aggregate digest. To adopt it, set " +
-    "tasks.aggregateFingerprints { publicationManifest.set(tasks.generatePublicationFingerprints.flatMap { it.manifest }) }. " +
-    "To keep the production-only digest, use tasks.aggregateFingerprints { publicationManifest.unsetConvention() }."
+internal const val OMITTED_PUBLICATION_MANIFEST = "aggregateFingerprints omits publicationManifest, so its digest covers production files only. " +
+    "The next major release will include the Maven inventory by default, which changes the aggregate digest. " +
+    "To keep today's behavior, set tasks.aggregateFingerprints { publicationManifest.unsetConvention() }. " +
+    "To adopt the new default now, set " +
+    "tasks.aggregateFingerprints { publicationManifest.set(tasks.generatePublicationFingerprints.flatMap { it.manifest }) }."
 
-internal const val OMITTED_PUBLICATION_PROJECTS = "Fingerprint: the next major release (January 2027) will select every subproject " +
-    "for the Maven inventory when fingerprintConfig.publicationProjects is omitted, instead of following includedProjects. " +
-    "To adopt it, set fingerprintConfig { publicationProjects.set(emptySet()) }. " +
-    "To keep Maven selection tied to production, set fingerprintConfig { publicationProjects.set(includedProjects) }."
+internal const val OMITTED_PUBLICATION_PROJECTS = "fingerprintConfig omits publicationProjects, so the Maven inventory follows includedProjects. " +
+    "The next major release will select every subproject by default. " +
+    "To keep today's behavior, set fingerprintConfig { publicationProjects.set(includedProjects) }. " +
+    "To adopt the new default now, set fingerprintConfig { publicationProjects.set(emptySet()) }."

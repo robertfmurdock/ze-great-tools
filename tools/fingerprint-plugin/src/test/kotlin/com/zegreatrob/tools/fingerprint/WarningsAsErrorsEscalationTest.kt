@@ -13,7 +13,7 @@ import kotlin.test.Test
 
 // A synthetic warning keeps these tests independent of any particular production warning.
 class WarningsAsErrorsEscalationTest {
-    private val escalation = "Warnings are errors because warningsAsErrors is enabled. Resolve the warnings above or set warningsAsErrors to false."
+    private val escalation = "Warnings escalated to errors because warningsAsErrors is enabled: Synthetic warning"
 
     @Test
     fun everyTaskThatReportsWarningsFailsOnAWarningWhenWarningsAreErrors() = setup(object {
