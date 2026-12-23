@@ -39,6 +39,19 @@ class ChecksWarningsTest {
     }
 
     @Test
+    fun finishingTheCheckFailsTheBuildOnlyWhenWarningsAreErrors() = setup(object {
+        val settings = listOf(emptyMap(), mapOf("GRADLE_CHECKS_WARNINGS_AS_ERRORS" to "true"))
+    }) exercise {
+        settings.map { environment ->
+            val warnings = ChecksWarnings.fromEnvironment(environment) {}
+            warnings.report("Synthetic warning.")
+            runCatching { finishCheck(reporter = null, warnings = warnings, failure = null) }.isFailure
+        }
+    } verify { failed ->
+        failed.assertIsEqualTo(listOf(false, true))
+    }
+
+    @Test
     fun invalidTargetReportsThatChecksAreDisabled() = setup(object {
         val logged = mutableListOf<String>()
         val warnings = ChecksWarnings.fromEnvironment(emptyMap(), logged::add)

@@ -105,10 +105,12 @@ internal abstract class ChecksService :
         reporter?.close()
     }
 
-    fun finish(failure: Throwable?) {
-        reporter?.finish(conclusion(failure, warnings.escalated))
-        warnings.failIfEscalated()
-    }
+    fun finish(failure: Throwable?) = finishCheck(reporter, warnings, failure)
+}
+
+internal fun finishCheck(reporter: Reporter?, warnings: ChecksWarnings, failure: Throwable?) {
+    reporter?.finish(conclusion(failure, warnings.escalated))
+    warnings.failIfEscalated()
 }
 
 internal fun conclusion(failure: Throwable?, warningsEscalated: Boolean) = when {
