@@ -12,8 +12,8 @@ Dogfood in this repository: enable the setting for every tool Tools applies to i
 
 ## Flow
 
-1. The caller enables `warningsAsErrors` in their usual configuration. CLI: `--warnings-as-errors=true` or `"warningsAsErrors": true` in `.tagger`, `.digger` or `.work-cards` (a flag overrides the file). Gradle: `tagger`, `digger`, `workCards`, `fingerprintConfig` or `githubChecks` extensions.
-2. The tool runs normally and collects warnings through its existing warning path: Tagger snapshot, branch and revert warnings, Digger shallow checkout, Work Cards listing warnings, Fingerprint klib findings and GitHub Checks configuration.
+1. The caller enables `warningsAsErrors` in their usual configuration. CLI: `--warnings-as-errors=true` or `"warningsAsErrors": true` in `.tagger`, `.digger` or `.work-cards` (a flag overrides the file). Gradle: `tagger`, `digger`, `workCards`, `fingerprintConfig` or `certifier` configuration; GitHub Checks follows its environment configuration.
+2. The tool runs normally and reports every warning through one warning path per adapter.
 3. Deprecation warnings join the same path when a caller relies on an approved major change:
    - Tagger `tag` with push scope omitted: the default switches from all tags to the requested tag (TOOL-195).
    - Digger reports with `requireFreshTags` omitted: verification becomes the default (TOOL-182).
@@ -29,16 +29,17 @@ Dogfood in this repository: enable the setting for every tool Tools applies to i
 - Settings files accept `warningsAsErrors`, and the published convention schemas stay in sync (`checkConventionSchemas`).
 - Repository dogfooding: `./gradlew check -q --console=plain` passes with every applied tool set to `warningsAsErrors`.
 - Unapproved candidates get no warning, because none of their defaults is approved to change: Tagger provenance (TOOL-165), action force-snapshot (TOOL-164), strict selective inputs (TOOL-269) and Certifier verification (TOOL-177). Compile-time `@Deprecated` already covers library APIs (`Contribution.storyId`, `TaggerExtension.core`).
-- Certifier emits no warnings today, so it gets the setting along with its first warning ([tool design](../context/TOOL_DESIGN.md#warnings)).
+- Escalation tests feed a synthetic warning through each adapter's warning path. No production warning is needed to prove the feature, so any warning can later be removed with only its own emission test ([tool design](../context/TOOL_DESIGN.md#warnings)).
 
 ## Plan
 
 1. Tagger: push-scope deprecation warning through the existing `warningsAsErrors` on CLI, Action and Gradle.
 2. Digger: `warningsAsErrors` on CLI, `.digger` and Gradle, plus the `requireFreshTags` deprecation warning.
 3. Work Cards: `warningsAsErrors` on CLI, `.work-cards` and Gradle, plus the `--completion` deprecation warning.
-4. Fingerprint: `warningsAsErrors` on `fingerprintConfig`, plus the two Maven default warnings. GitHub Checks: `warningsAsErrors` for its configuration warning.
-5. Enable the setting in this repository, fix the resulting warnings, link from TOOL-156 and close out.
+4. Fingerprint: `warningsAsErrors` on `fingerprintConfig`, plus the two Maven default warnings. GitHub Checks: warnings as errors for its configuration warning.
+5. Certifier: `warningsAsErrors` on `installCert`.
+6. Enable the setting in this repository, fix the resulting warnings, link from TOOL-156 and close out.
 
 ## Execution log
 
-- 2026-12-23 — RoB requested the card and immediate delivery, ruled out any major change, and asked for the tool design guideline that all tools support warnings as errors.
+- 2026-12-23 — RoB requested the card and immediate delivery, ruled out any major change, and asked for the tool design guideline that all tools support warnings as errors. RoB then clarified that a tool supports the setting even without warnings, that escalation tests must not make any warning permanent by proxy, and that documentation of the setting must not enumerate which warnings exist.

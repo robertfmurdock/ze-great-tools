@@ -47,8 +47,9 @@ When a plugin generates dependency requests from existing Gradle constraints, us
 - Verify the distinction with conflicting alternatives in one source and an explicit alternative overriding a different configured one. Apply the [data flow review](PLAYBOOK_CODE_STYLE.md#data-flow) before adding state to a shared adapter.
 
 ## Warnings
-- Every tool supports warnings as errors. Offer `warningsAsErrors` through the tool's usual configuration in every adapter (CLI flag and settings file, Gradle extension, Action input), defaulting to false. Add the setting with a tool's first warning. When enabled, any warning fails the operation: nonzero exit on CLIs (a structured error in JSON output) and a failed Gradle task.
+- Every tool supports warnings as errors. Offer `warningsAsErrors` through the tool's usual configuration in every adapter (CLI flag and settings file, Gradle extension, Action input), defaulting to false. Support it even while a tool has no warnings, since warnings come and go. When enabled, any warning fails the operation: nonzero exit on CLIs (a structured error in JSON output) and a failed Gradle task.
 - Route each warning through that one path so the setting covers it. Don't log a warning the setting can't escalate.
+- Test escalation with a synthetic warning fed through that path, never with a production warning, so the feature cannot make any warning permanent by proxy. Each real warning gets its own test that it is emitted, removed along with the warning.
 - When a change is approved for the next major, warn on the current major whenever a caller relies on the old behavior, especially an omitted setting whose default will switch. Name the change and both explicit settings: the one that keeps today's behavior and the one that adopts the future default. Explicitly configured callers get no warning. Warnings don't change results, so they are safe to add within a major. See [TOOL-291](../work/TOOL-291-warnings-as-errors.md).
 
 ## Outside users' conventions
