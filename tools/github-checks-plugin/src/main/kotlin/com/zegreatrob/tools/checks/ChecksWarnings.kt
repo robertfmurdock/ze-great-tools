@@ -5,7 +5,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * The one path for GitHub Checks warnings, so GRADLE_CHECKS_WARNINGS_AS_ERRORS covers each of them.
- * Warnings arise on the reporting thread and while finishing, so escalation fails the build at completion.
+ * The plugin checks its settings as the build runs and owns no task, so escalation fails the build at completion.
  */
 internal class ChecksWarnings private constructor(private val escalate: Boolean, private val log: (String) -> Unit) {
     private val errors = CopyOnWriteArrayList<String>()

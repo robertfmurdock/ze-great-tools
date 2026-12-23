@@ -4,7 +4,7 @@
 
 ## Goal
 
-When the GitHub Checks plugin cannot reach GitHub, the reader of a GitHub Actions run should still see that the check is missing or stale and why, without searching the Gradle log. [TOOL-291](TOOL-291-warnings-as-errors.md) made those failures non-blocking errors that never fail the build. This card surfaces them through another GitHub feedback channel when one is available, and keeps them non-blocking.
+When the GitHub Checks plugin cannot reach GitHub, the reader of a GitHub Actions run should still see that the check is missing or stale and why, without searching the Gradle log. [TOOL-291](../work_completed/TOOL-291-warnings-as-errors.md) made those failures non-blocking errors that never fail the build. This card surfaces them through another GitHub feedback channel when one is available, and keeps them non-blocking.
 
 Compatibility: no major change. Outside GitHub Actions, or when the feedback channel is unavailable, behavior stays as TOOL-291 left it.
 
