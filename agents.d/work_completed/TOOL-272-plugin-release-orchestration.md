@@ -18,7 +18,7 @@ Use existing local rehearsals, representative CLI reads, task graphs and root ch
 
 The [workflow](../../.github/workflows/main.yml) drops a download step. The [root build](../../build.gradle.kts) reuses Fingerprint's comparison task and hands verification and notes to Tagger. Together with [distribution](../../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/Distribution.kt) this removes 41 lines and adds 16 outside the public plugins. No additional Gradle request. Shared implementation and tests grew.
 
-Two distinct gaps remain for [Maven planning](../work/TOOL-273-fingerprint-tools-planning.md) and [delivery from published archives](../work/TOOL-274-fingerprint-tools-distribution.md). Tools retains history, preview receipts, CLI and Dashboard selection, GitHub-first distribution and per-origin retries. No hosted migration or change to [January defaults](../work/TOOL-156-january-major-removals.md).
+Two distinct gaps remain for [Maven planning](TOOL-273-fingerprint-tools-planning.md) and [delivery from published archives](../work/TOOL-274-fingerprint-tools-distribution.md). Tools retains history, preview receipts, CLI and Dashboard selection, GitHub-first distribution and per-origin retries. No hosted migration or change to [January defaults](../work/TOOL-156-january-major-removals.md).
 
 ## Component map and test walkthrough
 

@@ -159,6 +159,23 @@ class PublicationPreviewTest {
     }
 
     @Test
+    fun newRuntimeAdvancesDependentsAndExcludesRetiredModuleFromPayload() = setup(object {
+        val fixture = PreviewFixture(directory, previousRuntime = "retired")
+        val group = "com.zegreatrob.tools"
+        val current = directory.resolve("current.tsv").readLines().drop(1).map { it.split('\t') }
+        val full = current.sumOf { it[8].toLong() }
+        val retained = current.single { it[4] == "other" }[8].toLong()
+    }) exercise {
+        fixture.preview()
+    } verify { output ->
+        val rows = fixture.plan.readLines()
+        assertTrue(output.contains("Estimated Central bytes ${full - retained} of $full"))
+        assertTrue("Central\t$group:retired\t0.9.0\tremove\tremoved from inventory" in rows)
+        assertTrue("Central\t$group:other\t0.9.0\tretain\tunchanged" in rows)
+        assertTrue(rows.any { it.startsWith("Central\t$group.demo:$group.demo.gradle.plugin\t2.0.0\tadvance\t$group:plugin -> $group:runtime -> new publication:") })
+    }
+
+    @Test
     fun runtimeChangeAdvancesPluginAndMarkerButRetainsUnrelatedVersion() = setup(object {
         val fixture = PreviewFixture(directory)
         val group = "com.zegreatrob.tools"
@@ -179,7 +196,7 @@ class PublicationPreviewTest {
     }
 }
 
-private class PreviewFixture(val root: File) {
+private class PreviewFixture(val root: File, previousRuntime: String = "runtime") {
     val plan = root.resolve("build/publication-plan.tsv")
     private val group = "com.zegreatrob.tools"
     private val modules = mapOf("runtime" to null, "plugin" to "runtime", "$group.demo.gradle.plugin" to "plugin", "other" to null)
@@ -214,9 +231,10 @@ private class PreviewFixture(val root: File) {
         val manifest = "publication-fingerprints-v1\t1.0.0\tdefault\tcomplete\n" + rows.joinToString("")
         val jar = ":tools\t:runtime\tmain\t$group\truntime\t1.0.0\tjar\t\t20\t"
         root.resolve("current.tsv").writeText(manifest + jar + "a".repeat(64) + "\n")
-        previous.resolve("publication-fingerprints.tsv").writeText(manifest + jar + "b".repeat(64) + "\n")
+        previous.resolve("publication-fingerprints.tsv").writeText((manifest + jar + "b".repeat(64) + "\n").replace("runtime", previousRuntime))
+        val previousModules = modules.keys.map { if (it == "runtime") previousRuntime else it }
         previous.resolve("publication-versions.tsv").writeText(
-            "publication-versions-v1\t1.0.0\n" + modules.keys.joinToString("") { "Central\t${owner(it)}:$it\tretained\t0.9.0\t0.9.0\n" } +
+            "publication-versions-v1\t1.0.0\n" + previousModules.joinToString("") { "Central\t${owner(it)}:$it\tretained\t0.9.0\t0.9.0\n" } +
                 "Portal\t$group.demo\tretained\t0.9.0\t0.9.0\n",
         )
         val assets = previous.listFiles().orEmpty().joinToString(",") { """{"name":"${it.name}","size":${it.length()}}""" }
@@ -224,7 +242,11 @@ private class PreviewFixture(val root: File) {
         history("success")
         root.resolve("comparison.tsv").writeText(
             "publication-comparison-v1\tcomplete\n" + modules.keys.joinToString("") {
-                val status = if (it == "runtime") "changed\tjar\t\tchanged" else "unchanged"
+                val status = when {
+                    it != "runtime" -> "unchanged"
+                    previousRuntime == "runtime" -> "changed\tjar\t\tchanged"
+                    else -> "added\tjar\t\tadded\n$group\t$previousRuntime\t1.0.0\tremoved\tjar\t\tremoved"
+                }
                 "${owner(it)}\t$it\t1.0.0\t$status\n"
             },
         )

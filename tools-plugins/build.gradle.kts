@@ -31,7 +31,17 @@ gradlePlugin {
     }
 }
 
+// Use the already loaded bootstrap classpath without scheduling verification tasks again.
+// The root supplies the actual Fingerprint plugin when it runs the preview.
+val fingerprintBootstrap = files(
+    buildscript.configurations.getByName("classpath").incoming.artifactView {
+        componentFilter { it is ProjectComponentIdentifier && it.projectPath == ":fingerprint-bootstrap" }
+    }.files.files,
+)
+tasks.pluginUnderTestMetadata { pluginClasspath.from(fingerprintBootstrap) }
+
 dependencies {
+    compileOnly(fingerprintBootstrap)
     implementation(kotlin("gradle-plugin", embeddedKotlinVersion))
     constraints {
         implementation("org.jetbrains.kotlin:kotlin-stdlib:$embeddedKotlinVersion")

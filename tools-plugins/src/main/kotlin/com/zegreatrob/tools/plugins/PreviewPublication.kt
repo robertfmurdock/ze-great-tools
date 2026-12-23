@@ -1,5 +1,6 @@
 package com.zegreatrob.tools.plugins
 
+import com.zegreatrob.tools.advancementReasons
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.FileCollection
@@ -224,15 +225,10 @@ private data class Decision(
 }
 
 private fun select(graph: Map<String, PublicationPayload>, next: String, baseline: Baseline): List<Decision> {
-    val reasons = baseline.changes.toMutableMap()
-    if (baseline.versions.isEmpty()) graph.keys.forEach { reasons[it] = baseline.reason }
-    do {
-        val before = reasons.size
-        graph.forEach { (name, payload) ->
-            val dependency = payload.references.firstOrNull { it in reasons }
-            if (dependency != null) reasons.putIfAbsent(name, "$dependency -> ${reasons[dependency]}")
-        }
-    } while (before != reasons.size)
+    val changes = if (baseline.versions.isEmpty()) graph.mapValues { baseline.reason } else baseline.changes
+    val reasons = advancementReasons(graph.mapValues { it.value.references }, changes) { dependency, reason ->
+        "$dependency -> $reason"
+    }
     return (graph.keys + baseline.versions.keys).sorted().map { name ->
         when {
             name !in graph -> Decision(name, baseline.versions.getValue(name), "remove", "removed from inventory")

@@ -22,7 +22,11 @@ internal fun planPublications(
 ): Map<Coordinate, Assignment> {
     require(previous.keys == candidates.keys) { "Incomplete previous assignments" }
     require(next.matches(Regex("[A-Za-z0-9][A-Za-z0-9._-]*")) && next !in previous.values) { "Expected a fresh candidate version" }
-    val reasons = advancementReasons(candidates)
+    val changes = candidates.filterValues { it.changedFiles.isNotEmpty() }
+        .mapValues { it.value.changedFiles.joinToString(prefix = "files ") }
+    val reasons = advancementReasons(candidates.mapValues { it.value.references }, changes) { dependency, _ ->
+        "references $dependency"
+    }
     return candidates.mapValues { (id, candidate) ->
         val reason = reasons[id]
         if (reason == null) {
@@ -33,13 +37,20 @@ internal fun planPublications(
     }
 }
 
-private fun advancementReasons(candidates: Map<Coordinate, Candidate>): Map<Coordinate, String> {
-    val reasons = candidates.filterValues { it.changedFiles.isNotEmpty() }
-        .mapValuesTo(mutableMapOf()) { it.value.changedFiles.joinToString(prefix = "files ") }
+// Shared with the Tools release preview. Each caller verifies its inventory and retention evidence.
+fun <T> advancementReasons(
+    references: Map<T, Set<T>>,
+    changes: Map<T, String>,
+    referenceReason: (T, String) -> String,
+): Map<T, String> {
+    val reasons = changes.toMutableMap()
     do {
         val before = reasons.size
-        candidates.forEach { (owner, candidate) ->
-            candidate.references.firstOrNull { it in reasons }?.let { reasons.putIfAbsent(owner, "references $it") }
+        references.forEach { (owner, dependencies) ->
+            if (owner !in reasons) {
+                val dependency = dependencies.firstOrNull { it in reasons }
+                if (dependency != null) reasons[owner] = referenceReason(dependency, reasons.getValue(dependency))
+            }
         }
     } while (before != reasons.size)
     return reasons

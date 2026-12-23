@@ -180,6 +180,18 @@ class PublicationEvidenceTest {
     }
 
     @Test
+    fun `replacing a publication blocks selective staging even with the same inventory size`() = setup(object {
+        val previous = directory.resolve("previous").apply { mkdirs() }
+        val original = libraryInventory(artifact = "retired").copyTo(previous.resolve("libraries.tsv"))
+        val candidate = libraryInventory(artifact = "replacement")
+    }) exercise {
+        runCatching { planFromInventories(mapOf("libraries" to candidate), previous, "1", "2", directory.resolve("repo")) }
+    } verify { result ->
+        result.exceptionOrNull()?.message
+            .assertIsEqualTo("Inventory changed in libraries")
+    }
+
+    @Test
     fun `a missing previous inventory stops planning even with a complete candidate`() = setup(object {
         val previous = directory.resolve("previous").apply { mkdirs() }
         val candidate = libraryInventory()
