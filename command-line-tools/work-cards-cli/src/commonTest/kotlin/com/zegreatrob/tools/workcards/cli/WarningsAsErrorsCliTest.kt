@@ -7,6 +7,8 @@ import com.github.ajalt.clikt.testing.test
 import com.zegreatrob.minassert.assertIsEqualTo
 import com.zegreatrob.testmints.setup
 import com.zegreatrob.tools.workcards.TestWorkspace
+import com.zegreatrob.tools.workcards.WorkspaceFile
+import com.zegreatrob.tools.workcards.isFile
 import com.zegreatrob.tools.workcards.writeText
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -49,6 +51,16 @@ class WarningsAsErrorsCliTest {
         result.statusCode.assertIsEqualTo(1, result.stderr)
         result.stdout.assertIsEqualTo("")
         result.stderr.assertIsEqualTo("WARNING: Synthetic warning\n$ESCALATION\n")
+    }
+
+    @Test
+    fun escalatedWarningPreventsInstallingTheSkill() = setup(object {
+        val target = "build/tmp/escalated-skill"
+    }) exercise {
+        runWithWarning("skill", "--install=$target", "--warnings-as-errors=true")
+    } verify { result ->
+        result.statusCode.assertIsEqualTo(1, result.stderr)
+        WorkspaceFile("$target/SKILL.md").isFile.assertIsEqualTo(false)
     }
 
     @Test

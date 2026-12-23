@@ -81,4 +81,56 @@ class WarningsAsErrorsFunctionalTest {
         result.output.contains("Active work cards").assertIsEqualTo(false, result.output)
         java.io.File(workspace.resolve(".agents/skills/work-cards/SKILL.md").path).exists().assertIsEqualTo(false)
     }
+
+    @Test
+    fun quietRunPrintsOnlyTheResultYetAnEscalatedFailureNamesTheWarning() = setup(object {
+        val arguments = arrayOf("nextWorkCardId", "--prefix=TOOL", "-q")
+    }) exercise {
+        writeBuild(warningsAsErrors = null)
+        val result = workCardsRunner(workspace, *arguments).build().output
+        writeBuild(warningsAsErrors = "true")
+        result to workCardsRunner(workspace, *arguments).buildAndFail().output
+    } verify { (result, failure) ->
+        result.trim().assertIsEqualTo("TOOL-3")
+        failure.contains("Warnings escalated to errors because warningsAsErrors is enabled: Synthetic warning from nextWorkCardId")
+            .assertIsEqualTo(true, failure)
+    }
+
+    @Test
+    fun warningRaisedDuringTheWorkReplacesTheResultWhenWarningsAreErrors() = setup(object {}) {
+        workspace.resolve("build.gradle.kts").writeText(
+            """
+            @file:OptIn(com.zegreatrob.tools.InternalToolsApi::class)
+            plugins { id("com.zegreatrob.tools.work-cards") }
+            abstract class WarnWhileWorking : com.zegreatrob.tools.workcards.WorkCardsTask() {
+                @TaskAction fun work() {
+                    warn("Synthetic warning")
+                    report("Synthetic result")
+                }
+            }
+            tasks.register<WarnWhileWorking>("lenient")
+            tasks.register<WarnWhileWorking>("strict") { warningsAsErrors.set(true) }
+            """.trimIndent(),
+        )
+    } exercise {
+        listOf("lenient", "strict").map { workCardsRunner(workspace, it).run() }
+    } verify { (lenient, strict) ->
+        listOf(lenient.task(":lenient")?.outcome, strict.task(":strict")?.outcome)
+            .assertIsEqualTo(listOf(TaskOutcome.SUCCESS, TaskOutcome.FAILED), lenient.output + strict.output)
+        listOf(lenient, strict).map { "Synthetic result" in it.output }.assertIsEqualTo(listOf(true, false))
+    }
+
+    @Test
+    fun taskRegisteredWithoutApplyingThePluginRunsWithoutConfiguringWarnings() = setup(object {}) {
+        workspace.resolve("build.gradle.kts").writeText(
+            """
+            plugins { id("com.zegreatrob.tools.work-cards") apply false }
+            tasks.register<com.zegreatrob.tools.workcards.ShowWorkCardsSkillTask>("skill")
+            """.trimIndent(),
+        )
+    } exercise {
+        workCardsRunner(workspace, "skill").run()
+    } verify { result ->
+        result.task(":skill")?.outcome.assertIsEqualTo(TaskOutcome.SUCCESS, result.output)
+    }
 }

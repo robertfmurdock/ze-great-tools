@@ -25,15 +25,10 @@ class Skill : WorkCardsCommand("skill") {
     private val force by option(help = "Replace differing skill content when installing.").flag()
 
     override fun run() {
-        val target = install
-        if (target == null) {
-            reportWarnings()
-            return echoMarkdown(cliSkill(), format)
-        }
+        reportWarnings()
+        val target = install ?: return echoMarkdown(cliSkill(), format)
         try {
-            val installed = installWorkCardsSkill(WorkspaceFile("."), cliSkill() + "\n", target, force)
-            reportWarnings()
-            echo(installed)
+            echo(installWorkCardsSkill(WorkspaceFile("."), cliSkill() + "\n", target, force))
         } catch (failure: IllegalArgumentException) {
             throw CliktError(failure.message.orEmpty(), statusCode = 1)
         }

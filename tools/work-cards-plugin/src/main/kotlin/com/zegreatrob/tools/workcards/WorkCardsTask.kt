@@ -23,6 +23,7 @@ abstract class WorkCardsTask : DefaultTask() {
     private val warnings = mutableListOf<String>()
 
     init {
+        warningsAsErrors.convention(false)
         @OptIn(InternalToolsApi::class)
         configurationWarnings.convention(emptyList())
     }
@@ -34,8 +35,10 @@ abstract class WorkCardsTask : DefaultTask() {
         failIfEscalated()
     }
 
-    internal fun warn(message: String) {
-        logger.quiet("WARNING: $message")
+    /** Not a supported API. Reports a warning raised during the task's work, before [report]. */
+    @InternalToolsApi
+    protected fun warn(message: String) {
+        logger.warn("WARNING: $message")
         warnings += message
     }
 

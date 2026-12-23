@@ -14,7 +14,7 @@ class ListWorkCardFieldsFunctionalTest : ListWorkCardFieldsTestSpec {
     override fun sortedListing(status: String, sort: String, direction: String?): Listing = workCardsRunner(
         workspace,
         "listWorkCards",
-        "-q",
+        "--warn",
         "--card-status=$status",
         "--sort=$sort",
         *listOfNotNull(direction?.let { "--direction=$it" }).toTypedArray(),
@@ -23,7 +23,7 @@ class ListWorkCardFieldsFunctionalTest : ListWorkCardFieldsTestSpec {
     override fun orderedListing(status: String, completion: String, direction: String?): Listing = workCardsRunner(
         workspace,
         "listWorkCards",
-        "-q",
+        "--warn",
         "--card-status=$status",
         "--completion=$completion",
         *listOfNotNull(direction?.let { "--direction=$it" }).toTypedArray(),
