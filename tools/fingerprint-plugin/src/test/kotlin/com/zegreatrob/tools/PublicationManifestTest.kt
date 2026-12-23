@@ -9,6 +9,25 @@ import org.junit.jupiter.api.TestFactory
 class PublicationManifestTest {
     private val header = "publication-fingerprints-v1\t1\tjvm\tcomplete"
     private val pom = entry()
+    private val publications = listOf(pom, entry("jar"), entry(id = "marker"))
+
+    @TestFactory
+    fun `saved comparison and aggregate ignore Gradle owner and row order`() = listOf(
+        "consistent Gradle owner rename" to listOf(renamedEntry(), renamedEntry("jar"), renamedEntry(id = "marker")),
+        "reversed coordinates and file roles" to publications.reversed(),
+    ).map { (change, candidate) ->
+        dynamicTest(change) {
+            setup(object {
+                val baseline = listOf(header) + publications
+                val current = listOf(header) + candidate
+            }) exercise {
+                Triple(comparePublications(baseline, current), contribution(publications), contribution(candidate))
+            } verify { (summary, before, after) ->
+                summary.assertIsEqualTo("g:marker:1 unchanged\ng:p:1 unchanged")
+                after.assertIsEqualTo(before)
+            }
+        }
+    }
 
     @TestFactory
     fun `saved comparison explains why a candidate is unusable`() = listOf(
@@ -70,5 +89,7 @@ class PublicationManifestTest {
 
     private fun contribution(rows: List<String>) = parseManifest(listOf(header) + rows, "current").publicationContribution("1", "jvm")
 
-    private fun entry(extension: String = "pom", classifier: String = "", hash: Char = 'a') = "original\t:\tp\tg\tp\t1\t$extension\t$classifier\t5\t${hash.toString().repeat(64)}"
+    private fun renamedEntry(extension: String = "pom", id: String = "p") = entry(extension, id = id, owner = "other\t:app\trenamed-$id")
+
+    private fun entry(extension: String = "pom", classifier: String = "", hash: Char = 'a', id: String = "p", owner: String = "original\t:\t$id") = "$owner\tg\t$id\t1\t$extension\t$classifier\t5\t${hash.toString().repeat(64)}"
 }

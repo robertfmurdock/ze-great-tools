@@ -62,21 +62,26 @@ class ProjectFingerprintFunctionalTest : FingerprintFunctionalTestBase() {
     }
 
     @Test
-    fun `different project versions or target selections cannot be compared`() = setup(object {
+    fun `changing version and target regenerates the project header and reports it against the saved baseline`() = setup(object {
         val previous = fileUnderProject("previous.tsv")
+        val current = fileUnderProject("build/project-fingerprints.tsv")
     }) {
-        writeProject("sample", """plugins { id("com.zegreatrob.tools.fingerprint") }""")
-        buildFile.appendText("\ntasks.aggregateFingerprints { targetSelection.set(providers.gradleProperty(\"target\").orElse(\"default\")) }")
+        writeProject(
+            "sample",
+            """
+            plugins { id("com.zegreatrob.tools.fingerprint") }
+            tasks.aggregateFingerprints { targetSelection.set(providers.gradleProperty("target").orElse("default")) }
+            """,
+        )
         gradle(testProjectDir, "aggregateFingerprints", "-Pversion=1")
-        fileUnderProject("build/project-fingerprints.tsv").copyTo(previous)
+        current.copyTo(previous)
     } exercise {
-        listOf(arrayOf("-Pversion=2"), arrayOf("-Pversion=1", "-Ptarget=linuxX64")).map { arguments ->
-            gradle(testProjectDir, "compareProjectFingerprints", "--baseline=previous.tsv", "-q", *arguments).output.trim()
-        }
-    } verify { results ->
-        results.forEach {
-            it.startsWith("Project comparison unavailable: incompatible format, version or target selection").assertIsEqualTo(true, it)
-        }
+        gradle(testProjectDir, "compareProjectFingerprints", "--baseline=previous.tsv", "-Pversion=2", "-Ptarget=linuxX64", "-q")
+    } verify { result ->
+        previous.readLines().first().assertIsEqualTo("fingerprint-v1\t1\tdefault")
+        val expectedHeader = "fingerprint-v1\t2\tlinuxX64"
+        current.readLines().first().assertIsEqualTo(expectedHeader)
+        result.output.trim().assertIsEqualTo("Project comparison unavailable: incompatible format, version or target selection (expected $expectedHeader)")
     }
 
     @Test

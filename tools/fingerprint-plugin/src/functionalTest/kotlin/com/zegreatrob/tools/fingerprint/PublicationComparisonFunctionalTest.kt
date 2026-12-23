@@ -22,30 +22,18 @@ class PublicationComparisonFunctionalTest : FingerprintFunctionalTestBase() {
     """.trimIndent()
 
     @Test
-    fun `aggregate and saved comparison ignore consistent owner changes and row order`() = setup(object {
+    fun `aggregate ignores renamed and reordered publications but changes with the marker POM digest`() = setup(object {
         val original = listOf(entry("marker"), entry("library"), entry("library", "jar"))
-        val renamed = original.reversed().map { it.replace("original\t:\t", "other\t:app\trenamed-") }
-    }) {
-        writeProject("reader", aggregateReader)
-        writeProjectFile("old.tsv", inventory(original))
-        writeProjectFile("new.tsv", inventory(renamed))
-    } exercise {
-        Triple(aggregateDigest(original), aggregateDigest(renamed), compare().output)
-    } verify { (before, after, comparison) ->
-        after.assertIsEqualTo(before)
-        comparison.trim().lines().assertIsEqualTo(listOf("g:library:1 unchanged", "g:marker:1 unchanged"))
-    }
-
-    @Test
-    fun `changed marker POM changes the aggregate digest`() = setup(object {
-        val original = entry("marker")
-        val changed = entry("marker", hash = 'b')
+        val renamedLibrary = listOf(renamedEntry("library", "jar"), renamedEntry("library"))
+        val renamed = renamedLibrary + renamedEntry("marker")
+        val edited = renamedLibrary + renamedEntry("marker", hash = 'b')
     }) {
         writeProject("reader", aggregateReader)
     } exercise {
-        aggregateDigest(listOf(original)) to aggregateDigest(listOf(changed))
-    } verify { (before, after) ->
-        after.assertIsNotEqualTo(before)
+        Triple(aggregateDigest(original), aggregateDigest(renamed), aggregateDigest(edited))
+    } verify { (before, afterRename, afterPomEdit) ->
+        afterRename.assertIsEqualTo(before)
+        afterPomEdit.assertIsNotEqualTo(afterRename)
     }
 
     @Test
@@ -136,7 +124,7 @@ class PublicationComparisonFunctionalTest : FingerprintFunctionalTestBase() {
         writeProjectFile("old.tsv", listOf(header, binary, entry("plugin"), entry("old"), marker).joinToString("\n"))
         writeProjectFile(
             "new.tsv",
-            listOf(header, marker.replace("original", "renamed"), entry("new"), entry("plugin", hash = 'b'), entry("plugin", "jar", "sources"), binary).joinToString("\n"),
+            listOf(header, renamedEntry("marker"), entry("new"), entry("plugin", hash = 'b'), entry("plugin", "jar", "sources"), binary).joinToString("\n"),
         )
     } exercise {
         compare()
@@ -181,7 +169,9 @@ class PublicationComparisonFunctionalTest : FingerprintFunctionalTestBase() {
         report.readLines().assertIsEqualTo(listOf("publication-comparison-v1\tunavailable\t$reason"))
     }
 
-    private fun entry(id: String, extension: String = "pom", classifier: String = "", hash: Char = 'a') = "original\t:\t$id\tg\t$id\t1\t$extension\t$classifier\t5\t${hash.toString().repeat(64)}"
+    private fun renamedEntry(id: String, extension: String = "pom", hash: Char = 'a') = entry(id, extension, hash = hash, owner = "other\t:app\trenamed-$id")
+
+    private fun entry(id: String, extension: String = "pom", classifier: String = "", hash: Char = 'a', owner: String = "original\t:\t$id") = "$owner\tg\t$id\t1\t$extension\t$classifier\t5\t${hash.toString().repeat(64)}"
 
     private fun compare() = gradle(testProjectDir, "comparePublicationFingerprints", "--baseline=old.tsv", "--candidate=new.tsv", "-q", "--offline")
 }
