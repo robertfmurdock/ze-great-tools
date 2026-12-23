@@ -67,7 +67,7 @@ internal fun Project.registerPublicationFingerprints(
             },
         )
         task.manifest.set(layout.buildDirectory.file("publication-fingerprints.tsv"))
-        task.majorDefaultWarnings.set(
+        task.configurationWarnings.set(
             provider {
                 val omitted = publicationProjectsUse.usedWhile { extension.publicationProjects.get() }
                 listOfNotNull(OMITTED_PUBLICATION_PROJECTS.takeIf { omitted && extension.includedProjects.get().isNotEmpty() })
@@ -163,9 +163,13 @@ internal abstract class IndexPublicationFiles : DefaultTask() {
     @get:Input
     internal abstract val warningsAsErrors: Property<Boolean>
 
+    @get:Internal
+    internal abstract val configurationWarnings: ListProperty<String>
+
     init {
         klibWarnings.set(project.klibWarnings())
         warningsAsErrors.convention(false)
+        configurationWarnings.convention(emptyList())
     }
 
     @get:Nested
@@ -177,6 +181,7 @@ internal abstract class IndexPublicationFiles : DefaultTask() {
     @TaskAction
     fun write() {
         val warnings = FingerprintWarnings(warningsAsErrors.get(), logger::warn)
+        configurationWarnings.get().forEach(warnings::report)
         val rows = publications.get().flatMap { it.rows(klibWarnings.get(), warnings) }
         warnings.failIfEscalated()
         output.get().asFile.writeText(rows.sorted().joinToString("\n"))
@@ -206,17 +211,17 @@ abstract class PublicationFingerprintsTask : DefaultTask() {
     internal abstract val warningsAsErrors: Property<Boolean>
 
     @get:Internal
-    internal abstract val majorDefaultWarnings: ListProperty<String>
+    internal abstract val configurationWarnings: ListProperty<String>
 
     init {
         warningsAsErrors.convention(false)
-        majorDefaultWarnings.convention(emptyList())
+        configurationWarnings.convention(emptyList())
     }
 
     @TaskAction
     fun writeManifest() {
         val warnings = FingerprintWarnings(warningsAsErrors.get(), logger::warn)
-        majorDefaultWarnings.get().forEach(warnings::report)
+        configurationWarnings.get().forEach(warnings::report)
         warnings.failIfEscalated()
         val header = row("publication-fingerprints-v1", buildVersion.get(), targetSelection.get(), "complete")
         val included = includedManifests.flatMap { file ->

@@ -164,7 +164,7 @@ class FingerprintPlugin @Inject constructor(private val features: BuildFeatures)
     private fun warnOnOmittedPublicationManifest(task: AggregateFingerprintsTask, project: Project) {
         val manifestUse = ConventionUse()
         task.publicationManifest.convention(manifestUse.absent(project.providers))
-        task.majorDefaultWarnings.set(
+        task.configurationWarnings.set(
             project.provider {
                 listOfNotNull(OMITTED_PUBLICATION_MANIFEST.takeIf { manifestUse.usedWhile { task.publicationManifest.isPresent } })
             },

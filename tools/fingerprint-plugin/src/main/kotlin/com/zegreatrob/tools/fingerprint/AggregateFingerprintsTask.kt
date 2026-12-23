@@ -65,17 +65,17 @@ abstract class AggregateFingerprintsTask : DefaultTask() {
     internal abstract val warningsAsErrors: Property<Boolean>
 
     @get:Internal
-    internal abstract val majorDefaultWarnings: ListProperty<String>
+    internal abstract val configurationWarnings: ListProperty<String>
 
     init {
         warningsAsErrors.convention(false)
-        majorDefaultWarnings.convention(emptyList())
+        configurationWarnings.convention(emptyList())
     }
 
     @TaskAction
     fun execute() {
         val warnings = FingerprintWarnings(warningsAsErrors.get(), logger::warn)
-        majorDefaultWarnings.get().forEach(warnings::report)
+        configurationWarnings.get().forEach(warnings::report)
         warnings.failIfEscalated()
         writeAggregateFingerprint()
         writeMergedManifest()

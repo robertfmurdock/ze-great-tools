@@ -30,9 +30,13 @@ abstract class FingerprintTask : DefaultTask() {
     @get:Input
     internal abstract val warningsAsErrors: Property<Boolean>
 
+    @get:Internal
+    internal abstract val configurationWarnings: ListProperty<String>
+
     init {
         klibWarnings.set(project.klibWarnings())
         warningsAsErrors.convention(false)
+        configurationWarnings.convention(emptyList())
     }
 
     /** Non-secret strings printed in the manifest in key order. A later put replaces the same key. */
@@ -110,6 +114,7 @@ abstract class FingerprintTask : DefaultTask() {
     fun execute() {
         val digest = MessageDigest.getInstance("SHA-256")
         val warnings = FingerprintWarnings(warningsAsErrors.get(), logger::warn)
+        configurationWarnings.get().forEach(warnings::report)
         val context = DigestContext(digestInputDumpFile.orNull?.asFile, ProjectEvidence(buildName.get(), ownership.get()), warnings)
         val manifest = StringBuilder()
         processAllInputs(digest, context, manifest)
