@@ -138,6 +138,8 @@ testing.suites.named<JvmTestSuite>("functionalTest") {
         description = "Rehearse signed composite recovery against local registries"
         testClassesDirs = suite.sources.output.classesDirs
         classpath = suite.sources.runtimeClasspath
+        // Dashboard schedules every XML producer, even outside check.
+        reports.junitXml.required.set(false)
         useJUnitPlatform { includeTags("selective-rehearsal") }
         val plugins = files(tasks.named("jar"), rehearsalPlugins)
         inputs.files(plugins).withNormalizer(ClasspathNormalizer::class.java)

@@ -20,7 +20,7 @@ Both paths missed the second dependency of [checkRelease](../build.gradle.kts). 
 
 The performance assessment found execution in four of five successful main builds. In [one run](https://github.com/robertfmurdock/ze-great-tools/actions/runs/51250002872) checkRelease finished 64 seconds after check. That gap includes reporting and does not measure the saving. A dry run of `:tools:fingerprint-plugin:collectDashboardProjectTestCounts` alone selected the rehearsal. That observation would have disproved the opt-in claim before delivery without running recovery.
 
-RoB flagged the missing incident during planning. [TOOL-283](work/TOOL-283-explicit-release-rehearsal.md) owns restoring explicit selection and checking totals. The graph remains unchanged.
+RoB flagged the missing incident during planning. [TOOL-283](work_completed/TOOL-283-explicit-release-rehearsal.md) restored explicit selection and verified totals with stale rehearsal XML present.
 
 ## TOOL-286 and TOOL-287
 

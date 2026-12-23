@@ -109,17 +109,31 @@ class DashboardTestSummaryTest {
     }
 
     @Test
-    fun `ignores stale XML when a test task disables XML reporting`() = setup(object {
-        val build = compositeWithProducer(testConfiguration = "reports.junitXml.required.set(false)")
-        val expected = summaryJson(total = 1, passed = 1, failed = 0, skipped = 0)
-        val staleXml = directory.resolve("producer/sub/build/custom-junit/TEST-stale.xml").apply {
+    fun `runs the XML producer but skips the rehearsal and its stale XML`() = setup(object {
+        val project = directory.resolve("producer/sub")
+        val build = compositeWithProducer().apply {
+            project.resolve("build.gradle.kts").appendText(
+                "\n" + """
+                tasks.register<Test>("rehearsal") {
+                    testClassesDirs = sourceSets["test"].output.classesDirs
+                    classpath = sourceSets["test"].runtimeClasspath
+                    reports.junitXml.required.set(false)
+                }
+                """.trimIndent(),
+            )
+        }
+        val staleXml = project.resolve("build/test-results/rehearsal/TEST-stale.xml").apply {
             parentFile.mkdirs()
             writeText("""<testsuite><testcase name="stale"/></testsuite>""")
         }
     }) exercise {
         build.build()
-    } verify {
-        summary().assertIsEqualTo(expected)
+    } verify { result ->
+        result.task(":producer:sub:test")
+            ?.outcome
+            .assertIsEqualTo(TaskOutcome.SUCCESS)
+        result.task(":producer:sub:rehearsal").assertIsEqualTo(null)
+        summary().assertIsEqualTo(summaryJson(total = 2, passed = 2, failed = 0, skipped = 0))
     }
 
     private fun compositeWithProducer(
