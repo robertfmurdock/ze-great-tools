@@ -2,7 +2,9 @@ package com.zegreatrob.tools.tagger
 
 import com.zegreatrob.minassert.assertIsEqualTo
 import com.zegreatrob.testmints.setup
+import com.zegreatrob.tools.InternalToolsApi
 import com.zegreatrob.tools.adapter.git.GitAdapter
+import com.zegreatrob.tools.tagger.core.TagWarnings
 import org.gradle.testkit.runner.GradleRunner
 import org.gradle.testkit.runner.TaskOutcome
 import java.io.File
@@ -89,6 +91,39 @@ class TagFunctionalTest : TagTestSpec {
     } verify { result ->
         result.task(":tag")?.outcome.assertIsEqualTo(TaskOutcome.SKIPPED)
         git.listAllTagNames().assertIsEqualTo(emptyList())
+    }
+
+    @OptIn(InternalToolsApi::class)
+    @Test
+    fun omittedPushScopeWarnsWhenTheConfigurationCacheIsStoredAndReused() = setup(object {
+        val runner = tagRunner("1.2.1", "--configuration-cache")
+        val warning = "WARNING: ${TagWarnings.OMITTED_PUSH_SCOPE}"
+    }) {
+        configureWithOverrides(releaseBranch = "master", userName = "Test", userEmail = "test@example.org")
+        initializeGitRepo(listOf("init", "[patch] change"), "1.2.0")
+    } exercise {
+        listOf(runner.build().output, runner.build().output)
+    } verify { (stored, reused) ->
+        reused.contains("Reusing configuration cache").assertIsEqualTo(true, reused)
+        listOf(stored, reused).map { it.split(warning).size - 1 }.assertIsEqualTo(listOf(1, 1), stored + reused)
+    }
+
+    @Test
+    fun escalatedWarningPreventsTheTagWhenTheConfigurationCacheIsStoredAndReused() = setup(object {
+        val runner = tagRunner("1.2.1", "--configuration-cache")
+        lateinit var git: GitAdapter
+    }) {
+        configureWithOverrides(releaseBranch = "master", warningsAsErrors = true, pushScope = "all")
+        injectWarning("Synthetic warning")
+        git = initializeGitRepo(listOf("init", "[patch] change"), "1.2.0")
+    } exercise {
+        listOf(runner.buildAndFail().output, runner.buildAndFail().output)
+    } verify { (stored, reused) ->
+        reused.contains("Reusing configuration cache").assertIsEqualTo(true, reused)
+        listOf(stored, reused)
+            .map { it.contains("Warnings escalated to errors because warningsAsErrors is enabled: Synthetic warning") }
+            .assertIsEqualTo(listOf(true, true), stored + reused)
+        git.listAllTagNames().assertIsEqualTo(listOf("1.2.0"))
     }
 
     private fun tagRunner(version: String, vararg arguments: String) = GradleRunner.create()
