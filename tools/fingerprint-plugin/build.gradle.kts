@@ -18,6 +18,11 @@ testing {
     }
 }
 
+kotlin.sourceSets {
+    named("test") { kotlin.srcDir("src/sharedTest/kotlin") }
+    named("functionalTest") { kotlin.srcDir("src/sharedTest/kotlin") }
+}
+
 configurations["functionalTestImplementation"].extendsFrom(configurations["testImplementation"])
 
 dependencies {
@@ -25,7 +30,7 @@ dependencies {
     testImplementation(kotlin("test-junit5", embeddedKotlinVersion))
     testImplementation(libs.testmints.minassert)
     testImplementation(libs.testmints.standard)
-    testRuntimeOnly(localGroovy())
+    testRuntimeOnly(gradleApi())
     "functionalTestImplementation"(gradleTestKit())
     "functionalTestImplementation"(platform(libs.org.junit.junit.bom))
 }

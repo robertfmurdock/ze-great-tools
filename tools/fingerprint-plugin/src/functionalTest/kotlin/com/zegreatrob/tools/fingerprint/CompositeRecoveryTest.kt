@@ -22,9 +22,8 @@ class CompositeRecoveryTest : FingerprintFunctionalTestBase() {
         val processor = stage()
         val pause = stoppedDelivery("release", processor, decision = "paused")
         val pausedWrites = central.transitions + central.uploads + portal.requests
-        central.interruptSecond = true
+        central.loseReply = 2 to "start"
         val interrupted = stoppedDelivery("release", processor)
-        central.interruptSecond = false
         clone("central-retry")
         delivery("restoreSelectiveAttempt", processor)
         git("push", "origin", ":refs/tags/${processor.version}")

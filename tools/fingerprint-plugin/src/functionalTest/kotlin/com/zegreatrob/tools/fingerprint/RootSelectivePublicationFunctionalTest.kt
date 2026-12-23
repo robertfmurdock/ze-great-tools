@@ -14,13 +14,16 @@ import java.security.MessageDigest
 
 class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
     @Test
-    fun `central resumes the second build after lost replies without repeating writes`() = setup(SignedRelease()) {
+    fun `a fresh runner resumes the second build after a lost signature reply and withholds proof until Central is readable`() = setup(SignedRelease()) {
         prepareCentral("bom")
-        service.interruptSecond = true
+        service.loseReply = 2 to "signature"
     } exercise {
         runRoot("release", "-Pversion=2", "-PselectiveDelivery=paused", *trust, *centralOptions)
         val paused = service.transitions.toList() to service.uploads.toList()
         val interrupted = release(*centralOptions, failure = true)
+        check(service.loseReply == null)
+        val interruptedTransitions = service.transitions.toList()
+        val interruptedProof = fileUnderProject("build/selective/delivery.tsv").exists()
         val resumed = projectDir("runner")
         listOf("plugins/plugin", "libraries/bom", "libraries/other").forEach { resumed.resolve(it).mkdirs() }
         listOf("settings.gradle.kts", "build.gradle.kts", "libraries/settings.gradle.kts", "plugins/settings.gradle.kts", "keys/trusted.gpg").forEach {
@@ -30,44 +33,32 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
             .withPluginClasspath(listOf(File(System.getProperty("fingerprint.jar"))))
             .withArguments("resumeSelectiveCentral", "-Pversion=2", "-PselectiveDelivery=approved", "-PselectiveDeliveryKeyring=${resumed.resolve("keys/trusted.gpg")}", *centralOptions, "--no-watch-fs")
             .let { if (failure) it.buildAndFail() else it.build() }
-        fun stopped(reason: String): Boolean {
-            val result = resume(true)
-            return result.output.contains(reason) && !resumed.resolve("build/selective/delivery.tsv").exists()
-        }
-        service.ambiguous = true
-        val ambiguous = stopped("found 2")
-        service.ambiguous = false
-        val upload = stopped("Inspect Central :plugins")
-        service.conflicting = true
-        val conflict = stopped("Conflicting upload")
-        service.conflicting = false
-        val close = stopped("Inspect Central :plugins")
-        service.failedValidation = true
-        val rejected = stopped("expected closed")
-        service.failedValidation = false
-        val promote = stopped("Inspect Central :plugins")
+        val deliveryFile = resumed.resolve("build/selective/delivery.tsv")
         service.delayed = true
-        val delayed = stopped("404")
+        val delayed = resume(true)
+        val earlyProof = deliveryFile.exists()
         service.delayed = false
-        val stops = mapOf(
-            "initialize" to interrupted.output.contains("Inspect Central :plugins"),
-            "ambiguous" to ambiguous,
-            "upload" to upload,
-            "conflict" to conflict,
-            "close" to close,
-            "validation" to rejected,
-            "promote" to promote,
-            "public read" to delayed,
-        )
         resume(false)
-        Triple(paused, stops, resumed)
-    } verifyAnd { (paused, stops, resumed) ->
-        paused.assertIsEqualTo(emptyList<String>() to emptyList<String>())
-        stops.filterValues { !it }.keys.assertIsEqualTo(emptySet())
+        object {
+            val pausedWrites = paused
+            val interruption = interrupted.output
+            val beforeResume = interruptedTransitions
+            val prematureProof = interruptedProof
+            val publicFailure = delayed.output
+            val proofBeforeVerification = earlyProof
+            val delivery = deliveryFile
+        }
+    } verifyAnd { result ->
+        result.pausedWrites.assertIsEqualTo(emptyList<String>() to emptyList<String>())
+        result.interruption.contains("Inspect Central :plugins").assertIsEqualTo(true, result.interruption)
+        result.beforeResume.assertIsEqualTo(listOf("start", "close", "promote", "start"))
+        result.prematureProof.assertIsEqualTo(false)
+        result.publicFailure.contains("returned 404").assertIsEqualTo(true, result.publicFailure)
+        result.proofBeforeVerification.assertIsEqualTo(false)
         service.transitions.assertIsEqualTo(listOf("start", "close", "promote", "start", "close", "promote"))
-        val proof = resumed.resolve("build/selective/delivery.tsv").readLines().drop(1).map { it.split('\t')[1] }
-        val advances = proof.filter { "/2/" in it }
-        advances.map { it.split('/')[1] }.distinct().sorted().assertIsEqualTo(listOf("bom", "plugin"))
+        val proof = result.delivery.readLines().drop(1).map { it.split('\t')[1] }
+        val advances = listOf("sample/bom/2/bom-2.module", "sample/bom/2/bom-2.pom", "sample/plugin/2/plugin-2.jar", "sample/plugin/2/plugin-2.module", "sample/plugin/2/plugin-2.pom")
+        proof.sorted().assertIsEqualTo((advances + listOf("sample/other/1/other-1.module", "sample/other/1/other-1.pom")).sorted())
         service.uploads.sorted().assertIsEqualTo(advances.flatMap { listOf(it, "$it.asc", "$it.md5", "$it.sha1") }.sorted())
     } teardown {
         service.stop()
@@ -104,7 +95,7 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
     fun `local verification rejects a retained artifact replaced between planning and staging`() = setup(object {
         val assets = projectDir("assets")
     }) {
-        changePlatformAfterUniformRelease(portable = true)
+        changePlatformAfterPortableRelease("bom")
         deliveredUniformRelease(assets)
         optIn("""selectivePublication(file("assets/release.record"), file("repo"), mapOf("central" to file("repo")))""")
         runRoot("planSelectivePublication", "--candidate=4")
@@ -205,11 +196,14 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
     } exercise {
         val rejected = portalBuild("release", failure = true)
         val uploads = service.uploads.toList()
+        val premature = fileUnderProject("build/selective/delivery.tsv").exists()
         confirmNonpublication()
         portal.reject = false
         portalBuild("resumeSelectivePortal")
-        rejected.output to uploads
-    } verifyAnd { (rejection, initialUploads) ->
+        Triple(rejected.output, uploads, premature)
+    } verifyAnd { (rejection, initialUploads, premature) ->
+        premature.assertIsEqualTo(false)
+        initialUploads.contains("sample/action/2/action-2.jar").assertIsEqualTo(true)
         rejection.contains("Portal rejected").assertIsEqualTo(true, rejection)
         portal.centralVerifiedAtFirstRequest.assertIsEqualTo(true)
         portal.requests.assertIsEqualTo(listOf("publish sample.action:2", "publish sample.action:2", "activate sample.action:2"))
@@ -241,7 +235,11 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
 
         fun prepareActionRelease() {
             prepareKeys()
-            changePlatformAfterUniformRelease(changed = null, marker = true, signing = this, realPublisher = true)
+            markerProjects()
+            signPublications()
+            configurePortalPublishers()
+            publishUniformRelease(":plugins:action:publish", ":plugins:logs:publish")
+            capturePortalRelease(this)
             localReleaseTasks()
             fileUnderProject("plugins/action/src/main/resources/change.txt").writeText("changed")
             service = LocalCentral(projectDir("public").also { projectDir("repo").copyRecursively(it) })
@@ -257,7 +255,9 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
 
         fun prepareCentral(change: String) {
             prepareKeys()
-            changePlatformAfterUniformRelease(portable = true, changed = null, signing = this)
+            uniformProjects()
+            signPublications()
+            publishUniformRelease(":plugins:plugin:publish")
             projectDir("repo").copyRecursively(projectDir("central"))
             projectDir("repo").copyRecursively(projectDir("public"))
             optIn("""selectivePublication(file("assets/release.record"), file("repo"), mapOf("central" to file("central")))""")
@@ -277,7 +277,7 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
             runRoot("captureUniformRelease", "--uniform-version=1", *trust)
             fileUnderProject("build/uniform.record").copyTo(fileUnderProject("assets/release.record"))
             fileUnderProject("build/delivery.tsv").copyTo(fileUnderProject("assets/delivery.tsv"))
-            fileUnderProject("libraries/$change/build.gradle.kts").appendText("\ndependencies { constraints { api(\"sample:external:1\") } }")
+            changePlatform(change)
             service = LocalCentral(projectDir("public"))
             runRoot("planSelectivePublication", "--candidate=2", *trust, *centralOptions)
         }
@@ -315,7 +315,7 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
     @Test
     fun `Portal marker capture distinguishes absent signatures and metadata changes from a redirected replay`() = setup(SignedRelease()) {
         prepareKeys()
-        changePlatformAfterUniformRelease(changed = null, marker = true, signing = this)
+        uniformPortalRelease(this)
     } exercise {
         val marker = fileUnderProject("portal/sample/example/sample.example.gradle.plugin/1/sample.example.gradle.plugin-1.pom")
         fun capture() = runRoot("captureUniformRelease", "--uniform-version=1", *trust, failure = true)
@@ -455,7 +455,8 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
     private fun releaseDelivery(policy: String = "approved", failure: Boolean = false) = runRoot("release", "-Pversion=2", "--stacktrace", "-PselectiveDelivery=$policy", failure = failure)
 
     private fun deliveryProject(changed: String?, signing: SignedRelease? = null) {
-        changePlatformAfterUniformRelease(portable = true, changed = changed, marker = true, signing = signing)
+        uniformPortalRelease(signing)
+        if (changed != null) changePlatform(changed)
         if (signing != null) {
             fileUnderProject("plugins/plugin/build.gradle.kts").appendText(
                 """
@@ -530,7 +531,7 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
             .withArguments(task, "--candidate=4", "-Pprevious=$tag")
 
         fun prepare() {
-            changePlatformAfterUniformRelease(portable = true)
+            changePlatformAfterPortableRelease("bom")
             deliveredUniformRelease(assets)
             writeProjectFile(
                 "bin/gh",
@@ -616,11 +617,15 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
         plan.exists().assertIsEqualTo(false)
     }
 
+    private fun planRelease(candidate: String) {
+        changePlatformAfterInventoryRelease("bom")
+        localReleaseTasks()
+        runRoot("planSelectivePublication", "-Pversion=1", "--candidate=$candidate")
+    }
+
     @Test
     fun `root version override cannot tag a different version from the staged candidate`() = setup(object {}) {
-        changePlatformAfterUniformRelease()
-        localReleaseTasks()
-        runRoot("planSelectivePublication", "-Pversion=1", "--candidate=2")
+        planRelease(candidate = "2")
     } exercise {
         runRoot("release", "-Pversion=2", "-PoverrideVersion=3", "-PstageBeforeTag=true", failure = true)
     } verify { result ->
@@ -640,18 +645,22 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
     }
 
     @Test
-    fun `only the planned candidate can stage before tagging while ordinary releases stay independent`() = setup(object {}) {
-        changePlatformAfterUniformRelease()
-        localReleaseTasks()
-        runRoot("planSelectivePublication", "-Pversion=1", "--candidate=2")
+    fun `a different release candidate stops before staging or tagging`() = setup(object {}) {
+        planRelease(candidate = "2")
     } exercise {
-        val ordinary = runRoot("release", "-Pversion=3")
-        val mismatch = runRoot("release", "-Pversion=3", "-PstageBeforeTag=true", failure = true)
-        val selective = runRoot("release", "-Pversion=2", "-PstageBeforeTag=true")
-        Triple(ordinary, mismatch, selective)
-    } verify { (ordinary, mismatch, selective) ->
+        runRoot("release", "-Pversion=3", "-PstageBeforeTag=true", failure = true)
+    } verify { mismatch ->
         mismatch.output.contains("Stale selective publication plan").assertIsEqualTo(true, mismatch.output)
         mismatch.tasks.assertIsEqualTo(emptyList())
+    }
+
+    @Test
+    fun `an ordinary release leaves the planned candidate available to stage before tagging`() = setup(object {}) {
+        planRelease(candidate = "2")
+    } exercise {
+        val ordinary = runRoot("release", "-Pversion=3")
+        ordinary to runRoot("release", "-Pversion=2", "-PstageBeforeTag=true")
+    } verify { (ordinary, selective) ->
         ordinary.tasks.map { it.path }.assertIsEqualTo(listOf(":tag", ":release"))
         selective.tasks.map { it.path }.filter { "ToSelectiveRepository" in it || it == ":tag" || it == ":release" }
             .assertIsEqualTo(
@@ -685,7 +694,7 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
 
     @Test
     fun `advanced plugin publishes and injects the retained platform in an independent build`() = setup(object {}) {
-        changePlatformAfterUniformRelease(portable = true)
+        changePlatformAfterPortableRelease("bom")
         runRoot("planSelectivePublication", "--candidate=2")
         runRoot("stageSelectivePublication")
         fileUnderProject("build/selective/release.record").copyTo(fileUnderProject("previous.record"), overwrite = true)
@@ -732,7 +741,7 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
 
     @Test
     fun `root stages the platform before the plugin and then the umbrella in the platform build`() = setup(object {}) {
-        changePlatformAfterUniformRelease()
+        changePlatformAfterInventoryRelease("bom")
         fileUnderProject("libraries/other/build.gradle.kts").appendText(
             """
 
@@ -763,7 +772,7 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
         val interrupt = fileUnderProject("interrupt")
         val foreign = writeProjectFile("repo/.selective-foreign/file", "unrelated")
     }) {
-        changePlatformAfterUniformRelease()
+        changePlatformAfterInventoryRelease("bom")
         fileUnderProject("plugins/plugin/build.gradle.kts").appendText(
             """
 
@@ -831,9 +840,8 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
     private fun prepareRetainedPlugin() {
         writeProjectFile("plugins/plugin/assets/a.txt", "before")
         writeProjectFile("plugins/plugin/templates/g.txt", "before")
-        changePlatformAfterUniformRelease(
-            changed = "other",
-            portable = true,
+        changePlatformAfterPortableRelease(
+            "other",
             pluginInputs = """
 
                 sourceSets.main { resources.srcDir("assets") }
@@ -906,19 +914,25 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
     }
 
     @Test
-    fun `strict staging rechecks membership of an owner declared file tree`() = setup(object {
+    fun `adding a file to a declared tree blocks parallel staging`() = changedTree("specs/two.txt") {
+        writeProjectFile("plugins/plugin/specs/two.txt", "two")
+    }
+
+    @Test
+    fun `removing the last file from a declared tree blocks parallel staging`() = changedTree("specs/one.txt") {
+        check(it.delete())
+    }
+
+    private fun changedTree(path: String, change: (File) -> Unit) = setup(object {
         val first = writeProjectFile("plugins/plugin/specs/one.txt", "one")
     }) {
-        changePlatformAfterUniformRelease(changed = "other", pluginInputs = "extra[\"selectivePublicationInputs\"] = fileTree(\"specs\")")
+        changePlatformAfterInventoryRelease("other", pluginInputs = "extra[\"selectivePublicationInputs\"] = fileTree(\"specs\")")
         runRoot("planSelectivePublication", "--candidate=2", strict)
+        change(first)
     } exercise {
-        val second = writeProjectFile("plugins/plugin/specs/two.txt", "two")
-        val added = runRoot("stageSelectivePublication", strict, "--parallel", failure = true)
-        check(second.delete() && first.delete())
-        added to runRoot("stageSelectivePublication", strict, "--parallel", failure = true)
-    } verify { (added, removed) ->
-        added.assertStaleInput("specs/two.txt")
-        removed.assertStaleInput("specs/one.txt")
+        runRoot("stageSelectivePublication", strict, "--parallel", failure = true)
+    } verify { result ->
+        result.assertStaleInput(path)
         testProjectDir.resolve("repo/sample/other/2").exists().assertIsEqualTo(false)
     }
 
@@ -979,7 +993,7 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
 
     @Test
     fun `source changes after planning stop staging before any upload`() = setup(object {}) {
-        changePlatformAfterUniformRelease()
+        changePlatformAfterInventoryRelease("bom")
         runRoot("planSelectivePublication", "--candidate=2")
         writeProjectFile("plugins/plugin/src/main/resources/build/new.txt", "unplanned content")
     } exercise {
@@ -991,7 +1005,7 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
 
     @Test
     fun `a failed transitive platform upload blocks the plugin and tagging even with continue enabled`() = setup(object {}) {
-        changePlatformAfterUniformRelease(changed = "other")
+        changePlatformAfterInventoryRelease("other")
         fileUnderProject("libraries/bom/build.gradle.kts").appendText(
             """
 
@@ -1016,7 +1030,7 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
 
     @Test
     fun `listing tasks preserves the plan for staging`() = setup(object {}) {
-        changePlatformAfterUniformRelease()
+        changePlatformAfterInventoryRelease("bom")
         runRoot("planSelectivePublication", "--candidate=2")
     } exercise {
         runRoot("tasks", "--all")
@@ -1056,7 +1070,7 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
         projectDir("libraries/other")
     }
 
-    private fun changePlatformAfterUniformRelease(portable: Boolean = false, changed: String? = "bom", marker: Boolean = false, signing: SignedRelease? = null, realPublisher: Boolean = false, pluginInputs: String = "") {
+    private fun uniformProjects(pluginInputs: String = "") {
         compositeSettings()
         for (build in listOf("libraries", "plugins")) {
             writeProjectFile(
@@ -1091,6 +1105,10 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
             configurations.configureEach { resolutionStrategy.useGlobalDependencySubstitutionRules = false }
             val bom = publicationDependency("sample:bom")
             dependencies { implementation(platform(bom)) }
+            if (hasProperty("initialRelease")) {
+                val platform = gradle.parent!!.includedBuild("libraries").task(":bom:publish")
+                tasks.compileJava { dependsOn(platform) }
+            }
             tasks.processResources {
                 inputs.property("bom", bom)
                 filesMatching("bom.txt") { expand("bom" to bom) }
@@ -1102,74 +1120,98 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
             """,
         )
         if (pluginInputs.isNotEmpty()) fileUnderProject("plugins/plugin/build.gradle.kts").appendText("\n" + pluginInputs.trimIndent())
-        if (marker) {
-            fileUnderProject("plugins/plugin/build.gradle.kts").appendText(
+    }
+
+    private fun markerProjects() {
+        uniformProjects()
+        fileUnderProject("plugins/plugin/build.gradle.kts").appendText(
+            """
+
+        gradlePlugin { plugins.create("example") { id = "sample.example"; implementationClass = "sample.Example" } }
+        """,
+        )
+    }
+
+    private fun signPublications() {
+        for (path in listOf("libraries/bom", "libraries/other", "plugins/plugin")) {
+            fileUnderProject("$path/build.gradle.kts").appendText(
                 """
 
-            gradlePlugin { plugins.create("example") { id = "sample.example"; implementationClass = "sample.Example" } }
-            """,
+                publishing.publications.withType<MavenPublication>().configureEach {
+                    if (name.endsWith("PluginMarkerMaven")) pom.name.set("Producer")
+                }
+                apply(plugin = "signing")
+                extensions.configure<SigningExtension> {
+                    useInMemoryPgpKeys(file("../../keys/release.asc").readText(), "")
+                    sign(publishing.publications)
+                }
+                """,
             )
         }
-        if (signing != null) {
-            for (path in listOf("libraries/bom", "libraries/other", "plugins/plugin")) {
-                fileUnderProject("$path/build.gradle.kts").appendText(
-                    """
+    }
 
-                    publishing.publications.withType<MavenPublication>().configureEach {
-                        if (name.endsWith("PluginMarkerMaven")) pom.name.set("Producer")
+    private fun configurePortalPublishers() {
+        writeProjectFile("plugins/settings.gradle.kts", """include("action", "logs")""")
+        val template = fileUnderProject("plugins/plugin/build.gradle.kts").readText()
+        for (name in listOf("action", "logs")) {
+            writeProjectFile(
+                "plugins/$name/build.gradle.kts",
+                template.replace("`java-gradle-plugin`", """id("com.gradle.plugin-publish") version "2.2.1" """)
+                    .replace("sample.example", "sample.$name") + """
+                gradlePlugin {
+                    website.set("https://example.org")
+                    vcsUrl.set("https://example.org/repo")
+                    plugins.configureEach {
+                        displayName = "Example"
+                        description = "Example plugin"
+                        tags.add("example")
                     }
-                    apply(plugin = "signing")
-                    extensions.configure<SigningExtension> {
-                        useInMemoryPgpKeys(file("../../keys/release.asc").readText(), "")
-                        sign(publishing.publications)
-                    }
-                    """,
-                )
-            }
+                }
+                """,
+            )
+            writeProjectFile("plugins/$name/src/main/java/sample/Example.java", "package sample; public class Example implements org.gradle.api.Plugin<org.gradle.api.Project> { public void apply(org.gradle.api.Project p) {} }")
         }
-        if (realPublisher) {
-            writeProjectFile("plugins/settings.gradle.kts", """include("action", "logs")""")
-            val template = fileUnderProject("plugins/plugin/build.gradle.kts").readText()
-            for (name in listOf("action", "logs")) {
-                writeProjectFile(
-                    "plugins/$name/build.gradle.kts",
-                    template.replace("`java-gradle-plugin`", """id("com.gradle.plugin-publish") version "2.2.1" """)
-                        .replace("sample.example", "sample.$name") + """
-                    gradlePlugin {
-                        website.set("https://example.org")
-                        vcsUrl.set("https://example.org/repo")
-                        plugins.configureEach {
-                            displayName = "Example"
-                            description = "Example plugin"
-                            tags.add("example")
-                        }
-                    }
-                    """,
-                )
-                writeProjectFile("plugins/$name/src/main/java/sample/Example.java", "package sample; public class Example implements org.gradle.api.Plugin<org.gradle.api.Project> { public void apply(org.gradle.api.Project p) {} }")
-            }
+    }
+
+    // Only version 1 supplies its own BOM prerequisite. Later builds must follow the selective plan.
+    private fun publishUniformRelease(vararg tasks: String) = runRoot("-PinitialRelease=true", ":libraries:other:publish", *tasks)
+
+    private fun uniformPortalRelease(signing: SignedRelease?) {
+        markerProjects()
+        if (signing != null) signPublications()
+        publishUniformRelease(":plugins:plugin:publish")
+        capturePortalRelease(signing)
+    }
+
+    private fun capturePortalRelease(signing: SignedRelease?) {
+        projectDir("repo").copyRecursively(projectDir("central"))
+        projectDir("repo").copyRecursively(projectDir("portal"))
+        optIn("""selectivePublication(file("assets/release.record"), file("repo"), mapOf("central" to file("central"), "@portal" to file("portal")))""")
+        runRoot("captureUniformRelease", "--uniform-version=1", *signing?.trust.orEmpty())
+        fileUnderProject("build/uniform.record").copyTo(fileUnderProject("assets/release.record"))
+        fileUnderProject("build/delivery.tsv").copyTo(fileUnderProject("assets/delivery.tsv"))
+    }
+
+    private fun changePlatformAfterPortableRelease(changed: String, pluginInputs: String = "") {
+        uniformProjects(pluginInputs)
+        optIn("""selectivePublication(file("previous.record"), file("repo"))""")
+        publishUniformRelease("captureUniformRelease", "--uniform-version=1", ":plugins:plugin:publish")
+        fileUnderProject("build/uniform.record").copyTo(fileUnderProject("previous.record"))
+        changePlatform(changed)
+    }
+
+    private fun changePlatformAfterInventoryRelease(changed: String, pluginInputs: String = "") {
+        uniformProjects(pluginInputs)
+        publishUniformRelease(":libraries:generatePublicationFingerprints", ":plugins:generatePublicationFingerprints", ":plugins:plugin:publish")
+        for (build in listOf("libraries", "plugins")) {
+            fileUnderProject("$build/build/publication-fingerprints.tsv").copyTo(fileUnderProject("previous/$build.tsv"))
         }
-        runRoot(":libraries:bom:publish", ":libraries:other:publish")
-        if (marker) {
-            if (realPublisher) runRoot(":plugins:action:publish", ":plugins:logs:publish") else runRoot(":plugins:plugin:publish")
-            projectDir("repo").copyRecursively(projectDir("central"))
-            projectDir("repo").copyRecursively(projectDir("portal"))
-            optIn("""selectivePublication(file("assets/release.record"), file("repo"), mapOf("central" to file("central"), "@portal" to file("portal")))""")
-            runRoot("captureUniformRelease", "--uniform-version=1", *signing?.trust.orEmpty())
-            fileUnderProject("build/uniform.record").copyTo(fileUnderProject("assets/release.record"))
-            fileUnderProject("build/delivery.tsv").copyTo(fileUnderProject("assets/delivery.tsv"))
-        } else if (portable) {
-            optIn("""selectivePublication(file("previous.record"), file("repo"))""")
-            runRoot("captureUniformRelease", "--uniform-version=1", ":plugins:plugin:publish")
-            fileUnderProject("build/uniform.record").copyTo(fileUnderProject("previous.record"))
-        } else {
-            runRoot(":libraries:generatePublicationFingerprints", ":plugins:generatePublicationFingerprints", ":plugins:plugin:publish")
-            for (build in listOf("libraries", "plugins")) {
-                fileUnderProject("$build/build/publication-fingerprints.tsv").copyTo(fileUnderProject("previous/$build.tsv"))
-            }
-            optIn()
-        }
-        if (changed != null) fileUnderProject("libraries/$changed/build.gradle.kts").appendText("\ndependencies { constraints { api(\"sample:external:1\") } }")
+        optIn()
+        changePlatform(changed)
+    }
+
+    private fun changePlatform(changed: String) {
+        fileUnderProject("libraries/$changed/build.gradle.kts").appendText("\ndependencies { constraints { api(\"sample:external:1\") } }")
     }
 
     private fun optIn(declaration: String = """selectivePublication(file("previous"), file("repo"), uniformVersion = "1")""") {

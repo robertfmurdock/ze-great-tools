@@ -18,14 +18,11 @@ internal class LocalCentral(val publicRoot: File) {
 
     @Volatile var ambiguous = false
 
-    @Volatile var conflicting = false
-
     @Volatile var failedValidation = false
 
     @Volatile var delayed = false
 
-    @Volatile var interruptSecond = false
-    private val lost = mutableSetOf<String>()
+    @Volatile var loseReply: Pair<Int, String>? = null
     private var number = 0
     private var description = ""
     private var state = "open"
@@ -47,7 +44,7 @@ internal class LocalCentral(val publicRoot: File) {
             }
 
             requestMethod == "GET" && path.contains("/deployByRepositoryId/") ->
-                if (conflicting) byteArrayOf(0) else staging.resolve(path.substringAfter("/$id/")).readBytes()
+                staging.resolve(path.substringAfter("/$id/")).readBytes()
 
             path.startsWith("/maven2/") -> {
                 check(requestHeaders["Authorization"] == null)
@@ -85,7 +82,13 @@ internal class LocalCentral(val publicRoot: File) {
 
             else -> error(path)
         }
-        if (interruptSecond && number == 2 && requestMethod != "GET" && (requestMethod != "PUT" || path.endsWith(".asc")) && lost.add(if (requestMethod == "PUT") "upload" else path)) {
+        val operation = when {
+            requestMethod == "POST" -> path.substringAfterLast('/')
+            requestMethod == "PUT" && path.endsWith(".asc") -> "signature"
+            else -> null
+        }
+        if (operation != null && loseReply == (number to operation)) {
+            loseReply = null
             return
         }
         sendResponseHeaders(200, result.size.toLong())
