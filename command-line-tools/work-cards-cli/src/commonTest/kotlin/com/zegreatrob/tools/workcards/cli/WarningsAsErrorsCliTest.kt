@@ -10,6 +10,7 @@ import com.zegreatrob.tools.workcards.TestWorkspace
 import com.zegreatrob.tools.workcards.WorkspaceFile
 import com.zegreatrob.tools.workcards.isFile
 import com.zegreatrob.tools.workcards.writeText
+import kotlin.random.Random
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -54,13 +55,17 @@ class WarningsAsErrorsCliTest {
     }
 
     @Test
-    fun escalatedWarningPreventsInstallingTheSkill() = setup(object {
-        val target = "build/tmp/escalated-skill"
+    fun aWarningPreventsInstallingTheSkillOnlyWhenWarningsAreErrors() = setup(object {
+        val target = "build/tmp/skill-${Random.nextLong().toULong()}"
+        val skill = WorkspaceFile("$target/SKILL.md")
     }) exercise {
-        runWithWarning("skill", "--install=$target", "--warnings-as-errors=true")
-    } verify { result ->
-        result.statusCode.assertIsEqualTo(1, result.stderr)
-        WorkspaceFile("$target/SKILL.md").isFile.assertIsEqualTo(false)
+        listOf("true", "false").map { warningsAsErrors ->
+            val result = runWithWarning("skill", "--install=$target", "--warnings-as-errors=$warningsAsErrors")
+            result.statusCode to skill.isFile
+        }
+    } verify { (escalated, permitted) ->
+        escalated.assertIsEqualTo(1 to false)
+        permitted.assertIsEqualTo(0 to true)
     }
 
     @Test

@@ -30,18 +30,28 @@ class WarningsAsErrorsWiringTest {
     }
 
     @Test
-    fun rootSettingReachesASubprojectThatAppliesThePluginUnlessItSetsItsOwn() = setup(object {
+    fun subprojectThatAppliesThePluginFollowsTheRootSetting() = setup(object {
         val root = rootWithSubproject()
         val api = root.project(":api").also { it.pluginManager.apply(FingerprintPlugin::class.java) }
-    }) exercise {
+    }) {
         root.extensions.getByType(FingerprintExtension::class.java).warningsAsErrors.set(true)
-        val inherited = api.warningSettings()
+    } exercise {
+        api.warningSettings()
+    } verify { settings ->
+        settings.assertIsEqualTo(mapOf(":api:generateFingerprint" to true, ":api:indexPublicationFiles" to true))
+    }
+
+    @Test
+    fun subprojectKeepsItsOwnSettingWhenTheRootDiffers() = setup(object {
+        val root = rootWithSubproject()
+        val api = root.project(":api").also { it.pluginManager.apply(FingerprintPlugin::class.java) }
+    }) {
+        root.extensions.getByType(FingerprintExtension::class.java).warningsAsErrors.set(true)
         api.extensions.getByType(FingerprintExtension::class.java).warningsAsErrors.set(false)
-        inherited to api.warningSettings()
-    } verify { (inherited, overridden) ->
-        val tasks = listOf(":api:generateFingerprint", ":api:indexPublicationFiles")
-        inherited.assertIsEqualTo(tasks.associateWith { true })
-        overridden.assertIsEqualTo(tasks.associateWith { false })
+    } exercise {
+        api.warningSettings()
+    } verify { settings ->
+        settings.assertIsEqualTo(mapOf(":api:generateFingerprint" to false, ":api:indexPublicationFiles" to false))
     }
 
     private fun rootWithSubproject(): Project {

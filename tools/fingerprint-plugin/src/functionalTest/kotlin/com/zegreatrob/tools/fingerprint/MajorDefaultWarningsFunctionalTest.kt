@@ -5,16 +5,14 @@ import com.zegreatrob.testmints.setup
 import org.junit.jupiter.api.Test
 
 class MajorDefaultWarningsFunctionalTest : FingerprintFunctionalTestBase() {
-    private val manifestWarning = "aggregateFingerprints omits publicationManifest, so its digest covers production files only. " +
-        "The next major release will include the Maven inventory by default, which changes the aggregate digest. " +
-        "To keep today's behavior, set tasks.aggregateFingerprints { publicationManifest.unsetConvention() }. " +
-        "To adopt the new default now, set " +
-        "tasks.aggregateFingerprints { publicationManifest.set(tasks.generatePublicationFingerprints.flatMap { it.manifest }) }."
-
-    private val projectsWarning = "fingerprintConfig omits publicationProjects, so the Maven inventory follows includedProjects. " +
-        "The next major release will select every subproject by default. " +
-        "To keep today's behavior, set fingerprintConfig { publicationProjects.set(includedProjects) }. " +
-        "To adopt the new default now, set fingerprintConfig { publicationProjects.set(emptySet()) }."
+    // Wording can change. These name the omitted setting and the choices that settle it, which callers copy from the warning.
+    private val manifestWarning = "aggregateFingerprints omits publicationManifest"
+    private val manifestChoices = listOf(
+        "publicationManifest.unsetConvention()",
+        "publicationManifest.set(tasks.generatePublicationFingerprints.flatMap { it.manifest })",
+    )
+    private val projectsWarning = "fingerprintConfig omits publicationProjects"
+    private val projectsChoices = listOf("publicationProjects.set(includedProjects)", "publicationProjects.set(emptySet())")
 
     @Test
     fun `aggregation with an omitted publication manifest warns even when the configuration cache is reused`() = setup(object {
@@ -26,6 +24,7 @@ class MajorDefaultWarningsFunctionalTest : FingerprintFunctionalTestBase() {
     } verify { (stored, reused) ->
         reused.output.contains("Configuration cache entry reused").assertIsEqualTo(true, reused.output)
         listOf(stored, reused).map { it.output.occurrences(manifestWarning) }.assertIsEqualTo(listOf(1, 1))
+        manifestChoices.filterNot { it in stored.output }.assertIsEqualTo(emptyList(), stored.output)
     }
 
     @Test
@@ -48,13 +47,10 @@ class MajorDefaultWarningsFunctionalTest : FingerprintFunctionalTestBase() {
     }
 
     @Test
-    fun `aggregation with an explicit publication manifest choice does not warn`() = setup(object {
-        val choices = listOf(
-            "publicationManifest.set(tasks.generatePublicationFingerprints.flatMap { it.manifest })",
-            "publicationManifest.unsetConvention()",
-        )
+    fun `aggregation warns until the caller makes either publication manifest choice`() = setup(object {
+        val omitted = ""
     }) exercise {
-        choices.map { choice ->
+        (listOf(omitted) + manifestChoices).map { choice ->
             writeProject(
                 "sample",
                 """plugins { id("com.zegreatrob.tools.fingerprint") }
@@ -63,7 +59,7 @@ class MajorDefaultWarningsFunctionalTest : FingerprintFunctionalTestBase() {
             gradle(testProjectDir, "aggregateFingerprints", "--rerun-tasks").output.occurrences(manifestWarning)
         }
     } verify { counts ->
-        counts.assertIsEqualTo(listOf(0, 0))
+        counts.assertIsEqualTo(listOf(1, 0, 0))
     }
 
     @Test
@@ -74,22 +70,21 @@ class MajorDefaultWarningsFunctionalTest : FingerprintFunctionalTestBase() {
         gradle(testProjectDir, "generatePublicationFingerprints", *configurationCacheArgs(isolated = false))
     } verify { result ->
         result.output.occurrences(projectsWarning).assertIsEqualTo(1, result.output)
+        projectsChoices.filterNot { it in result.output }.assertIsEqualTo(emptyList(), result.output)
     }
 
     @Test
-    fun `Maven inventory does not warn when its selection will not change`() = setup(object {
-        val configs = listOf(
-            """includedProjects.set(setOf("api")); publicationProjects.set(emptySet())""",
-            """includedProjects.set(setOf("api")); publicationProjects.set(includedProjects)""",
-            "",
-        )
+    fun `Maven inventory warns only when production is restricted without a publication projects choice`() = setup(object {
+        val restricted = """includedProjects.set(setOf("api"))"""
+        val unrestricted = ""
+        val configs = listOf(restricted) + projectsChoices.map { "$restricted; $it" } + unrestricted
     }) exercise {
         configs.map { config ->
             writeMavenProject(config)
             gradle(testProjectDir, "generatePublicationFingerprints", "--rerun-tasks").output.occurrences(projectsWarning)
         }
     } verify { counts ->
-        counts.assertIsEqualTo(listOf(0, 0, 0))
+        counts.assertIsEqualTo(listOf(1, 0, 0, 0))
     }
 
     // A cache shared across test runs could already hold the omitted configuration's result.

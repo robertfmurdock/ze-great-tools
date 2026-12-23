@@ -109,18 +109,18 @@ class TagFunctionalTest : TagTestSpec {
         listOf(stored, reused).map { it.split(warning).size - 1 }.assertIsEqualTo(listOf(1, 1), stored + reused)
     }
 
-    @OptIn(InternalToolsApi::class)
     @Test
     fun pushScopeSetOnTheTaskDoesNotWarnThatItIsOmitted() = setup(object {
         val runner = tagRunner("1.2.1")
     }) {
         configureWithOverrides(releaseBranch = "master", userName = "Test", userEmail = "test@example.org")
         File(buildFile).appendText("\ntasks.tag { pushScope.set(\"all\") }\n")
+        injectWarning("Another warning")
         initializeGitRepo(listOf("init", "[patch] change"), "1.2.0")
     } exercise {
         runner.build()
     } verify { result ->
-        result.output.contains(TagWarnings.OMITTED_PUSH_SCOPE).assertIsEqualTo(false, result.output)
+        result.output.lines().filter { it.startsWith("WARNING: ") }.assertIsEqualTo(listOf("WARNING: Another warning"), result.output)
     }
 
     @Test

@@ -50,7 +50,8 @@ class AllContributionFunctionalTest : AllContributionTestSpec {
         showCommands: Boolean?,
         requireFreshTags: Boolean?,
     ) {
-        enableTransparency = showCommands == true
+        // Quiet runs hide Git commands whatever the setting, so they cannot show that it works.
+        enableTransparency = showCommands != null
         setup()
         File(buildFile).writeText(
             """

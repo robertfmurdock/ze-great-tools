@@ -77,20 +77,10 @@ interface ListWorkCardFieldsTestSpec {
         writeCard("agents.d/work_completed/CPL-1-a.md", "# Archived")
     } exercise {
         listOf(orderedListing("archived", "git"), orderedListing("archived", "field:done"), sortedListing("archived", "field:done"))
-    } verify { listings ->
-        listings.map { it.warnings }.assertIsEqualTo(
-            listOf(
-                listOf(
-                    "--completion=git is deprecated. The next major release may remove it. " +
-                        "To migrate now, use --sort=entered, which also dates active cards and can date renamed cards differently.",
-                ),
-                listOf(
-                    "--completion=field:done is deprecated. The next major release may remove it. " +
-                        "To migrate now, use --sort=field:done, which also dates active cards.",
-                ),
-                emptyList(),
-            ),
-        )
+    } verify { (byGit, byField, sorted) ->
+        byGit.warnings.map { "--completion=git" in it && "--sort=entered" in it }.assertIsEqualTo(listOf(true), "$byGit")
+        byField.warnings.map { "--completion=field:done" in it && "--sort=field:done" in it }.assertIsEqualTo(listOf(true), "$byField")
+        sorted.warnings.assertIsEqualTo(emptyList())
     }
 
     @Test

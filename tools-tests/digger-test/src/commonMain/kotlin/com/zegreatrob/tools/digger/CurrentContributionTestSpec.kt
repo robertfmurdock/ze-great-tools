@@ -180,13 +180,24 @@ interface CurrentContributionTestSpec : SetupWithOverrides {
     }
 
     @Test
-    fun explicitFreshTagsSettingDoesNotWarnOfTheDefaultChange() = longAsyncSetup(object {}) {
+    fun freshTagsSetInTheSettingsFileDoesNotWarnOfTheDefaultChange() = longAsyncSetup(object {}) {
         setupWithDefaults()
+        """{"requireFreshTags":false}""".writeToFile("$projectDir/.digger")
         initializeGitRepo(directory = projectDir, addFileNames = addFileNames, commits = listOf("first"))
     } exercise {
-        outputsWithExplicitFreshTags(projectDir, ::setupWithDefaults) { runCurrentContributionData().output }
-    } verify { outputs ->
-        outputs.assertNoFreshTagsDefaultChangeWarnings()
+        runCurrentContributionData()
+    } verify { result ->
+        result.output.freshTagsDefaultChangeWarnings().assertIsEqualTo(0, result.output)
+    }
+
+    @Test
+    fun freshTagsSetInTheAdapterDoesNotWarnOfTheDefaultChange() = longAsyncSetup(object {}) {
+        setupWithOverrides(requireFreshTags = false)
+        initializeGitRepo(directory = projectDir, addFileNames = addFileNames, commits = listOf("first"))
+    } exercise {
+        runCurrentContributionData()
+    } verify { result ->
+        result.output.freshTagsDefaultChangeWarnings().assertIsEqualTo(0, result.output)
     }
 
     @Test
@@ -1131,9 +1142,6 @@ interface CurrentContributionTestSpec : SetupWithOverrides {
         runCurrentContributionData()
     } verify { result ->
         result.output.contains("checkout is shallow").assertIsEqualTo(false)
-        result.output.contains("git").assertIsEqualTo(
-            false,
-            "Expected no git commands in output when showCommands disabled. Output:\n${result.output}",
-        )
+        result.output.lines().filter { it.startsWith("git ") }.assertIsEqualTo(emptyList(), result.output)
     }
 }

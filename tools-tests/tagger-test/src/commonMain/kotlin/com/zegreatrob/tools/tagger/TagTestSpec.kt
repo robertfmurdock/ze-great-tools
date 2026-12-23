@@ -185,13 +185,14 @@ interface TagTestSpec {
         val origin = createTempDirectory()
     }) {
         configureWithOverrides(releaseBranch = "master", userName = "Test", userEmail = "test@example.org", pushScope = pushScope)
+        injectWarning("Another warning")
         runProcess(listOf("git", "init", "--bare"), origin)
         initializeGitRepo(listOf("init", "[patch] change"), "1.2.0", origin)
     } exercise {
         execute("1.2.1")
     } verifyAnd { result ->
         val message = result.assertIsOfType<TestResult.Success>().message
-        message.contains(TagWarnings.OMITTED_PUSH_SCOPE).assertIsEqualTo(false, message)
+        message.lines().filter { it.startsWith("WARNING: ") }.assertIsEqualTo(listOf("WARNING: Another warning"), message)
         GitAdapter(origin).listAllTagNames().contains("1.2.1").assertIsEqualTo(true)
     } teardown {
         removeDirectory(origin)

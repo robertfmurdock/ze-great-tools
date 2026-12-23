@@ -34,12 +34,16 @@ class FreshTagsDefaultChangeFunctionalTest {
             .build().output
     }
 
+    private fun List<String>.assertSecondReusedTheConfigurationCache() = last()
+        .contains("Reusing configuration cache").assertIsEqualTo(true, last())
+
     private fun String.defaultChangeWarnings() = lines().count { DiggerCore.FRESH_TAGS_DEFAULT_CHANGE in it }
 
     @Test
     fun omittedSettingWarnsOnceForEachReportWhenTheConfigurationCacheIsStoredAndReused() = setup(object {}) exercise {
         storeAndReuse()
     } verify { outputs ->
+        outputs.assertSecondReusedTheConfigurationCache()
         outputs.map { it.defaultChangeWarnings() }.assertIsEqualTo(listOf(2, 2), outputs.joinToString("\n"))
     }
 
@@ -64,6 +68,7 @@ class FreshTagsDefaultChangeFunctionalTest {
     } exercise {
         storeAndReuse("callsTheExtension", "anotherReport")
     } verify { outputs ->
+        outputs.assertSecondReusedTheConfigurationCache()
         outputs.map { it.defaultChangeWarnings() }.assertIsEqualTo(listOf(3, 3), outputs.joinToString("\n"))
     }
 
@@ -73,6 +78,7 @@ class FreshTagsDefaultChangeFunctionalTest {
     } exercise {
         storeAndReuse()
     } verify { outputs ->
+        outputs.assertSecondReusedTheConfigurationCache()
         outputs.map { it.defaultChangeWarnings() }.assertIsEqualTo(listOf(0, 0), outputs.joinToString("\n"))
     }
 }
