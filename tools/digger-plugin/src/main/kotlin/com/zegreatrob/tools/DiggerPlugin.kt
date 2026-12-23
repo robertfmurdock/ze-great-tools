@@ -17,6 +17,8 @@ class DiggerPlugin : Plugin<Project> {
         val digger = createDiggerExtension(project)
         val exportToGithub = project.findProperty("exportToGithub")
         val diggerBuildDirectory: Provider<Directory> = project.layout.buildDirectory.dir("digger")
+        project.tasks.withType(CurrentContributionData::class.java).configureEach { it.configurationWarnings.addAll(digger.configurationWarnings) }
+        project.tasks.withType(AllContributionData::class.java).configureEach { it.configurationWarnings.addAll(digger.configurationWarnings) }
         registerDiggerGuideTask(project)
         val gitHead = registerGitHeadTask(project, digger, diggerBuildDirectory)
         registerCurrentContributionDataTask(project, digger, gitHead, exportToGithub)
@@ -27,6 +29,7 @@ class DiggerPlugin : Plugin<Project> {
         val digger = project.extensions.create("digger", DiggerExtension::class.java)
         digger.label.convention(digger.fileConfig.map { it.label ?: project.name })
         digger.workingDirectory.convention(project.rootDir)
+        digger.configurationWarnings.convention(project.providers.provider { digger.decideConfigurationWarnings() })
         return digger
     }
 
@@ -54,7 +57,6 @@ class DiggerPlugin : Plugin<Project> {
             task.group = "analysis"
             task.description = "Read-only: Analyze contributions for current commit"
             task.diggerExtension = digger
-            task.configurationWarnings.set(project.providers.provider { digger.configurationWarnings() })
             task.dependsOn(gitHead)
             task.inputs.file(gitHead.map { it.outputFile })
             task.outputFile.set(project.layout.buildDirectory.file("digger/current.json"))
@@ -74,7 +76,6 @@ class DiggerPlugin : Plugin<Project> {
             task.group = "analysis"
             task.description = "Read-only: Analyze contributions across all repository history"
             task.diggerExtension = digger
-            task.configurationWarnings.set(project.providers.provider { digger.configurationWarnings() })
             task.dependsOn(gitHead)
             task.inputs.file(gitHead.map { it.outputFile })
             task.outputFile.set(project.layout.buildDirectory.file("digger/all.json"))

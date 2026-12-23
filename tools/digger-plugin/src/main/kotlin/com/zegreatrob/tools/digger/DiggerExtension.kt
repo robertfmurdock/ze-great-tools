@@ -12,6 +12,7 @@ import com.zegreatrob.tools.digger.json.toConventionRegex
 import org.gradle.api.GradleException
 import org.gradle.api.logging.Logging
 import org.gradle.api.model.ObjectFactory
+import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.Optional
@@ -94,8 +95,10 @@ open class DiggerExtension(private val objectFactory: ObjectFactory) {
             commandLogger = if (showCommands.get()) logger else null,
         )
 
-    /** Warnings decided by configuration alone. Evaluate once, at configuration time when the cache is stored. */
-    internal fun configurationWarnings(): List<String> = listOfNotNull(
+    /** Warnings decided by configuration alone. A property, so the configuration cache stores the decision with this extension. */
+    internal val configurationWarnings: ListProperty<String> = objectFactory.listProperty(String::class.java)
+
+    internal fun decideConfigurationWarnings(): List<String> = listOfNotNull(
         DiggerCore.FRESH_TAGS_DEFAULT_CHANGE.takeIf { freshTagsDefault.usedWhile { requireFreshTags.get() } },
     )
 
@@ -130,9 +133,9 @@ open class DiggerExtension(private val objectFactory: ObjectFactory) {
         throw GradleException(exception.message ?: "", exception)
     }
 
-    fun allContributionData() = allContributionData(configurationWarnings())
+    fun allContributionData() = allContributionData(configurationWarnings.get())
 
-    fun currentContributionData() = currentContributionData(configurationWarnings())
+    fun currentContributionData() = currentContributionData(configurationWarnings.get())
 
     internal fun allContributionData(configurationWarnings: List<String>) = reporting(configurationWarnings) { warn ->
         core(warn).allContributionData()
@@ -146,7 +149,7 @@ open class DiggerExtension(private val objectFactory: ObjectFactory) {
 
     /** The extension's one warning channel: configuration warnings first, then those the report raises. */
     private fun <T> reporting(configurationWarnings: List<String>, report: (warn: (String) -> Unit) -> T): T = try {
-        reportWarnings(warningsAsErrors.get(), emit = { Logging.getLogger(DiggerExtension::class.java).quiet(it) }) { warn ->
+        reportWarnings(warningsAsErrors.get(), emit = { Logging.getLogger(DiggerExtension::class.java).warn(it) }) { warn ->
             configurationWarnings.forEach(warn)
             report(warn)
         }

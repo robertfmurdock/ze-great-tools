@@ -85,7 +85,7 @@ class AllContributionFunctionalTest : AllContributionTestSpec {
         .output
 
     override fun runAllContributionData(): AllContributionTestSpec.AllContributionDataResult {
-        val args = if (enableTransparency) listOf("allContributionData") else listOf("allContributionData", "-q")
+        val args = if (enableTransparency) listOf("allContributionData") else listOf("allContributionData", "--warn")
         val output = GradleRunner.create()
             .withPluginClasspath()
             .forwardOutput()

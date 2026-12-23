@@ -28,9 +28,9 @@ class FreshTagsDefaultChangeFunctionalTest {
     @AfterTest
     fun cleanup() = removeDirectory(projectDir)
 
-    private fun storeAndReuse() = List(2) {
+    private fun storeAndReuse(vararg tasks: String = arrayOf("currentContributionData", "allContributionData")) = List(2) {
         GradleRunner.create().withProjectDir(File(projectDir)).withPluginClasspath()
-            .withArguments("currentContributionData", "allContributionData", "--configuration-cache", "--parallel")
+            .withArguments(*tasks, "--configuration-cache", "--parallel")
             .build().output
     }
 
@@ -41,6 +41,30 @@ class FreshTagsDefaultChangeFunctionalTest {
         storeAndReuse()
     } verify { outputs ->
         outputs.map { it.defaultChangeWarnings() }.assertIsEqualTo(listOf(2, 2), outputs.joinToString("\n"))
+    }
+
+    @Test
+    fun omittedSettingWarnsForTasksTheBuildRegistersItself() = setup(object {}) {
+        File(projectDir, "build.gradle.kts").appendText(
+            """
+            abstract class CallsTheExtension : DefaultTask() {
+                @get:Internal lateinit var extension: Any
+                @TaskAction fun report() {
+                    // TestKit cannot load plugin types in a script restored from the configuration cache.
+                    listOf("currentContributionData", "allContributionData").forEach { extension.javaClass.getMethod(it).invoke(extension) }
+                }
+            }
+            tasks.register<CallsTheExtension>("callsTheExtension") { extension = project.digger }
+            tasks.register<com.zegreatrob.tools.digger.CurrentContributionData>("anotherReport") {
+                diggerExtension = project.digger
+                outputFile.set(layout.buildDirectory.file("another.json"))
+            }
+            """.trimIndent(),
+        )
+    } exercise {
+        storeAndReuse("callsTheExtension", "anotherReport")
+    } verify { outputs ->
+        outputs.map { it.defaultChangeWarnings() }.assertIsEqualTo(listOf(3, 3), outputs.joinToString("\n"))
     }
 
     @Test

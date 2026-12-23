@@ -48,7 +48,7 @@ class WarningsAsErrorsChannelTest {
     )
 
     private fun runner() = GradleRunner.create().withProjectDir(File(projectDir)).withPluginClasspath()
-        .withArguments(reports + listOf("--continue", "--configuration-cache", "-q"))
+        .withArguments(reports + listOf("--continue", "--configuration-cache", "--warn"))
 
     private fun BuildResult.outcomes() = reports.map { task(":$it")?.outcome }
 
