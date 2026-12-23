@@ -187,6 +187,28 @@ class ChecksTest {
     } teardown { api.close() }
 
     @Test
+    fun syntheticWarningFailsAnOtherwisePassingBuildOnlyWhenWarningsAreErrors() = setup(object {
+        val api = ChecksApi()
+        val build = consumer(dir, api).withArguments("warn", "--configuration-cache")
+        val strict = build.environment!! + ("GRADLE_CHECKS_WARNINGS_AS_ERRORS" to "true")
+    }) {
+        // Groovy reaches the plugin's internal service, so no production warning is needed.
+        dir.resolve("build.gradle").appendText(
+            """
+
+            def checks = gradle.sharedServices.registrations.getByName('githubChecks').service
+            tasks.register('warn') { doLast { checks.get().warnings.report('Synthetic warning.') } }
+            """.trimIndent(),
+        )
+    } exercise {
+        build.build() to build.withEnvironment(strict).buildAndFail()
+    } verifyAnd { (lenient, escalated) ->
+        lenient.output.contains("WARNING: Synthetic warning.").assertIsEqualTo(true, lenient.output)
+        escalated.output.contains("Warnings escalated to errors because GRADLE_CHECKS_WARNINGS_AS_ERRORS is enabled: Synthetic warning.")
+            .assertIsEqualTo(true, escalated.output)
+    } teardown { api.close() }
+
+    @Test
     fun rejectedRequestIsANonBlockingErrorEvenWhenWarningsAreErrors() = setup(object {
         val api = ChecksApi(rejectPost = 403)
         val build = consumer(dir, api).let { it.withEnvironment(it.environment!! + ("GRADLE_CHECKS_WARNINGS_AS_ERRORS" to "true")) }

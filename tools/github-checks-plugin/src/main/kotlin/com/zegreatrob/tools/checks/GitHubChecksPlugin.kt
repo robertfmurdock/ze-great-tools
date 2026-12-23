@@ -89,7 +89,7 @@ internal abstract class ChecksService :
 
     private val environment = System.getenv()
     private val logger = Logging.getLogger(ChecksService::class.java)
-    private val warnings = ChecksWarnings.fromEnvironment(environment, logger::warn)
+    val warnings = ChecksWarnings.fromEnvironment(environment, logger::warn)
     private val errorLog = { message: String -> logger.error("ERROR: $message") }
     private val reporter = ChecksClient.fromEnvironment(environment, warnings)?.let {
         Reporter(it, parameters.updateIntervalMillis.get(), errorLog)

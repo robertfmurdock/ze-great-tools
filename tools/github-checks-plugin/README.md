@@ -112,18 +112,17 @@ The check omits configuration and dependency resolution phases, totals and perce
 Paths are sanitized and truncated to 240 characters. Task names can still reveal project details.
 Logs, exception text, command arguments and dependency coordinates are excluded.
 
-The final snapshot may miss late events. Gradle's build work result and any
-[escalated warnings](#treat-warnings-as-errors) determine success or failure,
+The final snapshot may miss late events. Gradle's build work result determines success or failure,
 including failures outside tasks after registration. A reported Gradle cancellation maps to cancelled.
 
 Requests run serially with a two-second request timeout and a three-second final wait budget.
 HTTP rejection stops updates for that invocation. Check permissions and shared API limits before
-retrying. Network failures produce warnings. An early configuration failure, forced termination,
+retrying. Network failures are logged as errors and never fail the build. An early configuration failure, forced termination,
 expired credentials or lost response can leave a missing or open check.
 
 ## Recover an open check
 
-In the local checkout, once GitHub returns a run ID, the plugin includes it in warnings
+In the local checkout, once GitHub returns a run ID, the plugin includes it in errors
 like these for that invocation.
 
 - `GitHub Checks stopped (HTTP 429), check run 12345.`
@@ -131,11 +130,11 @@ like these for that invocation.
 - `GitHub Checks timed out waiting for the final result, check run 12345.`
 
 A timeout can occur during creation, a live update or completion. If GitHub rejects creation
-or the plugin never receives the run ID, the warning omits it. Even when Gradle stops waiting,
+or the plugin never receives the run ID, the error omits it. Even when Gradle stops waiting,
 GitHub may already have applied the final update.
 
 1. Confirm the build outcome in the finished invocation's log. Find the numeric run ID in a
-   rejection or timeout warning or an independent record tied to that invocation, such as a
+   rejection or timeout error or an independent record tied to that invocation, such as a
    trace of its PATCH request.
 2. If you have no exact match, leave the checks alone. Concurrent **Gradle** checks can share
    a name, commit and owning app. Neither timestamps nor the random external ID shown by GitHub
