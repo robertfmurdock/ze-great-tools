@@ -81,12 +81,12 @@ interface ListWorkCardFieldsTestSpec {
         listings.map { it.warnings }.assertIsEqualTo(
             listOf(
                 listOf(
-                    "--completion=git is deprecated and may be removed in the next major version. " +
-                        "Use --sort=entered, which also dates active cards and can date renamed cards differently.",
+                    "--completion=git is deprecated. The next major release may remove it. " +
+                        "To migrate now, use --sort=entered, which also dates active cards and can date renamed cards differently.",
                 ),
                 listOf(
-                    "--completion=field:done is deprecated and may be removed in the next major version. " +
-                        "Use --sort=field:done, which also dates active cards.",
+                    "--completion=field:done is deprecated. The next major release may remove it. " +
+                        "To migrate now, use --sort=field:done, which also dates active cards.",
                 ),
                 emptyList(),
             ),

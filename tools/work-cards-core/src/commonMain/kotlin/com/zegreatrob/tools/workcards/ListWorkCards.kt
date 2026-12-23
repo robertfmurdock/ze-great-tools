@@ -109,7 +109,7 @@ private fun completionDeprecation(completion: String): String {
     } else {
         "--sort=$completion, which also dates active cards"
     }
-    return "--completion=$completion is deprecated and may be removed in the next major version. Use $replacement."
+    return "--completion=$completion is deprecated. The next major release may remove it. To migrate now, use $replacement."
 }
 
 private fun WorkCardLayout.selectedLocations(selection: WorkCardListStatus) = when (selection) {

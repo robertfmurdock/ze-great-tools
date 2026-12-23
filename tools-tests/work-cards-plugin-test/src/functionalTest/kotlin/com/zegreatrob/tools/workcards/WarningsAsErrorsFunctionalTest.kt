@@ -8,7 +8,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 
-// Adds a synthetic warning to every Work Cards task so these tests outlive any particular production warning.
+// Adds a synthetic warning to every Work Cards task at configuration time, so these tests outlive any particular production warning.
 class WarningsAsErrorsFunctionalTest {
     private lateinit var workspace: TestWorkspace
 
@@ -36,14 +36,14 @@ class WarningsAsErrorsFunctionalTest {
 
     private fun writeBuild(warningsAsErrors: String?) = workspace.resolve("build.gradle.kts").writeText(
         listOfNotNull(
+            "@file:OptIn(com.zegreatrob.tools.InternalToolsApi::class)",
             "plugins { id(\"com.zegreatrob.tools.work-cards\") }",
             "workCards {",
             "    exampleFile.set(\"example.md\")",
             warningsAsErrors?.let { "    warningsAsErrors.set($it)" },
             "}",
-            "@OptIn(com.zegreatrob.tools.InternalToolsApi::class)",
             "tasks.withType<com.zegreatrob.tools.workcards.WorkCardsTask>().configureEach {",
-            "    doFirst { (this as com.zegreatrob.tools.workcards.WorkCardsTask).warn(\"Synthetic warning from \$name\") }",
+            "    configurationWarnings.add(\"Synthetic warning from \$name\")",
             "}",
         ).joinToString("\n"),
     )
@@ -51,6 +51,7 @@ class WarningsAsErrorsFunctionalTest {
     private fun runAllTasks(): BuildResult = workCardsRunner(
         workspace,
         "--continue",
+        "--configuration-cache",
         *taskArguments.flatMap { (task, arguments) -> listOf(task) + arguments }.toTypedArray(),
     ).run()
 
@@ -74,7 +75,10 @@ class WarningsAsErrorsFunctionalTest {
         runAllTasks()
     } verify { result ->
         result.outcomes().assertIsEqualTo(taskArguments.mapValues { TaskOutcome.FAILED }, result.output)
-        result.output.contains("Warnings are errors because warningsAsErrors is enabled. Resolve the warnings above or set warningsAsErrors to false.").assertIsEqualTo(true, result.output)
+        taskArguments.keys.filterNot {
+            result.output.contains("Warnings escalated to errors because warningsAsErrors is enabled: Synthetic warning from $it")
+        }.assertIsEqualTo(emptyList(), result.output)
         result.output.contains("Active work cards").assertIsEqualTo(false, result.output)
+        java.io.File(workspace.resolve(".agents/skills/work-cards/SKILL.md").path).exists().assertIsEqualTo(false)
     }
 }

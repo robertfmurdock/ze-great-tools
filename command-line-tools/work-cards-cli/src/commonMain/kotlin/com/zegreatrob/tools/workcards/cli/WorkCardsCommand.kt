@@ -18,8 +18,10 @@ abstract class WorkCardsCommand(name: String) : CliktCommand(name = name) {
 
     /** Call before printing a result so escalated warnings replace it. */
     protected fun reportWarnings() {
-        warnings.messages.forEach { echo(it, err = true) }
-        if (warningsAsErrors && warnings.messages.isNotEmpty()) throw CliktError(WARNINGS_AS_ERRORS, statusCode = 1)
+        warnings.messages.forEach { echo("WARNING: $it", err = true) }
+        if (warningsAsErrors && warnings.messages.isNotEmpty()) {
+            throw CliktError(escalation(warnings.messages), statusCode = 1)
+        }
     }
 }
 
@@ -33,5 +35,4 @@ internal class Warnings {
     }
 }
 
-private const val WARNINGS_AS_ERRORS =
-    "Warnings are errors because warningsAsErrors is enabled. Resolve the warnings above or set warningsAsErrors to false."
+private fun escalation(messages: List<String>) = "Warnings escalated to errors because warningsAsErrors is enabled: ${messages.joinToString("; ")}"

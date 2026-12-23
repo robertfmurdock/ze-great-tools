@@ -12,6 +12,8 @@ class WorkCardsPlugin : Plugin<Project> {
         }
         project.tasks.withType(WorkCardsTask::class.java).configureEach { task ->
             task.warningsAsErrors.convention(extension.warningsAsErrors)
+            // Registered after the task's own actions exist, so it runs before them.
+            task.doFirst { (it as WorkCardsTask).reportConfigurationWarnings() }
         }
         project.tasks.register("installWorkCardsSkill", InstallWorkCardsSkillTask::class.java) { task ->
             task.group = "help"

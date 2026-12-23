@@ -39,7 +39,7 @@ class WarningsAsErrorsCliTest {
     } verify { result ->
         result.statusCode.assertIsEqualTo(0, result.stderr)
         result.stdout.assertIsEqualTo("TOOL-3\n")
-        result.stderr.assertIsEqualTo("Synthetic warning\n")
+        result.stderr.assertIsEqualTo("WARNING: Synthetic warning\n")
     }
 
     @Test
@@ -48,7 +48,7 @@ class WarningsAsErrorsCliTest {
     } verify { result ->
         result.statusCode.assertIsEqualTo(1, result.stderr)
         result.stdout.assertIsEqualTo("")
-        result.stderr.assertIsEqualTo("Synthetic warning\n$ESCALATION\n")
+        result.stderr.assertIsEqualTo("WARNING: Synthetic warning\n$ESCALATION\n")
     }
 
     @Test
@@ -80,9 +80,8 @@ class WarningsAsErrorsCliTest {
     } verify { results ->
         results.keys.assertIsEqualTo(cli().registeredSubcommands().map { it.commandName }.toSet())
         results.mapValues { (_, runs) -> Triple(runs.first.statusCode, runs.second.statusCode, runs.second.stderr) }
-            .assertIsEqualTo(invocations.mapValues { Triple(0, 1, "Synthetic warning\n$ESCALATION\n") })
+            .assertIsEqualTo(invocations.mapValues { Triple(0, 1, "WARNING: Synthetic warning\n$ESCALATION\n") })
     }
 }
 
-private const val ESCALATION =
-    "Warnings are errors because warningsAsErrors is enabled. Resolve the warnings above or set warningsAsErrors to false."
+private const val ESCALATION = "Warnings escalated to errors because warningsAsErrors is enabled: Synthetic warning"

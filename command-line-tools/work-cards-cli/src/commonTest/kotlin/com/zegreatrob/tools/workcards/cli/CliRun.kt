@@ -14,5 +14,5 @@ fun CliRun.successfulReport(): String {
 
 fun CliRun.listing() = com.zegreatrob.tools.workcards.ListWorkCardFieldsTestSpec.Listing(
     successfulReport(),
-    stderr.lines().filter { it.isNotBlank() },
+    stderr.lines().filter { it.startsWith("WARNING: ") }.map { it.removePrefix("WARNING: ") },
 )
