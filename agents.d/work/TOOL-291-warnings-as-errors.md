@@ -21,7 +21,7 @@ Dogfood in this repository: enable the setting for every tool Tools applies to i
    - Fingerprint with `includedProjects` restricted and `publicationProjects` omitted: Maven selection widens to all subprojects (TOOL-237).
    - Work Cards `--completion` (flag, settings key, Gradle property and option): deprecated in favor of `--sort` (TOOL-120).
    Each message names the change, the setting that keeps today's behavior and the one that adopts the future default.
-4. When warnings were raised and the setting is off, the tool prints them and keeps its current result. When it's on, the tool fails: the CLI exits nonzero (JSON output reports `WARNINGS_AS_ERRORS`) and the Gradle task throws. Tagger `tag` and Certifier fail before any side effect. GitHub Checks fails the build when it finishes, because its warnings arise on the reporting thread.
+4. When warnings were raised and the setting is off, the tool prints them and keeps its current result. When it's on, the tool fails: the CLI exits nonzero (JSON output reports `WARNINGS_AS_ERRORS`) and the Gradle task throws. Tagger `tag` and Certifier fail before any side effect. GitHub Checks fails the build when it finishes. Its only warning is its own configuration check; a failed exchange with GitHub is logged as a non-blocking error and never fails the build.
 
 ## Constraints and acceptance evidence
 
@@ -33,8 +33,7 @@ Dogfood in this repository: enable the setting for every tool Tools applies to i
 
 ## Plan
 
-1. **Decision for RoB:** CI now sets `GRADLE_CHECKS_WARNINGS_AS_ERRORS`, so a GitHub API rejection or a 2-second request timeout fails `checkRelease`. The [README](../../tools/github-checks-plugin/README.md) positions checks as visibility only. Three of its five warnings are transient (request timeout, request failure, final-wait timeout). Keep the gate, or drop the variable from CI.
-2. After the answer, write the component map and test walkthrough, and archive.
+1. Write the component map and test walkthrough, and archive.
 
 ## Execution log
 
@@ -43,3 +42,4 @@ Dogfood in this repository: enable the setting for every tool Tools applies to i
 - 2026-12-23 — Digger cannot tell an explicit `requireFreshTags.set(false)` from its convention. Its convention now records when it supplies the default, a commented departure from the [data flow guidance](../context/PLAYBOOK_CODE_STYLE.md#data-flow). Making the property absent would have broken callers reading `get()`.
 - 2026-12-23 — Dogfooding enabled the setting in `.tagger`, `.digger`, `.work-cards`, every `fingerprintConfig` and CI. The Maven selection warning fired in `command-line-tools` and `tools-plugins`. Each already selects every subproject, so `publicationProjects.set(emptySet())` left their publication fingerprints byte-identical. The manifest warning fired in each sub-build's standalone `aggregateFingerprints`, which nothing consumes. Those now include the Maven inventory as the root does. `./gradlew check` passes.
 - 2026-12-23 — RoB confirmed that callers who enable Tagger `warningsAsErrors` are asking to fail on nonbreaking changes, so the push-scope warning escalates like any other.
+- 2026-12-23 — Three of GitHub Checks' five warnings were transient, so the CI gate could fail a passing build when GitHub was slow. RoB agreed that checks only decorate the build: failed exchanges with GitHub, whatever the status code, are now non-blocking errors that the setting never escalates. Only the configuration check remains a warning, and CI keeps `GRADLE_CHECKS_WARNINGS_AS_ERRORS`. The rule is in the [warnings guideline](../context/TOOL_DESIGN.md#warnings).
