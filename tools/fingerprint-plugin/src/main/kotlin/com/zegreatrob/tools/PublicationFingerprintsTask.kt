@@ -163,7 +163,7 @@ internal abstract class IndexPublicationFiles : DefaultTask() {
     @get:Input
     internal abstract val warningsAsErrors: Property<Boolean>
 
-    @get:Internal
+    @get:Input
     internal abstract val configurationWarnings: ListProperty<String>
 
     init {
@@ -210,7 +210,7 @@ abstract class PublicationFingerprintsTask : DefaultTask() {
     @get:Input
     internal abstract val warningsAsErrors: Property<Boolean>
 
-    @get:Internal
+    @get:Input
     internal abstract val configurationWarnings: ListProperty<String>
 
     init {

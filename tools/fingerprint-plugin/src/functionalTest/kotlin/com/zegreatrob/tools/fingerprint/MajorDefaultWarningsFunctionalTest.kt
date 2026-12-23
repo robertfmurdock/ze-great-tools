@@ -29,6 +29,25 @@ class MajorDefaultWarningsFunctionalTest : FingerprintFunctionalTestBase() {
     }
 
     @Test
+    fun `omitting the manifest after an explicit production-only run warns instead of reusing the cached result`() = setup(object {
+        val args = arrayOf("aggregateFingerprints", "--build-cache")
+    }) {
+        writeProject(
+            "sample",
+            """plugins { id("com.zegreatrob.tools.fingerprint") }
+            tasks.aggregateFingerprints { publicationManifest.unsetConvention() }""",
+        )
+        isolateBuildCache()
+        gradle(testProjectDir, *args)
+        testProjectDir.resolve("build").deleteRecursively()
+        writeBuild("""plugins { id("com.zegreatrob.tools.fingerprint") }""")
+    } exercise {
+        gradle(testProjectDir, *args)
+    } verify { result ->
+        result.output.occurrences(manifestWarning).assertIsEqualTo(1, result.output)
+    }
+
+    @Test
     fun `aggregation with an explicit publication manifest choice does not warn`() = setup(object {
         val choices = listOf(
             "publicationManifest.set(tasks.generatePublicationFingerprints.flatMap { it.manifest })",
@@ -72,6 +91,10 @@ class MajorDefaultWarningsFunctionalTest : FingerprintFunctionalTestBase() {
     } verify { counts ->
         counts.assertIsEqualTo(listOf(0, 0, 0))
     }
+
+    // A cache shared across test runs could already hold the omitted configuration's result.
+    private fun isolateBuildCache() = testProjectDir.resolve("settings.gradle.kts")
+        .appendText("\nbuildCache { local { directory = file(\"isolated-build-cache\") } }\n")
 
     private fun writeMavenProject(config: String) {
         writeProject(

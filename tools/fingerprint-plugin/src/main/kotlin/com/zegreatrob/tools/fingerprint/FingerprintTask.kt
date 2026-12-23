@@ -30,7 +30,7 @@ abstract class FingerprintTask : DefaultTask() {
     @get:Input
     internal abstract val warningsAsErrors: Property<Boolean>
 
-    @get:Internal
+    @get:Input
     internal abstract val configurationWarnings: ListProperty<String>
 
     init {
