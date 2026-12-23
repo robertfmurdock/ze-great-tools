@@ -88,9 +88,11 @@ internal abstract class ChecksService :
     }
 
     private val environment = System.getenv()
-    private val warnings = ChecksWarnings.fromEnvironment(environment, Logging.getLogger(ChecksService::class.java)::warn)
+    private val logger = Logging.getLogger(ChecksService::class.java)
+    private val warnings = ChecksWarnings.fromEnvironment(environment, logger::warn)
+    private val errorLog = { message: String -> logger.error("ERROR: $message") }
     private val reporter = ChecksClient.fromEnvironment(environment, warnings)?.let {
-        Reporter(it, parameters.updateIntervalMillis.get(), warnings)
+        Reporter(it, parameters.updateIntervalMillis.get(), errorLog)
     }
 
     fun started(path: String) {
@@ -109,12 +111,12 @@ internal abstract class ChecksService :
 }
 
 internal fun finishCheck(reporter: Reporter?, warnings: ChecksWarnings, failure: Throwable?) {
-    reporter?.finish(conclusion(failure, warnings.escalated))
+    reporter?.finish(conclusion(failure))
     warnings.failIfEscalated()
 }
 
-internal fun conclusion(failure: Throwable?, warningsEscalated: Boolean) = when {
-    failure == null -> if (warningsEscalated) "failure" else "success"
+internal fun conclusion(failure: Throwable?) = when {
+    failure == null -> "success"
     generateSequence(failure) { it.cause }.take(64).any { it is BuildCancelledException } -> "cancelled"
     else -> "failure"
 }

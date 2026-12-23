@@ -72,7 +72,7 @@ class ChecksTest {
     fun updateTimeoutIdentifiesItsRunWhileAnotherCheckIsOpenOnTheSameCommit() = setup(object {
         val api = ChecksApi()
         val client = ChecksClient.fromEnvironment(api.environment, ChecksWarnings.fromEnvironment(emptyMap()) {}) ?: error("Invalid fixture environment")
-        val warnings = mutableListOf<String>()
+        val errors = mutableListOf<String>()
         val timedOutIds = mutableListOf<Long>()
         val timingOutClient = object : CheckRequests by client {
             override fun update(id: Long, summary: String, conclusion: String?) {
@@ -80,8 +80,8 @@ class ChecksTest {
                 throw HttpTimeoutException("lost response")
             }
         }
-        val first = CheckRun(timingOutClient, Activity(), warnings::add)
-        val second = CheckRun(timingOutClient, Activity(), warnings::add)
+        val first = CheckRun(timingOutClient, Activity(), errors::add)
+        val second = CheckRun(timingOutClient, Activity(), errors::add)
     }) exercise {
         first.create()
         second.create()
@@ -89,7 +89,7 @@ class ChecksTest {
         second.update()
     } verifyAnd {
         timedOutIds.assertIsEqualTo(listOf(1L, 2L))
-        warnings.assertIsEqualTo(
+        errors.assertIsEqualTo(
             listOf(
                 "GitHub Checks request timed out, check run 1. Check endpoint and connectivity.",
                 "GitHub Checks request timed out, check run 2. Check endpoint and connectivity.",
@@ -101,20 +101,20 @@ class ChecksTest {
     fun finalWaitTimeoutUsesOnlyItsOwnWorkerAcknowledgementOnTheSameCommit() = setup(object {
         val api = ChecksApi()
         val client = ChecksClient.fromEnvironment(api.environment, ChecksWarnings.fromEnvironment(emptyMap()) {}) ?: error("Invalid fixture environment")
-        val warnings = mutableListOf<String>()
-        val unacknowledged = CheckRun(client, Activity(), warnings::add)
-        val first = CheckRun(client, Activity(), warnings::add)
-        val second = CheckRun(client, Activity(), warnings::add)
+        val errors = mutableListOf<String>()
+        val unacknowledged = CheckRun(client, Activity(), errors::add)
+        val first = CheckRun(client, Activity(), errors::add)
+        val second = CheckRun(client, Activity(), errors::add)
     }) exercise {
         CompletableFuture.runAsync {
             first.create()
             second.create()
         }.get(5, TimeUnit.SECONDS)
-        unacknowledged.warnFinalTimeout()
-        first.warnFinalTimeout()
-        second.warnFinalTimeout()
+        unacknowledged.reportFinalTimeout()
+        first.reportFinalTimeout()
+        second.reportFinalTimeout()
     } verifyAnd {
-        warnings.assertIsEqualTo(
+        errors.assertIsEqualTo(
             listOf(
                 "GitHub Checks timed out waiting for the final result.",
                 "GitHub Checks timed out waiting for the final result, check run 1.",
@@ -133,7 +133,7 @@ class ChecksTest {
         api.requests.map { it.route }.assertIsEqualTo(listOf("POST "))
         api.responseReleased.assertIsEqualTo(false)
         result.output.lines().filter { it.contains("GitHub Checks request timed out") }
-            .assertIsEqualTo(listOf("WARNING: GitHub Checks request timed out. Check endpoint and connectivity."))
+            .assertIsEqualTo(listOf("ERROR: GitHub Checks request timed out. Check endpoint and connectivity."))
     } teardown { api.close() }
 
     @Test
@@ -154,8 +154,8 @@ class ChecksTest {
     fun rejectedLiveUpdateWarnsOnceAndSuppressesLaterUpdatesAndCompletion() = setup(object {
         val api = ChecksApi(rejectPatch = 429)
         val client = ChecksClient.fromEnvironment(api.environment, ChecksWarnings.fromEnvironment(emptyMap()) {}) ?: error("Invalid fixture environment")
-        val warnings = mutableListOf<String>()
-        val run = CheckRun(client, Activity(), warnings::add)
+        val errors = mutableListOf<String>()
+        val run = CheckRun(client, Activity(), errors::add)
     }) exercise {
         run.create()
         run.update()
@@ -164,7 +164,7 @@ class ChecksTest {
     } verifyAnd {
         api.requests.map { it.route }.assertIsEqualTo(listOf("POST ", "PATCH /1"))
         api.requests.last().field("status").assertIsEqualTo("in_progress")
-        warnings.assertIsEqualTo(listOf("GitHub Checks stopped (HTTP 429), check run 1. Check checks:write and rate limits before retrying."))
+        errors.assertIsEqualTo(listOf("GitHub Checks stopped (HTTP 429), check run 1. Check checks:write and rate limits before retrying."))
     } teardown { api.close() }
 
     @Test
@@ -180,10 +180,21 @@ class ChecksTest {
             .assertIsEqualTo(listOf("success", "success"))
         results.zip(listOf(1, 3)).forEach { (result, id) ->
             result.output.lines().filter { it.contains("GitHub Checks stopped") }
-                .assertIsEqualTo(listOf("WARNING: GitHub Checks stopped (HTTP 429), check run $id. Check checks:write and rate limits before retrying."))
+                .assertIsEqualTo(listOf("ERROR: GitHub Checks stopped (HTTP 429), check run $id. Check checks:write and rate limits before retrying."))
             result.output.contains("fixture-token").assertIsEqualTo(false)
             result.output.contains("private response").assertIsEqualTo(false)
         }
+    } teardown { api.close() }
+
+    @Test
+    fun rejectedRequestIsANonBlockingErrorEvenWhenWarningsAreErrors() = setup(object {
+        val api = ChecksApi(rejectPost = 403)
+        val build = consumer(dir, api).let { it.withEnvironment(it.environment!! + ("GRADLE_CHECKS_WARNINGS_AS_ERRORS" to "true")) }
+    }) exercise {
+        build.build()
+    } verifyAnd { result ->
+        result.output.lines().filter { it.contains("GitHub Checks stopped") }
+            .assertIsEqualTo(listOf("ERROR: GitHub Checks stopped (HTTP 403). Check checks:write and rate limits before retrying."))
     } teardown { api.close() }
 
     @Test
@@ -195,7 +206,7 @@ class ChecksTest {
     } verifyAnd { result ->
         api.requests.map { it.route }.assertIsEqualTo(listOf("POST "))
         result.output.lines().filter { it.contains("GitHub Checks stopped") }
-            .assertIsEqualTo(listOf("WARNING: GitHub Checks stopped (HTTP 429). Check checks:write and rate limits before retrying."))
+            .assertIsEqualTo(listOf("ERROR: GitHub Checks stopped (HTTP 429). Check checks:write and rate limits before retrying."))
         result.output.contains("fixture-token").assertIsEqualTo(false)
         result.output.contains("private response").assertIsEqualTo(false)
     } teardown { api.close() }
@@ -214,7 +225,7 @@ class ChecksTest {
         api.requests.last().field("conclusion").assertIsEqualTo("failure")
         result.output.contains("original failure").assertIsEqualTo(true)
         result.output.lines().filter { it.contains("GitHub Checks stopped") }
-            .assertIsEqualTo(listOf("WARNING: GitHub Checks stopped (HTTP 404), check run 1. Check credentials, repository and SHA."))
+            .assertIsEqualTo(listOf("ERROR: GitHub Checks stopped (HTTP 404), check run 1. Check credentials, repository and SHA."))
     } teardown { api.close() }
 
     @Test

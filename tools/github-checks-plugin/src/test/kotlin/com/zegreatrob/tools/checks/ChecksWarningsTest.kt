@@ -64,13 +64,4 @@ class ChecksWarningsTest {
             listOf("WARNING: GitHub Checks disabled. Check GRADLE_CHECKS_REPOSITORY, GRADLE_CHECKS_SHA and GRADLE_CHECKS_API."),
         )
     }
-
-    @Test
-    fun escalatedWarningsConcludeASuccessfulBuildAsFailed() = setup(object {
-        val cases = listOf(null to false, null to true, IllegalStateException() to false)
-    }) exercise {
-        cases.map { (failure, escalated) -> conclusion(failure, escalated) }
-    } verify { conclusions ->
-        conclusions.assertIsEqualTo(listOf("success", "failure", "failure"))
-    }
 }

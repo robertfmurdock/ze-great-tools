@@ -80,8 +80,9 @@ with a trusted HTTPS API base URL. It receives the token. HTTP on `127.0.0.1` is
 ## Treat warnings as errors
 
 Set `GRADLE_CHECKS_WARNINGS_AS_ERRORS=true` in the same environment to make any plugin warning fail the build.
-Warnings are still logged as they happen, and the build fails once its work completes. A warning raised before
-the final update also concludes the check as failed. Without the variable, warnings never fail the build.
+Warnings are still logged as they happen, and the build fails once its work completes. Without the variable,
+warnings never fail the build. Checks only decorate the build, so a failed exchange with GitHub is logged as an
+error and never fails the build, even with the variable set.
 
 ## What observers see
 
