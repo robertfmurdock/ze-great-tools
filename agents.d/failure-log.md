@@ -12,6 +12,25 @@ Date the entry and link relevant evidence. Explain the original intent, what the
 
 Keep the full account here. If a lesson applies beyond the incident, add the smallest useful reminder to the [owning guidance](context/index.md#maintaining-guidance) and link back to the entry.
 
+## TOOL-268
+
+**2026-12-23 — Codex reported a release-owner rehearsal as opt-in after checking only part of the task graph.** [TOOL-268](work_completed/TOOL-268-hosted-selective-verification.md#execution-log) gave maintainers a separate recovery exercise before adoption or after upgrades. In `db9e81dc` Codex excluded its tag from functionalTest and registered [a separate Test task](../tools/fingerprint-plugin/build.gradle.kts). The review recorded 50.9 seconds locally and said the fresh builds remained opt-in. [TOOL-271](work_completed/TOOL-271-dogfood-major-defaults.md#execution-log) later checked that ordinary check gained no invocation.
+
+Both paths missed the second dependency of [checkRelease](../build.gradle.kts). Dashboard [builds the XML it counts](../tools-plugins/dashboard-test-summary/src/main/kotlin/com/zegreatrob/tools/dashboard/DashboardTestSummaryPlugin.kt) for every enabled test task with XML reporting. The new task qualified. CI therefore scheduled signed recovery and consumer builds without the release owner requesting them.
+
+The performance assessment found execution in four of five successful main builds. In [one run](https://github.com/robertfmurdock/ze-great-tools/actions/runs/51250002872) checkRelease finished 64 seconds after check. That gap includes reporting and does not measure the saving. A dry run of `:tools:fingerprint-plugin:collectDashboardProjectTestCounts` alone selected the rehearsal. That observation would have disproved the opt-in claim before delivery without running recovery.
+
+RoB flagged the missing incident during planning. [TOOL-283](work/TOOL-283-explicit-release-rehearsal.md) owns restoring explicit selection and checking totals. The graph remains unchanged.
+
+## TOOL-286 and TOOL-287
+
+**2026-12-23 — I proposed repeat work from timings without checking what recent delivery had already established.** I checked active cards for overlap and wrote plans from current task durations. RoB asked which findings reflected recent misses. Reading the archived evidence changed two of my recommendations.
+
+- [TOOL-280](work_completed/TOOL-280-root-selective-publication-tests.md#execution-log) reduced nested builds from 169 to 139. [TOOL-281](work_completed/TOOL-281-fingerprint-test-feedback.md#execution-log) reduced another measured set from 56 to 45, with some overlap. Both explained retained integration costs. My 30.2-second sample for 33 root cases showed neither a regression nor a specific cheaper replacement.
+- [TOOL-207](work_completed/TOOL-207-publication-planning-cost.md) already showed that adding Linux targets changed the publication inventory. I proposed checking the same incompatibility before identifying what had changed since that measurement. Whole CI step durations could not establish redundant configuration.
+
+The plans risked repeating expensive investigations and overstated how ready those changes were. I revised [TOOL-286](work/TOOL-286-fingerprint-functional-feedback.md) to require a distinct remaining opportunity and [TOOL-287](work/TOOL-287-release-planning-time.md) to start with the first hosted invocation and reuse the inventory evidence. The missing question was what new observation would change the prior conclusion. No performance improvement has been established by writing the cards.
+
 ## TOOL-278
 
 **2026-12-22 — I repeated release rehearsals without identifying what each additional run could change.** [TOOL-278](work_completed/TOOL-278-fingerprint-archive-planning-api.md#test-walkthrough) asked whether Tools and a Maven-only consumer could use a smaller API safely. The card called for local replays. I ran the Maven example with the bootstrap, repeated it with the packaged plugin and ran it again after removing a wrapper task. I also built a disposable Gradle project to compare the Tools plan with a second evidence source.
