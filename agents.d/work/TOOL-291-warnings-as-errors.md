@@ -33,9 +33,8 @@ Dogfood in this repository: enable the setting for every tool Tools applies to i
 
 ## Plan
 
-1. **Decision for RoB:** Tagger already shipped `warningsAsErrors`. A caller who enabled it and omits push scope will fail at `tag` after upgrading, before anything is tagged or pushed. The proposal treats that as the contract the caller opted into, as a new compiler warning does under `-Werror`. Unconfigured callers see only the warning. Alternative: report the push-scope warning without escalating it, which conflicts with the [warnings guideline](../context/TOOL_DESIGN.md#warnings).
-2. **Decision for RoB:** CI now sets `GRADLE_CHECKS_WARNINGS_AS_ERRORS`, so a GitHub API rejection or a 2-second request timeout fails `checkRelease`. The [README](../../tools/github-checks-plugin/README.md) positions checks as visibility only. Keep the gate, or drop the variable from CI and dogfood only locally.
-3. After both answers, write the component map and test walkthrough, and archive.
+1. **Decision for RoB:** CI now sets `GRADLE_CHECKS_WARNINGS_AS_ERRORS`, so a GitHub API rejection or a 2-second request timeout fails `checkRelease`. The [README](../../tools/github-checks-plugin/README.md) positions checks as visibility only. Three of its five warnings are transient (request timeout, request failure, final-wait timeout). Keep the gate, or drop the variable from CI.
+2. After the answer, write the component map and test walkthrough, and archive.
 
 ## Execution log
 
@@ -43,3 +42,4 @@ Dogfood in this repository: enable the setting for every tool Tools applies to i
 - 2026-12-23 — Delivered the Tagger, Digger, Work Cards, Fingerprint, GitHub Checks and Certifier slices as separate commits. Each adapter routes warnings through one channel. Escalation tests feed it a synthetic warning: in-process CLI construction for the CLIs, an `@InternalToolsApi` `warn` or `configurationWarnings` seam for Gradle tasks, and `internal` seams exercised through `ProjectBuilder` for Fingerprint, whose bootstrap copy compiles without the annotations module. TestKit cannot restore a build script action that refers to plugin classes from the configuration cache, so synthetic warnings in build scripts are fed at configuration time or tested without the cache. Fault checks removing each escalation call failed the tests.
 - 2026-12-23 — Digger cannot tell an explicit `requireFreshTags.set(false)` from its convention. Its convention now records when it supplies the default, a commented departure from the [data flow guidance](../context/PLAYBOOK_CODE_STYLE.md#data-flow). Making the property absent would have broken callers reading `get()`.
 - 2026-12-23 — Dogfooding enabled the setting in `.tagger`, `.digger`, `.work-cards`, every `fingerprintConfig` and CI. The Maven selection warning fired in `command-line-tools` and `tools-plugins`. Each already selects every subproject, so `publicationProjects.set(emptySet())` left their publication fingerprints byte-identical. The manifest warning fired in each sub-build's standalone `aggregateFingerprints`, which nothing consumes. Those now include the Maven inventory as the root does. `./gradlew check` passes.
+- 2026-12-23 — RoB confirmed that callers who enable Tagger `warningsAsErrors` are asking to fail on nonbreaking changes, so the push-scope warning escalates like any other.
