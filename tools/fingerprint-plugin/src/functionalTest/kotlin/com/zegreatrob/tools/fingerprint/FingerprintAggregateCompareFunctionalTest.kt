@@ -2,121 +2,57 @@ package com.zegreatrob.tools.fingerprint
 
 import com.zegreatrob.minassert.assertIsEqualTo
 import com.zegreatrob.testmints.setup
+import org.gradle.testkit.runner.BuildResult
 import org.gradle.testkit.runner.TaskOutcome
 import org.junit.jupiter.api.Test
 
 class FingerprintAggregateCompareFunctionalTest : FingerprintFunctionalTestBase() {
+    private val plugin = """plugins { id("com.zegreatrob.tools.fingerprint") }"""
+    private val expected = "expected/aggregate-fingerprint.txt"
+    private val configured = """
+        $plugin
+        fingerprintConfig { compareToFile.set(layout.projectDirectory.file("$expected")) }
+    """
 
     @Test
-    fun `compareAggregateFingerprints succeeds and prints bash-friendly match indicator when fingerprints are equal`() = setup(object {
-        val expectedFilePath = "expected/aggregate-fingerprint.txt"
-        val compareArgs = arrayOf("compareAggregateFingerprints", "--no-configuration-cache")
-        val expectedFile = fileUnderProject(expectedFilePath)
-    }) {
-        writeSettings("compare-aggregate-fingerprints-success")
-
-        writeBuild(
-            """
-            plugins { id("com.zegreatrob.tools.fingerprint") }
-
-            fingerprintConfig {
-                compareToFile.set(layout.projectDirectory.file("$expectedFilePath"))
-            }
-            """.trimIndent(),
-        )
+    fun `matching the configured aggregate prints a successful shell indicator`() = setup(object {}) {
+        writeProject("sample", configured)
+        saveCurrentAggregate()
     } exercise {
-        val aggregateResult = gradle(arguments = arrayOf("aggregateFingerprints", "--no-configuration-cache"))
-
-        expectedFile.writeText(aggregateFingerprintFile(testProjectDir).readText())
-
-        val compareResult = gradle(arguments = compareArgs)
-
-        Pair(aggregateResult, compareResult)
-    } verify { (aggregateResult, compareResult) ->
-        aggregateResult.task(":aggregateFingerprints")?.outcome.assertIsEqualTo(TaskOutcome.SUCCESS)
-        aggregateFingerprintFile(testProjectDir).exists().assertIsEqualTo(
-            true,
-            "Aggregate fingerprint file should be generated at ${aggregateFingerprintFile(testProjectDir).path}",
-        )
-
-        compareResult.task(":compareAggregateFingerprints")?.outcome.assertIsEqualTo(TaskOutcome.SUCCESS)
-
-        compareResult.output.lineSequence().any { it.trim() == "FINGERPRINT_MATCH=true" }.assertIsEqualTo(
-            true,
-            "Expected a bash-friendly match indicator line `FINGERPRINT_MATCH=true` in output.\n--- output ---\n${compareResult.output}",
-        )
+        gradle(testProjectDir, "compareAggregateFingerprints", "--no-configuration-cache")
+    } verify { result ->
+        result.task(":compareAggregateFingerprints")?.outcome.assertIsEqualTo(TaskOutcome.SUCCESS)
+        result.indicators().assertIsEqualTo(listOf("FINGERPRINT_MATCH=true"), result.output)
     }
 
     @Test
-    fun `compareAggregateFingerprints fails and prints bash-friendly mismatch indicator when fingerprints differ`() = setup(object {
-        val expectedFilePath = "expected/aggregate-fingerprint.txt"
-        val compareArgs = arrayOf("compareAggregateFingerprints", "--no-configuration-cache")
-        val mismatchedFingerprint = "definitely-not-the-real-fingerprint"
-        val expectedFile = fileUnderProject(expectedFilePath)
-    }) {
-        writeSettings("compare-aggregate-fingerprints-failure")
-
-        writeBuild(
-            """
-            plugins { id("com.zegreatrob.tools.fingerprint") }
-
-            fingerprintConfig {
-                compareToFile.set(layout.projectDirectory.file("$expectedFilePath"))
-            }
-            """.trimIndent(),
-        )
+    fun `a different configured aggregate prints a negative shell indicator and fails`() = setup(object {}) {
+        writeProject("sample", configured)
+        writeProjectFile(expected, "different")
     } exercise {
-        val aggregateResult = gradle(arguments = arrayOf("aggregateFingerprints", "--no-configuration-cache"))
-
-        expectedFile.writeText(mismatchedFingerprint)
-
-        val compareResult = gradle(
-            arguments = compareArgs,
-            expectFailure = true,
-        )
-
-        Pair(aggregateResult, compareResult)
-    } verify { (aggregateResult, compareResult) ->
-        aggregateResult.task(":aggregateFingerprints")?.outcome.assertIsEqualTo(TaskOutcome.SUCCESS)
-        compareResult.task(":compareAggregateFingerprints")?.outcome.assertIsEqualTo(TaskOutcome.FAILED)
-
-        compareResult.output.lineSequence().any { it.trim() == "FINGERPRINT_MATCH=false" }.assertIsEqualTo(
-            true,
-            "Expected a bash-friendly mismatch indicator line `FINGERPRINT_MATCH=false` in output.\n--- output ---\n${compareResult.output}",
-        )
+        gradle(testProjectDir, "compareAggregateFingerprints", "--no-configuration-cache", expectFailure = true)
+    } verify { result ->
+        result.task(":aggregateFingerprints")?.outcome.assertIsEqualTo(TaskOutcome.SUCCESS)
+        result.task(":compareAggregateFingerprints")?.outcome.assertIsEqualTo(TaskOutcome.FAILED)
+        result.indicators().assertIsEqualTo(listOf("FINGERPRINT_MATCH=false"), result.output)
     }
 
     @Test
-    fun `compareAggregateFingerprints can be configured via -PfingerprintCompareToFile`() = setup(object {
-        val expectedFilePath = "expected/aggregate-fingerprint.txt"
-        val compareArgs = arrayOf(
-            "compareAggregateFingerprints",
-            "--no-configuration-cache",
-            "-PfingerprintCompareToFile=expected/aggregate-fingerprint.txt",
-        )
-        val expectedFile = fileUnderProject(expectedFilePath)
-    }) {
-        writeSettings("compare-aggregate-fingerprints-property-config")
-
-        writeBuild(
-            """
-            plugins { id("com.zegreatrob.tools.fingerprint") }
-            """.trimIndent(),
-        )
+    fun `fingerprintCompareToFile supplies the matching aggregate without DSL configuration`() = setup(object {}) {
+        writeProject("sample", plugin)
+        saveCurrentAggregate()
     } exercise {
-        val aggregateResult = gradle(arguments = arrayOf("aggregateFingerprints", "--no-configuration-cache"))
-
-        expectedFile.writeText(aggregateFingerprintFile(testProjectDir).readText())
-
-        val compareResult = gradle(arguments = compareArgs)
-
-        Pair(aggregateResult, compareResult)
-    } verify { (aggregateResult, compareResult) ->
-        aggregateResult.task(":aggregateFingerprints")?.outcome.assertIsEqualTo(TaskOutcome.SUCCESS)
-        compareResult.task(":compareAggregateFingerprints")?.outcome.assertIsEqualTo(TaskOutcome.SUCCESS)
-        compareResult.output.lineSequence().any { it.trim() == "FINGERPRINT_MATCH=true" }.assertIsEqualTo(
-            true,
-            "Expected `FINGERPRINT_MATCH=true` in output.\n--- output ---\n${compareResult.output}",
-        )
+        gradle(testProjectDir, "compareAggregateFingerprints", "--no-configuration-cache", "-PfingerprintCompareToFile=$expected")
+    } verify { result ->
+        result.task(":compareAggregateFingerprints")?.outcome.assertIsEqualTo(TaskOutcome.SUCCESS)
+        result.indicators().assertIsEqualTo(listOf("FINGERPRINT_MATCH=true"), result.output)
     }
+
+    private fun saveCurrentAggregate() {
+        val result = gradle(testProjectDir, "aggregateFingerprints", "--no-configuration-cache")
+        check(result.task(":aggregateFingerprints")?.outcome == TaskOutcome.SUCCESS) { result.output }
+        aggregateFingerprintFile(testProjectDir).copyTo(fileUnderProject(expected))
+    }
+
+    private fun BuildResult.indicators() = output.lines().map { it.trim() }.filter { it.startsWith("FINGERPRINT_MATCH=") }
 }

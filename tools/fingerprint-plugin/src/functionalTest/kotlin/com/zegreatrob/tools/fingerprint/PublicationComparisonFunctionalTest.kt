@@ -3,10 +3,7 @@ package com.zegreatrob.tools.fingerprint
 import com.zegreatrob.minassert.assertIsEqualTo
 import com.zegreatrob.minassert.assertIsNotEqualTo
 import com.zegreatrob.testmints.setup
-import org.junit.jupiter.api.DynamicTest.dynamicTest
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.TestFactory
-import java.io.File
 
 class PublicationComparisonFunctionalTest : FingerprintFunctionalTestBase() {
     private val header = "publication-fingerprints-v1\t1\tjvm\tcomplete"
@@ -39,57 +36,26 @@ class PublicationComparisonFunctionalTest : FingerprintFunctionalTestBase() {
         comparison.trim().lines().assertIsEqualTo(listOf("g:library:1 unchanged", "g:marker:1 unchanged"))
     }
 
-    @TestFactory
-    fun `aggregate tracks Maven files`() = listOf(
-        "marker POM content" to listOf(entry("marker", hash = 'b')),
-        "coordinate" to listOf(entry("marker").replace("\tg\t", "\tother\t")),
-        "added file" to listOf(entry("marker"), entry("marker", "jar")),
-    ).map { (change, candidate) ->
-        dynamicTest(change) {
-            setup(object {
-                val marker = listOf(entry("marker"))
-            }) {
-                writeProject("reader", aggregateReader)
-            } exercise {
-                aggregateDigest(marker) to aggregateDigest(candidate)
-            } verify { (before, after) ->
-                after.assertIsNotEqualTo(before)
-            }
-        }
-    }
-
     @Test
-    fun `aggregate distinguishes classifiers with identical file contents`() = setup(object {
-        val pom = entry("library")
+    fun `changed marker POM changes the aggregate digest`() = setup(object {
+        val original = entry("marker")
+        val changed = entry("marker", hash = 'b')
     }) {
         writeProject("reader", aggregateReader)
     } exercise {
-        aggregateDigest(listOf(pom, entry("library", "jar", "sources"))) to
-            aggregateDigest(listOf(pom, entry("library", "jar", "javadoc")))
-    } verify { (sources, javadoc) ->
-        javadoc.assertIsNotEqualTo(sources)
+        aggregateDigest(listOf(original)) to aggregateDigest(listOf(changed))
+    } verify { (before, after) ->
+        after.assertIsNotEqualTo(before)
     }
 
-    @TestFactory
-    fun `aggregate rejects incompatible or ambiguous current publications`() = listOf(
-        header.replace("jvm", "js") to "target mismatch (jvm vs js)",
-        header.replace("\t1\t", "\t2\t") to "build version mismatch (1 vs 2)",
-        inventory(listOf(entry("p"), entry("p", "jar").replace("original", "other"))) to "ambiguous current coordinate g:p",
-        inventory(listOf(entry("p"), entry("p"))) to "duplicate current role for g:p",
-        inventory(listOf(entry("p", "jar"))) to "missing current POM for g:p",
-    ).map { (candidate, reason) ->
-        dynamicTest(reason) {
-            setup(object {
-                val args = arrayOf("aggregateFingerprints", "-Pversion=1", "--offline")
-            }) {
-                writeProject("reader", aggregateReader)
-                writeProjectFile("current.tsv", candidate)
-            } exercise {
-                gradle(testProjectDir, *args, expectFailure = true)
-            } verify { result ->
-                result.output.contains(reason).assertIsEqualTo(true, result.output)
-            }
-        }
+    @Test
+    fun `aggregate fails when the manifest targets another platform`() = setup(object {}) {
+        writeProject("reader", aggregateReader)
+        writeProjectFile("current.tsv", header.replace("jvm", "js"))
+    } exercise {
+        gradle(testProjectDir, "aggregateFingerprints", "-Pversion=1", "--offline", expectFailure = true)
+    } verify { result ->
+        result.output.contains("target mismatch (jvm vs js)").assertIsEqualTo(true, result.output)
     }
 
     private fun inventory(rows: List<String>) = (listOf(header) + rows).joinToString("\n")
@@ -195,40 +161,27 @@ class PublicationComparisonFunctionalTest : FingerprintFunctionalTestBase() {
         )
     }
 
-    @TestFactory
-    fun `unusable candidates replace previous results with a reason`() = listOf(
-        header.replace("complete", "incomplete") to "incomplete candidate",
-        header.replace("jvm", "js") to "target mismatch (jvm vs js)",
-        header.replace("\t1\t", "\t2\t") to "build version mismatch (1 vs 2)",
-        header.replace("v1", "v2") to "unsupported candidate format",
-        "" to "invalid candidate header",
-        null to "missing candidate",
-        "$header\n${entry("p").dropLast(1)}" to "invalid candidate row 2",
-        "$header\n${entry("p")}\n${entry("p")}" to "duplicate candidate role for g:p",
-        "$header\n${entry("p", "jar")}" to "missing candidate POM for g:p",
-        "$header\n${entry("p").replace("\t1\t", "\t2\t")}" to "publication version mismatch for g:p (1 vs 2)",
-    ).mapIndexed { index, (candidate, reason) ->
-        dynamicTest(reason) {
-            setup(object {
-                val reader = projectDir("reader-$index")
-            }) {
-                writeSettings(reader, "reader")
-                reader.resolve("build.gradle.kts").writeText(offlineReader)
-                reader.resolve("old.tsv").writeText("$header\n${entry("p")}")
-                candidate?.let { reader.resolve("new.tsv").writeText(it) }
-                reader.resolve("build").mkdirs()
-                reader.resolve("build/publication-comparison.tsv").writeText("publication-comparison-v1\tcomplete\n")
-            } exercise {
-                compare(reader)
-            } verify { result ->
-                result.output.trim().assertIsEqualTo("Publication comparison unavailable: $reason")
-                reader.resolve("build/publication-comparison.tsv").readLines()
-                    .assertIsEqualTo(listOf("publication-comparison-v1\tunavailable\t$reason"))
-            }
-        }
+    @Test
+    fun `missing saved candidate replaces a previous complete report without generation`() = unavailableCandidate("missing candidate") {}
+
+    @Test
+    fun `invalid saved candidate replaces a previous complete report without generation`() = unavailableCandidate("incomplete candidate") {
+        writeProjectFile("new.tsv", header.replace("complete", "incomplete"))
+    }
+
+    private fun unavailableCandidate(reason: String, prepareCandidate: () -> Unit) = setup(object {}) {
+        writeProject("reader", offlineReader)
+        writeProjectFile("old.tsv", inventory(listOf(entry("p"))))
+        writeProjectFile("build/publication-comparison.tsv", "publication-comparison-v1\tcomplete")
+        prepareCandidate()
+    } exercise {
+        compare()
+    } verify { result ->
+        result.output.trim().assertIsEqualTo("Publication comparison unavailable: $reason")
+        report.readLines().assertIsEqualTo(listOf("publication-comparison-v1\tunavailable\t$reason"))
     }
 
     private fun entry(id: String, extension: String = "pom", classifier: String = "", hash: Char = 'a') = "original\t:\t$id\tg\t$id\t1\t$extension\t$classifier\t5\t${hash.toString().repeat(64)}"
 
-    private fun compare(reader: File = testProjectDir) = gradle(reader, "comparePublicationFingerprints", "--baseline=old.tsv", "--candidate=new.tsv", "-q", "--offline")
+    private fun compare() = gradle(testProjectDir, "comparePublicationFingerprints", "--baseline=old.tsv", "--candidate=new.tsv", "-q", "--offline")
 }

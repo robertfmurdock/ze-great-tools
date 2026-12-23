@@ -111,10 +111,11 @@ private fun List<Entry>.publication(side: String, key: Coordinate): Publication 
     return Publication(first.version, files, first.owner)
 }
 
-internal fun RegularFileProperty.publicationContribution(version: String, target: String): String {
-    val current = readManifest("current")
-    current.requireCompatible(row(version), row(target))
-    val files = current.publications.flatMap { (coordinate, publication) ->
+internal fun RegularFileProperty.publicationContribution(version: String, target: String): String = readManifest("current").publicationContribution(version, target)
+
+internal fun Manifest.publicationContribution(expectedVersion: String, expectedTarget: String): String {
+    requireCompatible(row(expectedVersion), row(expectedTarget))
+    val files = publications.flatMap { (coordinate, publication) ->
         publication.files.map { (role, evidence) ->
             listOf(
                 coordinate.group,
@@ -127,7 +128,7 @@ internal fun RegularFileProperty.publicationContribution(version: String, target
             ).joinToString("\t")
         }
     }
-    return files.sorted().joinToString("\n", prefix = "publication-fingerprints-v1\t${current.version}\t${current.target}\n")
+    return files.sorted().joinToString("\n", prefix = "publication-fingerprints-v1\t$version\t$target\n")
 }
 
 private fun Manifest.requireCompatible(expectedVersion: String, expectedTarget: String) {

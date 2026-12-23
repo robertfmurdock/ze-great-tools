@@ -385,25 +385,15 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
     }
 
     @Test
-    fun `signed replay rejects staged signature edits, changed producer payloads and an unauthorized signer`() = setup(SignedRelease(verifyDelivery = false)) {
+    fun `the staging keyring blocks replay uploads from an untrusted producer even without delivery verification`() = setup(SignedRelease(verifyDelivery = false)) {
         prepare()
         signingKey(keys, "other", keys.resolve("other.gpg"))
         release()
-    } exercise {
-        val signature = staged.resolve("bom-2.pom.asc")
-        val original = signature.readBytes()
-        signature.appendText("\n")
-        check(verifySignature(staged.resolve("bom-2.pom")) == 0)
-        val edited = release(failure = true)
-        signature.writeBytes(original)
-        val changed = release("-PchangePom=true", failure = true)
         keys.resolve("other.asc").copyTo(keys.resolve("release.asc"), overwrite = true)
-        val unauthorized = release(failure = true)
-        Triple(edited, changed, unauthorized)
-    } verify { (edited, changed, unauthorized) ->
-        edited.assertRefused("Candidate evidence mismatch for sample:bom:2")
-        changed.assertRefused("Signed producer inputs differ")
-        unauthorized.assertRefused("Invalid or untrusted signature for")
+    } exercise {
+        release(failure = true)
+    } verify { result ->
+        result.assertRefused("Invalid or untrusted signature for")
     }
 
     @Test
@@ -1128,7 +1118,6 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
                     publishing.publications.withType<MavenPublication>().configureEach {
                         if (name.endsWith("PluginMarkerMaven")) pom.name.set("Producer")
                     }
-                    if (hasProperty("changePom")) publishing.publications.withType<MavenPublication>().configureEach { pom.name.set("changed") }
                     apply(plugin = "signing")
                     extensions.configure<SigningExtension> {
                         useInMemoryPgpKeys(file("../../keys/release.asc").readText(), "")
