@@ -1,5 +1,7 @@
 package com.zegreatrob.tools.plugins
 
+import com.zegreatrob.tools.PublishedCentralPlan
+import com.zegreatrob.tools.PublishedDelivery
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.provider.Property
@@ -25,10 +27,10 @@ import java.time.ZoneOffset
 import java.util.Base64
 
 abstract class RecoverySession : BuildService<BuildServiceParameters.None> {
-    internal var delivery: CentralPlan? = null
+    internal var delivery: PublishedCentralPlan? = null
 
     fun delivered() {
-        delivery?.finish(::writeStatus)
+        delivery?.released()
     }
 
     internal var plan: Map<String, ByteArray>? = null
@@ -124,15 +126,14 @@ abstract class PrepareCentralDistribution : DefaultTask() {
         val release = StagedRelease(staged.get().asFile, versionName.get())
         val date = LocalDate.now(ZoneOffset.UTC)
         val required = release.required(temporaryDir)
-        val delivery = centralPlan(
+        val delivery = PublishedDelivery.central(
             required,
-            date,
+            date.isBefore(MavenReleasesPaused.resumeOn),
             release.version.takeIf { fresh.get() },
             stagingClear.get(),
-            ::deliveryHistory,
+            { deliveryHistory(it).central },
             HttpClient.newHttpClient()::centralDigest,
-        )
-        delivery.start(::writeStatus)
+        ) { archive, name, state -> writeStatus(archive, Channel.Central, name, state) }
         session.get().delivery = delivery
         session.get().plan = delivery.files
     }

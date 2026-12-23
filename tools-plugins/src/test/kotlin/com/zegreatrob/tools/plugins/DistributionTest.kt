@@ -1,6 +1,9 @@
 package com.zegreatrob.tools.plugins
 
 import com.zegreatrob.testmints.setup
+import com.zegreatrob.tools.DeliveryEvidence
+import com.zegreatrob.tools.DeliveryState
+import com.zegreatrob.tools.PublishedDelivery
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import kotlin.test.Test
@@ -279,13 +282,38 @@ class DistributionTest {
     }
 
     @Test
-    fun portalReplaySkipsConfirmedPluginAndBlocksInterruptedOrUnknownAttempts() = setup(object {
-        val history = DeliveryHistory(mapOf("Portal" to "deferred", "Portal/done" to "success", "Portal/absent" to "cleared", "Portal/interrupted" to "pending"))
+    fun oneClearanceAllowsOnlyOnePortalAttemptEvenInTheSamePlan() = setup(object {
+        val evidence = DeliveryEvidence(null, mapOf("plugin" to DeliveryState.CLEARED))
+        val writes = mutableListOf<DeliveryState>()
     }) exercise {
-        val due = portalDue(setOf("done", "waiting", "absent"), history, fresh = false)
-        val interrupted = runCatching { portalDue(setOf("interrupted"), history, fresh = false) }
-        val unknown = runCatching { portalDue(setOf("waiting"), DeliveryHistory(emptyMap()), fresh = false) }
-        Triple(due, interrupted.isFailure, unknown.isFailure)
+        val plan = PublishedDelivery.portal(setOf("plugin"), evidence, fresh = false)
+        plan.begin("plugin") { _, state -> writes.add(state) }
+        runCatching { plan.begin("plugin") { _, state -> writes.add(state) } }
+    } verify { duplicate ->
+        assertEquals(listOf(DeliveryState.PENDING), writes)
+        assertEquals("Plugin plugin already attempted", duplicate.exceptionOrNull()?.message)
+    }
+
+    @Test
+    fun portalClearanceCannotAuthorizeEveryPluginInAnOrigin() = setup(object {
+        val history = DeliveryEvidence(DeliveryState.CLEARED, emptyMap())
+    }) exercise {
+        runCatching { PublishedDelivery.portal(setOf("uncleared"), history, fresh = false) }
+    } verify { retry ->
+        assertEquals("Clear only the individual plugin uncleared before retry.", retry.exceptionOrNull()?.message)
+    }
+
+    @Test
+    fun portalReplaySkipsConfirmedPluginAndBlocksInterruptedOrUnknownAttempts() = setup(object {
+        val history = DeliveryEvidence(
+            DeliveryState.DEFERRED,
+            mapOf("done" to DeliveryState.SUCCESS, "absent" to DeliveryState.CLEARED, "interrupted" to DeliveryState.PENDING),
+        )
+    }) exercise {
+        val plan = PublishedDelivery.portal(setOf("done", "waiting", "absent"), history, fresh = false)
+        val interrupted = runCatching { PublishedDelivery.portal(setOf("interrupted"), history, fresh = false) }
+        val unknown = runCatching { PublishedDelivery.portal(setOf("waiting"), DeliveryEvidence(null, emptyMap()), fresh = false) }
+        Triple(plan.due, interrupted.isFailure, unknown.isFailure)
     } verify { result ->
         assertEquals(Triple(setOf("waiting", "absent"), true, true), result)
     }

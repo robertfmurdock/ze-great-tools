@@ -1,6 +1,7 @@
 package com.zegreatrob.tools.plugins
 
-import com.zegreatrob.tools.PublishedDelivery
+import com.zegreatrob.tools.DeliveryEvidence
+import com.zegreatrob.tools.DeliveryState
 import groovy.json.JsonSlurper
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.DirectoryProperty
@@ -43,10 +44,26 @@ abstract class StageDistributionHistory : DefaultTask() {
 
 internal const val DEFERRAL = "Deferred by Tools quota pause"
 
-internal class DeliveryHistory(val states: Map<String, String>) {
-    val dashboardDelivered get() = states["Dashboard"] == "success"
+internal class DeliveryHistory(private val states: Map<String, DeliveryState>) {
+    val dashboardDelivered get() = states["Dashboard"] == DeliveryState.SUCCESS
+    val central = evidence(Channel.Central)
+    val portal = evidence(Channel.Portal)
 
-    fun state(channel: Channel, name: String) = PublishedDelivery.state(states, channel.name, name)
+    private fun evidence(channel: Channel) = DeliveryEvidence(
+        states[channel.name],
+        states.filterKeys { it.startsWith("$channel/") }.mapKeys { it.key.substringAfter('/') },
+    )
+
+    fun state(channel: Channel, name: String) = when (channel) {
+        Channel.Central -> central
+        Channel.Portal -> portal
+    }[name]?.name?.lowercase()
+}
+
+internal fun writeStatus(archive: MavenArchive, channel: Channel, name: String?, state: DeliveryState) {
+    val context = if (name == null) channel.name else "$channel/$name"
+    val fields = if (state == DeliveryState.DEFERRED) arrayOf("-f", "state=pending", "-f", "description=$DEFERRAL") else arrayOf("-f", "state=${state.name.lowercase()}")
+    gh("api", "repos/$REPO/statuses/${archive.sha}", "--silent", "-f", "context=distribution/${archive.version}/$context", *fields)
 }
 
 internal fun deliveryHistory(origin: String): DeliveryHistory {
@@ -66,10 +83,11 @@ internal fun deliveryHistory(origin: String, response: String): DeliveryHistory 
             val state = it["state"] as String
             val context = (it["context"] as String).removePrefix(prefix)
             context to when {
-                state != "pending" -> state
-                it["description"] == DEFERRAL -> "deferred"
-                context.startsWith("Portal/") && it["description"] == "Tools Portal retry cleared" -> "cleared"
-                else -> state
+                state == "success" -> DeliveryState.SUCCESS
+                state != "pending" -> DeliveryState.FAILED
+                it["description"] == DEFERRAL -> DeliveryState.DEFERRED
+                context.startsWith("Portal/") && it["description"] == "Tools Portal retry cleared" -> DeliveryState.CLEARED
+                else -> DeliveryState.PENDING
             }
         }
     return DeliveryHistory(states)

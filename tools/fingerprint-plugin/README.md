@@ -627,16 +627,50 @@ one `PublishedOrigin` per version with all coordinates deployed there, including
 Pass each required `PublishedModule` once with its origin and complete Maven paths, original bytes and
 verified SHA-256 digests, including signatures and any archived checksums.
 
-Call `PublishedDelivery.central` with the pause flag and each origin's latest status map. Item keys
-(`Central/group:artifact` and `Portal/plugin.id`) override channel keys. Use `success` for confirmed
-delivery and `deferred` only for an explicit pause before upload. Preserve pending and failed states.
-Set `fresh` to the new version only on first delivery and to null on replay. Set `stagingClear` only
-after ruling out pending uploads and propagation. Return a digest for a remote hit, null for confirmed
-absence and throw on uncertain reads. The reader must also distinguish existing directories from misses.
+Supply one `DeliveryEvidence` per destination and origin. Give it the latest origin state (null
+if absent) and a map of overrides by coordinate or plugin ID. For example, an origin deferred
+before upload with one confirmed plugin has
+`DeliveryEvidence(DeliveryState.DEFERRED, mapOf("sample.done" to DeliveryState.SUCCESS))`.
+Keep `PENDING` and `FAILED` evidence. A failed history read must stop the run.
 
-Call `start` with a durable status writer before staging. Upload only the returned plan's `files`.
-Call `finish` after successful release or successful reconciliation. Leave pending statuses intact
-on failure. For each eligible Portal origin, call `portalDue` with its selected IDs and history.
-Pass `fresh = false` on replay. Mark each returned ID pending before publishing and successful only
-after acceptance. Record `cleared` for an individual retry only after confirming absence, excluding
-pending reviews and obtaining authorization. These calls never create a tag or sign files.
+Use the same code on first delivery and replay. Here `modules` and `pluginIds` come from the
+verified release. `centralHistory` reads each required origin. `portalHistory` and
+`recordPlugin` refer to the plugin origin being published.
+
+```kotlin
+val central = PublishedDelivery.central(
+    modules, paused, version.takeIf { firstDelivery }, stagingClear,
+    ::centralHistory, ::remoteDigest, ::recordModule,
+)
+if (central.files.isNotEmpty()) stageAndRelease(central.files)
+central.released()
+
+val portal = PublishedDelivery.portal(pluginIds, portalHistory, firstDelivery)
+for (id in portal.due) {
+    portal.begin(id, ::recordPlugin)
+    publishAndAwaitAcceptance(id)
+    portal.accepted(id)
+}
+```
+
+Run the Portal block only when eligible. Use `firstDelivery = true` only for a new origin.
+During a quota pause, pass `paused = true` to Central and record Portal deferral before any
+submission. On replay use `firstDelivery = false`, including for retained plugin origins.
+Leave `stagingClear` false unless an operator has ruled out pending uploads and propagation
+and authorized reconciliation.
+
+* `remoteDigest(path)` returns SHA-256 for a hit, null for confirmed absence and throws on
+  uncertainty. Recognize existing directories. `PublishedDelivery.availability` checks payloads
+  and signatures. A surviving checksum or version directory prevents a missing verdict.
+* `recordModule(archive, coordinate, state)` persists a null coordinate for an entire deployment
+  or a specific coordinate for an item. Central records deferral or pending before returning.
+  Call `released()` only after successful release or reconciliation.
+* `recordPlugin(id, state)` persists pending on `begin` and success on `accepted`. Let failures
+  interrupt the sequence. After a rejection, confirm absence and exclude pending reviews before
+  an authorized operator records `CLEARED` for that ID. Reload history and rerun the Portal
+  block. The plan skips successful IDs and permits one attempt for the cleared ID. Rerunning
+  Central with confirmed history also skips its uploads.
+
+The [local replay example](../../tools-plugins/src/test/kotlin/com/zegreatrob/tools/plugins/MavenRecoveryTest.kt)
+shows the two runs in `deferredOriginAndNewReleaseUploadOnceThenOnlyClearedPortalPluginRetries`.
+These operations cannot create tags, sign files or replace protected approval before promotion.

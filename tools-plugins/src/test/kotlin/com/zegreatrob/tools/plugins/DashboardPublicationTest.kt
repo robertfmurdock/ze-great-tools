@@ -46,7 +46,8 @@ class DashboardPublicationTest {
     }) exercise {
         cases.map { (state, public) ->
             runCatching {
-                verifyDashboardDelivery("1.0.0", archived, DeliveryHistory(mapOf("Dashboard" to state))) {
+                val response = """[[{"context":"distribution/1.0.0/Dashboard","state":"$state"}]]"""
+                verifyDashboardDelivery("1.0.0", archived, deliveryHistory("1.0.0", response)) {
                     public ?: error("missing marker")
                 }
             }.isSuccess

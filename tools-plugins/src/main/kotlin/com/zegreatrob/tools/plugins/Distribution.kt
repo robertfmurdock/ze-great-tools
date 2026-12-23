@@ -1,5 +1,8 @@
 package com.zegreatrob.tools.plugins
 
+import com.zegreatrob.tools.DeliveryState
+import com.zegreatrob.tools.PublishedDelivery
+import com.zegreatrob.tools.PublishedPortalPlan
 import groovy.json.JsonSlurper
 import org.gradle.api.DefaultTask
 import org.gradle.api.Project
@@ -8,6 +11,8 @@ import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.provider.ValueSource
 import org.gradle.api.provider.ValueSourceParameters
+import org.gradle.api.services.BuildService
+import org.gradle.api.services.BuildServiceParameters
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputDirectory
 import org.gradle.api.tasks.InputFiles
@@ -234,6 +239,10 @@ fun Project.configureReleasePortal(directory: File, deployment: PlannedPublicati
     configurePortalPublishers(deployment.plugins, stage, fresh = true)
 }
 
+abstract class PortalSession : BuildService<BuildServiceParameters.None> {
+    internal lateinit var plan: PublishedPortalPlan
+}
+
 private fun Project.configurePortalPublishers(
     selected: Set<String>,
     stage: TaskProvider<StageDistribution>,
@@ -251,28 +260,25 @@ private fun Project.configurePortalPublishers(
     require(subset == null || (!fresh && (gradle.parent ?: gradle).startParameter.taskNames.singleOrNull() == ":tools:distributePortal"))
     val staged = stage.flatMap { it.destination }.map { it.asFile }
     val offline = gradle.startParameter.isOffline
-    val due = layout.buildDirectory.file("distribution/$candidate/portal-publishers.txt")
+    val session = gradle.sharedServices.registerIfAbsent("portalDelivery", PortalSession::class.java) {}
     val prepare = tasks.register("preparePortalDistribution") {
         group = "publishing"
         description = "Check plugin selection and deliver retained plugins from their tags"
         inputs.dir(staged).withPathSensitivity(PathSensitivity.RELATIVE)
-        outputs.file(due)
-        outputs.upToDateWhen { false }
+        usesService(session)
         doLast {
             val release = StagedRelease(staged.get(), candidate)
             val published = release.versions.selectedPlugins()
             require(selected == published) { "Published Portal selection changed" }
             val requested = subset ?: published
             require(published.containsAll(requested))
-            val publishersDue = if (paused.get()) {
-                if (fresh && published.isNotEmpty()) writeStatus(requireNotNull(release.central(temporaryDir)), "Portal", "deferred")
-                emptySet()
+            if (paused.get()) {
+                if (fresh && published.isNotEmpty()) writeStatus(requireNotNull(release.central(temporaryDir)), Channel.Portal, null, DeliveryState.DEFERRED)
             } else {
                 require(!offline) { "Portal distribution requires online Gradle publishers" }
                 if (subset == null) release.catchUpPortal(temporaryDir, root)
-                portalDue(requested, deliveryHistory(candidate), fresh)
+                session.get().plan = PublishedDelivery.portal(requested, deliveryHistory(candidate).portal, fresh)
             }
-            due.get().asFile.writeText(publishersDue.joinToString("\n"))
         }
     }
     tasks.register("distributePortal") {
@@ -290,8 +296,9 @@ private fun Project.configurePortalPublishers(
         tasks.matching { it.name == "publishPlugins" }.configureEach {
             val id = project.extensions.getByType(GradlePluginDevelopmentExtension::class.java).plugins.single().id
             val jar = tasks.named("jar", Jar::class.java).flatMap { it.archiveFile }
-            inputs.files(prepare).withPathSensitivity(PathSensitivity.NONE)
-            onlyIf { id in due.get().asFile.readLines() }
+            dependsOn(prepare)
+            usesService(session)
+            onlyIf { !paused.get() && id in session.get().plan.due }
             inputs.file(jar).withPathSensitivity(PathSensitivity.NONE)
             inputs.dir(staged).withPathSensitivity(PathSensitivity.RELATIVE)
             doFirst {
@@ -299,11 +306,12 @@ private fun Project.configurePortalPublishers(
                 val archive = requireNotNull(release.central(temporaryDir))
                 val binary = archive.rows.single { it.project == owner && it.extension == "jar" && it.role.last().isEmpty() }
                 require(binary.version == release.version && binary.digest == jar.get().asFile.digest()) { "Portal binary differs from release for $owner" }
-                writeStatus(archive, "Portal/$id", "pending")
+                session.get().plan.begin(id) { plugin, state ->
+                    writeStatus(archive, Channel.Portal, plugin, state)
+                }
             }
             doLast {
-                val archive = requireNotNull(StagedRelease(staged.get(), candidate).central(temporaryDir))
-                writeStatus(archive, "Portal/$id", "success")
+                session.get().plan.accepted(id)
             }
         }
     }

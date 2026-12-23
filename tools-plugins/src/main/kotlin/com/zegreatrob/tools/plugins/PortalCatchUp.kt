@@ -4,12 +4,10 @@ import com.zegreatrob.tools.PublishedDelivery
 import java.io.File
 import java.nio.file.Files
 
-internal fun portalDue(selected: Set<String>, history: DeliveryHistory, fresh: Boolean) = PublishedDelivery.portalDue(selected, history.states, fresh)
-
 internal fun StagedRelease.catchUpPortal(temp: File, root: File) {
     required(temp).filter { it.origin != version && it.plugin != null }.groupBy { it.archive }.forEach { (archive, items) ->
         val plugins = items.mapNotNull { it.plugin }.toSet()
-        val due = portalDue(plugins, deliveryHistory(archive.version), fresh = false)
+        val due = PublishedDelivery.portal(plugins, deliveryHistory(archive.version).portal, fresh = false).due
         if (due.isNotEmpty()) archive.publishFromTag(root, due)
     }
 }
