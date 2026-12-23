@@ -1,6 +1,5 @@
 package com.zegreatrob.tools.digger
 
-import com.zegreatrob.tools.InternalToolsApi
 import com.zegreatrob.tools.adapter.git.GitAdapter
 import com.zegreatrob.tools.digger.core.DiggerCore
 import com.zegreatrob.tools.digger.core.MessageDigger
@@ -69,16 +68,11 @@ open class DiggerExtension(private val objectFactory: ObjectFactory) {
     val annotatedTagsOnly: Property<Boolean> = objectFactory.property(Boolean::class.java)
         .convention(fileConfig.map { it.annotatedTagsOnly ?: DiggerCore.Defaults.ANNOTATED_TAGS_ONLY })
 
-    // Gradle cannot report whether a property was set explicitly, so the convention records when it supplies the default.
-    private var freshTagsDefaulted = false
+    private val freshTagsDefault = ConventionUse()
 
     @Input
     val requireFreshTags: Property<Boolean> = objectFactory.property(Boolean::class.java)
-        .convention(
-            fileConfig.map {
-                it.requireFreshTags ?: DiggerCore.Defaults.REQUIRE_FRESH_TAGS.also { freshTagsDefaulted = true }
-            },
-        )
+        .convention(fileConfig.map { it.requireFreshTags ?: freshTagsDefault.default(DiggerCore.Defaults.REQUIRE_FRESH_TAGS) })
 
     @Input
     val warningsAsErrors: Property<Boolean> = objectFactory.property(Boolean::class.java)
@@ -99,17 +93,17 @@ open class DiggerExtension(private val objectFactory: ObjectFactory) {
             workingDirectory = workingDirectory.get().absolutePath,
             commandLogger = if (showCommands.get()) logger else null,
         )
-    private fun requireFreshTagsSetting(): Boolean? {
-        freshTagsDefaulted = false
-        val value = requireFreshTags.get()
-        return value.takeUnless { freshTagsDefaulted }
-    }
+
+    /** Warnings decided by configuration alone. Evaluate once, at configuration time when the cache is stored. */
+    internal fun configurationWarnings(): List<String> = listOfNotNull(
+        DiggerCore.FRESH_TAGS_DEFAULT_CHANGE.takeIf { freshTagsDefault.usedWhile { requireFreshTags.get() } },
+    )
 
     private fun core(warn: (String) -> Unit) = DiggerCore(
         label = label.get().ifBlank { null },
         tagRegex = tagRegex.get(),
         annotatedTagsOnly = annotatedTagsOnly.get(),
-        requireFreshTags = requireFreshTagsSetting(),
+        requireFreshTags = requireFreshTags.get(),
         tagRemote = tagRemote.orNull,
         gitWrapper = gitWrapper,
         warn = warn,
@@ -136,20 +130,27 @@ open class DiggerExtension(private val objectFactory: ObjectFactory) {
         throw GradleException(exception.message ?: "", exception)
     }
 
-    fun allContributionData() = reportingWarnings { warn -> core(warn).allContributionData() }
+    fun allContributionData() = allContributionData(configurationWarnings())
 
-    fun currentContributionData() = reportingWarnings { warn -> core(warn).currentContributionData() }
+    fun currentContributionData() = currentContributionData(configurationWarnings())
+
+    internal fun allContributionData(configurationWarnings: List<String>) = reporting(configurationWarnings) { warn ->
+        core(warn).allContributionData()
+    }
+
+    internal fun currentContributionData(configurationWarnings: List<String>) = reporting(configurationWarnings) { warn ->
+        core(warn).currentContributionData()
+    }
 
     fun headId(): String = gitWrapper.headCommitId()
-}
 
-/** The extension's one warning channel. Reports and escalation tests both raise warnings through it. */
-@InternalToolsApi
-fun <T> DiggerExtension.reportingWarnings(report: (warn: (String) -> Unit) -> T): T = try {
-    reportWarnings(warningsAsErrors.get(), emit = { Logging.getLogger(DiggerExtension::class.java).quiet(it) }, report)
-} catch (escalated: WarningsEscalated) {
-    throw GradleException(
-        "Warnings are errors because warningsAsErrors is enabled. Resolve the warnings above or set warningsAsErrors to false.",
-        escalated,
-    )
+    /** The extension's one warning channel: configuration warnings first, then those the report raises. */
+    private fun <T> reporting(configurationWarnings: List<String>, report: (warn: (String) -> Unit) -> T): T = try {
+        reportWarnings(warningsAsErrors.get(), emit = { Logging.getLogger(DiggerExtension::class.java).quiet(it) }) { warn ->
+            configurationWarnings.forEach(warn)
+            report(warn)
+        }
+    } catch (escalated: WarningsEscalated) {
+        throw GradleException(escalated.message.orEmpty(), escalated)
+    }
 }

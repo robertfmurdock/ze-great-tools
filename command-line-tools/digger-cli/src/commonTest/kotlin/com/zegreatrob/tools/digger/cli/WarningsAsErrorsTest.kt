@@ -16,7 +16,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 
 // A synthetic warning keeps these escalation checks independent of any real warning Digger raises today.
-private const val SYNTHETIC = "WARNING: synthetic warning for escalation"
+private const val SYNTHETIC = "synthetic warning for escalation"
 
 class WarningsAsErrorsTest {
     private lateinit var projectDir: String
@@ -39,7 +39,7 @@ class WarningsAsErrorsTest {
         run()
     } verify { result ->
         result.statusCode.assertIsEqualTo(0, result.output)
-        result.stderr.lines().contains(SYNTHETIC).assertIsEqualTo(true, result.stderr)
+        result.stderr.lines().contains("WARNING: $SYNTHETIC").assertIsEqualTo(true, result.stderr)
         (readFromFile(outputFile) != null).assertIsEqualTo(true)
     }
 
@@ -48,7 +48,7 @@ class WarningsAsErrorsTest {
         run("--warnings-as-errors=true")
     } verify { result ->
         result.statusCode.assertIsEqualTo(1, result.output)
-        result.stderr.contains("Warnings escalated to errors: $SYNTHETIC").assertIsEqualTo(true, result.stderr)
+        result.stderr.contains("Warnings escalated to errors because warningsAsErrors is enabled: $SYNTHETIC").assertIsEqualTo(true, result.stderr)
         readFromFile(outputFile).assertIsEqualTo(null)
     }
 
@@ -71,7 +71,7 @@ class WarningsAsErrorsTest {
         run() to run("--warnings-as-errors=false")
     } verify { (fromFile, overridden) ->
         fromFile.statusCode.assertIsEqualTo(1, fromFile.output)
-        fromFile.stderr.contains("Warnings escalated to errors: $SYNTHETIC").assertIsEqualTo(true, fromFile.stderr)
+        fromFile.stderr.contains("Warnings escalated to errors because warningsAsErrors is enabled: $SYNTHETIC").assertIsEqualTo(true, fromFile.stderr)
         overridden.statusCode.assertIsEqualTo(0, overridden.output)
     }
 
@@ -80,6 +80,6 @@ class WarningsAsErrorsTest {
         run("--warnings-as-errors=true", command = "all-contribution-data")
     } verify { result ->
         result.statusCode.assertIsEqualTo(1, result.output)
-        result.stderr.contains("Warnings escalated to errors: $SYNTHETIC").assertIsEqualTo(true, result.stderr)
+        result.stderr.contains("Warnings escalated to errors because warningsAsErrors is enabled: $SYNTHETIC").assertIsEqualTo(true, result.stderr)
     }
 }

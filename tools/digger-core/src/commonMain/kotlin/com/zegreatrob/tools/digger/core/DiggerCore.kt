@@ -25,7 +25,7 @@ class DiggerCore(
 
     private fun warnIfShallow() {
         if (gitWrapper.repositoryDepth() == RepositoryDepth.SHALLOW) {
-            warn("WARNING: This checkout is shallow. Digger may omit stories and credits. Fetch full history and tags, then rerun Digger.")
+            warn("This checkout is shallow. Digger may omit stories and credits. Fetch full history and tags, then rerun Digger.")
         }
     }
 
@@ -51,10 +51,11 @@ class DiggerCore(
     )
 
     companion object {
-        const val FRESH_TAGS_DEFAULT_CHANGE = "WARNING: requireFreshTags is not set. The next major release of Digger will verify " +
-            "release tags against the publisher by default. Set requireFreshTags to true to verify now, adding tagRemote when the " +
-            "repository has more than one remote, or to false to keep reporting from local tags: --require-fresh-tags or " +
-            "--no-require-fresh-tags, \"requireFreshTags\" in .digger, or digger { requireFreshTags.set(...) } in Gradle."
+        const val FRESH_TAGS_DEFAULT_CHANGE = "requireFreshTags is not set, so Digger reports from local tags. " +
+            "The next major release will verify release tags against the publisher by default. " +
+            "To keep today's behavior, set requireFreshTags to false: --no-require-fresh-tags, " +
+            "\"requireFreshTags\": false in .digger, or digger { requireFreshTags.set(false) }. " +
+            "To adopt the new default now, set it to true, adding tagRemote when the repository has more than one remote."
     }
 
     object Defaults {

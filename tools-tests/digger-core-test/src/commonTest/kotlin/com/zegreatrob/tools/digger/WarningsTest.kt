@@ -20,7 +20,7 @@ class WarningsTest {
         report(false, "first", "second")
     } verify { result ->
         result.assertIsEqualTo("report")
-        emitted.assertIsEqualTo(listOf("first", "second"))
+        emitted.assertIsEqualTo(listOf("WARNING: first", "WARNING: second"))
     }
 
     @Test
@@ -28,8 +28,8 @@ class WarningsTest {
         assertFailsWith<WarningsEscalated> { report(true, "first", "second") }
     } verify { failure ->
         failure.warnings.assertIsEqualTo(listOf("first", "second"))
-        failure.message.assertIsEqualTo("Warnings escalated to errors: first; second")
-        emitted.assertIsEqualTo(listOf("first", "second"))
+        failure.message.assertIsEqualTo("Warnings escalated to errors because warningsAsErrors is enabled: first; second")
+        emitted.assertIsEqualTo(listOf("WARNING: first", "WARNING: second"))
     }
 
     @Test

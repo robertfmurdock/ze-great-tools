@@ -1,8 +1,10 @@
 package com.zegreatrob.tools.digger
 
+import com.zegreatrob.tools.InternalToolsApi
 import com.zegreatrob.tools.digger.json.toJsonString
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.provider.ListProperty
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.OutputFile
@@ -21,6 +23,11 @@ abstract class CurrentContributionData : DefaultTask() {
     @get:OutputFile
     abstract val outputFile: RegularFileProperty
 
+    /** Not a supported API. Warnings decided at configuration time; builds can add one to exercise escalation. */
+    @InternalToolsApi
+    @get:Internal
+    abstract val configurationWarnings: ListProperty<String>
+
     @TaskAction
     fun execute() {
         diggerExtension.logger = if (diggerExtension.showCommands.get()) {
@@ -28,7 +35,7 @@ abstract class CurrentContributionData : DefaultTask() {
         } else {
             null
         }
-        val output = diggerExtension.currentContributionData().toJsonString()
+        val output = diggerExtension.currentContributionData(configurationWarnings.get()).toJsonString()
 
         val githubEnvFile = System.getenv("GITHUB_ENV")
         if (exportToGithubEnv && githubEnvFile != null) {

@@ -54,6 +54,7 @@ class DiggerPlugin : Plugin<Project> {
             task.group = "analysis"
             task.description = "Read-only: Analyze contributions for current commit"
             task.diggerExtension = digger
+            task.configurationWarnings.set(project.providers.provider { digger.configurationWarnings() })
             task.dependsOn(gitHead)
             task.inputs.file(gitHead.map { it.outputFile })
             task.outputFile.set(project.layout.buildDirectory.file("digger/current.json"))
@@ -73,6 +74,7 @@ class DiggerPlugin : Plugin<Project> {
             task.group = "analysis"
             task.description = "Read-only: Analyze contributions across all repository history"
             task.diggerExtension = digger
+            task.configurationWarnings.set(project.providers.provider { digger.configurationWarnings() })
             task.dependsOn(gitHead)
             task.inputs.file(gitHead.map { it.outputFile })
             task.outputFile.set(project.layout.buildDirectory.file("digger/all.json"))
