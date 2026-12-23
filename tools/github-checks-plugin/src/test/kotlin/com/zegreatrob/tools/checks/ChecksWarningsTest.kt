@@ -3,26 +3,28 @@ package com.zegreatrob.tools.checks
 import com.zegreatrob.minassert.assertIsEqualTo
 import com.zegreatrob.testmints.setup
 import org.gradle.api.GradleException
+import org.gradle.api.logging.Logger
+import org.gradle.api.logging.Logging
 import kotlin.test.Test
 
 class ChecksWarningsTest {
     @Test
     fun warningIsLoggedAndTheBuildContinuesByDefault() = setup(object {
-        val logged = mutableListOf<String>()
-        val warnings = ChecksWarnings.fromEnvironment(emptyMap(), logged::add)
+        val logger = RecordingLogger()
+        val warnings = ChecksWarnings.fromEnvironment(emptyMap(), logger)
     }) exercise {
         warnings.report("Synthetic warning.")
         runCatching { warnings.failIfEscalated() }
     } verify { result ->
         result.isSuccess.assertIsEqualTo(true)
         warnings.escalated.assertIsEqualTo(false)
-        logged.assertIsEqualTo(listOf("WARNING: Synthetic warning."))
+        logger.warned.assertIsEqualTo(listOf("WARNING: Synthetic warning."))
     }
 
     @Test
     fun warningFailsTheBuildAtCompletionWhenWarningsAreErrors() = setup(object {
-        val logged = mutableListOf<String>()
-        val warnings = ChecksWarnings.fromEnvironment(mapOf("GRADLE_CHECKS_WARNINGS_AS_ERRORS" to "true"), logged::add)
+        val logger = RecordingLogger()
+        val warnings = ChecksWarnings.fromEnvironment(mapOf("GRADLE_CHECKS_WARNINGS_AS_ERRORS" to "true"), logger)
     }) exercise {
         warnings.report("First synthetic warning.")
         warnings.report("Second synthetic warning.")
@@ -35,7 +37,7 @@ class ChecksWarningsTest {
                 "First synthetic warning.; Second synthetic warning.",
         )
         warnings.escalated.assertIsEqualTo(true)
-        logged.assertIsEqualTo(listOf("WARNING: First synthetic warning.", "WARNING: Second synthetic warning."))
+        logger.warned.assertIsEqualTo(listOf("WARNING: First synthetic warning.", "WARNING: Second synthetic warning."))
     }
 
     @Test
@@ -43,7 +45,7 @@ class ChecksWarningsTest {
         val settings = listOf(emptyMap(), mapOf("GRADLE_CHECKS_WARNINGS_AS_ERRORS" to "true"))
     }) exercise {
         settings.map { environment ->
-            val warnings = ChecksWarnings.fromEnvironment(environment) {}
+            val warnings = ChecksWarnings.fromEnvironment(environment, RecordingLogger())
             warnings.report("Synthetic warning.")
             runCatching { finishCheck(reporter = null, warnings = warnings, failure = null) }.isFailure
         }
@@ -53,15 +55,26 @@ class ChecksWarningsTest {
 
     @Test
     fun invalidTargetReportsThatChecksAreDisabled() = setup(object {
-        val logged = mutableListOf<String>()
-        val warnings = ChecksWarnings.fromEnvironment(emptyMap(), logged::add)
+        val logger = RecordingLogger()
+        val warnings = ChecksWarnings.fromEnvironment(emptyMap(), logger)
         val environment = mapOf("GRADLE_CHECKS_TOKEN" to "token", "GRADLE_CHECKS_REPOSITORY" to "not a repository")
     }) exercise {
         ChecksClient.fromEnvironment(environment, warnings)
     } verify { client ->
         client.assertIsEqualTo(null)
-        logged.assertIsEqualTo(
+        logger.warned.assertIsEqualTo(
             listOf("WARNING: GitHub Checks disabled. Check GRADLE_CHECKS_REPOSITORY, GRADLE_CHECKS_SHA and GRADLE_CHECKS_API."),
         )
+    }
+}
+
+/** Stands in for a build that shows warnings. */
+internal class RecordingLogger : Logger by Logging.getLogger(RecordingLogger::class.java) {
+    val warned = mutableListOf<String>()
+
+    override fun isWarnEnabled() = true
+
+    override fun warn(message: String) {
+        warned += message
     }
 }

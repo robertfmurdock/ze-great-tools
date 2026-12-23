@@ -78,7 +78,7 @@ abstract class TagVersion : DefaultTask() {
 
     private fun report(warnings: List<String>) {
         if (warnings.isEmpty()) return
-        warnings.forEach { logger.warn(WarningMessages.line(it)) }
+        warnings.forEach { logger.reportWarning(WarningMessages.line(it)) }
         if (warningsAsErrors.get()) throw GradleException(WarningMessages.escalation(warnings))
     }
 
@@ -110,7 +110,7 @@ abstract class TagVersion : DefaultTask() {
             is TagResult.Warning -> if (warningsAsErrors.get()) {
                 throw GradleException(result.message)
             } else {
-                logger.warn(result.message)
+                logger.reportWarning(result.message)
             }
 
             is TagResult.Failure -> throw GradleException(result.message)

@@ -83,17 +83,36 @@ class WarningsAsErrorsFunctionalTest {
     }
 
     @Test
-    fun quietRunPrintsOnlyTheResultYetAnEscalatedFailureNamesTheWarning() = setup(object {
-        val arguments = arrayOf("nextWorkCardId", "--prefix=TOOL", "-q")
-    }) exercise {
+    fun quietRunReusingANormalRunsConfigurationMovesTheWarningToStderrAndPrintsOnlyTheResult() = setup(object {
+        val arguments = arrayOf("nextWorkCardId", "--prefix=TOOL", "--configuration-cache")
+        val warning = "WARNING: Synthetic warning from nextWorkCardId"
+    }) {
         writeBuild(warningsAsErrors = null)
-        val result = workCardsRunner(workspace, *arguments).build().output
+        // Reuse skips configuration. A quiet run that configured again would print this on stdout.
+        workspace.resolve("build.gradle.kts").run { writeText("${readText()}\nprintln(\"Configuring\")") }
+    } exercise {
+        val normal = workCardsRunner(workspace, *arguments).runCapturingStreams()
+        val quiet = workCardsRunner(workspace, *arguments, "-q").runCapturingStreams()
+        normal to quiet
+    } verify { (normal, quiet) ->
+        normal.stdout.lines().filter { it == "Configuring" || "Synthetic warning" in it }
+            .assertIsEqualTo(listOf("Configuring", warning), normal.stdout)
+        normal.stderr.assertIsEqualTo("")
+        quiet.assertIsEqualTo(Streams(stdout = "TOOL-3\n", stderr = "$warning\n"))
+    }
+
+    @Test
+    fun quietEscalatedFailureNamesTheWarningOnStderrAndPrintsNoResult() = setup(object {
+        val warning = "Synthetic warning from nextWorkCardId"
+    }) {
         writeBuild(warningsAsErrors = "true")
-        result to workCardsRunner(workspace, *arguments).buildAndFail().output
-    } verify { (result, failure) ->
-        result.trim().assertIsEqualTo("TOOL-3")
-        failure.contains("Warnings escalated to errors because warningsAsErrors is enabled: Synthetic warning from nextWorkCardId")
-            .assertIsEqualTo(true, failure)
+    } exercise {
+        workCardsRunner(workspace, "nextWorkCardId", "--prefix=TOOL", "-q").runCapturingStreams()
+    } verify { escalated ->
+        escalated.stdout.assertIsEqualTo("")
+        escalated.stderr.lines().count { it == "WARNING: $warning" }.assertIsEqualTo(1, escalated.stderr)
+        escalated.stderr.contains("Warnings escalated to errors because warningsAsErrors is enabled: $warning")
+            .assertIsEqualTo(true, escalated.stderr)
     }
 
     @Test

@@ -149,11 +149,17 @@ open class DiggerExtension(private val objectFactory: ObjectFactory) {
 
     /** The extension's one warning channel: configuration warnings first, then those the report raises. */
     private fun <T> reporting(configurationWarnings: List<String>, report: (warn: (String) -> Unit) -> T): T = try {
-        reportWarnings(warningsAsErrors.get(), emit = { Logging.getLogger(DiggerExtension::class.java).warn(it) }) { warn ->
+        reportWarnings(warningsAsErrors.get(), emit = ::logWarning) { warn ->
             configurationWarnings.forEach(warn)
             report(warn)
         }
     } catch (escalated: WarningsEscalated) {
         throw GradleException(escalated.message.orEmpty(), escalated)
+    }
+
+    private fun logWarning(line: String) {
+        val logger = Logging.getLogger(DiggerExtension::class.java)
+        // Quiet runs hide warn. Error is the level Gradle sends to stderr, which keeps stdout for the result.
+        if (logger.isWarnEnabled) logger.warn(line) else logger.error(line)
     }
 }

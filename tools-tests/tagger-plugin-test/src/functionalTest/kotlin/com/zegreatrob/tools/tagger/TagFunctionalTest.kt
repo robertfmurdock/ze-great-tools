@@ -4,6 +4,7 @@ import com.zegreatrob.minassert.assertIsEqualTo
 import com.zegreatrob.testmints.setup
 import com.zegreatrob.tools.InternalToolsApi
 import com.zegreatrob.tools.adapter.git.GitAdapter
+import com.zegreatrob.tools.tagger.core.TagErrors
 import com.zegreatrob.tools.tagger.core.TagWarnings
 import org.gradle.testkit.runner.GradleRunner
 import org.gradle.testkit.runner.TaskOutcome
@@ -140,9 +141,48 @@ class TagFunctionalTest : TagTestSpec {
         git.listAllTagNames().assertIsEqualTo(listOf("1.2.0"))
     }
 
+    @Test
+    fun normalRunWarnsOnStdout() = setup(object {}) {
+        configureWithOverrides(releaseBranch = "master", userName = "Test", userEmail = "test@example.org", pushScope = "all")
+        injectWarning("Synthetic warning")
+        initializeGitRepo(listOf("init", "[patch] change"), "1.2.0")
+    } exercise {
+        tagRunner("1.2.1").buildCapturingStreams()
+    } verify { normal ->
+        normal.stdout.lines().filter { "Synthetic warning" in it }.assertIsEqualTo(listOf("WARNING: Synthetic warning"), normal.stdout)
+        normal.stderr.assertIsEqualTo("")
+    }
+
+    @Test
+    fun quietRunTagsAndWarnsOnlyOnStderr() = setup(object {
+        lateinit var git: GitAdapter
+    }) {
+        configureWithOverrides(releaseBranch = "master", userName = "Test", userEmail = "test@example.org", pushScope = "all")
+        injectWarning("Synthetic warning")
+        git = initializeGitRepo(listOf("init", "[patch] change"), "1.2.0")
+    } exercise {
+        tagRunner("1.2.1", "-q").buildCapturingStreams()
+    } verify { quiet ->
+        quiet.assertIsEqualTo(Streams(stdout = "", stderr = "WARNING: Synthetic warning\n"))
+        git.listAllTagNames().sorted().assertIsEqualTo(listOf("1.2.0", "1.2.1"))
+    }
+
+    // Belongs to the skip message. Remove it with that message.
+    @OptIn(InternalToolsApi::class)
+    @Test
+    fun skippingATagOffTheReleaseBranchIsReportedOnStderrWhenQuiet() = setup(object {
+        val skipped = TagErrors.wrapper(TagErrors.skipMessageNotOnReleaseBranch("trunk", "master"))
+    }) {
+        configureWithOverrides(releaseBranch = "trunk", pushScope = "all")
+        initializeGitRepo(listOf("init", "[patch] change"), "1.2.0")
+    } exercise {
+        tagRunner("1.2.1", "-q").buildCapturingStreams()
+    } verify { quiet ->
+        quiet.assertIsEqualTo(Streams(stdout = "", stderr = "$skipped\n"))
+    }
+
     private fun tagRunner(version: String, vararg arguments: String) = GradleRunner.create()
         .withPluginClasspath()
-        .forwardOutput()
         .withArguments("tag", "-Pversion=$version", *arguments)
         .withProjectDir(File(projectDir))
 

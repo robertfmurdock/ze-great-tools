@@ -36,7 +36,7 @@ class ProjectFingerprintFunctionalTest : FingerprintFunctionalTestBase() {
     } exercise {
         gradle(app, "aggregateFingerprints")
         aggregateFingerprintFile(app).copyTo(app.resolve("expected.txt"))
-        gradle(app, "compareAggregateFingerprints", "-PfingerprintCompareToFile=expected.txt", "compareProjectFingerprints", "-q").output.trim().lines()
+        gradleStdout(app, "compareAggregateFingerprints", "-PfingerprintCompareToFile=expected.txt", "compareProjectFingerprints", "-q").trim().lines()
     } verify { lines ->
         lines.sorted().assertIsEqualTo(listOf("FINGERPRINT_MATCH=true", "Project comparison unavailable: incomplete current manifest"))
     }
@@ -49,14 +49,14 @@ class ProjectFingerprintFunctionalTest : FingerprintFunctionalTestBase() {
         gradle(testProjectDir, "aggregateFingerprints")
         aggregateFingerprintFile(testProjectDir).copyTo(expected)
     } exercise {
-        gradle(
+        gradleStdout(
             testProjectDir,
             "compareAggregateFingerprints",
             "-PfingerprintCompareToFile=previous.txt",
             "compareProjectFingerprints",
             "--baseline=missing.tsv",
             "-q",
-        ).output.trim().lines()
+        ).trim().lines()
     } verify { lines ->
         lines.sorted().assertIsEqualTo(listOf("FINGERPRINT_MATCH=true", "Project comparison unavailable: missing baseline"))
     }
@@ -76,12 +76,12 @@ class ProjectFingerprintFunctionalTest : FingerprintFunctionalTestBase() {
         gradle(testProjectDir, "aggregateFingerprints", "-Pversion=1")
         current.copyTo(previous)
     } exercise {
-        gradle(testProjectDir, "compareProjectFingerprints", "--baseline=previous.tsv", "-Pversion=2", "-Ptarget=linuxX64", "-q")
-    } verify { result ->
+        gradleStdout(testProjectDir, "compareProjectFingerprints", "--baseline=previous.tsv", "-Pversion=2", "-Ptarget=linuxX64", "-q")
+    } verify { report ->
         previous.readLines().first().assertIsEqualTo("fingerprint-v1\t1\tdefault")
         val expectedHeader = "fingerprint-v1\t2\tlinuxX64"
         current.readLines().first().assertIsEqualTo(expectedHeader)
-        result.output.trim().assertIsEqualTo("Project comparison unavailable: incompatible format, version or target selection (expected $expectedHeader)")
+        report.trim().assertIsEqualTo("Project comparison unavailable: incompatible format, version or target selection (expected $expectedHeader)")
     }
 
     @Test
@@ -107,7 +107,7 @@ class ProjectFingerprintFunctionalTest : FingerprintFunctionalTestBase() {
         projectDir("new")
         settingsFile.writeText(settingsFile.readText().replace("old", "new"))
     } exercise {
-        gradle(testProjectDir, "compareProjectFingerprints", "--baseline=previous.tsv", "-q").output.trim().lines()
+        gradleStdout(testProjectDir, "compareProjectFingerprints", "--baseline=previous.tsv", "-q").trim().lines()
     } verify { lines ->
         lines.assertIsEqualTo(
             listOf(
@@ -136,7 +136,7 @@ class ProjectFingerprintFunctionalTest : FingerprintFunctionalTestBase() {
         producer.writeText("after")
         writeProjectFile("unrelated/src/test/resources/test.txt", "test only")
     } exercise {
-        gradle(testProjectDir, "compareProjectFingerprints", "--baseline=previous.tsv", "-q").output.trim().lines()
+        gradleStdout(testProjectDir, "compareProjectFingerprints", "--baseline=previous.tsv", "-q").trim().lines()
     } verify { lines ->
         lines.map { it.substringBefore(" |") }.assertIsEqualTo(
             listOf("sample : unchanged", "sample :consumer dependency-affected", "sample :producer directly-changed", "sample :unrelated unchanged"),

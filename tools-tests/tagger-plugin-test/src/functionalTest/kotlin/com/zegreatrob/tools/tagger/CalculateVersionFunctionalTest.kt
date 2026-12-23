@@ -1,7 +1,10 @@
 package com.zegreatrob.tools.tagger
 
+import com.zegreatrob.minassert.assertIsEqualTo
+import com.zegreatrob.testmints.setup
 import org.gradle.testkit.runner.GradleRunner
 import java.io.File
+import kotlin.test.Test
 
 class CalculateVersionFunctionalTest : CalculateVersionConventionFileTestSpec {
     override lateinit var projectDir: String
@@ -46,7 +49,7 @@ class CalculateVersionFunctionalTest : CalculateVersionConventionFileTestSpec {
         warningsAsErrors: Boolean?,
         showCommands: Boolean?,
     ) {
-        enableTransparency = showCommands == true
+        enableTransparency = showCommands != null
         setup()
         File(buildFile).writeText(
             """
@@ -93,28 +96,31 @@ class CalculateVersionFunctionalTest : CalculateVersionConventionFileTestSpec {
         )
     }
 
-    override fun execute(): TestResult {
-        val runner = GradleRunner.create()
-        runner.withPluginClasspath()
-        runner.forwardOutput()
-        val args = if (enableTransparency) listOf("calculateVersion") else listOf("calculateVersion", "--warn")
-        runner.withArguments(args)
-        runner.withProjectDir(File(projectDir))
-        return try {
-            val result = runner.build()
-            val lines = result.output
-                .lineSequence()
-                .map { it.trim() }
-                .filter { it.isNotBlank() }
-                .toList()
+    override fun execute(): TestResult = ConfigFileFunctionalTestSupport.calculateVersion(projectDir, enableTransparency)
 
-            val version = lines.firstOrNull().orEmpty()
-            val remainingLines = lines.drop(1)
-            val (warningLines, detailLines) = remainingLines.partition { it.startsWith("⚠️") }
-
-            TestResult.Success(version, detailLines.joinToString("\n"), warningLines)
-        } catch (e: Exception) {
-            TestResult.Failure(e.message!!)
-        }
+    @Test
+    fun normalRunWarnsOnStdout() = setup(object {}) {
+        configureWithDefaults()
+        injectWarning("Synthetic warning")
+        initializeGitRepo(commits = listOf("init", "[patch] change"), initialTag = "1.2.0")
+    } exercise {
+        runner("calculateVersion").buildCapturingStreams()
+    } verify { normal ->
+        normal.stdout.lines().filter { "Synthetic warning" in it }.assertIsEqualTo(listOf("WARNING: Synthetic warning"), normal.stdout)
+        normal.stderr.assertIsEqualTo("")
     }
+
+    @Test
+    fun quietRunPrintsOnlyTheVersionAndWarnsOnStderr() = setup(object {}) {
+        configureWithDefaults()
+        injectWarning("Synthetic warning")
+        initializeGitRepo(commits = listOf("init", "[patch] change"), initialTag = "1.2.0")
+    } exercise {
+        runner("calculateVersion", "-q").buildCapturingStreams()
+    } verify { quiet ->
+        quiet.assertIsEqualTo(Streams(stdout = "1.2.1\n", stderr = "WARNING: Synthetic warning\n"))
+    }
+
+    private fun runner(vararg arguments: String) = GradleRunner.create().withPluginClasspath()
+        .withProjectDir(File(projectDir)).withArguments(*arguments)
 }

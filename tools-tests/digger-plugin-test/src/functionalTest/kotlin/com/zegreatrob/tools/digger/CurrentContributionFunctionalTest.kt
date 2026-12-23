@@ -78,7 +78,7 @@ class CurrentContributionFunctionalTest : CurrentContributionTestSpec {
 
     override fun runCurrentContributionData(): CurrentContributionTestSpec.CurrentContributionDataResult {
         val currentOutput by lazy { "$projectDir/build/digger/current.json" }
-        val args = if (enableTransparency) listOf("currentContributionData") else listOf("currentContributionData", "--warn")
+        val args = if (enableTransparency) listOf("currentContributionData") else listOf("currentContributionData", "-q")
         val output = GradleRunner.create()
             .withPluginClasspath()
             .forwardOutput()

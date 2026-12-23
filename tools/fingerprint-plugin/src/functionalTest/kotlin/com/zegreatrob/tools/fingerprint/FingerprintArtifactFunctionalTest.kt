@@ -63,8 +63,8 @@ class FingerprintArtifactFunctionalTest : FingerprintFunctionalTestBase() {
         fileUnderProject("build/project-fingerprints.tsv").copyTo(baseline)
         val originalManifest = fingerprintManifestFile().readLines()
         manifestConvention("jvmJar", "2")
-        val comparison = gradle(testProjectDir, "compareProjectFingerprints", "--baseline=previous.tsv", "-q")
-        Triple(before, originalManifest, comparison.output.trim())
+        val comparison = gradleStdout(testProjectDir, "compareProjectFingerprints", "--baseline=previous.tsv", "-q")
+        Triple(before, originalManifest, comparison.trim())
     } verify { (before, originalManifest, report) ->
         val artifacts = baseline.readLines().filter { it.contains("\tartifact\t") }
         artifacts.map { it.split('\t')[3] }.assertIsEqualTo(listOf("library-jvm.jar", "library-metadata.jar"))

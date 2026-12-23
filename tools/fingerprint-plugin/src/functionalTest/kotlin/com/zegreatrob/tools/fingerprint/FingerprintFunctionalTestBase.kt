@@ -6,6 +6,7 @@ import org.gradle.testkit.runner.BuildResult
 import org.gradle.testkit.runner.GradleRunner
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
+import java.io.StringWriter
 
 abstract class FingerprintFunctionalTestBase {
 
@@ -77,14 +78,23 @@ abstract class FingerprintFunctionalTestBase {
         vararg arguments: String,
         forwardOutput: Boolean = false,
         expectFailure: Boolean = false,
-    ): BuildResult = GradleRunner.create()
+    ): BuildResult = runner(projectDir, *arguments)
+        .apply { if (forwardOutput) forwardOutput() }
+        .let { runner -> if (expectFailure) runner.buildAndFail() else runner.build() }
+
+    /** What a caller captures from the build. BuildResult.output also includes stderr, where quiet runs send warnings. */
+    protected fun gradleStdout(projectDir: File, vararg arguments: String): String {
+        val stdout = StringWriter()
+        runner(projectDir, *arguments).forwardStdOutput(stdout).build()
+        return "$stdout"
+    }
+
+    private fun runner(projectDir: File, vararg arguments: String) = GradleRunner.create()
         .withProjectDir(projectDir)
         // File-system watching can miss edits made between back-to-back builds on a loaded machine,
         // leaving tasks UP-TO-DATE with stale inputs. These tests edit files between runs, so force re-snapshotting.
         .withArguments(*arguments, "--no-watch-fs")
         .withPluginClasspath()
-        .apply { if (forwardOutput) forwardOutput() }
-        .let { runner -> if (expectFailure) runner.buildAndFail() else runner.build() }
 
     protected fun configurationCacheArgs(isolated: Boolean) = arrayOf(
         "--configuration-cache",

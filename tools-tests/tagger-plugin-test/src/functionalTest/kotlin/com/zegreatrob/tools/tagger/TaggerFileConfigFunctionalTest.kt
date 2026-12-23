@@ -64,13 +64,7 @@ class TaggerFileConfigFunctionalTest {
         )
     }
 
-    private fun execute(): TestResult {
-        val output = ConfigFileFunctionalTestSupport.gradleOutput(projectDir, "calculateVersion", "-q", "--offline")
-        return output.fold(
-            onSuccess = ConfigFileFunctionalTestSupport::parseCalculateVersion,
-            onFailure = { TestResult.Failure(it.message!!) },
-        )
-    }
+    private fun execute(): TestResult = ConfigFileFunctionalTestSupport.calculateVersion(projectDir)
 
     @Test
     fun readsReleaseBranchFromTaggerFile() = setup(object {

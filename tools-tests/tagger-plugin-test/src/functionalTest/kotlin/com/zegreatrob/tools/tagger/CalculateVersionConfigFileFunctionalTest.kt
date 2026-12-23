@@ -35,7 +35,7 @@ class CalculateVersionConfigFileFunctionalTest :
         warningsAsErrors: Boolean?,
         showCommands: Boolean?,
     ) {
-        enableTransparency = showCommands == true
+        enableTransparency = showCommands != null
         ConfigFileFunctionalTestSupport.setupConfigFileBuild(projectDir)
         if (showCommands != null) File(projectDir, "build.gradle.kts").appendText("\ntagger { showCommands.set($showCommands) }\n")
         ConfigFileFunctionalTestSupport.writeTaggerFile(
@@ -67,12 +67,5 @@ class CalculateVersionConfigFileFunctionalTest :
         )
     }
 
-    override fun execute(): TestResult {
-        val args = if (enableTransparency) arrayOf("calculateVersion") else arrayOf("calculateVersion", "--warn")
-        val output = ConfigFileFunctionalTestSupport.gradleOutput(projectDir, *args)
-        return output.fold(
-            onSuccess = ConfigFileFunctionalTestSupport::parseCalculateVersion,
-            onFailure = { TestResult.Failure(it.message!!) },
-        )
-    }
+    override fun execute(): TestResult = ConfigFileFunctionalTestSupport.calculateVersion(projectDir, enableTransparency)
 }

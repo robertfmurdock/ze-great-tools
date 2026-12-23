@@ -9,6 +9,7 @@ import org.gradle.testkit.runner.BuildResult
 import org.gradle.testkit.runner.GradleRunner
 import org.gradle.testkit.runner.TaskOutcome
 import java.io.File
+import java.io.StringWriter
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -47,27 +48,53 @@ class WarningsAsErrorsChannelTest {
         """.trimIndent(),
     )
 
-    private fun runner() = GradleRunner.create().withProjectDir(File(projectDir)).withPluginClasspath()
-        .withArguments(reports + listOf("--continue", "--configuration-cache", "--warn"))
+    private fun runner(vararg arguments: String) = GradleRunner.create().withProjectDir(File(projectDir)).withPluginClasspath()
+        .withArguments(reports + listOf("--continue", "--configuration-cache") + arguments)
+
+    /** What a caller can redirect separately. TestKit's own output merges the streams. */
+    private data class Streams(val stdout: String, val stderr: String)
+
+    private fun GradleRunner.buildCapturingStreams(): Streams {
+        val stdout = StringWriter()
+        val stderr = StringWriter()
+        forwardStdOutput(stdout).forwardStdError(stderr).build()
+        return Streams("$stdout", "$stderr")
+    }
 
     private fun BuildResult.outcomes() = reports.map { task(":$it")?.outcome }
 
     private fun BuildResult.count(text: String) = output.lines().count { text in it }
 
     @Test
-    fun byDefaultEachReportPrintsTheWarningAndWritesItsData() = setup(object {}) exercise {
-        runner().build()
-    } verify { result ->
-        result.count("WARNING: $SYNTHETIC").assertIsEqualTo(2, result.output)
-        listOf("current.json", "all.json").map { File(projectDir, "build/digger/$it").isFile }
-            .assertIsEqualTo(listOf(true, true))
+    fun byDefaultEachReportWritesItsDataAndWarnsOnStdout() = setup(object {}) exercise {
+        runner().buildCapturingStreams()
+    } verify { normal ->
+        normal.stdout.lines().filter { SYNTHETIC in it }
+            .assertIsEqualTo(listOf("WARNING: $SYNTHETIC", "WARNING: $SYNTHETIC"), normal.stdout)
+        normal.stderr.assertIsEqualTo("")
+        writtenReports().assertIsEqualTo(listOf("current.json", "all.json"))
     }
+
+    @Test
+    fun quietReportsReusingANormalRunsConfigurationWriteTheirDataAndWarnOnlyOnStderr() = setup(object {}) {
+        // Reuse skips configuration. A quiet run that configured again would print this on stdout.
+        File(projectDir, "build.gradle.kts").appendText("\nprintln(\"Configuring\")\n")
+        runner().build()
+        File(projectDir, "build/digger").deleteRecursively()
+    } exercise {
+        runner("-q").buildCapturingStreams()
+    } verify { quiet ->
+        quiet.assertIsEqualTo(Streams(stdout = "", stderr = "WARNING: $SYNTHETIC\nWARNING: $SYNTHETIC\n"))
+        writtenReports().assertIsEqualTo(listOf("current.json", "all.json"))
+    }
+
+    private fun writtenReports() = listOf("current.json", "all.json").filter { File(projectDir, "build/digger/$it").isFile }
 
     @Test
     fun extensionSettingFailsEachReportNamingTheWarning() = setup(object {}) {
         writeBuild(warningsAsErrors = true)
     } exercise {
-        runner().buildAndFail()
+        runner("-q").buildAndFail()
     } verify { result ->
         result.outcomes().assertIsEqualTo(listOf(TaskOutcome.FAILED, TaskOutcome.FAILED), result.output)
         result.count(ESCALATED).assertIsEqualTo(2, result.output)
@@ -79,7 +106,7 @@ class WarningsAsErrorsChannelTest {
     fun settingsFileEnablesEscalation() = setup(object {}) {
         File(projectDir, ".digger").writeText("""{"warningsAsErrors":true}""")
     } exercise {
-        runner().buildAndFail()
+        runner("-q").buildAndFail()
     } verify { result ->
         result.count(ESCALATED).assertIsEqualTo(2, result.output)
     }
@@ -89,7 +116,7 @@ class WarningsAsErrorsChannelTest {
         File(projectDir, ".digger").writeText("""{"warningsAsErrors":true}""")
         writeBuild(warningsAsErrors = false)
     } exercise {
-        runner().build()
+        runner("-q").build()
     } verify { result ->
         result.outcomes().assertIsEqualTo(listOf(TaskOutcome.SUCCESS, TaskOutcome.SUCCESS), result.output)
     }

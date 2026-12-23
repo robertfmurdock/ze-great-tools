@@ -105,7 +105,7 @@ abstract class CalculateVersion : DefaultTask() {
     }
 
     /** Follows the version, which callers read first, unless the warnings replace it. */
-    private fun printConfigurationWarnings() = configurationWarnings.get().forEach { logger.warn(WarningMessages.line(it)) }
+    private fun printConfigurationWarnings() = configurationWarnings.get().forEach { logger.reportWarning(WarningMessages.line(it)) }
 
     private fun failIfEscalated(warnings: List<String>) {
         if (warningsAsErrors.get() && warnings.isNotEmpty()) throw GradleException(WarningMessages.escalation(warnings))

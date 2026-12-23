@@ -558,16 +558,23 @@ class AdditionalTasksFunctionalTest {
     } exercise {
         pluginRunner(projectDir)
             .withArguments("previousVersion", "commitReport", "-q", "--console=plain")
-            .build()
-    } verify { result ->
-        result.task(":previousVersion")?.outcome?.name.assertIsEqualTo("SUCCESS")
-        result.task(":commitReport")?.outcome?.name.assertIsEqualTo("SUCCESS")
-        val lines = result.output.trim().lines()
-        lines.contains("legacy=$initialTag").assertIsEqualTo(true, result.output)
-        lines.contains("extension=$initialTag").assertIsEqualTo(true, result.output)
-        lines.contains(initialTag).assertIsEqualTo(true, result.output)
-        lines.contains("COMMIT REPORT-------").assertIsEqualTo(true, result.output)
-        lines.contains("COMMIT REPORT OVAH--").assertIsEqualTo(true, result.output)
+            .buildCapturingStreams()
+    } verify { quiet ->
+        val report = quiet.stdout.replace(Regex("""\d{4} Week \d{2}"""), "<tag week>")
+        quiet.copy(stdout = report).assertIsEqualTo(
+            Streams(
+                stdout = """
+                    legacy=$initialTag
+                    extension=$initialTag
+                    $initialTag
+                    COMMIT REPORT-------
+                    --------------------<tag week> has 1 tags [$initialTag]
+                    COMMIT REPORT OVAH--
+
+                """.trimIndent(),
+                stderr = "",
+            ),
+        )
     }
 
     @Test

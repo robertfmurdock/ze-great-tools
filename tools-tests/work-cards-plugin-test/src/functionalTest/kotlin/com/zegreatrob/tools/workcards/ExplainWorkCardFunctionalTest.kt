@@ -5,6 +5,7 @@ import com.zegreatrob.tools.workcards.ExplainWorkCardTestSpec.WorkCardSettings
 import org.gradle.testkit.runner.GradleRunner
 import org.gradle.testkit.runner.TaskOutcome
 import java.io.File
+import java.io.StringWriter
 
 class ExplainWorkCardFunctionalTest : ExplainWorkCardTestSpec {
     override lateinit var workspace: TestWorkspace
@@ -33,6 +34,16 @@ fun workCardsRunner(projectDir: File, vararg arguments: String): GradleRunner = 
     .withPluginClasspath()
     .withProjectDir(projectDir)
     .withArguments(*arguments)
+
+/** What a caller can redirect separately. TestKit's own output merges the streams. */
+data class Streams(val stdout: String, val stderr: String)
+
+fun GradleRunner.runCapturingStreams(): Streams {
+    val stdout = StringWriter()
+    val stderr = StringWriter()
+    forwardStdOutput(stdout).forwardStdError(stderr).run()
+    return Streams("$stdout", "$stderr")
+}
 
 fun workCardsBuildScript(settings: WorkCardSettings) = listOfNotNull(
     "plugins { id(\"com.zegreatrob.tools.work-cards\") }",

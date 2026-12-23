@@ -7,6 +7,7 @@ import org.junit.jupiter.api.io.TempDir
 import org.junit.jupiter.api.parallel.Execution
 import org.junit.jupiter.api.parallel.ExecutionMode
 import java.io.File
+import java.io.StringWriter
 import java.nio.file.Files
 import java.security.KeyStore
 import java.security.cert.CertificateFactory
@@ -264,15 +265,38 @@ $installCertConfig
         )
     }
 
+    /** What a caller can redirect separately. TestKit's own output merges the streams. */
+    private data class Streams(val stdout: String, val stderr: String)
+
+    private fun GradleRunner.buildCapturingStreams(): Streams {
+        val stdout = StringWriter()
+        val stderr = StringWriter()
+        forwardStdOutput(stdout).forwardStdError(stderr).build()
+        return Streams("$stdout", "$stderr")
+    }
+
     @Test
-    fun warningsPrintAndInstallationProceedsByDefault() = setup(object {
+    fun byDefaultInstallationProceedsAndWarnsOnStdout() = setup(object {
         val runner = isolatedRunner().withSyntheticWarning(warningsAsErrors = null)
     }) {
         input.writeBytes(original)
     } exercise {
-        runner.build()
-    } verify { result ->
-        result.output.contains("WARNING: Synthetic warning").assertIsEqualTo(true, result.output)
+        runner.buildCapturingStreams()
+    } verify { normal ->
+        normal.stdout.lines().filter { "Synthetic warning" in it }.assertIsEqualTo(listOf("WARNING: Synthetic warning"), normal.stdout)
+        normal.stderr.assertIsEqualTo("")
+        entry().assertIsEqualTo(certificate(original))
+    }
+
+    @Test
+    fun quietInstallationProceedsAndWarnsOnlyOnStderr() = setup(object {
+        val runner = isolatedRunner().withSyntheticWarning(warningsAsErrors = null)
+    }) {
+        input.writeBytes(original)
+    } exercise {
+        runner.withArguments(runner.arguments + "-q").buildCapturingStreams()
+    } verify { quiet ->
+        quiet.assertIsEqualTo(Streams(stdout = "", stderr = "WARNING: Synthetic warning\n"))
         entry().assertIsEqualTo(certificate(original))
     }
 

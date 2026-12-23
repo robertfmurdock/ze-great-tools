@@ -48,7 +48,9 @@ constructor(
     private val warnings = mutableListOf<String>()
 
     private fun warn(message: String) {
-        logger.warn("WARNING: $message")
+        val line = "WARNING: $message"
+        // Quiet runs hide warn. Error is the level Gradle sends to stderr, which keeps stdout for the result.
+        if (logger.isWarnEnabled) logger.warn(line) else logger.error(line)
         warnings += message
     }
 

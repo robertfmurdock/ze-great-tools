@@ -12,6 +12,7 @@ import org.gradle.testkit.runner.GradleRunner
 import org.gradle.testkit.runner.TaskOutcome
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
+import java.io.StringWriter
 import java.net.InetSocketAddress
 import java.net.http.HttpTimeoutException
 import java.util.concurrent.CompletableFuture
@@ -71,7 +72,7 @@ class ChecksTest {
     @Test
     fun updateTimeoutIdentifiesItsRunWhileAnotherCheckIsOpenOnTheSameCommit() = setup(object {
         val api = ChecksApi()
-        val client = ChecksClient.fromEnvironment(api.environment, ChecksWarnings.fromEnvironment(emptyMap()) {}) ?: error("Invalid fixture environment")
+        val client = ChecksClient.fromEnvironment(api.environment, ChecksWarnings.fromEnvironment(emptyMap(), RecordingLogger())) ?: error("Invalid fixture environment")
         val errors = mutableListOf<String>()
         val timedOutIds = mutableListOf<Long>()
         val timingOutClient = object : CheckRequests by client {
@@ -100,7 +101,7 @@ class ChecksTest {
     @Test
     fun finalWaitTimeoutUsesOnlyItsOwnWorkerAcknowledgementOnTheSameCommit() = setup(object {
         val api = ChecksApi()
-        val client = ChecksClient.fromEnvironment(api.environment, ChecksWarnings.fromEnvironment(emptyMap()) {}) ?: error("Invalid fixture environment")
+        val client = ChecksClient.fromEnvironment(api.environment, ChecksWarnings.fromEnvironment(emptyMap(), RecordingLogger())) ?: error("Invalid fixture environment")
         val errors = mutableListOf<String>()
         val unacknowledged = CheckRun(client, Activity(), errors::add)
         val first = CheckRun(client, Activity(), errors::add)
@@ -153,7 +154,7 @@ class ChecksTest {
     @Test
     fun rejectedLiveUpdateWarnsOnceAndSuppressesLaterUpdatesAndCompletion() = setup(object {
         val api = ChecksApi(rejectPatch = 429)
-        val client = ChecksClient.fromEnvironment(api.environment, ChecksWarnings.fromEnvironment(emptyMap()) {}) ?: error("Invalid fixture environment")
+        val client = ChecksClient.fromEnvironment(api.environment, ChecksWarnings.fromEnvironment(emptyMap(), RecordingLogger())) ?: error("Invalid fixture environment")
         val errors = mutableListOf<String>()
         val run = CheckRun(client, Activity(), errors::add)
     }) exercise {
@@ -192,14 +193,7 @@ class ChecksTest {
         val build = consumer(dir, api).withArguments("warn", "--configuration-cache")
         val strict = build.environment!! + ("GRADLE_CHECKS_WARNINGS_AS_ERRORS" to "true")
     }) {
-        // Groovy reaches the plugin's internal service, so no production warning is needed.
-        dir.resolve("build.gradle").appendText(
-            """
-
-            def checks = gradle.sharedServices.registrations.getByName('githubChecks').service
-            tasks.register('warn') { doLast { checks.get().warnings.report('Synthetic warning.') } }
-            """.trimIndent(),
-        )
+        addWarnTask("Synthetic warning.")
     } exercise {
         build.build() to build.withEnvironment(strict).buildAndFail()
     } verifyAnd { (lenient, escalated) ->
@@ -207,6 +201,40 @@ class ChecksTest {
         escalated.output.contains("Warnings escalated to errors because GRADLE_CHECKS_WARNINGS_AS_ERRORS is enabled: Synthetic warning.")
             .assertIsEqualTo(true, escalated.output)
     } teardown { api.close() }
+
+    @Test
+    fun normalRunWarnsOnStdout() = setup(object {
+        val api = ChecksApi()
+        val build = consumer(dir, api)
+    }) {
+        addWarnTask("Synthetic warning.")
+    } exercise {
+        build.withArguments("warn").buildCapturingStreams()
+    } verifyAnd { normal ->
+        normal.stdout.lines().filter { "Synthetic warning" in it }.assertIsEqualTo(listOf("WARNING: Synthetic warning."), normal.stdout)
+        normal.stderr.assertIsEqualTo("")
+    } teardown { api.close() }
+
+    @Test
+    fun quietRunWarnsOnlyOnStderr() = setup(object {
+        val api = ChecksApi()
+        val build = consumer(dir, api)
+    }) {
+        addWarnTask("Synthetic warning.")
+    } exercise {
+        build.withArguments("warn", "-q").buildCapturingStreams()
+    } verifyAnd { quiet ->
+        quiet.assertIsEqualTo(Streams(stdout = "", stderr = "WARNING: Synthetic warning.\n"))
+    } teardown { api.close() }
+
+    // Groovy reaches the plugin's internal service, so no production warning is needed.
+    private fun addWarnTask(message: String) = dir.resolve("build.gradle").appendText(
+        """
+
+        def checks = gradle.sharedServices.registrations.getByName('githubChecks').service
+        tasks.register('warn') { doLast { checks.get().warnings.report('$message') } }
+        """.trimIndent(),
+    )
 
     @Test
     fun rejectedRequestIsANonBlockingErrorEvenWhenWarningsAreErrors() = setup(object {
@@ -387,6 +415,16 @@ class ChecksTest {
         api.requests.last().summary().startsWith("1 task finished · ").assertIsEqualTo(true)
         api.requests.all { it.authorized }.assertIsEqualTo(true)
     } teardown { api.close() }
+}
+
+/** What a caller can redirect separately. TestKit's own output merges the streams. */
+private data class Streams(val stdout: String, val stderr: String)
+
+private fun GradleRunner.buildCapturingStreams(): Streams {
+    val stdout = StringWriter()
+    val stderr = StringWriter()
+    forwardStdOutput(stdout).forwardStdError(stderr).build()
+    return Streams("$stdout", "$stderr")
 }
 
 private val sha = "a".repeat(40)
