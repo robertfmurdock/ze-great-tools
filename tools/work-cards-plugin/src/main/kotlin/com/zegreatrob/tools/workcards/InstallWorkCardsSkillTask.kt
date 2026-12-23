@@ -1,6 +1,5 @@
 package com.zegreatrob.tools.workcards
 
-import org.gradle.api.DefaultTask
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Input
@@ -10,7 +9,7 @@ import org.gradle.api.tasks.UntrackedTask
 import org.gradle.api.tasks.options.Option
 
 @UntrackedTask(because = "Each install must inspect the current project file before writing")
-abstract class InstallWorkCardsSkillTask : DefaultTask() {
+abstract class InstallWorkCardsSkillTask : WorkCardsTask() {
     @get:Internal
     abstract val workspace: DirectoryProperty
 
@@ -24,6 +23,6 @@ abstract class InstallWorkCardsSkillTask : DefaultTask() {
 
     @TaskAction
     fun install() {
-        logger.quiet(installWorkCardsSkill(workspace.get().asFile, gradleWorkCardsSkill() + "\n", target.get(), force.get()))
+        report(installWorkCardsSkill(workspace.get().asFile, gradleWorkCardsSkill() + "\n", target.get(), force.get()))
     }
 }

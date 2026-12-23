@@ -1,6 +1,5 @@
 package com.zegreatrob.tools.workcards.cli
 
-import com.github.ajalt.clikt.core.CliktCommand
 import com.github.ajalt.clikt.core.CliktError
 import com.github.ajalt.clikt.core.Context
 import com.github.ajalt.clikt.core.context
@@ -11,7 +10,7 @@ import com.zegreatrob.tools.workcards.WorkspaceFile
 import com.zegreatrob.tools.workcards.installWorkCardsSkill
 import com.zegreatrob.tools.workcards.workCardsSkill
 
-class Skill : CliktCommand(name = "skill") {
+class Skill : WorkCardsCommand("skill") {
     override fun help(context: Context) = "Print or install a SKILL.md for agents using the work-cards CLI."
 
     init {
@@ -27,9 +26,14 @@ class Skill : CliktCommand(name = "skill") {
 
     override fun run() {
         val target = install
-        if (target == null) return echoMarkdown(cliSkill(), format)
+        if (target == null) {
+            reportWarnings()
+            return echoMarkdown(cliSkill(), format)
+        }
         try {
-            echo(installWorkCardsSkill(WorkspaceFile("."), cliSkill() + "\n", target, force))
+            val installed = installWorkCardsSkill(WorkspaceFile("."), cliSkill() + "\n", target, force)
+            reportWarnings()
+            echo(installed)
         } catch (failure: IllegalArgumentException) {
             throw CliktError(failure.message.orEmpty(), statusCode = 1)
         }

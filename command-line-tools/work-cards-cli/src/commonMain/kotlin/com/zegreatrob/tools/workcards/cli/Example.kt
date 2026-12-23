@@ -1,13 +1,12 @@
 package com.zegreatrob.tools.workcards.cli
 
-import com.github.ajalt.clikt.core.CliktCommand
 import com.github.ajalt.clikt.core.CliktError
 import com.github.ajalt.clikt.core.Context
 import com.github.ajalt.clikt.core.context
 import com.github.ajalt.clikt.parameters.options.option
 import com.zegreatrob.tools.workcards.workCardExample
 
-class Example : CliktCommand(name = "example") {
+class Example : WorkCardsCommand("example") {
     override fun help(context: Context) = "Print the workspace's example work card."
 
     init {
@@ -20,7 +19,9 @@ class Example : CliktCommand(name = "example") {
 
     override fun run() {
         try {
-            echoMarkdown(workCardExample(workspace, exampleFile), format)
+            val example = workCardExample(workspace, exampleFile)
+            reportWarnings()
+            echoMarkdown(example, format)
         } catch (failure: IllegalArgumentException) {
             throw CliktError(failure.message.orEmpty(), statusCode = 1)
         }

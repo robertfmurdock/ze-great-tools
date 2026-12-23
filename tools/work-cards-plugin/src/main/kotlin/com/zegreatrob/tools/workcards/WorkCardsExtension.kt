@@ -11,6 +11,9 @@ abstract class WorkCardsExtension @Inject constructor(private val objects: Objec
     abstract val archivedDirectory: Property<String>
     abstract val exampleFile: Property<String>
 
+    /** Fails every Work Cards task that warns. Defaults to false. */
+    abstract val warningsAsErrors: Property<Boolean>
+
     /** `listWorkCards` fields, reported in declaration order. */
     abstract val fields: ListProperty<WorkCardFieldSpec>
 

@@ -1,6 +1,5 @@
 package com.zegreatrob.tools.workcards.cli
 
-import com.github.ajalt.clikt.core.CliktCommand
 import com.github.ajalt.clikt.core.CliktError
 import com.github.ajalt.clikt.core.Context
 import com.github.ajalt.clikt.core.context
@@ -10,7 +9,7 @@ import com.zegreatrob.tools.workcards.WorkCardLayout
 import com.zegreatrob.tools.workcards.absoluteNormalized
 import com.zegreatrob.tools.workcards.explainWorkCard
 
-class Explain : CliktCommand(name = "explain") {
+class Explain : WorkCardsCommand("explain") {
     override fun help(context: Context) = "Print a work card and local references. Use --format markdown for numbered source."
 
     private val cardId by argument("ID", help = "Work card ID, for example TOOL-65")
@@ -28,7 +27,9 @@ class Explain : CliktCommand(name = "explain") {
 
     override fun run() {
         try {
-            echo(layout().explainWorkCard(cardId, section, markdownRenderer(format)))
+            val explanation = layout().explainWorkCard(cardId, section, markdownRenderer(format))
+            reportWarnings()
+            echo(explanation)
         } catch (failure: IllegalArgumentException) {
             throw CliktError(failure.message.orEmpty(), statusCode = 1)
         }

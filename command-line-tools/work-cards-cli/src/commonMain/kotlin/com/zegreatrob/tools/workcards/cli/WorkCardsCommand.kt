@@ -1,0 +1,37 @@
+package com.zegreatrob.tools.workcards.cli
+
+import com.github.ajalt.clikt.core.CliktCommand
+import com.github.ajalt.clikt.core.CliktError
+import com.github.ajalt.clikt.core.findOrSetObject
+import com.github.ajalt.clikt.parameters.options.default
+import com.github.ajalt.clikt.parameters.options.option
+import com.github.ajalt.clikt.parameters.types.boolean
+
+/** Every Work Cards command reports its warnings through one channel that warningsAsErrors can escalate. */
+abstract class WorkCardsCommand(name: String) : CliktCommand(name = name) {
+    private val warningsAsErrors by option(help = "Fail instead of printing the result when the command warns (default: false)")
+        .boolean()
+        .default(false)
+    private val warnings by findOrSetObject { Warnings() }
+
+    protected fun warn(message: String) = warnings.add(message)
+
+    /** Call before printing a result so escalated warnings replace it. */
+    protected fun reportWarnings() {
+        warnings.messages.forEach { echo(it, err = true) }
+        if (warningsAsErrors && warnings.messages.isNotEmpty()) throw CliktError(WARNINGS_AS_ERRORS, statusCode = 1)
+    }
+}
+
+/** Kept on the Clikt context so in-process tests can seed a warning without depending on a production one. */
+internal class Warnings {
+    private val collected = mutableListOf<String>()
+    val messages: List<String> get() = collected
+
+    fun add(message: String) {
+        collected += message
+    }
+}
+
+private const val WARNINGS_AS_ERRORS =
+    "Warnings are errors because warningsAsErrors is enabled. Resolve the warnings above or set warningsAsErrors to false."

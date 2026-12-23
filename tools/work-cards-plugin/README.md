@@ -158,6 +158,18 @@ workCards {
 The task prints the Markdown without scanning cards or interpreting headings. It fails if
 the setting is absent, the path is absolute or leaves the project, or the file cannot be read.
 
+## Fail on warnings
+
+Work Cards tasks print warnings prefixed with `WARNING:`. To fail any Work Cards task
+that warns, enable `warningsAsErrors`. The task prints its warnings, then fails without
+printing its result. The setting defaults to `false`.
+
+```kotlin
+workCards {
+    warningsAsErrors.set(true)
+}
+```
+
 ## Card layout
 
 Name each card `<ID>-<slug>.md`, for example `ART-7-poster.md`. An ID uses ASCII letters, a

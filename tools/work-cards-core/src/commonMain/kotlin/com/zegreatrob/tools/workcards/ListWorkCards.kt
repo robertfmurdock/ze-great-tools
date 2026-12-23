@@ -97,9 +97,19 @@ fun WorkCardLayout.sortedWorkCards(
     warn: (String) -> Unit = {},
 ): List<ListedWorkCard> {
     val order = cardOrder(sort, completion, direction, fields)
+    completion?.let { warn(completionDeprecation(it)) }
     val listing = ListingFields(fields, filter)
     val cards = selectedLocations(selection).flatMap { (status, directory) -> cardsAt(status, directory, listing) }
     return orderCards(cards, order, warn).withDisplayValues(fields)
+}
+
+private fun completionDeprecation(completion: String): String {
+    val replacement = if (completion == "git") {
+        "--sort=entered, which also dates active cards and can date renamed cards differently"
+    } else {
+        "--sort=$completion, which also dates active cards"
+    }
+    return "--completion=$completion is deprecated and may be removed in the next major version. Use $replacement."
 }
 
 private fun WorkCardLayout.selectedLocations(selection: WorkCardListStatus) = when (selection) {

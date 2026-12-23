@@ -1,6 +1,5 @@
 package com.zegreatrob.tools.workcards
 
-import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.provider.Property
@@ -12,7 +11,7 @@ import org.gradle.api.tasks.UntrackedTask
 import org.gradle.api.tasks.options.Option
 
 @UntrackedTask(because = "The task prints to the console")
-abstract class ExplainWorkCardTask : DefaultTask() {
+abstract class ExplainWorkCardTask : WorkCardsTask() {
     @get:Input
     @get:Optional
     @get:Option(option = "card", description = "Work card ID to explain")
@@ -37,7 +36,7 @@ abstract class ExplainWorkCardTask : DefaultTask() {
         val input = cardId.orNull?.takeIf { it.isNotBlank() }
             ?: throw GradleException("Supply a work card ID, for example --card=TOOL-65.")
         try {
-            logger.quiet(layout().explainWorkCard(input, section.orNull))
+            report(layout().explainWorkCard(input, section.orNull))
         } catch (failure: IllegalArgumentException) {
             throw GradleException(failure.message.orEmpty(), failure)
         }

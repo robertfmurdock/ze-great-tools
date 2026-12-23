@@ -240,6 +240,12 @@ Flags override the corresponding settings.
 Both directories must exist and be readable. Set `prefix` in the settings file to reuse it.
 The suggestion does not reserve an ID. Check again before merging concurrent work.
 
+## Fail on warnings
+
+Commands print warnings on stderr. Add `--warnings-as-errors=true` to any command, or set
+`"warningsAsErrors": true` in `.work-cards`, to exit with status 1 after printing the
+warnings and skip the result. The default is `false`, and the flag overrides the file.
+
 ## Settings file
 
 Skill installation and replacement require explicit command-line options.

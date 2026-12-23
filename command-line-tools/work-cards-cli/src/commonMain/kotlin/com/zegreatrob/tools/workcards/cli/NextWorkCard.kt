@@ -1,6 +1,5 @@
 package com.zegreatrob.tools.workcards.cli
 
-import com.github.ajalt.clikt.core.CliktCommand
 import com.github.ajalt.clikt.core.CliktError
 import com.github.ajalt.clikt.core.Context
 import com.github.ajalt.clikt.core.context
@@ -10,7 +9,7 @@ import com.zegreatrob.tools.workcards.WorkCardLayout
 import com.zegreatrob.tools.workcards.absoluteNormalized
 import com.zegreatrob.tools.workcards.suggestNextWorkCardId
 
-class NextWorkCard : CliktCommand(name = "next") {
+class NextWorkCard : WorkCardsCommand("next") {
     override fun help(context: Context) = "Suggest the next work card ID without reserving it."
 
     init {
@@ -24,7 +23,9 @@ class NextWorkCard : CliktCommand(name = "next") {
 
     override fun run() {
         try {
-            echo(WorkCardLayout(workspace.absoluteNormalized(), activeDirectory, archivedDirectory).suggestNextWorkCardId(prefix))
+            val next = WorkCardLayout(workspace.absoluteNormalized(), activeDirectory, archivedDirectory).suggestNextWorkCardId(prefix)
+            reportWarnings()
+            echo(next)
         } catch (failure: IllegalArgumentException) {
             throw CliktError(failure.message.orEmpty(), statusCode = 1)
         }

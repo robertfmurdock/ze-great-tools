@@ -1,6 +1,5 @@
 package com.zegreatrob.tools.workcards.cli
 
-import com.github.ajalt.clikt.core.CliktCommand
 import com.github.ajalt.clikt.core.CliktError
 import com.github.ajalt.clikt.core.Context
 import com.github.ajalt.clikt.core.context
@@ -15,7 +14,7 @@ import com.zegreatrob.tools.workcards.sortedWorkCards
 import com.zegreatrob.tools.workcards.toText
 import com.zegreatrob.tools.workcards.workCardFilter
 
-class ListWorkCards : CliktCommand(name = "list") {
+class ListWorkCards : WorkCardsCommand("list") {
     override fun help(context: Context) = "List work cards as Markdown with workspace-relative path links."
 
     private val settings = SettingsFileSource(groupedKeys = setOf("sort", "completion", "direction")) { workspace }
@@ -52,8 +51,9 @@ class ListWorkCards : CliktCommand(name = "list") {
                 workCardFilter(filterField, filterValue, filterOperator),
                 options.direction,
                 options.completion,
-                warn = { echo(it, err = true) },
+                warn = ::warn,
             )
+            reportWarnings()
             val render = markdownRenderer(format)
             val source = cards.toText(selection, linkPaths = render == null || terminal.terminalInfo.ansiHyperLinks)
             echo(render?.invoke(source) ?: source)

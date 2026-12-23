@@ -58,13 +58,39 @@ interface ListWorkCardFieldsTestSpec {
         shallow.map { it.report.rows() }.assertIsEqualTo(
             listOf("completion", "created", "entered").map { listOf("- Older · $it unknown", "- Newer · $it unknown") },
         )
-        shallow.map { it.warnings }.assertIsEqualTo(
+        shallow.map { it.shallowWarnings() }.assertIsEqualTo(
             listOf("Archive completion", "Card creation", "Archive entry").map {
                 listOf("This checkout is shallow. $it dates are unknown. Fetch full history and rerun, or sort by a recorded date field if your project has one.")
             },
         )
         restored.report.rows().assertIsEqualTo(listOf("- Newer", "- Older"))
-        restored.warnings.assertIsEqualTo(emptyList())
+        restored.shallowWarnings().assertIsEqualTo(emptyList())
+    }
+
+    private fun Listing.shallowWarnings() = warnings.filter { it.startsWith("This checkout is shallow.") }
+
+    @Test
+    fun completionWarnsThatItIsDeprecatedAndNamesItsSortReplacement() = setup(object {
+        val date = Field("done", "?", frontmatterKey = "done")
+    }) {
+        configure(listOf(date))
+        writeCard("agents.d/work_completed/CPL-1-a.md", "# Archived")
+    } exercise {
+        listOf(orderedListing("archived", "git"), orderedListing("archived", "field:done"), sortedListing("archived", "field:done"))
+    } verify { listings ->
+        listings.map { it.warnings }.assertIsEqualTo(
+            listOf(
+                listOf(
+                    "--completion=git is deprecated and may be removed in the next major version. " +
+                        "Use --sort=entered, which also dates active cards and can date renamed cards differently.",
+                ),
+                listOf(
+                    "--completion=field:done is deprecated and may be removed in the next major version. " +
+                        "Use --sort=field:done, which also dates active cards.",
+                ),
+                emptyList(),
+            ),
+        )
     }
 
     @Test

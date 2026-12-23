@@ -1,6 +1,5 @@
 package com.zegreatrob.tools.workcards
 
-import org.gradle.api.DefaultTask
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.Property
@@ -13,7 +12,7 @@ import org.gradle.api.tasks.UntrackedTask
 import org.gradle.api.tasks.options.Option
 
 @UntrackedTask(because = "The task prints to the console")
-abstract class ListWorkCardsTask : DefaultTask() {
+abstract class ListWorkCardsTask : WorkCardsTask() {
     @get:Input
     @get:Option(option = "card-status", description = "Which work cards to list: active, archived, or all")
     abstract val status: Property<WorkCardListStatus>
@@ -71,9 +70,9 @@ abstract class ListWorkCardsTask : DefaultTask() {
             filter,
             direction.orNull,
             completion.orNull,
-            warn = { logger.quiet("WARNING: $it") },
+            warn = ::warn,
         )
-        logger.quiet(cards.toText(selection))
+        report(cards.toText(selection))
     }
 
     private fun layout() = WorkCardLayout(

@@ -8,6 +8,10 @@ class WorkCardsPlugin : Plugin<Project> {
         val extension = project.extensions.create("workCards", WorkCardsExtension::class.java).apply {
             activeDirectory.convention(WorkCardLayout.DEFAULT_ACTIVE_DIRECTORY)
             archivedDirectory.convention(WorkCardLayout.DEFAULT_ARCHIVED_DIRECTORY)
+            warningsAsErrors.convention(false)
+        }
+        project.tasks.withType(WorkCardsTask::class.java).configureEach { task ->
+            task.warningsAsErrors.convention(extension.warningsAsErrors)
         }
         project.tasks.register("installWorkCardsSkill", InstallWorkCardsSkillTask::class.java) { task ->
             task.group = "help"

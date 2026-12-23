@@ -1,14 +1,13 @@
 package com.zegreatrob.tools.workcards
 
-import org.gradle.api.DefaultTask
 import org.gradle.api.tasks.TaskAction
 import org.gradle.api.tasks.UntrackedTask
 
 @UntrackedTask(because = "The task prints to the console")
-abstract class ShowWorkCardsSkillTask : DefaultTask() {
+abstract class ShowWorkCardsSkillTask : WorkCardsTask() {
     @TaskAction
     fun show() {
-        logger.quiet(gradleWorkCardsSkill())
+        report(gradleWorkCardsSkill())
     }
 }
 
