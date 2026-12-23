@@ -22,11 +22,13 @@ Enforce TDD discipline, TestMints patterns, and consistent test structure.
 
 **Known behavior belongs in permanent automated tests.** Add or extend a test at the boundary that owns the behavior. Choose the smallest example that teaches the rule and consider its [recurring cost](GIT_WORKFLOW.md#feedback-time).
 
-**Run a temporary experiment only for a specific open question.** What result would change the design or the next step? If the tests or [real consumer](TOOL_DESIGN.md#supported-api-boundaries) already answer it, skip the experiment. Capture any newly discovered behavior we intend to preserve in a focused test.
+**Use existing tests, permanent automated tests and normal build verification.** Reuse prior evidence while its assumptions hold. Choose the least costly check that can catch the regression. Keep required build checks and permanent integration tests, including their temporary fixtures.
 
-When the open question is how several tools interact, try the packaged change early in a disposable copy of a real consumer. Keep its conventions and entry points. Record which steps ran, which were simulated or disabled, and what remains unverified.
+**Only run a rehearsal, create a disposable consumer build or build an experimental verification harness when the maintainer explicitly requests it.** This applies to investigations and optional rehearsal tasks too. A general request to work a card, an agent-written acceptance step or an open question does not grant permission. See [TOOL-278](../failure-log.md#tool-278).
 
-**Verify the next run.** When a later invocation depends on state the first one delivers, start it from a clean workspace with only the inputs a fresh caller would have. Retrieve the state through the documented path. Choose a change that would expose a missing handoff, then check the result as a consumer. In the [TestMints rehearsal](../fingerprint-dogfooding.md#release-a-mixed-composite), the second release had to retain a plugin version that differed from both the original and new release versions.
+If ordinary verification leaves a consequential uncertainty, report what remains unknown, why it matters and which decision it affects. Leave the rehearsal decision to the maintainer and continue independent work. For a requested rehearsal, stay within scope, stop once the question is answered and distinguish observed results from simulated steps.
+
+**Verify handoffs in tests.** When a later invocation depends on state the first one delivers, give it only the inputs a fresh caller would have. Retrieve the state through the documented path and choose a change that exposes a missing handoff.
 
 ### TDD Cycle
 

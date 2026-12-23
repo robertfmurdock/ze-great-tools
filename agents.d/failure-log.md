@@ -12,6 +12,14 @@ Date the entry and link relevant evidence. Explain the original intent, what the
 
 Keep the full account here. If a lesson applies beyond the incident, add the smallest useful reminder to the [owning guidance](context/index.md#maintaining-guidance) and link back to the entry.
 
+## TOOL-278
+
+**2026-12-22 — I repeated release rehearsals without identifying what each additional run could change.** [TOOL-278](work_completed/TOOL-278-fingerprint-archive-planning-api.md#test-walkthrough) asked whether Tools and a Maven-only consumer could use a smaller API safely. The card called for local replays. I ran the Maven example with the bootstrap, repeated it with the packaged plugin and ran it again after removing a wrapper task. I also built a disposable Gradle project to compare the Tools plan with a second evidence source.
+
+The comparisons established useful facts, including identical plans across sources. I reported those results and the cost of the permanent tests. I did not account for the repeated setup, Gradle invocations and manual comparisons needed to get there. RoB raised the inefficiency during handoff. We have no measurement of the time a smaller verification plan would have saved.
+
+I treated each remaining question as a reason to build another example. I should have checked what [TOOL-275](work_completed/TOOL-275-tools-selective-publication.md#test-walkthrough) and the existing suites already established, isolated the changed behavior and reported any consequential gap. I carried the same assumption into [TOOL-277](work/TOOL-277-fingerprint-github-delivery-adapter.md#plan) by requiring another full replay. RoB reserved that decision for the maintainer. The [verification guidance](context/TESTING.md#tests-and-temporary-experiments) and TOOL-277 plan now reflect that decision.
+
 ## TOOL-271
 
 **2026-12-22 — I counted features exercised without checking which release code Tools could retire.** RoB asked us to dogfood as much as possible ahead of the major, especially pending defaults. In [TOOL-271](work_completed/TOOL-271-dogfood-major-defaults.md) I verified settings in the build and exercised strict selective recovery in a signed rehearsal. I knew Tools used a separate release path and stopped there. When RoB asked how much non-plugin orchestration this removed, the answer was very little. It took a second pass to identify both the work we could remove and the guarantees that prevented wider adoption.

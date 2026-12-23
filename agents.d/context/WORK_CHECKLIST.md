@@ -57,6 +57,7 @@ Keep conventions in their [owning guidance](index.md#maintaining-guidance).
 
 ### Acceptance evidence
 
+- Apply [tests and temporary experiments](TESTING.md#tests-and-temporary-experiments) when writing or resuming a card. Specify the outcome to establish. Reconcile older rehearsal steps with current guidance and flag any remaining evidence gap.
 - Record a release version only when it provides evidence required for the card’s own outcome. Don’t keep a card open or update it later just to track availability. When a compatibility decision depends on which versions shipped a feature, consult release records at that point.
 - Use the delivery evidence relevant to the change. Passing CI can establish what it actually checks, and published artifacts can establish specific release outcomes. Add bounded checks with explicit pass conditions for consequential gaps. Require stronger proof for closeout only when a concrete requirement or risk justifies it. Label inference and historical gaps accurately.
 - A local check standing in for release evidence must be representative: CI's inputs (such as `-Pversion`), CI's task graph, and the artifact used as its consumer would (run it, apply the plugin, install the package).
