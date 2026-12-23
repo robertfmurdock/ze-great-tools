@@ -86,7 +86,7 @@ class NativeDistributionTest : NativeArchiveSpec("digger") {
     private val Result.data get() = Json.parseToJsonElement(output).jsonObject.getValue("data")
 
     private fun File.commitFeatureWithCoAuthorAfterRelease() {
-        resolve(".digger").writeText("""{"storyIdRegex":"(?<storyId>TOOL-[0-9]+)","versionRegex":"(?<major>BREAK)|(?<minor>FEATURE)|(?<patch>FIX)|(?<none>SKIP)","label":"setting"}""")
+        resolve(".digger").writeText("""{"storyIdRegex":"(?<storyId>TOOL-[0-9]+)","versionRegex":"(?<major>BREAK)|(?<minor>FEATURE)|(?<patch>FIX)|(?<none>SKIP)","label":"setting","requireFreshTags":false}""")
         initializeGitRepo(
             absolutePath,
             addFileNames = setOf(".digger"),

@@ -436,6 +436,8 @@ private class ChecksApi(
         "GITHUB_SHA" to sha,
         "GRADLE_CHECKS_TOKEN" to "fixture-token",
         "GRADLE_CHECKS_API" to url,
+        // CI enables this for its own build. Fixture builds must not inherit it.
+        "GRADLE_CHECKS_WARNINGS_AS_ERRORS" to "false",
     )
 
     init {
