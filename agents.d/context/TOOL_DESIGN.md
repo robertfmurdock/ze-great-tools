@@ -1,7 +1,7 @@
 ---
 load_when: planning a tool, choosing modules or targets, or changing tool behavior, adapters, or shared specs
 cost: ~600 tokens
-brief: Kotlin Multiplatform defaults, adapter parity, CLI configuration, outside users' conventions
+brief: Kotlin Multiplatform defaults, adapter parity, CLI configuration, warnings as errors, outside users' conventions
 ---
 
 # Tool Design
@@ -45,6 +45,11 @@ When a plugin generates dependency requests from existing Gradle constraints, us
 - Identify the unit of precedence before choosing a parser mechanism. For independent options, follow Tagger's `ConfigFileSource` and map each option to a camel-case file key through a Clikt `ValueSource`.
 - When several options express one choice, keep flags and settings separate until that choice is resolved. Select the highest-priority source that supplies the choice, then validate its alternatives together. Resolve independent defaults separately. For example, Work Cards `--sort` and `--completion` compete for one selector, while date direction can come from either source.
 - Verify the distinction with conflicting alternatives in one source and an explicit alternative overriding a different configured one. Apply the [data flow review](PLAYBOOK_CODE_STYLE.md#data-flow) before adding state to a shared adapter.
+
+## Warnings
+- Every tool supports warnings as errors. Offer `warningsAsErrors` through the tool's usual configuration in every adapter (CLI flag and settings file, Gradle extension, Action input), defaulting to false. Add the setting with a tool's first warning. When enabled, any warning fails the operation: nonzero exit on CLIs (a structured error in JSON output) and a failed Gradle task.
+- Route each warning through that one path so the setting covers it. Don't log a warning the setting can't escalate.
+- When a change is approved for the next major, warn on the current major whenever a caller relies on the old behavior, especially an omitted setting whose default will switch. Name the change and both explicit settings: the one that keeps today's behavior and the one that adopts the future default. Explicitly configured callers get no warning. Warnings don't change results, so they are safe to add within a major. See [TOOL-291](../work/TOOL-291-warnings-as-errors.md).
 
 ## Outside users' conventions
 - When a tool reads user-authored content, support the formats outside users commonly use, such as YAML frontmatter for Markdown metadata, not only this repository's own practice.
