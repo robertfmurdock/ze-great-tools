@@ -225,6 +225,8 @@ gh api "repos/robertfmurdock/ze-great-tools/statuses/$ORIGIN_SHA" -f context="di
 
 ## Maven incident recovery
 
+If Central succeeded and Portal rejected a plugin, leave Central success intact. [Fingerprint](../../tools/fingerprint-plugin/README.md#retry-delivery-from-a-published-release) skips successful origins and plugins on ordinary replay. After the clearance above, stage Portal and rerun its channel. Only cleared or deferred plugins are eligible. An unresolved attempt blocks replay for that selection.
+
 A fresh Central delivery records pending before opening Nexus staging, then success after close and release. An interrupted run stays pending. A successful replay skips uploads. An all-retained release can deliver earlier deferred versions. GitHub archival and previews do not publish files to Central. An actual retry can consume [Central publishing quota](https://central.sonatype.org/publish/maven-central-publishing-limits/).
 
 1. Select the actual published Tools BOM version from the record. Run `./gradlew :tools:previewMavenRecovery --bom=X.Y.Z`. It follows POM and Gradle references to the original release for each version. Check missing assets, access and release history. Never substitute a rebuild.

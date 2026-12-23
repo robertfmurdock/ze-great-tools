@@ -4,6 +4,8 @@ Follow the [agent tool dogfooding guidance](context/WORK_CHECKLIST.md#agent-tool
 
 ## Covering the release graph
 
+- **2026-12-22** — [TOOL-274](work_completed/TOOL-274-fingerprint-tools-distribution.md), local bootstrap. The published delivery API consumed archived file objects and origin histories directly. Replaying a cleared Portal rejection selected one plugin and no Central bytes. Tools still needs a tagged build for each older Portal origin.
+
 - **2026-12-22** — [TOOL-273](work_completed/TOOL-273-fingerprint-tools-planning.md), local 9.9.8 against staged 5.23.0. The comparison report and current references were enough to reproduce every Maven decision with Fingerprint’s shared calculation. Holding candidate files fixed made the byte estimates comparable across selectors. The earlier TOOL-272 rehearsal had the same versions but a smaller Fingerprint payload.
 
 - **2026-12-22** — [TOOL-272](work_completed/TOOL-272-plugin-release-orchestration.md), local comparison against GitHub 5.23.0. The staged version record and report files fed the 9.9.8 preview without a separate download loop. The standalone comparison task also served preview, removing the second registration. Tools still needed the release listing to distinguish missing assets from incomplete transfers.

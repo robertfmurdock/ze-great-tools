@@ -226,6 +226,90 @@ class MavenRecoveryTest {
         assertEquals(files.keys.toList(), writes)
     }
 
+    @Test
+    fun deferredOriginAndNewReleaseUploadOnceThenOnlyClearedPortalPluginRetries() = setup(object {
+        val retained = publication("base", "1.0.0")
+        val selected = publication("app", "2.0.0")
+        val superseded = publication("app", "1.0.0", "<packaging>pom</packaging>")
+        val assets = mapOf("1.0.0" to archive("1.0.0", retained + superseded), "2.0.0" to archive("2.0.0", selected, retained))
+        val versions = PublicationVersions(
+            "2.0.0",
+            mapOf(
+                Publication(Channel.Central, "com.zegreatrob.tools:base") to Version("1.0.0", "1.0.0"),
+                Publication(Channel.Central, "com.zegreatrob.tools:app") to Version("2.0.0", "2.0.0"),
+            ),
+        )
+        val histories = mapOf("1.0.0" to mutableMapOf("Central" to "deferred"), "2.0.0" to mutableMapOf())
+        val reads = mutableListOf<String>()
+        val statuses = mutableListOf<String>()
+        val portalWrites = mutableListOf<String>()
+
+        fun prepare(checkout: String, fresh: String?): CentralPlan {
+            val required = requiredPublications(versions) { origin ->
+                readArchive(origin, assets.getValue(origin), directory.resolve("$checkout/$origin"))
+            }
+            return centralPlan(required, MavenReleasesPaused.resumeOn, fresh, false, { DeliveryHistory(histories.getValue(it)) }) {
+                reads.add(it)
+                null
+            }
+        }
+
+        fun record(archive: MavenArchive, context: String, state: String) {
+            statuses.add("${archive.version} $context $state")
+            histories.getValue(archive.version)[context] = state
+        }
+
+        fun publishPlugins(fresh: Boolean, reject: String? = null) {
+            val history = histories.getValue("2.0.0")
+            portalDue(setOf("done", "rejected"), DeliveryHistory(history), fresh).forEach { id ->
+                history["Portal/$id"] = "pending"
+                portalWrites.add(id)
+                if (id != reject) history["Portal/$id"] = "success"
+            }
+        }
+    }) exercise {
+        val first = prepare("first", "2.0.0")
+        first.start(::record)
+        val uploads = first.files
+        first.finish(::record)
+        publishPlugins(fresh = true, reject = "rejected")
+        val blocked = runCatching { publishPlugins(fresh = false) }
+        histories.getValue("2.0.0")["Portal/rejected"] = "cleared"
+        val retry = prepare("clean", null)
+        retry.start(::record)
+        retry.finish(::record)
+        publishPlugins(fresh = false)
+        Triple(uploads, blocked.exceptionOrNull()?.message, retry.files.keys)
+    } verify { (uploads, failure, retry) ->
+        assertEquals((retained + selected).keys, uploads.keys)
+        uploads.forEach { (path, bytes) -> assertTrue((retained + selected).getValue(path).readBytes().contentEquals(bytes)) }
+        assertEquals(retained.keys.toList() + "com/zegreatrob/tools/base/1.0.0/", reads)
+        val base = "1.0.0 Central/com.zegreatrob.tools:base"
+        assertEquals(listOf("$base pending", "2.0.0 Central pending", "$base success", "2.0.0 Central success"), statuses)
+        assertEquals("Inspect pending Portal delivery of rejected before retry.", failure)
+        assertEquals(emptySet<String>(), retry)
+        assertEquals(listOf("done", "rejected", "rejected"), portalWrites)
+    }
+
+    @Test
+    fun deferredModuleWithMissingRemoteSignatureBlocksStaging() = setup(object {
+        val files = publication("base", "1.0.0")
+        val asset = archive("1.0.0", files)
+        val missing = files.keys.single { it.endsWith(".jar.asc") }
+        val reads = mutableListOf<String>()
+    }) exercise {
+        val archive = readArchive("1.0.0", asset, directory.resolve("clean"))
+        runCatching {
+            delivery(archive, "deferred", stagingClear = false) { path ->
+                reads.add(path)
+                if (path == missing) null else files[path]?.digest()
+            }
+        }
+    } verify { result ->
+        assertEquals(files.keys.sorted(), reads.sorted())
+        assertEquals("UNCERTAIN com.zegreatrob.tools:base:1.0.0. Inspect Central and staging before retry.", result.exceptionOrNull()?.message)
+    }
+
     private fun delivery(archive: MavenArchive, status: String?, stagingClear: Boolean, remote: (String) -> String?): Map<String, ByteArray> {
         val selected = archive.versions.filterValues { it == archive.version }.keys.map { RequiredPublication(it, archive) }
         val history = DeliveryHistory(if (status == null) emptyMap() else mapOf("Central" to status))

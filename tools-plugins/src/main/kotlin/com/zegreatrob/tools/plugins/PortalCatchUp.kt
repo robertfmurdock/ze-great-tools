@@ -1,22 +1,10 @@
 package com.zegreatrob.tools.plugins
 
+import com.zegreatrob.tools.PublishedDelivery
 import java.io.File
 import java.nio.file.Files
 
-internal fun portalDue(selected: Set<String>, history: DeliveryHistory, fresh: Boolean) = selected.filterTo(linkedSetOf()) { id ->
-    when (val state = history.state(Channel.Portal, id)) {
-        "success" -> false
-
-        "deferred", "cleared" -> true
-
-        null -> {
-            require(fresh) { "Missing Portal history for $id. Inspect the plugin before retry." }
-            true
-        }
-
-        else -> error("Inspect $state Portal delivery of $id before retry.")
-    }
-}
+internal fun portalDue(selected: Set<String>, history: DeliveryHistory, fresh: Boolean) = PublishedDelivery.portalDue(selected, history.states, fresh)
 
 internal fun StagedRelease.catchUpPortal(temp: File, root: File) {
     required(temp).filter { it.origin != version && it.plugin != null }.groupBy { it.archive }.forEach { (archive, items) ->

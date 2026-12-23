@@ -1,5 +1,9 @@
 package com.zegreatrob.tools.plugins
 
+import com.zegreatrob.tools.CentralAvailability
+import com.zegreatrob.tools.PublishedDelivery
+import com.zegreatrob.tools.PublishedFile
+import com.zegreatrob.tools.PublishedOrigin
 import java.io.File
 import java.security.MessageDigest
 import java.util.zip.ZipEntry
@@ -26,10 +30,12 @@ internal fun writeArchive(target: File, version: String, sha: String, rows: List
     require(target.length() < 2L * 1024 * 1024 * 1024) { "GitHub release asset exceeds size limit" }
 }
 
-internal class ArchivedFile(val file: File, val bytes: ByteArray, val digest: String)
+internal class ArchivedFile(val file: File, override val bytes: ByteArray, override val digest: String) : PublishedFile
 
-internal class MavenArchive(val version: String, val sha: String, val rows: List<PublicationFile>, val files: Map<String, ArchivedFile>) {
+internal class MavenArchive(override val version: String, val sha: String, val rows: List<PublicationFile>, val files: Map<String, ArchivedFile>) : PublishedOrigin {
     val versions = rows.groupBy { it.coordinate }.mapValues { (_, group) -> group.map { it.version }.distinct().single() }
+
+    override val deployed = versions.filterValues { it == version }.keys
 
     fun publication(name: String): Map<String, ArchivedFile> {
         require(versions[name] == version) { "$name not deployed by $version" }
@@ -70,7 +76,7 @@ internal fun readArchive(version: String, asset: File, directory: File): MavenAr
     MavenArchive(version, header[2], rows, files)
 }
 
-internal enum class Availability { PRESENT, MISSING, CONFLICT, UNCERTAIN }
+internal typealias Availability = CentralAvailability
 
 internal class MavenRecovery(val states: Map<String, Availability>, private val missing: Map<String, ByteArray>, val problems: Map<String, String>) {
     fun retryFiles(): Map<String, ByteArray> {
@@ -107,7 +113,7 @@ internal fun recovery(version: String, asset: (String) -> File, directory: File,
             return
         }
         val files = source.publication(name)
-        val state = availability(files, remote)
+        val state = PublishedDelivery.availability(files, remote)
         states[gav] = state
         if (state == Availability.MISSING) missing.putAll(files.mapValues { it.value.bytes })
         source.references(name).forEach {
@@ -117,34 +123,4 @@ internal fun recovery(version: String, asset: (String) -> File, directory: File,
     }
     visit(BOM)
     return MavenRecovery(states, missing, problems)
-}
-
-private fun availability(files: Map<String, ArchivedFile>, remote: (String) -> String?): Availability {
-    val payload = files.filterKeys { path -> checksums.none(path::endsWith) }
-    val results = payload.map { (path, file) ->
-        try {
-            when (remote(path)) {
-                null -> Availability.MISSING
-                file.digest -> Availability.PRESENT
-                else -> Availability.CONFLICT
-            }
-        } catch (_: java.io.IOException) {
-            Availability.UNCERTAIN
-        }
-    }
-    if (Availability.CONFLICT in results) return Availability.CONFLICT
-    val state = results.distinct().singleOrNull() ?: Availability.UNCERTAIN
-    if (state != Availability.MISSING) return state
-    val directory = payload.keys.first().substringBeforeLast('/') + "/"
-    return try {
-        if (remote(directory) == null && (files.keys - payload.keys).all { remote(it) == null }) Availability.MISSING else Availability.UNCERTAIN
-    } catch (_: java.io.IOException) {
-        Availability.UNCERTAIN
-    }
-}
-
-internal fun missingFiles(item: RequiredPublication, remote: (String) -> String?) = when (val state = availability(item.files, remote)) {
-    Availability.PRESENT -> emptyMap()
-    Availability.MISSING -> item.files.mapValues { it.value.bytes }
-    else -> error("$state ${item.name}:${item.origin}. Inspect Central and staging before retry.")
 }

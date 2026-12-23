@@ -617,3 +617,26 @@ version and publication status (`added`, `removed`, `changed` or `unchanged`). A
 has one four-field row. Otherwise each differing file adds three fields to its own copy of those four
 fields. They are extension, classifier (empty for unclassified files) and file status (`added`,
 `removed` or `changed`). Added and removed publications list every file.
+
+## Retry delivery from a published release
+
+For builds that publish an immutable release before registry delivery, the Fingerprint plugin supports
+[PublishedDelivery](src/main/kotlin/com/zegreatrob/tools/PublishedDelivery.kt) in Kotlin build logic.
+Keep a single writer. Verify the published tag, archive digest and inventory before planning. Supply
+one `PublishedOrigin` per version with all coordinates deployed there, including superseded ones.
+Pass each required `PublishedModule` once with its origin and complete Maven paths, original bytes and
+verified SHA-256 digests, including signatures and any archived checksums.
+
+Call `PublishedDelivery.central` with the pause flag and each origin's latest status map. Item keys
+(`Central/group:artifact` and `Portal/plugin.id`) override channel keys. Use `success` for confirmed
+delivery and `deferred` only for an explicit pause before upload. Preserve pending and failed states.
+Set `fresh` to the new version only on first delivery and to null on replay. Set `stagingClear` only
+after ruling out pending uploads and propagation. Return a digest for a remote hit, null for confirmed
+absence and throw on uncertain reads. The reader must also distinguish existing directories from misses.
+
+Call `start` with a durable status writer before staging. Upload only the returned plan's `files`.
+Call `finish` after successful release or successful reconciliation. Leave pending statuses intact
+on failure. For each eligible Portal origin, call `portalDue` with its selected IDs and history.
+Pass `fresh = false` on replay. Mark each returned ID pending before publishing and successful only
+after acceptance. Record `cleared` for an individual retry only after confirming absence, excluding
+pending reviews and obtaining authorization. These calls never create a tag or sign files.

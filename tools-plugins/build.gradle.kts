@@ -42,6 +42,7 @@ tasks.pluginUnderTestMetadata { pluginClasspath.from(fingerprintBootstrap) }
 
 dependencies {
     compileOnly(fingerprintBootstrap)
+    testImplementation(fingerprintBootstrap)
     implementation(kotlin("gradle-plugin", embeddedKotlinVersion))
     constraints {
         implementation("org.jetbrains.kotlin:kotlin-stdlib:$embeddedKotlinVersion")

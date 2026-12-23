@@ -1,5 +1,6 @@
 package com.zegreatrob.tools.plugins
 
+import com.zegreatrob.tools.PublishedModule
 import org.gradle.api.DefaultTask
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Input
@@ -7,9 +8,8 @@ import org.gradle.api.tasks.TaskAction
 import org.gradle.api.tasks.options.Option
 import org.gradle.work.DisableCachingByDefault
 
-internal class RequiredPublication(val name: String, val archive: MavenArchive) {
-    val files = archive.publication(name)
-    val origin = archive.version
+internal class RequiredPublication(override val name: String, override val archive: MavenArchive) : PublishedModule<MavenArchive> {
+    override val files = archive.publication(name)
     val plugin = markerId(name)
 }
 

@@ -1,5 +1,6 @@
 package com.zegreatrob.tools.plugins
 
+import com.zegreatrob.tools.PublishedDelivery
 import groovy.json.JsonSlurper
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.DirectoryProperty
@@ -42,12 +43,10 @@ abstract class StageDistributionHistory : DefaultTask() {
 
 internal const val DEFERRAL = "Deferred by Tools quota pause"
 
-internal class DeliveryHistory(private val states: Map<String, String>) {
+internal class DeliveryHistory(val states: Map<String, String>) {
     val dashboardDelivered get() = states["Dashboard"] == "success"
 
-    fun hasItem(channel: Channel, name: String) = "$channel/$name" in states
-
-    fun state(channel: Channel, name: String) = states["$channel/$name"] ?: states[channel.name]
+    fun state(channel: Channel, name: String) = PublishedDelivery.state(states, channel.name, name)
 }
 
 internal fun deliveryHistory(origin: String): DeliveryHistory {
