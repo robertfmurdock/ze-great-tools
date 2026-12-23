@@ -14,6 +14,23 @@ class TaggerActionTest512 : TaggerActionTest("5.12.0")
 class TaggerActionTest513 : TaggerActionTest("5.13.0")
 
 class LocalTaggerActionTest : TaggerActionTest("file:${System.getProperty("taggerPackage")}") {
+    override val explicitAllTagsScope = arrayOf("push-scope" to "all")
+
+    @Test
+    fun omittedScopeReportsUpcomingDefaultWhileStillPushingAllTags() = setup(object {
+        init {
+            checkout()
+            repo.git("tag", "private-note", "HEAD~1")
+        }
+    }) exercise {
+        tag()
+    } verify { result ->
+        result.exit.assertIsEqualTo(0, result.log)
+        result.outputs["outcome"].assertIsEqualTo("success", result.log)
+        result.log.contains("DEPRECATION: Push scope is omitted").assertIsEqualTo(true, result.log)
+        origin.git("tag").assertIsEqualTo("1.0.0\n1.0.1\nprivate-note")
+    }
+
     @Test
     fun omittedScopeInheritsRequestedFromSettings() = expectOnlyNewTag(setting = "requested")
 
@@ -100,6 +117,9 @@ abstract class TaggerActionTest(private val version: String) {
     protected val repo = root.resolve("checkout").apply { mkdir() }
     protected val origin = root.resolve("origin").apply { mkdir() }
 
+    // Released versions before push scope keep exercising the omitted input.
+    protected open val explicitAllTagsScope = emptyArray<Pair<String, String>>()
+
     @AfterTest
     fun cleanup() {
         root.deleteRecursively()
@@ -155,7 +175,7 @@ abstract class TaggerActionTest(private val version: String) {
     fun strictConflictFailsWithTagDiagnostic() = setup(object {
         val original = checkoutWithConflict()
     }) exercise {
-        tag("version" to "1.0.0", "warnings-as-errors" to "true")
+        tag("version" to "1.0.0", "warnings-as-errors" to "true", *explicitAllTagsScope)
     } verify { result ->
         result.exit.assertIsEqualTo(1, result.log)
         result.log.contains("Tag 1.0.0 already exists on a different commit").assertIsEqualTo(true, result.log)

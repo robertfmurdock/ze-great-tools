@@ -11,6 +11,7 @@ import com.zegreatrob.tools.tagger.TagVersion
 import com.zegreatrob.tools.tagger.TaggerExtension
 import com.zegreatrob.tools.tagger.TaggerGuideTask
 import com.zegreatrob.tools.tagger.ValidateGithubReleaseAssets
+import com.zegreatrob.tools.tagger.core.TagWarnings
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.tasks.Exec
@@ -122,6 +123,9 @@ class TaggerPlugin : Plugin<Project> {
         task.userEmail.set(tagger.userEmailProperty)
         task.warningsAsErrors.set(tagger.warningsAsErrors)
         task.pushScope.set(tagger.pushScope)
+        task.configurationWarnings.set(
+            tagger.pushScope.map(TagWarnings::forConfiguration).orElse(TagWarnings.forConfiguration(null)),
+        )
         task.provenance.set(tagger.provenance)
         task.provenanceFile.set(tagger.provenanceFile)
         tagger.allowDetachedHeadProperty.orNull?.let { task.allowDetachedHead.set(it) }

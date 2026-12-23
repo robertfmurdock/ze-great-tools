@@ -125,7 +125,8 @@ tagger {
 ```
 
 This is useful in CI/CD pipelines where you want to enforce clean configuration and catch issues early. When enabled,
-the `calculateVersion` task will fail if any warnings are detected.
+the `calculateVersion` task will fail if any warnings are detected, and the `tag` task fails on any configuration
+warning before creating or pushing a tag. Each warning explains how to resolve it.
 
 Strict mode only controls warnings. Git operation failures while creating or pushing an annotated tag always fail the
 `tag` task, regardless of the `warningsAsErrors` setting.

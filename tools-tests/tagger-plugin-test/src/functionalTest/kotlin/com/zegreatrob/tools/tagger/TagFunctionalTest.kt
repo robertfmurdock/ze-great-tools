@@ -63,6 +63,18 @@ class TagFunctionalTest : TagTestSpec {
         )
     }
 
+    override fun injectWarning(message: String) {
+        File("$projectDir/build.gradle.kts").appendText(
+            """
+
+            tasks.named<com.zegreatrob.tools.tagger.TagVersion>("tag") {
+                @OptIn(com.zegreatrob.tools.InternalToolsApi::class)
+                configurationWarnings.add("$message")
+            }
+            """.trimIndent(),
+        )
+    }
+
     override fun calculate(): TestResult = ConfigFileFunctionalTestSupport.gradleOutput(projectDir, "calculateVersion")
         .fold({ TestResult.Success(it) }, { TestResult.Failure(it.message.orEmpty()) })
 

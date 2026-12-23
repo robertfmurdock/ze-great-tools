@@ -68,8 +68,14 @@ class TagCommandConfigFileTest : TagTestSpec {
         return if (result.statusCode == 0) TestResult.Success(result.output) else TestResult.Failure(result.output)
     }
 
+    private var injectedWarnings = emptyList<String>()
+
+    override fun injectWarning(message: String) {
+        injectedWarnings = injectedWarnings + message
+    }
+
     override fun execute(version: String): TestResult {
-        val test = cli()
+        val test = cli(Tag(injectedWarnings))
             .test(baseArguments + "--version=$version", envvars = mapOf("PWD" to projectDir))
         return if (test.statusCode == 0) {
             test

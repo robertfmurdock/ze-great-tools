@@ -1,5 +1,7 @@
 package com.zegreatrob.tools.tagger
 
+import java.io.File
+
 class TagConfigFileFunctionalTest : TagTestSpec {
 
     override lateinit var projectDir: String
@@ -31,6 +33,18 @@ class TagConfigFileFunctionalTest : TagTestSpec {
                 ConfigFileFunctionalTestSupport.bool("allowDetachedHead", allowDetachedHead),
                 ConfigFileFunctionalTestSupport.quoted("pushScope", pushScope),
             ),
+        )
+    }
+
+    override fun injectWarning(message: String) {
+        File("$projectDir/build.gradle.kts").appendText(
+            """
+
+            tasks.named<com.zegreatrob.tools.tagger.TagVersion>("tag") {
+                @OptIn(com.zegreatrob.tools.InternalToolsApi::class)
+                configurationWarnings.add("$message")
+            }
+            """.trimIndent(),
         )
     }
 

@@ -137,8 +137,14 @@ class TagCommandTest : TagTestSpec {
         return if (result.statusCode == 0) TestResult.Success(result.output) else TestResult.Failure(result.output)
     }
 
+    private var injectedWarnings = emptyList<String>()
+
+    override fun injectWarning(message: String) {
+        injectedWarnings = injectedWarnings + message
+    }
+
     override fun execute(version: String): TestResult {
-        val test = cli()
+        val test = cli(Tag(injectedWarnings))
             .test(baseArguments + "--version=$version")
         return if (test.statusCode == 0) {
             test
@@ -176,6 +182,48 @@ class TagCommandTest : TagTestSpec {
         val data = json.jsonObject["data"]?.jsonObject ?: fail("Expected data object in JSON. Output: ${result.stdout}")
         data["tag"]?.jsonPrimitive?.content.assertIsEqualTo("1.2.4")
     }
+
+    @Test
+    fun withFormatJsonEscalatedWarningReturnsStructuredError() = setup(object {
+        val warning = "Synthetic warning for escalation"
+        val arguments = jsonTagArguments("--warnings-as-errors=true")
+    }) {
+        initializeGitRepo(commits = listOf("init", "[patch] commit 1"), initialTag = "1.2.3")
+    } exercise {
+        cli(Tag(listOf(warning))).test(arguments)
+    } verify { result ->
+        result.statusCode.assertIsEqualTo(1, result.output)
+        val json = Json.parseToJsonElement(result.stdout).jsonObject
+        json["status"]?.jsonPrimitive?.content.assertIsEqualTo("error")
+        json["code"]?.jsonPrimitive?.content.assertIsEqualTo("WARNINGS_AS_ERRORS")
+        json["error"]?.jsonPrimitive?.content?.contains(warning).assertIsEqualTo(true, result.stdout)
+        GitAdapter(projectDir).listAllTagNames().assertIsEqualTo(listOf("1.2.3"))
+    }
+
+    @Test
+    fun withFormatJsonReportedWarningGoesToStderrAndLeavesStdoutParseable() = setup(object {
+        val warning = "Synthetic warning for escalation"
+        val arguments = jsonTagArguments()
+    }) {
+        initializeGitRepo(commits = listOf("init", "[patch] commit 1"), initialTag = "1.2.3")
+    } exercise {
+        cli(Tag(listOf(warning))).test(arguments)
+    } verify { result ->
+        result.statusCode.assertIsEqualTo(0, result.output)
+        result.stderr.contains(warning).assertIsEqualTo(true, result.stderr)
+        Json.parseToJsonElement(result.stdout).jsonObject["status"]?.jsonPrimitive?.content.assertIsEqualTo("success")
+    }
+
+    private fun jsonTagArguments(vararg options: String) = listOf(
+        "tag",
+        "--release-branch=master",
+        "--format=json",
+        "--push-scope=all",
+        "--user-name=Test User",
+        "--user-email=test@example.com",
+        "--version=1.2.4",
+        projectDir,
+    ) + options
 
     @Test
     fun withFormatJsonPushFailureReturnsTagError() = setup(object {

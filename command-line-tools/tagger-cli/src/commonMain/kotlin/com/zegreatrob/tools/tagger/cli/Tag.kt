@@ -14,10 +14,14 @@ import com.github.ajalt.clikt.parameters.types.enum
 import com.zegreatrob.tools.adapter.git.GitAdapter
 import com.zegreatrob.tools.cli.loadHelpResource
 import com.zegreatrob.tools.tagger.core.TagResult
+import com.zegreatrob.tools.tagger.core.TagWarnings
 import com.zegreatrob.tools.tagger.core.TaggerCore
 import com.zegreatrob.tools.tagger.core.tag
 
-class Tag : CliktCommand() {
+class Tag internal constructor(
+    private val additionalWarnings: List<String>,
+) : CliktCommand() {
+    constructor() : this(emptyList())
 
     init {
         context {
@@ -50,8 +54,23 @@ class Tag : CliktCommand() {
         .default(OutputFormat.TEXT, defaultForHelp = "text")
 
     override fun run() {
+        report(TagWarnings.forConfiguration(pushScope) + additionalWarnings)
         val gitAdapter = GitAdapter(workingDirectory, commandLogger = commandLogger())
         handle(tag(gitAdapter))
+    }
+
+    private fun report(warnings: List<String>) {
+        if (warnings.isEmpty()) return
+        if (!warningsAsErrors) return warnings.forEach { echo(it, err = true) }
+        val message = "Warnings escalated to errors: ${warnings.joinToString("; ")}"
+        when (format) {
+            OutputFormat.JSON -> {
+                echo(errorResponse(message, "WARNINGS_AS_ERRORS"))
+                throw silentError(1)
+            }
+
+            OutputFormat.TEXT -> throw CliktError(message)
+        }
     }
 
     private fun commandLogger(): ((String) -> Unit)? = if (currentContext.findObject<TaggerContext>()?.showCommands == true) {

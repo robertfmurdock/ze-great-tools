@@ -7,8 +7,10 @@ import com.zegreatrob.tools.cli.platformArgCorrection
 fun main(args: Array<String>) = cli()
     .main(platformArgCorrection(args))
 
-fun cli() = Tagger()
+fun cli() = cli(Tag())
+
+internal fun cli(tag: Tag) = Tagger()
     .subcommands(CalculateVersion())
-    .subcommands(Tag())
+    .subcommands(tag)
     .subcommands(Guide())
     .subcommands(GenerateSettingsFile())

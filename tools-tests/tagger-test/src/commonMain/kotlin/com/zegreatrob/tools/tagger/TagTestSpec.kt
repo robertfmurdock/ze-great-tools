@@ -7,6 +7,7 @@ import com.zegreatrob.tools.adapter.git.GitAdapter
 import com.zegreatrob.tools.adapter.git.runProcess
 import com.zegreatrob.tools.cli.writeToFile
 import com.zegreatrob.tools.tagger.core.TagErrors
+import com.zegreatrob.tools.tagger.core.TagWarnings
 import com.zegreatrob.tools.test.git.addCommitWithMessage
 import com.zegreatrob.tools.test.git.createTempDirectory
 import com.zegreatrob.tools.test.git.getEnvironmentVariable
@@ -106,6 +107,94 @@ interface TagTestSpec {
     fun execute(version: String): TestResult
 
     fun calculate(): TestResult
+
+    /** Adds [message] to the adapter's warning channel, independent of any production warning. */
+    fun injectWarning(message: String)
+
+    @Test
+    fun warningIsReportedAndTaggingContinuesWhenWarningsAreNotErrors() = setup(object {
+        val origin = createTempDirectory()
+        val warning = "Synthetic warning for escalation"
+    }) {
+        configureWithOverrides(releaseBranch = "master", userName = "Test", userEmail = "test@example.org", pushScope = "requested")
+        injectWarning(warning)
+        runProcess(listOf("git", "init", "--bare"), origin)
+        initializeGitRepo(listOf("init", "[patch] change"), "1.2.0", origin)
+    } exercise {
+        execute("1.2.1")
+    } verifyAnd { result ->
+        val message = result.assertIsOfType<TestResult.Success>().message
+        message.contains(warning).assertIsEqualTo(true, message)
+        GitAdapter(origin).listAllTagNames().assertIsEqualTo(listOf("1.2.1"))
+    } teardown {
+        removeDirectory(origin)
+    }
+
+    @Test
+    fun warningFailsBeforeCreatingOrPushingTagWhenWarningsAreErrors() = setup(object {
+        val origin = createTempDirectory()
+        val warning = "Synthetic warning for escalation"
+        lateinit var git: GitAdapter
+    }) {
+        configureWithOverrides(
+            releaseBranch = "master",
+            userName = "Test",
+            userEmail = "test@example.org",
+            pushScope = "requested",
+            warningsAsErrors = true,
+        )
+        injectWarning(warning)
+        runProcess(listOf("git", "init", "--bare"), origin)
+        git = initializeGitRepo(listOf("init", "[patch] change"), "1.2.0", origin)
+    } exercise {
+        execute("1.2.1")
+    } verifyAnd { result ->
+        val reason = result.assertIsOfType<TestResult.Failure>().reason
+        reason.contains(warning).assertIsEqualTo(true, reason)
+        git.listAllTagNames().assertIsEqualTo(listOf("1.2.0"))
+        GitAdapter(origin).listAllTagNames().assertIsEqualTo(emptyList())
+    } teardown {
+        removeDirectory(origin)
+    }
+
+    @Test
+    fun omittedPushScopeWarnsThatOnlyTheRequestedTagWillBePushedNextMajor() = setup(object {
+        val origin = createTempDirectory()
+    }) {
+        configureWithOverrides(releaseBranch = "master", userName = "Test", userEmail = "test@example.org")
+        runProcess(listOf("git", "init", "--bare"), origin)
+        initializeGitRepo(listOf("init", "[patch] change"), "1.2.0", origin)
+    } exercise {
+        execute("1.2.1")
+    } verifyAnd { result ->
+        val message = result.assertIsOfType<TestResult.Success>().message
+        message.contains(TagWarnings.OMITTED_PUSH_SCOPE).assertIsEqualTo(true, message)
+        GitAdapter(origin).listAllTagNames().sorted().assertIsEqualTo(listOf("1.2.0", "1.2.1"))
+    } teardown {
+        removeDirectory(origin)
+    }
+
+    @Test
+    fun explicitPushScopeAllDoesNotWarnAboutTheUpcomingDefault() = explicitPushScopeDoesNotWarn("all")
+
+    @Test
+    fun explicitPushScopeRequestedDoesNotWarnAboutTheUpcomingDefault() = explicitPushScopeDoesNotWarn("requested")
+
+    fun explicitPushScopeDoesNotWarn(pushScope: String) = setup(object {
+        val origin = createTempDirectory()
+    }) {
+        configureWithOverrides(releaseBranch = "master", userName = "Test", userEmail = "test@example.org", pushScope = pushScope)
+        runProcess(listOf("git", "init", "--bare"), origin)
+        initializeGitRepo(listOf("init", "[patch] change"), "1.2.0", origin)
+    } exercise {
+        execute("1.2.1")
+    } verifyAnd { result ->
+        val message = result.assertIsOfType<TestResult.Success>().message
+        message.contains(TagWarnings.OMITTED_PUSH_SCOPE).assertIsEqualTo(false, message)
+        GitAdapter(origin).listAllTagNames().contains("1.2.1").assertIsEqualTo(true)
+    } teardown {
+        removeDirectory(origin)
+    }
 
     @Test
     fun requestedScopeLeavesUnpublishedBaselineLocal() = setup(object {
@@ -286,6 +375,7 @@ interface TagTestSpec {
             userName = "RoB as Test",
             userEmail = "test@zegreatrob.com",
             warningsAsErrors = true,
+            pushScope = "all",
         )
 
         val originDirectory = createTempDirectory()
@@ -312,7 +402,7 @@ interface TagTestSpec {
         val expectedError = "Committer identity unknown"
         lateinit var gitAdapter: GitAdapter
     }) {
-        configureWithOverrides(releaseBranch = "master", warningsAsErrors = true)
+        configureWithOverrides(releaseBranch = "master", warningsAsErrors = true, pushScope = "all")
 
         gitAdapter = initializeIdentitylessRepo()
     } exercise {
@@ -354,7 +444,7 @@ interface TagTestSpec {
         val expectedError = TagErrors.wrapper(TagErrors.skipMessageNotOnReleaseBranch("trunk", "master"))
         lateinit var gitAdapter: GitAdapter
     }) {
-        configureWithOverrides(releaseBranch = "trunk", warningsAsErrors = true)
+        configureWithOverrides(releaseBranch = "trunk", warningsAsErrors = true, pushScope = "all")
 
         val originDirectory = createTempDirectory()
         val originGitAdapter = GitAdapter(originDirectory)
@@ -425,6 +515,7 @@ interface TagTestSpec {
         configureWithOverrides(
             releaseBranch = "trunk",
             warningsAsErrors = true,
+            pushScope = "all",
             allowDetachedHead = true,
         )
 
@@ -564,7 +655,7 @@ interface TagTestSpec {
         val version = "1.0.0"
         lateinit var gitAdapter: GitAdapter
     }) {
-        configureWithOverrides(releaseBranch = "master", warningsAsErrors = true)
+        configureWithOverrides(releaseBranch = "master", warningsAsErrors = true, pushScope = "all")
 
         val originDirectory = createTempDirectory()
         val originGitAdapter = GitAdapter(originDirectory)
