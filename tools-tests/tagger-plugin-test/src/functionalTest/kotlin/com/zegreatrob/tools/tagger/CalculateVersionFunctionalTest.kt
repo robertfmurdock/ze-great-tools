@@ -97,7 +97,7 @@ class CalculateVersionFunctionalTest : CalculateVersionConventionFileTestSpec {
         val runner = GradleRunner.create()
         runner.withPluginClasspath()
         runner.forwardOutput()
-        val args = if (enableTransparency) listOf("calculateVersion") else listOf("calculateVersion", "-q")
+        val args = if (enableTransparency) listOf("calculateVersion") else listOf("calculateVersion", "--warn")
         runner.withArguments(args)
         runner.withProjectDir(File(projectDir))
         return try {

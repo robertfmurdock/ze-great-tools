@@ -96,12 +96,16 @@ abstract class CalculateVersion : DefaultTask() {
 
     @TaskAction
     fun execute() {
+        if (warningsAsErrors.get()) printConfigurationWarnings()
         failIfEscalated(configurationWarnings.get())
         when (val result = calculateVersion()) {
             is VersionResult.Success -> result.outputSuccess()
             is VersionResult.Failure -> throw GradleException(result.message)
         }
     }
+
+    /** Follows the version, which callers read first, unless the warnings replace it. */
+    private fun printConfigurationWarnings() = configurationWarnings.get().forEach { logger.warn(WarningMessages.line(it)) }
 
     private fun failIfEscalated(warnings: List<String>) {
         if (warningsAsErrors.get() && warnings.isNotEmpty()) throw GradleException(WarningMessages.escalation(warnings))
@@ -143,7 +147,7 @@ abstract class CalculateVersion : DefaultTask() {
         if (snapshotReasons.isNotEmpty()) {
             System.err.println(snapshotReasons.joinToString(","))
         }
-        configurationWarnings.get().forEach { System.err.println(WarningMessages.line(it)) }
+        printConfigurationWarnings()
         warnings.forEach { System.err.println(it) }
         val githubEnvFile = System.getenv("GITHUB_ENV")
         if (exportToGithubEnv.get() && githubEnvFile != null) {

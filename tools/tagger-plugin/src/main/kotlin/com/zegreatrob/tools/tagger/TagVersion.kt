@@ -78,8 +78,8 @@ abstract class TagVersion : DefaultTask() {
 
     private fun report(warnings: List<String>) {
         if (warnings.isEmpty()) return
-        if (warningsAsErrors.get()) throw GradleException(WarningMessages.escalation(warnings))
         warnings.forEach { logger.warn(WarningMessages.line(it)) }
+        if (warningsAsErrors.get()) throw GradleException(WarningMessages.escalation(warnings))
     }
 
     private fun commandLogger(): ((String) -> Unit)? = if (showCommands.get()) {

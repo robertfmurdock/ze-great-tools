@@ -68,7 +68,7 @@ class CalculateVersionConfigFileFunctionalTest :
     }
 
     override fun execute(): TestResult {
-        val args = if (enableTransparency) arrayOf("calculateVersion") else arrayOf("calculateVersion", "-q")
+        val args = if (enableTransparency) arrayOf("calculateVersion") else arrayOf("calculateVersion", "--warn")
         val output = ConfigFileFunctionalTestSupport.gradleOutput(projectDir, *args)
         return output.fold(
             onSuccess = ConfigFileFunctionalTestSupport::parseCalculateVersion,

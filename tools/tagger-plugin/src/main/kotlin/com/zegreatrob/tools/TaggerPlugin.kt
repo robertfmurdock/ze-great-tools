@@ -124,7 +124,7 @@ class TaggerPlugin : Plugin<Project> {
         task.warningsAsErrors.set(tagger.warningsAsErrors)
         task.pushScope.set(tagger.pushScope)
         task.configurationWarnings.set(
-            tagger.pushScope.map(TagWarnings::forConfiguration).orElse(TagWarnings.forConfiguration(null)),
+            task.pushScope.map(TagWarnings::forConfiguration).orElse(TagWarnings.forConfiguration(null)),
         )
         task.provenance.set(tagger.provenance)
         task.provenanceFile.set(tagger.provenanceFile)

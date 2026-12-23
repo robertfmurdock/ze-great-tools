@@ -97,6 +97,7 @@ interface CalculateVersionTestSpec {
         execute()
     } verify { result ->
         val reason = result.assertIsOfType<TestResult.Failure>().reason
+        reason.contains("WARNING: $warning").assertIsEqualTo(true, reason)
         reason.contains("Warnings escalated to errors because warningsAsErrors is enabled: $warning").assertIsEqualTo(true, reason)
         reason.contains("1.2.1").assertIsEqualTo(false, reason)
     }

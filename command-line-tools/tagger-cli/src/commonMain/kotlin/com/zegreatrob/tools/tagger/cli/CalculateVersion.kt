@@ -77,6 +77,7 @@ class CalculateVersion internal constructor(
     )
 
     override fun run() {
+        if (warningsAsErrors) printWarnings(configurationWarnings)
         failIfEscalated(configurationWarnings, warningsAsErrors, format)
         val taggerContext = currentContext.findObject<TaggerContext>()
         val commandLogger = if (taggerContext?.showCommands == true) {

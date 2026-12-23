@@ -150,6 +150,7 @@ interface TagTestSpec {
         execute("1.2.1")
     } verifyAnd { result ->
         val reason = result.assertIsOfType<TestResult.Failure>().reason
+        reason.contains("WARNING: $warning").assertIsEqualTo(true, reason)
         reason.contains("Warnings escalated to errors because warningsAsErrors is enabled: $warning").assertIsEqualTo(true, reason)
         git.listAllTagNames().assertIsEqualTo(listOf("1.2.0"))
         GitAdapter(origin).listAllTagNames().assertIsEqualTo(emptyList())

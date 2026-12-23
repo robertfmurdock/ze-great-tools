@@ -60,8 +60,8 @@ class Tag internal constructor(
     }
 
     private fun report(warnings: List<String>) {
-        failIfEscalated(warnings, warningsAsErrors, format)
         printWarnings(warnings)
+        failIfEscalated(warnings, warningsAsErrors, format)
     }
 
     private fun commandLogger(): ((String) -> Unit)? = if (currentContext.findObject<TaggerContext>()?.showCommands == true) {
