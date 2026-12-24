@@ -56,6 +56,11 @@ tasks {
     check {
         dependsOn(testing.suites.named("functionalTest"))
     }
+    named<Test>("functionalTest") {
+        // Test builds resolve the Kotlin Gradle plugin from Maven Central. Keeping their Gradle User Home
+        // under ours lets CI's setup-gradle cache restore those downloads instead of fetching them every run.
+        jvmArgumentProviders += TestKitHome(gradle.gradleUserHomeDir.resolve("test-kit/fingerprint-plugin"))
+    }
     publish { finalizedBy("::closeAndReleaseSonatypeStagingRepository") }
     withType(Test::class) {
         useJUnitPlatform()
@@ -145,4 +150,8 @@ testing.suites.named<JvmTestSuite>("functionalTest") {
         inputs.files(plugins).withNormalizer(ClasspathNormalizer::class.java)
         jvmArgumentProviders.add(CommandLineArgumentProvider { listOf("-Drehearsal.plugins=${plugins.asPath}") })
     }
+}
+
+class TestKitHome(@get:Internal val directory: File) : CommandLineArgumentProvider {
+    override fun asArguments() = listOf("-Dorg.gradle.testkit.dir=$directory")
 }

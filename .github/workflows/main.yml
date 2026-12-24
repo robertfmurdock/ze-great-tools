@@ -39,6 +39,11 @@ jobs:
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+          # TestKit builds resolve plugins from Maven Central; keep their downloads (not their build cache).
+          gradle-home-cache-includes: |
+            caches
+            notifications
+            test-kit/*/caches/modules-2
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: 24
