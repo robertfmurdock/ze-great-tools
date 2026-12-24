@@ -69,4 +69,4 @@ Kept TOOL-271's intended behavior (root `.tagger` with `releaseBranch: main` and
 
 - CI has not been independently re-verified on `main` after the fix commit landed in this session; the acceptance bullet cites a CI run on the fix commit.
 - Linux native CLIs were not run for this change (native specs for related Tagger warning work ran on Apple silicon).
-- Two pre-existing `TagVersion` issues were left out of scope by Gradle review: it is marked `@CacheableTask` despite declaring no outputs, and `version` is a `lateinit var` rather than a `Property`. [TOOL-290](../work_completed/TOOL-290-tagger-task-inputs.md) probes the truthful-inputs / lazy-inputs side of these tasks.
+- Two pre-existing `TagVersion` issues were left out of scope by Gradle review: it is marked `@CacheableTask` despite declaring no outputs, and `version` is a `lateinit var` rather than a `Property`. [TOOL-290](../work/TOOL-290-tagger-task-inputs.md) probes the truthful-inputs / lazy-inputs side of these tasks.
