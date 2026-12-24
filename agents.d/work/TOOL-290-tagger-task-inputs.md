@@ -4,7 +4,7 @@
 
 ## Goal
 
-Tagger Gradle plugin users, including Tools' own release build, should be able to configure and reason about `tag` and `release` the same way as other Gradle tasks. That means lazy inputs, annotations that match what each task does, and one consistent rule for skipping snapshots. Observed during [TOOL-289](TOOL-289-main-ci-failure.md); not yet requested as delivery.
+Tagger Gradle plugin users, including Tools' own release build, should be able to configure and reason about `tag` and `release` the same way as other Gradle tasks. That means lazy inputs, annotations that match what each task does, and one consistent rule for skipping snapshots. Observed during [TOOL-289](../work_completed/TOOL-289-main-ci-failure.md); not yet requested as delivery.
 
 Compatibility: `TagVersion` and `ReleaseVersion` are public plugin API ([supported API boundaries](../context/TOOL_DESIGN.md#supported-api-boundaries)). Any change to `version` follows [current-major incubation](../context/TOOL_DESIGN.md#designing-for-a-major-release), and removals go to [TOOL-156](TOOL-156-january-major-removals.md).
 
