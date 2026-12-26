@@ -21,6 +21,8 @@ import org.gradle.build.event.BuildEventsListenerRegistry
 import org.gradle.tooling.events.FinishEvent
 import org.gradle.tooling.events.OperationCompletionListener
 import org.gradle.tooling.events.task.TaskFinishEvent
+import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 
 abstract class GitHubChecksPlugin @Inject constructor(
@@ -90,9 +92,12 @@ internal abstract class ChecksService :
     private val environment = System.getenv()
     private val logger = Logging.getLogger(ChecksService::class.java)
     val warnings = ChecksWarnings.fromEnvironment(environment, logger)
-    private val errorLog = { message: String -> logger.error("ERROR: $message") }
+    private val summary = ChecksSummary(environment)
     private val reporter = ChecksClient.fromEnvironment(environment, warnings)?.let {
-        Reporter(it, parameters.updateIntervalMillis.get(), errorLog)
+        Reporter(it, parameters.updateIntervalMillis.get()) { message ->
+            logger.error("ERROR: $message")
+            summary.report(message)
+        }
     }
 
     fun started(path: String) {
@@ -108,6 +113,22 @@ internal abstract class ChecksService :
     }
 
     fun finish(failure: Throwable?) = finishCheck(reporter, warnings, failure)
+}
+
+internal class ChecksSummary(environment: Map<String, String>) {
+    private val file = environment["GITHUB_STEP_SUMMARY"]
+        ?.takeIf { environment["GITHUB_ACTIONS"] == "true" && it.isNotBlank() }
+        ?.let(::File)
+    private val reported = ConcurrentHashMap.newKeySet<String>()
+
+    fun report(message: String) {
+        if (file == null || !reported.add(message)) return
+        try {
+            file.appendText("\n- $message\n")
+        } catch (_: Exception) {
+            // The error is already in the build log. A missing summary must not change the build result.
+        }
+    }
 }
 
 internal fun finishCheck(reporter: Reporter?, warnings: ChecksWarnings, failure: Throwable?) {

@@ -12,6 +12,10 @@ Date the entry and link relevant evidence. Explain the original intent, what the
 
 Keep the full account here. If a lesson applies beyond the incident, add the smallest useful reminder to the [owning guidance](context/index.md#maintaining-guidance) and link back to the entry.
 
+## TOOL-285 and TOOL-296
+
+**2026-12-25 — I changed the population of a delegated performance comparison.** I assigned [fixture timing](work/TOOL-285-git-fixture-cost.md) and then added a [Tagger control](work/TOOL-296-tagger-skip-status.md) under the same test filter while a repeat was in progress. The repeat included 170 cases instead of 169. Two invocations also wrote the same JVM results directory, reporting EOF and a missing results file. Dividing source ownership left shared Gradle outputs and measurement inputs unassigned. We excluded the repeat, retained the matched 169-case samples and handed off the task before reproducing the exit mismatch in isolation. The separate 170-case run passed on JVM and Node with the unchanged-caller expectation. Agree on filters and task ownership before changing a measured suite.
+
 ## TOOL-291
 
 **2026-12-23 — Claude Code cherry-picked a delegated commit under RoB's identity and signing key.** The machine instructions require every agent commit to carry the agent identity and the agent SSH key. Claude passed those settings to `git commit`, but integrated the first worktree slice with a plain `git cherry-pick`. Git rewrote the commit with RoB as committer and signed it with the global fallback key. The signature check that Claude runs after each commit showed an unexpected key fingerprint. Claude amended the commit with the agent identity and key before anything was pushed, and then passed the same settings to every later cherry-pick. A cherry-pick, rebase or amend creates a new commit just as `git commit` does, so the agent settings belong on every command that writes a commit.
@@ -40,7 +44,7 @@ RoB flagged the missing incident during planning. [TOOL-283](work_completed/TOOL
 - [TOOL-280](work_completed/TOOL-280-root-selective-publication-tests.md#execution-log) reduced nested builds from 169 to 139. [TOOL-281](work_completed/TOOL-281-fingerprint-test-feedback.md#execution-log) reduced another measured set from 56 to 45, with some overlap. Both explained retained integration costs. My 30.2-second sample for 33 root cases showed neither a regression nor a specific cheaper replacement.
 - [TOOL-207](work_completed/TOOL-207-publication-planning-cost.md) already showed that adding Linux targets changed the publication inventory. I proposed checking the same incompatibility before identifying what had changed since that measurement. Whole CI step durations could not establish redundant configuration.
 
-The plans risked repeating expensive investigations and overstated how ready those changes were. I revised [TOOL-286](work/TOOL-286-fingerprint-functional-feedback.md) to require a distinct remaining opportunity and [TOOL-287](work/TOOL-287-release-planning-time.md) to start with the first hosted invocation and reuse the inventory evidence. The missing question was what new observation would change the prior conclusion. No performance improvement has been established by writing the cards.
+The plans risked repeating expensive investigations and overstated how ready those changes were. I revised [TOOL-286](work_completed/TOOL-286-fingerprint-functional-feedback.md) to require a distinct remaining opportunity and [TOOL-287](work/TOOL-287-release-planning-time.md) to start with the first hosted invocation and reuse the inventory evidence. The missing question was what new observation would change the prior conclusion. No performance improvement has been established by writing the cards.
 
 ## TOOL-278
 

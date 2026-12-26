@@ -1,6 +1,6 @@
 # TOOL-292 — Show GitHub Checks reporting errors where the build's reader looks
 
-**Work card protocol: 7**
+**Work card protocol: 8**
 
 ## Goal
 
@@ -11,7 +11,7 @@ Compatibility: no major change. Outside GitHub Actions, or when the feedback cha
 ## Flow
 
 1. A failed exchange with GitHub (rejection, timeout or network failure) reaches the plugin's non-blocking error path in [CheckRun](../../tools/github-checks-plugin/src/main/kotlin/com/zegreatrob/tools/checks/CheckRun.kt).
-2. Under GitHub Actions, the plugin also emits the error through a channel the run's reader sees. Candidates are an `::error::` workflow annotation and a line in the job summary (`GITHUB_STEP_SUMMARY`). Choose during design. Each error should appear once per check run.
+2. [ChecksService](../../tools/github-checks-plugin/src/main/kotlin/com/zegreatrob/tools/checks/GitHubChecksPlugin.kt) logs each error and passes the same sanitized diagnostic to ChecksSummary. Under GitHub Actions, it appends each distinct message once per check run to the current step's `GITHUB_STEP_SUMMARY` file. If that file is unavailable, the log still carries the error.
 3. The build result is unchanged, with or without `GRADLE_CHECKS_WARNINGS_AS_ERRORS`.
 
 ## Constraints and acceptance evidence
@@ -22,4 +22,9 @@ Compatibility: no major change. Outside GitHub Actions, or when the feedback cha
 
 ## Plan
 
-1. Decide between an annotation, a summary entry or both, based on what a reader of a failed or green run actually sees. Then deliver the chosen channel with its TestKit check.
+1. With RoB's approval for a branch push, verify a rejected request on a hosted run. Confirm the successful job's summary shows the diagnostic once, without secrets. Review the final diff independently before closeout.
+
+## Execution log
+
+- 2026-12-25 — Chose the [job summary](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands#adding-a-job-summary) so readers see a reporting problem on the run page without an error annotation suggesting the build failed. No workflow changes. [ChecksTest](../../tools/github-checks-plugin/src/test/kotlin/com/zegreatrob/tools/checks/ChecksTest.kt) exercises HTTP 403 with strict warnings, a held response through the real client timeout, and separate step files on configuration cache reuse. The strict case originally left the previous report untouched. Removing the Actions guard wrote to an unrelated file outside Actions. Direct tests caught a duplicate entry and a write failure escaping when the destination was a directory. TestKit proves the file contents and build outcomes. Hosted rendering remains unverified.
+- **Independent review** — The coordinator traced the fixed diagnostics in CheckRun through the service and read the strict, timeout, deduplication, unavailable-file and cache-reuse assertions. Kept the explicit entry count for a clearer duplicate failure. The added direct cases took 0.002 s each. The existing real timeout took 2.093 s versus 2.290 s before and checks the client deadline without another build.

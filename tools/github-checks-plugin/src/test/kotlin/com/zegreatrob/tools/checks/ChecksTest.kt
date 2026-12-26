@@ -125,16 +125,46 @@ class ChecksTest {
     } teardown { api.close() }
 
     @Test
-    fun createTimeoutWarnsWithoutAnIdOrFailingTheBuild() = setup(object {
+    fun repeatedUpdateErrorsAppearOncePerRunInTheActionsSummary() = setup(object {
+        val file = dir.resolve("summary.md")
+        val environment = mapOf("GITHUB_ACTIONS" to "true", "GITHUB_STEP_SUMMARY" to file.path)
+        val first = ChecksSummary(environment)
+        val second = ChecksSummary(environment)
+        val timeout = "Update timed out"
+        val stopped = "Reporting stopped"
+    }) exercise {
+        first.report(timeout)
+        first.report(timeout)
+        first.report(stopped)
+        second.report(timeout)
+    } verify {
+        val entries = file.readLines().filter(String::isNotBlank)
+        entries.size.assertIsEqualTo(3)
+        entries.assertIsEqualTo(listOf("- $timeout", "- $stopped", "- $timeout"))
+    }
+
+    @Test
+    fun anUnwritableSummaryDoesNotPropagateTheReportingFailure() = setup(object {
+        val summary = ChecksSummary(mapOf("GITHUB_ACTIONS" to "true", "GITHUB_STEP_SUMMARY" to dir.path))
+    }) exercise {
+        runCatching { summary.report("Update timed out") }
+    } verify { result ->
+        result.isSuccess.assertIsEqualTo(true)
+    }
+
+    @Test
+    fun createTimeoutAppearsOnceInTheActionsSummaryWithoutAnIdOrFailingTheBuild() = setup(object {
         val api = ChecksApi(holdResponse = true)
-        val build = consumer(dir, api)
+        val summary = dir.resolve("summary.md")
+        val build = consumer(dir, api).withSummary(summary)
     }) exercise {
         build.build()
     } verifyAnd { result ->
         api.requests.map { it.route }.assertIsEqualTo(listOf("POST "))
         api.responseReleased.assertIsEqualTo(false)
-        result.output.lines().filter { it.contains("GitHub Checks request timed out") }
-            .assertIsEqualTo(listOf("ERROR: GitHub Checks request timed out. Check endpoint and connectivity."))
+        val timeout = "GitHub Checks request timed out. Check endpoint and connectivity."
+        result.output.lines().filter { it.contains("GitHub Checks request timed out") }.assertIsEqualTo(listOf("ERROR: $timeout"))
+        summary.readLines().filter(String::isNotBlank).assertIsEqualTo(listOf("- $timeout"))
     } teardown { api.close() }
 
     @Test
@@ -169,19 +199,21 @@ class ChecksTest {
     } teardown { api.close() }
 
     @Test
-    fun rejectedCompletionWarnsOnlyForItsOwnRunEvenOnCacheReuse() = setup(object {
+    fun rejectedCompletionReportsOnlyToItsOwnStepEvenOnCacheReuse() = setup(object {
         val api = ChecksApi(rejectPatch = 429)
         val build = consumer(dir, api)
+        val summaries = listOf(dir.resolve("first.md"), dir.resolve("second.md"))
     }) exercise {
-        listOf(build.build(), build.build())
+        summaries.map { build.withSummary(it).build() }
     } verifyAnd { results ->
         results.last().output.contains("Reusing configuration cache").assertIsEqualTo(true)
         api.requests.map { it.route }.assertIsEqualTo(listOf("POST ", "PATCH /1", "POST ", "PATCH /3"))
         api.requests.filter { it.route.startsWith("PATCH") }.map { it.field("conclusion") }
             .assertIsEqualTo(listOf("success", "success"))
-        results.zip(listOf(1, 3)).forEach { (result, id) ->
-            result.output.lines().filter { it.contains("GitHub Checks stopped") }
-                .assertIsEqualTo(listOf("ERROR: GitHub Checks stopped (HTTP 429), check run $id. Check checks:write and rate limits before retrying."))
+        results.zip(listOf(1, 3)).forEachIndexed { index, (result, id) ->
+            val error = "GitHub Checks stopped (HTTP 429), check run $id. Check checks:write and rate limits before retrying."
+            result.output.lines().filter { it.contains("GitHub Checks stopped") }.assertIsEqualTo(listOf("ERROR: $error"))
+            summaries[index].readLines().filter(String::isNotBlank).assertIsEqualTo(listOf("- $error"))
             result.output.contains("fixture-token").assertIsEqualTo(false)
             result.output.contains("private response").assertIsEqualTo(false)
         }
@@ -239,22 +271,31 @@ class ChecksTest {
     @Test
     fun rejectedRequestIsANonBlockingErrorEvenWhenWarningsAreErrors() = setup(object {
         val api = ChecksApi(rejectPost = 403)
-        val build = consumer(dir, api).let { it.withEnvironment(it.environment!! + ("GRADLE_CHECKS_WARNINGS_AS_ERRORS" to "true")) }
+        val summary = dir.resolve("summary.md").apply { writeText("Previous report") }
+        val build = consumer(dir, api).withSummary(summary)
+        val strict = build.environment!! + ("GRADLE_CHECKS_WARNINGS_AS_ERRORS" to "true")
     }) exercise {
-        build.build()
+        build.withEnvironment(strict).build()
     } verifyAnd { result ->
-        result.output.lines().filter { it.contains("GitHub Checks stopped") }
-            .assertIsEqualTo(listOf("ERROR: GitHub Checks stopped (HTTP 403). Check checks:write and rate limits before retrying."))
+        val error = "GitHub Checks stopped (HTTP 403). Check checks:write and rate limits before retrying."
+        result.output.lines().filter { it.contains("GitHub Checks stopped") }.assertIsEqualTo(listOf("ERROR: $error"))
+        summary.readLines().assertIsEqualTo(listOf("Previous report", "- $error"))
     } teardown { api.close() }
 
     @Test
-    fun rejectedCreateStopsReportingWithoutClaimingARunId() = setup(object {
+    fun rejectedCreateOutsideActionsOnlyLogsTheErrorWithoutClaimingARunId() = setup(object {
         val api = ChecksApi(rejectPost = 429)
-        val build = consumer(dir, api)
+        val summary = dir.resolve("summary.md").apply { writeText("Unrelated report") }
+        val build = consumer(dir, api).withSummary(summary)
+        val outsideActions = build.environment!! - "GITHUB_ACTIONS" + mapOf(
+            "GRADLE_CHECKS_REPOSITORY" to "example/project",
+            "GRADLE_CHECKS_SHA" to sha,
+        )
     }) exercise {
-        build.build()
+        build.withEnvironment(outsideActions).build()
     } verifyAnd { result ->
         api.requests.map { it.route }.assertIsEqualTo(listOf("POST "))
+        summary.readText().assertIsEqualTo("Unrelated report")
         result.output.lines().filter { it.contains("GitHub Checks stopped") }
             .assertIsEqualTo(listOf("ERROR: GitHub Checks stopped (HTTP 429). Check checks:write and rate limits before retrying."))
         result.output.contains("fixture-token").assertIsEqualTo(false)
@@ -429,6 +470,8 @@ private fun GradleRunner.buildCapturingStreams(): Streams {
 
 private val sha = "a".repeat(40)
 
+private fun GradleRunner.withSummary(file: File) = withEnvironment(environment!! + ("GITHUB_STEP_SUMMARY" to file.path))
+
 private fun liveConsumer(dir: File, api: ChecksApi) = consumer(dir, api).also {
     dir.resolve("build.gradle").appendText("\ngradle.sharedServices.registrations.getByName('githubChecks').parameters.updateIntervalMillis.set(50L)")
 }
@@ -437,7 +480,7 @@ private fun consumer(dir: File, api: ChecksApi): GradleRunner {
     dir.resolve("settings.gradle").writeText("rootProject.name='consumer'")
     dir.resolve("build.gradle").writeText("plugins { id 'com.zegreatrob.tools.github-checks' }")
     return GradleRunner.create().withProjectDir(dir).withPluginClasspath()
-        .withEnvironment(System.getenv() + api.environment)
+        .withEnvironment(System.getenv() - "GITHUB_STEP_SUMMARY" + api.environment)
         .withArguments("--configuration-cache", "help")
 }
 

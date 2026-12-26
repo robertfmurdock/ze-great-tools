@@ -277,6 +277,30 @@ class TagCommandTest : TagTestSpec {
     }
 
     @Test
+    fun dryRunWithAnotherTagOnHeadReportsJsonErrorAndExitsZeroWhenWarningsAreAllowed() = setup(object {}) {
+        initializeGitRepo(commits = listOf("init"), initialTag = "1.0.3")
+    } exercise {
+        cli().test(
+            listOf(
+                "tag",
+                projectDir,
+                "--version=1.0.9",
+                "--release-branch=master",
+                "--push-scope=requested",
+                "--format=json",
+                "--dry-run=true",
+                "--warnings-as-errors=false",
+            ),
+        )
+    } verify { result ->
+        val json = Json.parseToJsonElement(result.stdout).jsonObject
+        json["status"]?.jsonPrimitive?.content.assertIsEqualTo("error")
+        json["code"]?.jsonPrimitive?.content.assertIsEqualTo("TAG_ERROR")
+        json["error"]?.jsonPrimitive?.content?.contains("1.0.3").assertIsEqualTo(true, result.stdout)
+        result.statusCode.assertIsEqualTo(0, result.output)
+    }
+
+    @Test
     fun dryRunReportsSkippedPushWhenTagAlreadyExistsLocally() = setup(object {
         val origin = createTempDirectory()
     }) {

@@ -122,3 +122,7 @@ The seven launches account for most of the increase, including commands that do 
 - **Desired outcome** — Apply the published plugin in Coupling, or install the CLI.
 
 - **2026-12-20** — [TOOL-159](work_completed/TOOL-159-assess-work-cards.md), Dashboard. The exported archive example starts at DASH-1. With npm 5.11.1, adding `--sort entered` surfaced DASH-30. Its explanation led to DASH-24, while `references DASH-30` found DASH-31’s next step at line 60 without searching Markdown. Dashboard’s local 5.5.0 install rejected the sort despite the newer lockfile. [TOOL-169](work_completed/TOOL-169-recent-work-skill.md) covers discovery.
+
+## Finding an unanswered review question
+
+**2026-12-25 · [TOOL-295](work/TOOL-295-explore-required-card-content.md#execution-log)** — At `105665ad` the JVM CLI displayed `UNANSWERED` on 282 archived rows. Filtering that field for `UNANSWERED` returned zero. Missing text is display-only. The listing still needed a manual scan and a decision about which cards predated the rule.

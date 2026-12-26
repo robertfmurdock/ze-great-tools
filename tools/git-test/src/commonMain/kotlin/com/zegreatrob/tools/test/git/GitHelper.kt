@@ -34,26 +34,22 @@ fun initializeGitRepo(
         gitAdapter.add(files = addFileNames.toTypedArray())
     }
     commits.forEachIndexed { index, message ->
-        gitAdapter.addCommitWithMessage(message)
+        gitAdapter.commitFixtureMessage(message)
         if (index == 0 && initialTag != null) {
             gitAdapter.newAnnotatedTag(initialTag, "HEAD", "Funky Testerson", "funk@test.io")
         }
     }
-    val currentBranch = gitAdapter.status().head
-    val defaultBranch = if (currentBranch.isBlank()) "master" else currentBranch
-    if (defaultBranch != "master") {
-        gitAdapter.checkout("master", newBranch = true)
+    val branchName = "master"
+    if (gitAdapter.status().head.ifBlank { branchName } != branchName) {
+        gitAdapter.checkout(branchName, newBranch = true)
     }
     if (remoteUrl != null) {
-        val branchName = gitAdapter.status().head.ifBlank { "master" }
         gitAdapter.addRemote(name = "origin", url = remoteUrl)
         gitAdapter.fetch()
-        if (branchName.isNotBlank()) {
-            if (remoteUrl != directory) {
-                gitAdapter.push(true, upstream = "origin", branch = branchName)
-            } else {
-                gitAdapter.setBranchUpstream("origin/$branchName", branchName)
-            }
+        if (remoteUrl != directory) {
+            gitAdapter.push(true, upstream = "origin", branch = branchName)
+        } else {
+            gitAdapter.setBranchUpstream("origin/$branchName", branchName)
         }
     }
     return gitAdapter
@@ -65,6 +61,11 @@ fun GitAdapter.addTag(initialTag: String): TagRef {
 }
 
 fun GitAdapter.addCommitWithMessage(message: String): CommitRef {
+    commitFixtureMessage(message)
+    return show("HEAD")!!
+}
+
+private fun GitAdapter.commitFixtureMessage(message: String) {
     commit(
         message = message,
         authorName = "Funky Testerson",
@@ -72,7 +73,6 @@ fun GitAdapter.addCommitWithMessage(message: String): CommitRef {
         committerName = "Testy Funkerson",
         committerEmail = "test@funk.edu",
     )
-    return show("HEAD")!!
 }
 
 suspend fun delayLongEnoughToAffectGitDate() {

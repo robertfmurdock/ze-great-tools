@@ -1,6 +1,6 @@
 # TOOL-288 — Release rehearsal retrospective — What would consumers lose if we retired it?
 
-**Work card protocol: 7**
+**Work card protocol: 8**
 
 ## Goal
 
@@ -22,16 +22,46 @@ Recommend to RoB whether to keep, narrow, replace or retire the rehearsal. RoB o
 - The defects found during integration demonstrate the experiment’s value at the time. Identify what evidence justified ongoing maintenance once those defects had focused fixes or tests. Check what opportunity RoB had to review that commitment under the guidance in effect then.
 - Start with the missing remote tag and incorrect recovery advice found during integration. For each material claim, identify the triggering condition, consumer consequence, and the first check that would fail today with and without the rehearsal. Read the assertions and verify which tasks actually run them. Include a failure spanning multiple releases if one survives that comparison.
 - Separate direct use from indirect protection through maintainer testing. [Accidental CI runs](../work_completed/TOOL-283-explicit-release-rehearsal.md#execution-log) establish neither demand nor a release decision. Record where evidence was sought and what remains unknown. Missing usage records alone cannot settle the question.
-- Compare alternatives on the same outcomes, likelihood of catching defects before delivery, ongoing fixture and documentation upkeep, and cost to contributors and consumers. Account for the [ordinary functional suite](TOOL-286-fingerprint-functional-feedback.md) and any work that would move into check. Separate shared infrastructure from code removable with the task.
+- Compare alternatives on the same outcomes, likelihood of catching defects before delivery, ongoing fixture and documentation upkeep, and cost to contributors and consumers. Account for the [ordinary functional suite](../work_completed/TOOL-286-fingerprint-functional-feedback.md) and any work that would move into check. Separate shared infrastructure from code removable with the task.
 - Use existing records and source. Follow [rehearsal guidance](../context/TESTING.md#tests-and-temporary-experiments). This retrospective authorizes no rehearsal, hosted writes or implementation changes.
 
 ## Plan
 
-1. Reconstruct the decision history and report any scope or review gap independently of the technical recommendation. If a gap occurred, identify where it could have been caught.
-2. Trace actual use. Identify where a successful run or a failure could change what someone does next.
-3. Record the comparison here with links to evidence, the strongest case against the recommendation and what evidence would change it. Ask RoB for the disposition. Describe any proposed follow-up in terms of the consumer outcome it must preserve.
+1. RoB decides whether to narrow the task to developer use, keep the current owner prerequisite, replace it or retire it. The investigation changed no tasks or release policy.
+2. After that decision, scope delivery around the evidence to preserve below. Review the disposition and its verification independently before closeout.
 
 ## Execution log
 
 - 2026-12-23 — After TOOL-283 restored explicit selection, RoB questioned whether maintaining the rehearsal delivers real consumer value and requested this retrospective. No disposition has been chosen.
 - 2026-12-23 — RoB said the decision to maintain the rehearsal may have slipped past him and that he strongly doubts he would have chosen it. He asked to investigate how that commitment arose. Whether he approved it remains open.
+
+### 2026-12-25 — Who chose the task?
+
+Local Digger history places TOOL-267 and TOOL-268 in 5.23.0. Reading the individual changes separates three decisions.
+
+- [TOOL-257](../work_completed/TOOL-257-hosted-selective-delivery.md#execution-log) records RoB's hold. Codex proposed eventual owner verification in `1f3a71b7`. In `8ce1093e`, following RoB's request for deliverable follow-ups and a v6 floor for TestMints, Codex changed TOOL-268 to require a runnable local integration before adoption. The [recorded request](../work_completed/TOOL-268-hosted-selective-verification.md#execution-log) supports connecting the tools. It doesn't specify a permanent task.
+- In `db9e81dc` Codex bundled the pushed-tag and recovery-message fixes with the fixture, Gradle task, owner guide and [local prerequisite](../selective-publication-ideas.md#hosted-acceptance-at-adoption). Codex added processor draft recovery in `f0e81d7e` and extended it to all three releases in `feeaca4d`. The co-author trailers and technical reviews don't establish who agreed to recurring use. I found no explicit approval or delegation for retention or the owner prerequisite in these commits or cards. Whether RoB authorized them elsewhere is unknown.
+- At `db9e81dc^`, TESTING encouraged disposable consumer experiments and testing the next run. TOOLING_LIFETIME already required a recurring user, gap, owner and contract. The card offered a review point for integration, but didn't name the new task or upgrade requirement before delivery. The missed decision was whether a release owner should repeat the developers' test. The scope expansion beyond the recorded request is clear. An explicit prohibition at the time is unproven. The natural checkpoint was before adding the prerequisite, separately from fixing the observed defects.
+
+### What a green run buys
+
+The [task](../../tools/fingerprint-plugin/build.gradle.kts) loads this checkout's Fingerprint JAR and Tagger project runtime. The [sample producer](../../tools/fingerprint-plugin/src/functionalTest/resources/composite/plugin.gradle.kts) uses Plugin Publish 2.2.1. Temporary Git, generated keys, Portal exposing Central bytes after activation and a [local gh](../../tools/fingerprint-plugin/src/functionalTest/resources/composite/gh) moving a draft directory into place stand in for independent services. Nothing inspects an adopter's installed pair, build, interrupted attempt or credentials. Hosted marker compatibility, propagation and provenance still need owner evidence.
+
+There is deliberate reuse. [TOOL-271](../work_completed/TOOL-271-dogfood-major-defaults.md) exercised strict inputs. [TOOL-272](../work_completed/TOOL-272-plugin-release-orchestration.md#execution-log) records a promotion missing notes and added the successful notes check. I found no explicit invocation in Tools workflows or the local TestMints workflows, Gradle files and agent records. That search cannot exclude manual use. The [accidental CI executions](../failure-log.md#tool-268) don't show owner demand.
+
+### Which check would fail first?
+
+Source review at `105665ad`. Fingerprint `check` includes `test` and `functionalTest`, which excludes the rehearsal tag. [TOOL-283](../work_completed/TOOL-283-explicit-release-rehearsal.md#test-walkthrough) verified Dashboard also omits it. Only an explicit run adds the [composite assertions](../../tools/fingerprint-plugin/src/functionalTest/kotlin/com/zegreatrob/tools/fingerprint/CompositeRecoveryTest.kt). No rerun or new timing here.
+
+- **Missing pushed tag.** If resume accepts a local-only tag, [PublicationEvidenceTest](../../tools/fingerprint-plugin/src/test/kotlin/com/zegreatrob/tools/PublicationEvidenceTest.kt) expects `Missing remote tag 2` before push. If [the caller](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/RootSelectivePublication.kt) passes the wrong resume flag, that test stays green. The composite deletes the remote ref after restore and requires refusal naming 1.0.1 with no proof. Otherwise a registry release can outlive its public Git identity.
+- **Wrong recovery command.** Losing the second Central start reply with Portal configured must direct the owner to `resumeSelectivePortal`. The [ordinary suite](../../tools/fingerprint-plugin/src/functionalTest/kotlin/com/zegreatrob/tools/fingerprint/RootSelectivePublicationFunctionalTest.kt) checks a Central interruption and separately retries a Portal rejection. Neither checks [which advice](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/CentralDelivery.kt) this combination prints. The composite checks the message and actually resumes. Maven-only advice could strand Portal delivery.
+- **Interrupted draft.** [Tagger functionalTest](../../tools-tests/tagger-plugin-test/src/functionalTest/kotlin/com/zegreatrob/tools/tagger/AdditionalTasksFunctionalTest.kt) rejects changed notes, wrong published text and missing digests without writes. The composite checks retrying only transfer four, one notes-bearing edit despite a lost reply, four published reads and no registry writes on each tag. A missing notes argument on successful promotion can escape refusal tests.
+- **Mixed successor.** [PublicationPlanTest](../../tools/fingerprint-plugin/src/test/kotlin/com/zegreatrob/tools/PublicationPlanTest.kt) catches wrong transitive selection. Ordinary functional tests also resolve a retained BOM. Neither exercises the [consumer](../../tools/fingerprint-plugin/src/functionalTest/resources/composite/consumer.gradle) applying Action 1.0.1 after only library and umbrella advance to 1.0.2. A stale processor request could compile against the old processor despite correct assignments. Isolated builds require new processor output with first the old and then the new library, plus Logs 1.0.0 output. The final clone requires previous 1.0.2, a match and 1.0.3-SNAPSHOT. Plugin versions are pinned by the consumers, not discovered from a release listing.
+
+### Advice for RoB
+
+Narrow to a developer integration test for explicitly requested changes to those handoffs. Drop the adopter prerequisite. Keep the signed sequence available while the missing-tag wiring, advice, successful retry and mixed consumer observations lack equivalent coverage. That retains the fixture and its upkeep but removes an owner step that cannot validate the owner's release. Keeping today's prerequisite buys a scheduled reminder before adoption. It still misses unrelated changes between runs.
+
+The strongest case for retirement is that optional tests can decay unnoticed. Actual maintenance includes strict-input and notes changes, shared server changes in TOOL-280 and the Dashboard fix. Moving the entire sequence into check buys regular detection at roughly 51–60 seconds per observed local execution, with overlap unknown. A narrower replacement could check the Portal advice and missing-ref wiring in normal verification first. Measure before committing to it. TOOL-268's protected Portal trial took 14.7 s warm versus 7.0 s, and those checks alone miss the successor.
+
+If equivalent routine coverage emerges or nobody will request the integration test when those paths change, reconsider retirement. Remove the dedicated task, Tagger configuration, composite test and templates and their instructions together. The local registry helpers still serve ordinary tests. Preserve recovery APIs and hosted acceptance requirements independently. A demonstrated upgrade decision based on running the adopter's actual build would warrant revisiting owner guidance.

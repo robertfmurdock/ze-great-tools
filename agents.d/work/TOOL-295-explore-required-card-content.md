@@ -43,7 +43,50 @@ RoB decides whether to build it. This card recommends a design, or explains why 
 
 ## Plan
 
-1. Run the current-tool trial, and find the second consumer's need.
-2. Draft the caller's view of two or three designs, and bring RoB the recommendation with the tradeoff that matters most.
-3. After RoB decides, write the delivery card or cards. Each needs an outcome a repository can use by itself. If the answer is not to build it, document the field setup that works today where a consumer would look.
-4. Answer who checked this besides the author. The likeliest mistake is designing for this repository alone, so ask the reviewer to try the proposed configuration for the second consumer.
+1. RoB decides whether to add the opt-in reminder below or keep display fields alone. Nothing has been enabled. If approved, write the delivery card with equivalent CLI and Gradle examples on JVM and JS where supported. Otherwise document the existing field recipe.
+2. Have another reader try the Coupling setup before closeout.
+
+## Execution log
+
+### 2026-12-25 — What a maintainer can do today
+
+At `105665ad`, I used the [JVM launcher](../../command-line-tools/work-cards-cli/README.md#try-it-in-this-checkout) with per-call settings against the real files. This needed no disposable build or edits to either repository.
+
+```sh
+work-cards list --status archived --field '{"name":"review","section":"Outcome","pattern":"^[- ]*\\*\\*Independent review\\*\\* — (\\S.*)","missing":"UNANSWERED"}'
+```
+
+Every one of 282 rows showed `UNANSWERED`. All predate protocol 8, including 58 without a protocol marker. Treating those as violations would flag 282 exempt cards. Even [TOOL-291](../work_completed/TOOL-291-warnings-as-errors.md#execution-log) describes a review in prose elsewhere. Adding `--filter-field review --filter-value UNANSWERED` returned **zero** rows. [Exact filters](../../tools/work-cards-plugin/README.md#filter-by-a-field) compare extracted values only. A caller must scan the report and decide which omissions matter. There was no eligible archived omission in this sample.
+
+Coupling at `eb067b768` still asks for estimates before work in `agents.d/context/WORK_CHECKLIST.md`. Its root build already configures a Time field. Running the same extraction from this checkout returned ten active estimates, including CPL-5 at 3 days. This establishes a use for the field. Demand for an additional reminder is unconfirmed.
+
+```sh
+work-cards list --workspace ../Coupling --field '{"name":"estimate","section":"Time","pattern":"(?i)^\\s*(?:-\\s+)?\\*\\*(?:(?:Initial|Revised) )?(?:remaining-work )?estimate\\b[^:]*:\\s*(?:\\*\\*\\s*)?(\\d+\\s+(?:hours?|days?|weeks?))\\b","missing":"No estimate recorded"}'
+```
+
+### Caller comparison
+
+Use three illustrative cards with the same layout for both designs. TOOL-301 has `- **Independent review** — Reviewed. Sam checked the patch.` in `## Outcome`. Active TOOL-302 has only the label. Archived TOOL-1 predates the rule. These are predictions, separate from the measurements above.
+
+- **Display only.** Change the first command to `--status all`. Expect `Reviewed. Sam checked the patch.`, `UNANSWERED`, `UNANSWERED` respectively. No diagnostic on `work-cards references TOOL-302`. A separate missing-field report or check could omit complete cards, but scanning the archive still needs an exemption policy and somebody has to remember another command.
+- **Proposed reminder.** Reuse the first JSON field in `.work-cards` under `fields`, adding `"requiredOn":"archive", "reason":"Explain who checked the change or how a missed defect would surface."`. At the usual incoming-link check, use proposed `work-cards references TOOL-302 --before-archive` or `./gradlew findWorkCardReferences --card=TOOL-302 --before-archive`. With escalation off, retain the link report. Emit `WARNING: TOOL-302 is missing review. Explain who checked the change or how a missed defect would surface.` through the existing warning channel. Checking complete TOOL-301 emits nothing extra. Ordinary references on TOOL-1 remain silent. Only an active move candidate is in scope. Plain references are also used during planning, when this warning would be premature.
+
+**Advice.** Prefer the second design if a reminder is wanted. Update the archive instruction in the generated skill at adoption. Checking the intended move covers old active cards and reopened work without parsing version prose, guessing chronology from IDs or requiring Git dates. This only helps people who follow that instruction. If detecting moves made outside the tool becomes essential, revisit a separate check against changed cards.
+
+Coupling could add proposed `requiredOn.set("activeList")` and `reason.set("Estimate the work before starting.")` inside its existing estimate field. This reaches the whole active backlog, including work nobody has started, and misses readers who go straight to `explain`. Its usual `./gradlew listWorkCards` would warn once per missing estimate in the active rows returned, avoiding a manual scan. No archive scan. Both triggers use a nonblank extracted value, before display fallback. A placeholder can pass and differently formatted prose can be missed. Neither design judges quality.
+
+No field requirement means no new diagnostics. Both Tools launchers currently enable `warningsAsErrors`, so opting in here would fail the explicit pre-archive check on omission. Strict mode suppresses the link report. For a gentle CLI trial use `--warnings-as-errors=false` on that invocation, which also relaxes other warnings for that call. Gradle uses its own extension and has no matching command-line override. Keep unrelated commands unchanged. If a separate flag would routinely be forgotten or that tradeoff is unacceptable, keep display fields alone.
+
+Proposed Gradle equivalent inside `workCards` (independent of CLI settings)
+
+```kotlin
+field("review") {
+    section.set("Outcome")
+    pattern.set("""^[- ]*\*\*Independent review\*\* — (\S.*)""")
+    missing.set("UNANSWERED")
+    requiredOn.set("archive")
+    reason.set("Explain who checked the change or how a missed defect would surface.")
+}
+```
+
+**Independent review** — The Fingerprint investigator independently reproduced the ten Coupling rows with the JVM CLI. The review corrected the strict-mode result, distinguished Gradle configuration from CLI settings and identified the timing limitation of an active listing. After that review the same archive command extracted [TOOL-286](../work_completed/TOOL-286-fingerprint-functional-feedback.md#outcome)'s answer when it became the 283rd row. No proposed option was implemented or exercised.

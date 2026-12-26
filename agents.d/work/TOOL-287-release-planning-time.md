@@ -1,6 +1,6 @@
 # TOOL-287 — Shorten CI preparation before release verification
 
-**Work card protocol: 7**
+**Work card protocol: 8**
 
 ## Goal
 
@@ -18,7 +18,7 @@ The [Build workflow](../../.github/workflows/main.yml) resolves the previous ver
 
 ## Plan
 
-1. Attribute the first previousVersion invocation using hosted logs and available profiles. For later planning, compare the current two invocations against [TOOL-207's four-command baseline](../context/GITHUB_ACTIONS_PLAYBOOK.md#cost-of-stable-preparation). Linux added 56 file rows and an incompatible header. Revisit that boundary only if a change addresses the inventory mismatch.
+1. Inspect the first previousVersion build in an accessible profile. The quiet job logs below cannot separate configuration, resolution and task time. For later planning, compare the current two invocations against [TOOL-207's four-command baseline](../context/GITHUB_ACTIONS_PLAYBOOK.md#cost-of-stable-preparation). Linux added 56 file rows and an incompatible header. Revisit that boundary only if a change addresses the inventory mismatch.
 2. Remove the largest demonstrated repeat cost at its owner. If configuration inputs require separate invocations, preserve those boundaries and target the measured startup or resolution cost instead. Verify the candidate handoff and compare elapsed time.
 
 ## Execution log
@@ -26,3 +26,5 @@ The [Build workflow](../../.github/workflows/main.yml) resolves the previous ver
 - 2026-12-23 — [Planning correction](../failure-log.md#tool-286-and-tool-287). The earlier study began after version calculation. The first hosted Gradle build remains a distinct question.
 
 - 2026-12-23 — Across the five main builds sampled in [TOOL-284](TOOL-284-select-native-cli-verification.md), median step times were 85 seconds for previous release lookup, 51 seconds for comparison and 57 seconds for planning. These are whole steps, including startup. [TOOL-277](TOOL-277-fingerprint-github-delivery-adapter.md) concerns the broader GitHub integration design.
+- 2026-12-25 — Read the five Build job logs from the start of `previous=$(./gradlew previousVersion -q)` to the start of `:compareRelease`. In sample order the intervals were [25.2 s](https://github.com/robertfmurdock/ze-great-tools/actions/runs/51181782707/job/158092671272), [85.1 s](https://github.com/robertfmurdock/ze-great-tools/actions/runs/51214749075/job/158189884901), [89.6 s](https://github.com/robertfmurdock/ze-great-tools/actions/runs/51222852692/job/158216891197), [129.7 s](https://github.com/robertfmurdock/ze-great-tools/actions/runs/51244359064/job/158288205727) and [67.4 s](https://github.com/robertfmurdock/ze-great-tools/actions/runs/51250002872/job/158306799584). All restored caches and ran `./gradlew --version` beforehand. The first two restored identical wrapper, generated JAR, transforms, dependency and build cache keys. Matching keys still left a 60 s spread. They do not guarantee matching task hits or identical revisions.
+- The [workflow](../../.github/workflows/main.yml) includes validation and environment handoff in this interval. Each quiet invocation left no timestamped output between the step header and comparison. The first pair's scan IDs are `lxk2l4fornor6` and `hvmbpre6d2u7u`. I could not access their profiles. No evidence yet identifies a repeat cost worth removing. Preserve the separate candidate and Linux inventory boundaries pending attribution.
