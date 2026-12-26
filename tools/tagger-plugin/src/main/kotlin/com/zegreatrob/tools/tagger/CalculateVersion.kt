@@ -12,7 +12,6 @@ import org.gradle.api.GradleException
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.Property
-import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputDirectory
 import org.gradle.api.tasks.Internal
@@ -20,9 +19,10 @@ import org.gradle.api.tasks.Optional
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
+import org.gradle.work.DisableCachingByDefault
 import java.io.FileOutputStream
 
-@CacheableTask
+@DisableCachingByDefault(because = "Reports the version from live Git state and can append to the GitHub environment")
 abstract class CalculateVersion : DefaultTask() {
     @get:Internal
     abstract val workingDirectory: DirectoryProperty

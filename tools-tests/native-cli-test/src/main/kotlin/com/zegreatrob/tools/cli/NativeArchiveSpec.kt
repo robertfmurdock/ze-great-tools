@@ -24,16 +24,17 @@ abstract class NativeArchiveSpec(private val command: String) {
     }
 
     private val version = System.getenv("EXPECTED_VERSION")
+    private val archiveVersion = if (version == "unspecified") "" else "-$version"
 
     @Test
     fun checksumMatchesDownload() {
         val platform = if (System.getProperty("os.name") == "Linux") "linux-x64" else "macos-arm64"
-        verifyDownload("$command-$version-$platform.zip", "nativeZip")
+        verifyDownload("$command$archiveVersion-$platform.zip", "nativeZip")
     }
 
     @Test
     fun jvmChecksumMatchesDownloadAlongsideNativePackage() {
-        val name = if (command == "work-cards") "work-cards-$version.zip" else "$command-cli-$version-jvm.zip"
+        val name = if (command == "work-cards") "work-cards$archiveVersion.zip" else "$command-cli$archiveVersion-jvm.zip"
         verifyDownload(name, "jvmDistZip")
     }
 

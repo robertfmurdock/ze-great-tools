@@ -1,6 +1,6 @@
 # TOOL-277 — Investigate GitHub release evidence for Fingerprint planning, delivery and recovery
 
-**Work card protocol: 7**
+**Work card protocol: 8**
 
 ## Goal
 
@@ -26,7 +26,7 @@ Recommend to RoB whether to offer a combined GitHub opt-in, separate capabilitie
 
 ## Plan
 
-1. Inventory the current customer work from previous-version selection through the next clean checkout. Select the contrasting consumer and write both callers’ examples before proposing types or configuration.
+1. Cost the remaining caller changes below, especially sharing a verified listing with CLI planning and supporting different delivery proofs. Trace existing regression coverage and remaining failure cases before recommending a public surface.
 2. Compare the complete paths and failure behavior. Report consequential gaps in the evidence and how they affect the recommendation. Bring RoB the recommendation, tradeoffs and adoption decision. Draft separate delivery cards for warranted outcomes with customer migration and regression tests. This investigation authorizes no shipping API or default change.
 
 ## Execution log
@@ -34,3 +34,53 @@ Recommend to RoB whether to offer a combined GitHub opt-in, separate capabilitie
 - 2026-12-22 — RoB requested a write-up after TOOL-276 moved retry decisions into Fingerprint but left GitHub status handling in Tools. The opt-in spelling and adapter scope remain open.
 - 2026-12-22 — After reviewing TOOL-278, RoB broadened the investigation to the full GitHub evidence path. A status adapter alone would still leave release discovery, first-release handling, downloads and verification with each caller.
 - 2026-12-22 — After [TOOL-278](../failure-log.md#tool-278), RoB reserved rehearsal decisions for the maintainer. Retained the two-consumer comparison and safety questions. Removed the mandatory simulated replay.
+
+### 2026-12-26 — Current callers and evidence limits
+
+Source walkthrough only. Compared the Tools workflow at `e89fd03a` and `a13b4bff`. The order below holds at both. Counts cover explicit top-level Gradle work requests including reporting, excluding version display, Action smoke checks and nested invocations.
+
+**Tools, stable change with a previous tag.** On a full checkout run `previousVersion -q`, then `:compareRelease --github --directory="$PREVIOUS_ASSETS" --reports=all --export-match --stage-asset=publication-versions.tsv` at the previous version. Only a successful match forces a snapshot in `calculateVersion`. For stable candidates confirm the release listing, run `:command-line-tools:cliReleaseInputs`, `planPublication`, `checkRelease`, `releaseAndDistribute` with the release init script, then `collectResults` (eight requests). Locally, `./gradlew -q -Pversion=1.2.3 compareRelease --directory=/absolute/saved --reports=log` compares saved inputs. This gives no authority to release.
+
+**TestMints, actual aggregate caller.** In `robertfmurdock/testmints@6b15f929` (`.github/workflows/main.yml` lines 42–93, `build.gradle.kts` lines 60–108 and 146–155), run `previousVersion`, download `aggregate-fingerprint.txt` with `gh`, run `compareAggregateFingerprints`, repeat the tag lookup and download the manifest for diagnostics on mismatch, then `calculateVersion`, `assemble check`, `release`, `collectResults` (seven requests with diagnostics). Downloads tolerate failure. Outside the quota pause the stable build publishes and closes/releases Sonatype staging for both included builds before promoting the GitHub draft. During the pause those publication dependencies are removed. Neither path demonstrates selective recovery from GitHub statuses.
+
+**TestMints, simulated selective alternative.** The [rehearsal](../../docs/fingerprint-plugin-bom.md#what-changed-in-the-testmints-rehearsal) used local repositories and simulated hosted steps. The [clean checkout example](../../docs/fingerprint-plugin-bom.md#run-the-composite-release-from-a-clean-checkout) keeps aggregate comparison, exports the comparison version and record digest during stable verification, plans separately and gates `release -PselectiveDelivery=approved`. For Minspy candidate 1.2.5 read tag 1.2.4 and plan at 1.2.3. Export and planning together query publication twice and fetch the record twice plus delivery proof once. A retry API requiring an already published release cannot establish the proof needed before draft promotion. Changing that order would be a separate adoption decision.
+
+**Where Tools relies on its caller**
+
+- [Tagger](../../tools/tagger-plugin/src/main/kotlin/com/zegreatrob/tools/tagger/PreviousVersion.kt) reads Git history. Actions accepts `null` as first release only with an empty tag list. The caller must trust the repository and completeness of that checkout. Failed discovery or comparison cannot assert first release.
+- Reuse the staged fingerprints and versions only after checking `release.json` from the tag lookup or paginated fallback. `toolsEvidence` requires a listing, checks the tag, matching asset uniqueness, sizes and supplied SHA-256 digests. It maps an empty listing or draft to unpublished and distinguishes missing legacy files. The file alone cannot prove visibility or completeness. Keep these cases distinct in the failure comparison.
+- On a clean checkout at B, follow `publication-versions.tsv` back to each selecting origin A. [Catch-up](../../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/CatchUp.kt) checks marker and referenced versions. Re-fetch each required Maven archive, verify its tag, commit, digest and inventory, then read all status pages per origin. Rebuild `distribution.tsv` with origin, channel, state and name. Planning needs repository contents and status reads. The root supplies evidence and policy, producers apply assignments, and verification checks staged facts and producer output before tagging. Checking a saved receipt cannot detect a later live status change.
+- Tools publishes the archive before distribution. Reads resolve the origin ref, writes target the archive SHA and require status write access. The newest matching `distribution/<origin>/<channel>[/<item>]` distinguishes two tags sharing a commit. Caller trust in ref stability and authorized status writers remains material. Pending descriptions distinguish quota deferral and per-plugin clearance. After Central success and a Portal rejection, verify absence and authorize only that ID per the [operator procedure](../context/GITHUB_ACTIONS_PLAYBOOK.md#retry-one-channel). Stage from the exact tag, then run `:tools:distributePortal` separately. Consume clearance before upload, skip successes and keep Dashboard and npm independent. Publisher credentials and clearance authority stay with the operator.
+
+### 2026-12-26 — Caller options before committing to an API
+
+Illustrative calls only. Assume each reader receives a trusted repository and expected tag and commit. Only the delivery job receives a writer. No option decides first release, grants clearance, changes publication order or requires GitHub for existing offline callers.
+
+| Option | Tools caller | TestMints caller | New compatibility cost |
+| --- | --- | --- | --- |
+| Unchanged | Keep `archivePublication(..., evidence = { toolsEvidence(...) })`, history staging, recovery callbacks and operator commands. | Keep aggregate comparison. The selective example already reads a published record and proof. | None. Callers still own visibility, pagination and freshness checks. |
+| Combined | Add `github(repository, baseline, origins, statusFormat)` inside the existing root opt-in. Bind the same conventions to publisher tasks across included builds. | No current use. Enabling only the reader for a future selective migration would require separating the proof source from post-publication recovery. | Must support archive layout, origin resolution, status vocabulary and read/write scoping together. |
+| Split | Pass `evidence = { githubReader.read(baseline, origins) }` with contents and statuses read access. Independently supply the Kotlin status callbacks below. | Keep aggregate CI. A selective consumer could use just a contents reader if it verifies its own pre-promotion proof and record digest. | Separate contracts for verified assets and status history. The caller still maps origins and chooses proof policy. |
+| Status only | Try `fingerprint { delivery { github() } }` or bind callbacks directly. Keep discovery, staged files and archive checks. | No matching status protocol in either example. | Even the zero-argument probe needs a source for the repository, origin SHA, context format and legacy pending descriptions. |
+
+For the split or status-only Kotlin case, bind `statuses` to verified origins, with read access by version and writes to the matching archive SHA. The existing recovery decision still receives three callbacks.
+
+```kotlin
+val central = PublishedDelivery.central(
+    modules, paused, version.takeIf { firstDelivery }, stagingClear,
+    statuses::centralHistory, ::remoteDigest, statuses::recordModule,
+)
+val portal = PublishedDelivery.portal(pluginIds, statuses.portalHistory(origin), firstDelivery)
+```
+
+These are independent call sites. Keep the [publisher sequence](../../tools/fingerprint-plugin/README.md#retry-delivery-from-a-published-release), including `portal.begin(id, statuses::recordPlugin)` bound to that origin before submission and `accepted` only after confirmation. Neither adapter may infer a fresh delivery from absent history.
+
+**What would actually disappear**
+
+- At `a13b4bff` the workflow listing step is 11 lines (85–95). A planning reader could remove those 11 and add zero workflow lines only if it supplies the same verified listing before [CLI planning](../../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/CliPlan.kt) and keeps it in the approval inputs. Dropping `release.json` silently loses the CLI baseline. The six-line history task registration also serves preview. Moving just the plan leaves preview wiring. Give neither saving to a status-only adapter.
+- [Status transport and parsing](../../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/DistributionHistory.kt) occupy lines 63–94. Those 32 lines include Dashboard history. Replacing only Central and Portal callbacks cannot claim all 32. Keep `gh` for other assets and channels, producer assignment and verification, `archive.internal` uses such as marker and version parsing, signing and registry secrets. No demonstrated reduction in credentials, Gradle calls or operator approvals. Target one root declaration and the existing two selective requests, `planPublication` and `releaseAndDistribute`, within the eight above.
+- One successful Tools planning history pass for N distinct Maven origins costs 3N GitHub requests for commit, listing and archive plus the sum of status pages across origins. Two origins with one page each cost eight, excluding previous-release discovery, CLI and Dashboard. Rechecking only both status pages adds two. A cleared Portal retry still needs two Gradle commands and two status writes on success, pending then success, in addition to operator clearance. These are source-derived counts, excluding redirects and retries. No option demonstrates fewer network calls. Full migration additions/removals, configuration transfers and the cost of approval-time revalidation remain unmeasured.
+
+**Decision boundary.** Keep current APIs for now. Evaluate the split reader first only if it can share the verified listing with CLI and accept both callers' proof models without imposing Tools conventions. Keep status handling separate until a second use justifies the format commitment. TestMints' existing two queries and three downloads in the selective example buy an independent change check. Removing that check would invalidate the comparison.
+
+For either reader, block approval on incomplete visibility, truncated pages, ambiguous or moved refs, partial bytes, changed policy or changed delivery facts. Revalidate identity and mutable facts before approval and compare assignments, reasons, bytes, markers and BOM constraints before tagging. For either writer, require one writer, complete newest-per-context reads and item overrides before origin defaults. Stop on uncertain pending writes. If success recording fails after upload, reconcile externally before any retry. The consumed clearance cannot authorize another attempt. These are proposed safeguards. No test review, replay, live writes or adoption decision in this slice.
