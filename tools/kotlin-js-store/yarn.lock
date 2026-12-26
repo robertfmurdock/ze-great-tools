@@ -216,14 +216,14 @@ log-symbols@^4.1.0:
     is-unicode-supported "^0.1.0"
 
 lru-cache@^11.0.0:
-  version "11.6.6"
-  resolved "https://registry.yarnpkg.com/lru-cache/-/lru-cache-11.6.6.tgz#b23a420b6a7ec7ab2223fc4ac8ae9a11f0ecaf9a"
-  integrity sha512-Heyr7jU6mBSH7OHibrSrq9YqnGbWmIoYpJgGwhht+5bKBRHK1yPNf/OFk+1MnWTewID1IoALBqctcte5zvu/Kw==
+  version "11.6.8"
+  resolved "https://registry.yarnpkg.com/lru-cache/-/lru-cache-11.6.8.tgz#5f6330a8b417537b1a00a002371a5b179ff2e11c"
+  integrity sha512-i5hM0ZXY5JtjWdztpdosleuUR+K6aeGoSVFH/Z7lDjIqUnnBtE/2HtDUvlunLvWM1o/iGRUmjzV6mN1iDgtCyA==
 
 "minimatch@>=11.0.8 <12.0.0", minimatch@^11.0.8, minimatch@^9.0.5:
-  version "11.0.26"
-  resolved "https://registry.yarnpkg.com/minimatch/-/minimatch-11.0.26.tgz#b9ffcffaee8197ddebf81e373555d9e61acb4ac7"
-  integrity sha512-WI2868MTC3bkfoY/6xWsokxhcQe6vELiVHGqdC2u2d1trdIbSk3+fX9gVBkY84RXBP1zVntpcqySanCH9LzhJA==
+  version "11.0.27"
+  resolved "https://registry.yarnpkg.com/minimatch/-/minimatch-11.0.27.tgz#c7c1fc72b56474127b5fb64683ef9ec6e4777c13"
+  integrity sha512-HQaSFmoT5Cy7s1cXEk2XeYHHywac41rzs7TKboATQgUyaXmgEt+V+MEBknUdMkDTSaEdjUm4UPmOCrWUafR9/Q==
   dependencies:
     "@isaacs/nonrecursive-glob-match" "^1.1.13"
     brace-expansion "^5.1.6"
