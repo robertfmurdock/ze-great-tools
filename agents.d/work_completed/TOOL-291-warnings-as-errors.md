@@ -35,7 +35,7 @@ Dogfood in this repository: enable the setting for every tool Tools applies to i
 
 Every tool supports warnings as errors, off by default, and each approved January 2027 default change or deprecation warns callers who rely on the old behavior. Each tool's README tells callers how to enable the setting. Tools runs with it on in its own build and CI. The [warnings guideline](../context/TOOL_DESIGN.md#warnings) owns the convention for the next tool.
 
-Follow-ups: [TOOL-292](../work/TOOL-292-github-checks-error-feedback.md) surfaces GitHub Checks reporting errors where the build's reader looks. [TOOL-156](../work/TOOL-156-january-major-removals.md) owns the default switches, removal of each warning with its tests, and Tagger's shipped formats.
+Follow-ups: [TOOL-292](TOOL-292-github-checks-error-feedback.md) surfaces GitHub Checks reporting errors where the build's reader looks. [TOOL-156](../work/TOOL-156-january-major-removals.md) owns the default switches, removal of each warning with its tests, and Tagger's shipped formats.
 
 ## Component map
 
