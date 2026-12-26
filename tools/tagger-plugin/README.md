@@ -153,6 +153,12 @@ from `.tagger` when unset. Use `all` to override a narrower setting. Git’s pus
 destination, which can differ from the tracking remote. A matching local tag skips the push, so confirm
 delivery on the receiver.
 
+On a plugin version supporting conflict checks, use `tagger { failOnTagConflict.set(true) }` to fail
+`tag` if HEAD has another tag and lacks the requested release tag. The failure names both tags, even
+when warnings are allowed or the branch is wrong. A wrong branch alone still follows `warningsAsErrors`.
+Snapshot builds still skip the task. Use `false` to override `"failOnTagConflict": true` in `.tagger`
+or a shared settings file. The default is off.
+
 Pass the calculated stable version to the build. When scheduled together, `tag` runs after `check`.
 `release` depends on both `assemble` and `tag`. That alone does not order assembly before tagging.
 

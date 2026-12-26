@@ -17,6 +17,8 @@ import com.zegreatrob.tools.tagger.core.TagResult
 import com.zegreatrob.tools.tagger.core.TagWarnings
 import com.zegreatrob.tools.tagger.core.TaggerCore
 import com.zegreatrob.tools.tagger.core.tag
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 class Tag internal constructor(
     private val additionalWarnings: List<String>,
@@ -48,6 +50,10 @@ class Tag internal constructor(
     private val provenanceFile by option("--provenance-file")
     private val pushScope by option("--push-scope", help = "Push all local tags (all, default) or only the new tag (requested).")
     private val dryRun by option("--dry-run").boolean().default(false)
+    private val failOnTagConflict by option(
+        "--fail-on-tag-conflict",
+        help = "Fail a release if HEAD has another tag but lacks the requested tag.",
+    ).boolean().default(false)
     private val warningsAsErrors by option().boolean().default(false)
     private val format by option("--format", help = "Output format for result")
         .enum<OutputFormat> { it.name.lowercase() }
@@ -71,7 +77,18 @@ class Tag internal constructor(
     }
 
     private fun tag(gitAdapter: GitAdapter) = TaggerCore(gitAdapter)
-        .tag(version, releaseBranch, userName, userEmail, allowDetachedHead, provenance, provenanceFile, pushScope, dryRun)
+        .tag(
+            version,
+            releaseBranch,
+            userName,
+            userEmail,
+            allowDetachedHead,
+            provenance,
+            provenanceFile,
+            pushScope,
+            dryRun = dryRun,
+            failOnTagConflict = failOnTagConflict,
+        )
 
     private fun handle(result: TagResult) = when (result) {
         is TagResult.Preview -> echo("${result.message}\n(no changes made)")
@@ -86,7 +103,14 @@ class Tag internal constructor(
     }
 
     private fun handleWarning(message: String) = when (format) {
-        OutputFormat.JSON -> {
+        OutputFormat.JSON -> if (failOnTagConflict && !warningsAsErrors) {
+            echo(
+                buildJsonObject {
+                    put("status", "skipped")
+                    put("reason", message)
+                },
+            )
+        } else {
             echo(errorResponse(message, "TAG_ERROR"))
             throw silentError(if (warningsAsErrors) 1 else 0)
         }

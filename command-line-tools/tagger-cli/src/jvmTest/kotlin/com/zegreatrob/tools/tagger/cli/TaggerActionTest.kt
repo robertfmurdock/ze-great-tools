@@ -17,6 +17,45 @@ class LocalTaggerActionTest : TaggerActionTest("file:${System.getProperty("tagge
     override val explicitAllTagsScope = arrayOf("push-scope" to "all")
 
     @Test
+    fun conflictOptInFailsWithoutPublishingOutputsForADifferentTagOnHead() = setup(object {}) {
+        checkout()
+        repo.git("tag", "1.0.3")
+    } exercise {
+        tag("version" to "1.0.9", "push-scope" to "requested", "fail-on-tag-conflict" to "true")
+    } verify { result ->
+        result.exit.assertIsEqualTo(1, result.log)
+        result.outputs.assertIsEqualTo(emptyMap())
+        result.log.contains("1.0.3").assertIsEqualTo(true, result.log)
+        result.log.contains("1.0.9").assertIsEqualTo(true, result.log)
+    }
+
+    @Test
+    fun conflictOptInFromSettingsReportsWrongBranchAsSkipped() = setup(object {}) {
+        checkout()
+        repo.resolve(".tagger").writeText("""{"releaseBranch":"main","failOnTagConflict":true}""")
+    } exercise {
+        tag("push-scope" to "requested")
+    } verify { result ->
+        result.exit.assertIsEqualTo(0, result.log)
+        result.outputs.assertIsEqualTo(mapOf("version" to "1.0.1", "snapshot" to "false", "outcome" to "skipped"))
+        result.log.contains("not on release branch main").assertIsEqualTo(true, result.log)
+        result.log.contains("\"reason\"").assertIsEqualTo(true, result.log)
+    }
+
+    @Test
+    fun explicitFalseOverridesConflictOptInFromSettings() = setup(object {}) {
+        checkout()
+        repo.git("tag", "1.0.3")
+        repo.resolve(".tagger").writeText("""{"releaseBranch":"master","failOnTagConflict":true}""")
+    } exercise {
+        tag("version" to "1.0.9", "push-scope" to "requested", "fail-on-tag-conflict" to "false")
+    } verify { result ->
+        result.exit.assertIsEqualTo(0, result.log)
+        result.outputs.assertIsEqualTo(mapOf("version" to "1.0.9", "snapshot" to "false", "outcome" to "skipped"))
+        result.log.contains("1.0.3").assertIsEqualTo(true, result.log)
+    }
+
+    @Test
     fun omittedScopeReportsUpcomingDefaultWhileStillPushingAllTags() = setup(object {
         init {
             checkout()

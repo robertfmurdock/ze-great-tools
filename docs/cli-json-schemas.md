@@ -4,7 +4,7 @@ This document describes the Tagger and Digger CLI responses when using `--format
 
 ## Common Response Structure
 
-All commands follow a consistent envelope structure:
+Commands use these envelopes for success and error. See [tag](#tag) for policy skips and previews.
 
 ### Success Response
 
@@ -84,7 +84,7 @@ Creates a git tag and optionally pushes it to the remote.
 {
   status: "success",
   data: {
-    tag: string  // The tag name that was created
+    tag: string  // The requested tag, including an existing local match
   }
 }
 ```
@@ -102,7 +102,21 @@ Creates a git tag and optionally pushes it to the remote.
 
 **Error Codes:**
 
-- `TAG_ERROR`: Failed to create or push tag
+- `TAG_ERROR` covers Git failures and tagging policy errors. Git failures exit 1. By default a policy
+  skip returns this error with exit 0 when warnings are allowed and exit 1 when warnings are strict.
+
+With `--fail-on-tag-conflict=true`, a different tag on HEAD without the requested release tag produces
+`TAG_ERROR` and exit 1 even in a dry run. Other policy skips with warnings allowed exit 0 and return
+
+```json
+{
+  "status": "skipped",
+  "reason": "skipping tag due to not on release branch main - branch was feature"
+}
+```
+
+Strict warnings still turn skips into errors. Successful dry runs print a text preview even in JSON mode.
+For a real attempt, [gate publication on success](../command-line-tools/tagger-cli/README.md#stop-publication-on-a-conflicting-tag).
 
 ## Digger CLI
 

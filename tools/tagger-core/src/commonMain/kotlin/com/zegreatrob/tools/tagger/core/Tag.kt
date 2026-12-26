@@ -17,6 +17,7 @@ fun TaggerCore.tag(
     provenanceFile: String? = null,
     pushScope: String? = null,
     dryRun: Boolean = false,
+    failOnTagConflict: Boolean = false,
 ): TagResult {
     val requestedOnly = when (pushScope) {
         null, "all" -> false
@@ -29,14 +30,27 @@ fun TaggerCore.tag(
     } catch (error: Exception) {
         return TagResult.Failure(error.message ?: "Cannot verify calculation")
     }
-    val tagState = checkTagExistence(version, target ?: "HEAD")
+    val tagState = if (failOnTagConflict) {
+        releaseTagState(version, target ?: adapter.headCommitId())
+    } else {
+        checkTagExistence(version, target ?: "HEAD")
+    }
     if (tagState.existsOnSameCommit) {
         return if (dryRun) TagResult.Preview("Tag '$version' already exists locally on this commit. Would skip push.") else TagResult.Success
+    }
+    if (failOnTagConflict && tagState.headTag != null) {
+        return TagResult.Failure("Cannot create tag '$version' because HEAD is already tagged '${tagState.headTag}'.")
     }
     val head = adapter.status().head
     val branch = head.takeUnless { it == "HEAD" || it.startsWith("(detached") }
     val wrongBranch = head != releaseBranch && !(allowDetachedHead && branch == null)
-    buildValidationErrors(version, releaseBranch, tagState, head, wrongBranch).toWarning()?.let { return it }
+    val skip = when {
+        tagState.existsOnDifferentCommit -> "Tag $version already exists on a different commit"
+        wrongBranch -> TagErrors.skipMessageNotOnReleaseBranch(releaseBranch, head)
+        tagState.headTag != null && tagState.headTag != version -> TagErrors.alreadyTagged(tagState.headTag)
+        else -> null
+    }
+    if (skip != null) return TagResult.Warning(TagErrors.wrapper(skip))
 
     val publication = if (requestedOnly) {
         val remote = adapter.pushRemote(branch) ?: return TagResult.Failure("No configured push destination.")
@@ -67,41 +81,30 @@ private fun Publication.preview(version: String, commit: String, head: String): 
     )
 }
 
-private fun List<String>.toWarning() = takeIf { it.isNotEmpty() }
-    ?.joinToString(", ")
-    ?.let(TagErrors::wrapper)
-    ?.let(TagResult::Warning)
-
 private data class TagState(
-    val existsOnSameCommit: Boolean,
-    val existsOnDifferentCommit: Boolean,
-    val headTag: com.zegreatrob.tools.adapter.git.TagRef?,
-)
+    val target: String,
+    val requestedTagCommit: String?,
+    val headTag: String?,
+) {
+    val existsOnSameCommit get() = requestedTagCommit == target
+    val existsOnDifferentCommit get() = requestedTagCommit != null && !existsOnSameCommit
+}
 
+private fun TaggerCore.releaseTagState(version: String, target: String): TagState {
+    val tags = adapter.releaseTags()
+    return TagState(
+        target = target,
+        requestedTagCommit = tags.find { it.ref.name == version }?.commitId,
+        headTag = tags.find { it.commitId == target }?.ref?.name,
+    )
+}
+
+// Preserve the original lightweight-tag and diagnostic selection rules for callers that have not opted in.
 private fun TaggerCore.checkTagExistence(version: String, target: String): TagState {
     val headTag = adapter.showTag(target)
     val headCommit = if (target == "HEAD") adapter.headCommitId() else target
     val existingTag = adapter.listTags().find { it.name == version }
-    return TagState(
-        existsOnSameCommit = existingTag != null && existingTag.commitId == headCommit,
-        existsOnDifferentCommit = existingTag != null && existingTag.commitId != headCommit,
-        headTag = headTag,
-    )
-}
-
-private fun buildValidationErrors(
-    version: String,
-    releaseBranch: String?,
-    tagState: TagState,
-    head: String,
-    wrongBranch: Boolean,
-): List<String> {
-    val alreadyTagged = tagState.headTag != null && tagState.headTag.name != version
-    return mapOf(
-        alreadyTagged to TagErrors.alreadyTagged(tagState.headTag?.name),
-        wrongBranch to TagErrors.skipMessageNotOnReleaseBranch(releaseBranch, head),
-        tagState.existsOnDifferentCommit to "Tag $version already exists on a different commit",
-    ).filterKeys { it }.values.toList()
+    return TagState(headCommit, existingTag?.commitId, headTag?.name)
 }
 
 private fun TaggerCore.createAndPushTag(

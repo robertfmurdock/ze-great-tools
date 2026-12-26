@@ -43,6 +43,8 @@ data class TaggerConfig(
     val revertRegex: String? = null,
     @ConventionSetting(CommitConventionDescriptions.VERSION_SCOPE)
     val versionRegexScope: String? = null,
+    @ConventionSetting("Fail tagging when HEAD has a different tag and lacks the requested tag.")
+    val failOnTagConflict: Boolean? = null,
 )
 
 val runtimeDefaultConfig = TaggerConfig(

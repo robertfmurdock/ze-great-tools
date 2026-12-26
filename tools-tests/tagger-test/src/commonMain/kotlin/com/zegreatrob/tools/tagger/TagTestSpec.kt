@@ -102,6 +102,7 @@ interface TagTestSpec {
         warningsAsErrors: Boolean? = null,
         allowDetachedHead: Boolean? = null,
         pushScope: String? = null,
+        failOnTagConflict: Boolean? = null,
     )
 
     fun execute(version: String): TestResult
@@ -584,6 +585,33 @@ interface TagTestSpec {
         gitAdapter.showTag("HEAD")
             ?.name
             .assertIsEqualTo(expectedVersion)
+    }
+
+    @Test
+    fun failOnTagConflictRejectsAnotherTagOnHeadEvenWhenWarningsAreAllowed() = setup(object {
+        val origin = createTempDirectory()
+        lateinit var git: GitAdapter
+    }) {
+        configureWithOverrides(
+            releaseBranch = "master",
+            userName = "Test",
+            userEmail = "test@example.org",
+            warningsAsErrors = false,
+            pushScope = "requested",
+            failOnTagConflict = true,
+        )
+        runProcess(listOf("git", "init", "--bare"), origin)
+        git = initializeGitRepo(listOf("init"), initialTag = "1.0.3", remoteUrl = origin)
+        git.pushTags()
+    } exercise {
+        execute("1.0.9")
+    } verifyAnd { result ->
+        val reason = result.assertIsOfType<TestResult.Failure>().reason
+        reason.lineSequence().any { "1.0.3" in it && "1.0.9" in it }.assertIsEqualTo(true, reason)
+        git.listAllTagNames().assertIsEqualTo(listOf("1.0.3"))
+        GitAdapter(origin).listAllTagNames().assertIsEqualTo(listOf("1.0.3"))
+    } teardown {
+        removeDirectory(origin)
     }
 
     @Test

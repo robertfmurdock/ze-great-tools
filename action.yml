@@ -19,6 +19,9 @@ inputs:
   push-scope:
     description: Push only the new tag (requested) or all local tags (all). Omit to inherit settings. Git selects the destination.
     required: false
+  fail-on-tag-conflict:
+    description: Fail a release if HEAD has another tag but lacks the requested tag. Omit to inherit settings.
+    required: false
   provenance:
     description: Verify the version and commit (required or disabled). Omit to inherit settings.
     required: false
@@ -94,6 +97,7 @@ runs:
       shell: bash
       env:
         INPUT_PUSH_SCOPE: ${{ inputs.push-scope }}
+        INPUT_FAIL_ON_TAG_CONFLICT: ${{ inputs.fail-on-tag-conflict }}
         INPUT_PROVENANCE: ${{ inputs.provenance }}
         INPUT_PROVENANCE_FILE: ${{ inputs.provenance-file }}
         INPUT_COMMAND: ${{ inputs.command }}
@@ -142,6 +146,7 @@ runs:
             add_boolean --allow-detached-head "$INPUT_ALLOW_DETACHED_HEAD"
             add_boolean --warnings-as-errors "$INPUT_WARNINGS_AS_ERRORS"
             add_option --push-scope "$INPUT_PUSH_SCOPE"
+            add_option --fail-on-tag-conflict "$INPUT_FAIL_ON_TAG_CONFLICT"
             add_option --user-name "$INPUT_USER_NAME"
             add_option --user-email "$INPUT_USER_EMAIL"
             add_boolean --dry-run "$INPUT_TAG_DRY_RUN"
@@ -168,8 +173,10 @@ runs:
           if (INPUT_COMMAND === "tag" && (result.startsWith("Would create annotated tag ") || result.startsWith("Tag "))) {
             publish(INPUT_VERSION, false, "preview")
           } else {
-            const {status, data, code} = JSON.parse(result)
-            if (INPUT_COMMAND === "tag" && status === "error" && code === "TAG_ERROR") {
+            const {status, data, code, reason} = JSON.parse(result)
+            const legacySkip = status === "error" && code === "TAG_ERROR"
+            const skipped = status === "skipped" && typeof reason === "string" && reason.trim().length > 0
+            if (INPUT_COMMAND === "tag" && (legacySkip || skipped)) {
               publish(INPUT_VERSION, false, "skipped")
             } else if (status !== "success") {
               throw Error(result)

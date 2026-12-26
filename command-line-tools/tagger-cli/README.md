@@ -349,6 +349,35 @@ tagger tag --version 1.2.3 --release-branch main --format=json
 }
 ```
 
+### Stop publication on a conflicting tag
+
+Use `--fail-on-tag-conflict=true` to fail a release when HEAD has a different tag and lacks the requested
+one. With `1.0.3` on HEAD, requesting `1.0.9` reports both names and exits 1, even in a dry run or on the
+wrong branch. With warnings allowed, a wrong branch alone returns `{"status":"skipped","reason":"..."}`
+and exits 0. Strict warnings make that skip an error.
+
+Fetch the tags before running this check. It only sees local refs. Snapshot versions still skip tagging.
+Strict configuration warnings can stop the command earlier, so specify the push scope explicitly.
+For a release job with Git identity and push access, set `VERSION` to the calculated release version.
+This Bash example uses `jq` and your project's `publish-artifacts` command.
+
+```bash
+set -e
+result=$(tagger tag --version "$VERSION" --release-branch main --push-scope=requested \
+  --fail-on-tag-conflict=true --warnings-as-errors=false --format=json)
+if [ "$(jq -er '.status' <<<"$result")" = success ]; then
+  publish-artifacts "$VERSION"
+fi
+```
+
+A conflict stops the assignment. A skip bypasses publication. A matching local tag counts as success
+without another push. Verify the remote ref separately if your job needs proof of delivery.
+
+Upgrade JSON readers and any [Tagger Action](../../examples/github-actions-action/README.md) before setting
+`"failOnTagConflict": true` in `.tagger` or a shared convention file. Older Actions can reject `skipped`.
+Omitting the setting or overriding it with `--fail-on-tag-conflict=false` keeps the original behavior.
+With warnings allowed, even a conflict then returns `TAG_ERROR` with exit 0.
+
 ### Build Automation Examples
 
 **Extract version in GitHub Actions:**
@@ -430,10 +459,11 @@ usually indicates a configuration issue.
 
 #### Policy Violation Warnings (tag command)
 
-The `tag` command issues warnings (not errors) when it cannot create a tag due to policy constraints:
+By default, `tag` warns when policy prevents tagging. The [conflict option](#stop-publication-on-a-conflicting-tag)
+can make a different tag on HEAD fatal independently of strict mode.
 
 ```
-⚠️  Cannot create tag: not on release branch 'main' (current branch: feature/xyz)
+skipping tag due to not on release branch main - branch was feature/xyz
 ```
 
 **Cause:** Attempting to create a release tag from a non-release branch, a commit that's already tagged, or a snapshot

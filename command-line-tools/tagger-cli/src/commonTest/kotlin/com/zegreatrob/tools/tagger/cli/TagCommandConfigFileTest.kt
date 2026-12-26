@@ -33,10 +33,12 @@ class TagCommandConfigFileTest : TagTestSpec {
         warningsAsErrors: Boolean?,
         allowDetachedHead: Boolean?,
         pushScope: String?,
+        failOnTagConflict: Boolean?,
     ) {
         val config = TaggerConfig(
             releaseBranch = releaseBranch,
             pushScope = pushScope,
+            failOnTagConflict = failOnTagConflict,
             userName = userName,
             userEmail = userEmail,
             warningsAsErrors = warningsAsErrors,

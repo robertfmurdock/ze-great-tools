@@ -123,6 +123,7 @@ class TaggerPlugin : Plugin<Project> {
         task.userEmail.set(tagger.userEmailProperty)
         task.warningsAsErrors.set(tagger.warningsAsErrors)
         task.pushScope.set(tagger.pushScope)
+        task.failOnTagConflict.set(tagger.failOnTagConflict)
         task.configurationWarnings.set(
             task.pushScope.map(TagWarnings::forConfiguration).orElse(TagWarnings.forConfiguration(null)),
         )

@@ -47,6 +47,7 @@ class TagFunctionalTest : TagTestSpec {
         warningsAsErrors: Boolean?,
         allowDetachedHead: Boolean?,
         pushScope: String?,
+        failOnTagConflict: Boolean?,
     ) {
         setup()
         File(buildFile).writeText(
@@ -61,6 +62,7 @@ class TagFunctionalTest : TagTestSpec {
                 ${if (warningsAsErrors != null) "warningsAsErrors.set($warningsAsErrors)" else ""}
                 ${if (allowDetachedHead != null) "allowDetachedHead = $allowDetachedHead" else ""}
                 ${if (pushScope != null) "pushScope.set(\"$pushScope\")" else ""}
+                ${if (failOnTagConflict != null) "failOnTagConflict.set($failOnTagConflict)" else ""}
             }
             """.trimIndent(),
         )

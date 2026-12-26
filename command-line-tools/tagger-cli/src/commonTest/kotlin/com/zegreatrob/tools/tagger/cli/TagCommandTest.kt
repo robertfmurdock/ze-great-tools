@@ -6,6 +6,7 @@ import com.zegreatrob.testmints.setup
 import com.zegreatrob.tools.adapter.git.GitAdapter
 import com.zegreatrob.tools.adapter.git.runProcess
 import com.zegreatrob.tools.cli.readFromFile
+import com.zegreatrob.tools.cli.writeToFile
 import com.zegreatrob.tools.tagger.TagTestSpec
 import com.zegreatrob.tools.tagger.TestResult
 import com.zegreatrob.tools.tagger.assertIsOfType
@@ -119,6 +120,7 @@ class TagCommandTest : TagTestSpec {
         warningsAsErrors: Boolean?,
         allowDetachedHead: Boolean?,
         pushScope: String?,
+        failOnTagConflict: Boolean?,
     ) {
         baseArguments = listOf("-q", "tag") +
             listOfNotNull(
@@ -128,6 +130,7 @@ class TagCommandTest : TagTestSpec {
                 warningsAsErrors?.let { "--warnings-as-errors=$it" },
                 allowDetachedHead?.let { "--allow-detached-head=$it" },
                 pushScope?.let { "--push-scope=$it" },
+                failOnTagConflict?.let { "--fail-on-tag-conflict=$it" },
             ) +
             listOf(projectDir)
     }
@@ -280,24 +283,85 @@ class TagCommandTest : TagTestSpec {
     fun dryRunWithAnotherTagOnHeadReportsJsonErrorAndExitsZeroWhenWarningsAreAllowed() = setup(object {}) {
         initializeGitRepo(commits = listOf("init"), initialTag = "1.0.3")
     } exercise {
-        cli().test(
-            listOf(
-                "tag",
-                projectDir,
-                "--version=1.0.9",
-                "--release-branch=master",
-                "--push-scope=requested",
-                "--format=json",
-                "--dry-run=true",
-                "--warnings-as-errors=false",
-            ),
-        )
+        cli().test(conflictArguments() + "--dry-run=true")
     } verify { result ->
         val json = Json.parseToJsonElement(result.stdout).jsonObject
         json["status"]?.jsonPrimitive?.content.assertIsEqualTo("error")
         json["code"]?.jsonPrimitive?.content.assertIsEqualTo("TAG_ERROR")
         json["error"]?.jsonPrimitive?.content?.contains("1.0.3").assertIsEqualTo(true, result.stdout)
         result.statusCode.assertIsEqualTo(0, result.output)
+    }
+
+    @Test
+    fun configuredTagConflictFailsEvenInDryRunWhenWarningsAreAllowed() = setup(object {}) {
+        initializeGitRepo(commits = listOf("init"), initialTag = "1.0.3")
+        """{"failOnTagConflict":true}""".writeToFile("$projectDir/.zgt")
+    } exercise {
+        cli().test(conflictArguments() + "--dry-run=true")
+    } verify { result ->
+        val json = Json.parseToJsonElement(result.stdout).jsonObject
+        json.getValue("status").jsonPrimitive.content.assertIsEqualTo("error")
+        json["code"]?.jsonPrimitive?.content.assertIsEqualTo("TAG_ERROR")
+        val error = json.getValue("error").jsonPrimitive.content
+        error.contains("1.0.3").assertIsEqualTo(true, error)
+        result.statusCode.assertIsEqualTo(1, result.output)
+        error.contains("1.0.9").assertIsEqualTo(true, error)
+    }
+
+    private fun conflictArguments(branch: String = "master", strict: Boolean = false) = listOf(
+        "tag",
+        projectDir,
+        "--version=1.0.9",
+        "--release-branch=$branch",
+        "--push-scope=requested",
+        "--format=json",
+        "--warnings-as-errors=$strict",
+    )
+
+    @Test
+    fun strictWrongBranchCannotHideAnOptedInTagConflict() = setup(object {}) {
+        initializeGitRepo(commits = listOf("init"), initialTag = "1.0.3")
+    } exercise {
+        cli().test(conflictArguments(branch = "main", strict = true) + "--fail-on-tag-conflict=true")
+    } verify { result ->
+        val json = Json.parseToJsonElement(result.stdout).jsonObject
+        result.statusCode.assertIsEqualTo(1, result.output)
+        json.getValue("error").jsonPrimitive.content.assertIsEqualTo("Cannot create tag '1.0.9' because HEAD is already tagged '1.0.3'.")
+    }
+
+    @Test
+    fun wrongBranchWithConflictCheckingSkipsWhenWarningsAreAllowed() = setup(object {}) {
+        initializeGitRepo(commits = listOf("init"))
+    } exercise {
+        cli().test(conflictArguments(branch = "main") + "--fail-on-tag-conflict=true")
+    } verify { result ->
+        val json = Json.parseToJsonElement(result.stdout).jsonObject
+        result.statusCode.assertIsEqualTo(0, result.output)
+        json.getValue("status").jsonPrimitive.content.assertIsEqualTo("skipped")
+        json.getValue("reason").jsonPrimitive.content.assertIsEqualTo("skipping tag due to not on release branch main - branch was master")
+    }
+
+    @Test
+    fun strictWrongBranchWithConflictCheckingStillFails() = setup(object {}) {
+        initializeGitRepo(commits = listOf("init"))
+    } exercise {
+        cli().test(conflictArguments(branch = "main", strict = true) + "--fail-on-tag-conflict=true")
+    } verify { result ->
+        val json = Json.parseToJsonElement(result.stdout).jsonObject
+        result.statusCode.assertIsEqualTo(1, result.output)
+        json.getValue("status").jsonPrimitive.content.assertIsEqualTo("error")
+        json.getValue("error").jsonPrimitive.content.contains("not on release branch main").assertIsEqualTo(true, result.stdout)
+    }
+
+    @Test
+    fun conflictCheckAcceptsRequestedLightweightTagAlongsideAnotherTag() = setup(object {}) {
+        initializeGitRepo(commits = listOf("init"), initialTag = "1.0.3")
+        runProcess(listOf("git", "tag", "1.0.9"), projectDir)
+    } exercise {
+        cli().test(conflictArguments() + "--fail-on-tag-conflict=true")
+    } verify { result ->
+        result.statusCode.assertIsEqualTo(0, result.output)
+        Json.parseToJsonElement(result.stdout).jsonObject.getValue("status").jsonPrimitive.content.assertIsEqualTo("success")
     }
 
     @Test
@@ -336,8 +400,8 @@ class TagCommandTest : TagTestSpec {
     }
 
     @Test
-    fun dryRunAndRequestedPushExcludeOtherTagsAtConfiguredDestination() = comparePublication(
-        options = listOf("--push-scope=requested"),
+    fun dryRunAndRequestedPushWithConflictCheckingExcludeOtherTagsAtConfiguredDestination() = comparePublication(
+        options = listOf("--push-scope=requested", "--fail-on-tag-conflict=true"),
         policy = "only refs/tags/1.3.0",
         expectedTags = setOf("1.3.0"),
     )

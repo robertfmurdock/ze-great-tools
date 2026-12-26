@@ -70,6 +70,7 @@ open class TaggerExtension(
     }
 
     val pushScope = objectFactory.property(String::class.java).convention(mergedConfig.map { it.pushScope })
+    val failOnTagConflict = objectFactory.property(Boolean::class.java).convention(mergedConfig.map { it.failOnTagConflict ?: false })
     val provenance = objectFactory.property(String::class.java).convention(mergedConfig.map { it.provenance ?: "disabled" })
     val provenanceFile = objectFactory.property(String::class.java).convention(mergedConfig.map { it.provenanceFile })
 

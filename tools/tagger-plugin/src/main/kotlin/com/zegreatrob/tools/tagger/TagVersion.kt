@@ -57,6 +57,10 @@ abstract class TagVersion : DefaultTask() {
 
     @get:Input
     @get:Optional
+    abstract val failOnTagConflict: Property<Boolean>
+
+    @get:Input
+    @get:Optional
     abstract val provenance: Property<String>
 
     @get:Input
@@ -99,6 +103,7 @@ abstract class TagVersion : DefaultTask() {
         provenance.getOrElse("disabled"),
         provenanceFile.orNull,
         pushScope.orNull,
+        failOnTagConflict = failOnTagConflict.getOrElse(false),
     )
 
     private fun handle(result: TagResult) {

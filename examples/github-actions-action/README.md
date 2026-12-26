@@ -65,10 +65,17 @@ to force a snapshot.
 For `tag`, the Action echoes the supplied version and sets `snapshot=false`.
 Read `steps.tag.outputs.outcome` to distinguish these results.
 
-- `preview` shows the intended SHA without writing or checking for conflicts.
+- `preview` describes the proposed tag or an existing local match without writing.
 - `skipped` means a policy warning prevented tagging with strict warnings off.
 - `success` means the CLI succeeded. An existing local tag at HEAD can produce
   this result even if the remote lacks the tag.
+
+To fail on conflicting HEAD tags while allowing ordinary policy skips, upgrade both the Action and
+the pinned CLI above to versions supporting `fail-on-tag-conflict`. Set `fail-on-tag-conflict: 'true'`,
+`push-scope: requested` and `warnings-as-errors: 'false'` on the tag step. Also make sure the settings
+files allow warnings. This Action forwards `warnings-as-errors` only when true. A conflict fails the step.
+A wrong branch alone yields `skipped`. Gate publication on `steps.tag.outputs.outcome == 'success'`.
+Upgrade older Action references before enabling `failOnTagConflict` in a settings file.
 
 To create a tag, grant the job `contents: write`, supply `user-name` and
 `user-email` for the tagger identity, remove `tag-dry-run` and change the

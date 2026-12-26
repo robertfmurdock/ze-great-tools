@@ -5,6 +5,17 @@ import kotlin.test.assertEquals
 
 class ConventionFilesTest {
     @Test
+    fun explicitFalseOverridesSharedTagConflictFailure() {
+        val files = mapOf(".zgt" to """{"failOnTagConflict":true}""")
+
+        val shared = loadConventionConfig(files::get)
+        val overridden = decodeTaggerFile("""{"failOnTagConflict":false}""").orElse(shared)
+
+        assertEquals(true, shared.failOnTagConflict)
+        assertEquals(false, overridden.failOnTagConflict)
+    }
+
+    @Test
     fun diggerFileOverridesSharedMinorRegex() {
         val files = mapOf(
             ".digger" to """{"minorRegex":"feat:"}""",

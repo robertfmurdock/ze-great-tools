@@ -133,6 +133,13 @@
             "string",
             "null"
           ]
+        },
+        "failOnTagConflict": {
+          "description": "Fail tagging when HEAD has a different tag and lacks the requested tag.",
+          "type": [
+            "boolean",
+            "null"
+          ]
         }
       }
     },
@@ -155,7 +162,8 @@
         "userEmail": true,
         "warningsAsErrors": true,
         "revertRegex": true,
-        "versionRegexScope": true
+        "versionRegexScope": true,
+        "failOnTagConflict": true
       }
     }
   },
