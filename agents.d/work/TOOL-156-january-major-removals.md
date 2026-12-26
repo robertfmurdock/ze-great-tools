@@ -66,6 +66,8 @@ Follow [compatibility rules](../context/PLAYBOOK_CODE_STYLE.md#backward-compatib
 
 ## Possible default changes
 
+- [TOOL-296](TOOL-296-tagger-skip-status.md) proposes failing on a conflicting HEAD tag even with warnings allowed and reporting nonfatal skips as `skipped` in JSON. No switch approved. Before changing the default, verify the shipped opt-in and repeat its migration example with an unchanged caller. Check that exit-only jobs stop on conflicts and JSON consumers handle `skipped` before publishing.
+
 - [TOOL-269](../work_completed/TOOL-269-selective-extra-inputs.md) — RoB favors strict checks by default within root selective publication with an explicit opt-out (2026-12-22). Carry the [local recipe](../../docs/fingerprint-plugin-bom.md#6-plan-and-stage-a-selective-update-locally) with `-PstrictSelectiveInputs=true` and producer `extra["selectivePublicationInputs"]` into v6 candidate verification. Repeat both stale edits with an unchanged caller, strict caller and explicit opt-out. Preserve receipt checks throughout and ordinary publication outside selective staging. Confirm the switch after consumer evidence. Shipped versions pending.
 
 - [TOOL-164](../work_completed/TOOL-164-tagger-action-policy.md) — Action calculation currently passes false when force-snapshot is omitted, overriding file true. Inheritance could turn stable builds into snapshots. No opt-in shipped or change approved by this assessment. Preserve the explicit values and current fallback until both paths have consumer evidence and RoB decides.
