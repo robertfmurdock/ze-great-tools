@@ -41,11 +41,6 @@ RoB decides whether to build it. This card recommends a design, or explains why 
 - The recommendation says what this repository and the second consumer would configure, what they could stop doing by hand, and what would change the recommendation.
 - Keep probes [outside tracked source](../context/TESTING.md#tests-and-temporary-experiments).
 
-## Plan
-
-1. [TOOL-297](TOOL-297-configurable-card-checks.md) owns delivery of configurable, opt-in checks. The examples below record earlier options.
-2. Have another reader try the Coupling setup before closeout.
-
 ## Execution log
 
 ### 2026-12-25 — What a maintainer can do today
@@ -89,6 +84,14 @@ field("review") {
 }
 ```
 
-**Independent review** — The Fingerprint investigator independently reproduced the ten Coupling rows with the JVM CLI. The review corrected the strict-mode result, distinguished Gradle configuration from CLI settings and identified the timing limitation of an active listing. After that review the same archive command extracted [TOOL-286](../work_completed/TOOL-286-fingerprint-functional-feedback.md#outcome)'s answer when it became the 283rd row. No proposed option was implemented or exercised.
-
 - 2026-12-26 — RoB approved optional friction during check. Each repository should decide how to respond. TOOL-297 separates informational reporting from warnings and failure, with no policy enabled by default.
+
+## Outcome
+
+RoB chose optional checks with repository-defined responses. [TOOL-297](../work/TOOL-297-configurable-card-checks.md) owns delivery. Until then, teams can use the two listing commands above to inspect omissions manually. Neither command enforces a rule.
+
+### Component map and test walkthrough
+
+The investigation in `59da16c6` and decision in `0be48fa4` changed no executable behavior. The JVM listing passed section matches from [ListingFields](../../tools/work-cards-core/src/commonMain/kotlin/com/zegreatrob/tools/workcards/ListingFields.kt) to [WorkCardFilter](../../tools/work-cards-core/src/commonMain/kotlin/com/zegreatrob/tools/workcards/ListWorkCards.kt) before display. The zero filtered rows despite 282 displayed fallbacks show why filtering cannot find omissions. TOOL-286 and Coupling supply positive controls. A rule needs to distinguish an empty extraction from literal fallback text and exempt earlier snapshots. No evidence here measures how often a reminder changes a contributor's behavior.
+
+**Independent review** — The Fingerprint investigator independently reproduced the ten Coupling rows with the JVM CLI. The review corrected the strict-mode result, distinguished Gradle configuration from CLI settings and identified the timing limitation of an active listing. After that review the same archive command extracted [TOOL-286](../work_completed/TOOL-286-fingerprint-functional-feedback.md#outcome)'s answer when it became the 283rd row. No proposed option was implemented or exercised. The closeout review checked extraction and filtering against source. The follow-up syntax remains a proposal.

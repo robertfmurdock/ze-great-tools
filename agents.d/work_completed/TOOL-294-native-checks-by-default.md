@@ -19,17 +19,12 @@ RoB confirmed on 2026-12-26 that only GitHub Actions publishes this repository. 
 
 - On Apple silicon and Linux x64, plain local `check` runs `nativeDistributionTest` for all three CLIs and the native specs. Reproduce the escape: remove `requireFreshTags` from the [Digger fixture](../../command-line-tools/digger-cli/src/jvmTest/kotlin/com/zegreatrob/tools/digger/cli/NativeDistributionTest.kt) and plain `check` must fail.
 - With or without `-Pversion`, verify the exact JVM and native ZIP names and compare each download's SHA-256 with its sidecar. The extracted commands must still report the project's version.
-- [TOOL-130](../work_completed/TOOL-130-native-cli-distributions.md) introduced an explicit target to keep native variants out of library publication. Keep the Maven publication guard for both explicit and host-selected targets. [TOOL-132](TOOL-132-publish-native-macos-clis.md) relies on this separation.
+- [TOOL-130](../work_completed/TOOL-130-native-cli-distributions.md) introduced an explicit target to keep native variants out of library publication. Keep the Maven publication guard for both explicit and host-selected targets. [TOOL-132](../work/TOOL-132-publish-native-macos-clis.md) relies on this separation.
 - Report the added time for a clean and an incremental `check`. On 2026-12-23, `check` with both flags and no configuration cache took 4m50s on an Apple silicon Mac with a partly warm build. It ran 664 native tests in 45 suites that plain `check` skips. The cost of the native part alone is unmeasured.
 
 ## Defect escape
 
 The [TOOL-291](../work_completed/TOOL-291-warnings-as-errors.md) change passed every plain `check` and failed `contributionFileMatchesJvmBytesAtAUnicodePath` in CI. The same test fails on Apple silicon with `-PnativeCli=macosArm64`. Running it in plain `check` is the fix.
-
-## Plan
-
-1. Measure the added cost of native verification under comparable clean and incremental conditions.
-2. Review other checks a contributor can miss without knowing a flag. Distinguish explicit Actions verification from automatic selection on a local Linux host.
 
 ## Execution log
 
@@ -41,3 +36,18 @@ The [TOOL-291](../work_completed/TOOL-291-warnings-as-errors.md) change passed e
 - 2026-12-26 — Plain Apple silicon `check` passed with 644 native cases and 31 distribution cases across all three rebuilt CLI archives. The partly warm run took about six minutes and the immediate incremental run finished within six seconds. These are whole-build observations, not isolated overhead. Kotlin/Native printed cached object warnings. No tests in those reports failed or skipped.
 - RoB asked to leave host detection to KMP. Kotlin/Native supplies `HostManager.hostOrNull`. The repository selects only its two runnable CLI packages from that result. Cross-compilation support alone does not let the test launcher run a foreign binary.
 - 2026-12-26 — [Hosted run](https://github.com/robertfmurdock/ze-great-tools/actions/runs/51960373066/job/160652026979) passed on `b316ea8f`. Each CLI linked for Linux and ran `linuxX64Test` and `nativeDistributionTest`. The 228 publication fingerprint entries in [5.27.0](https://github.com/robertfmurdock/ze-great-tools/releases/tag/5.27.0) match [5.26.1](https://github.com/robertfmurdock/ze-great-tools/releases/tag/5.26.1) by project, publication, coordinates, extension and classifier, excluding version. No extra native publications. Registry delivery remained deferred for Central and Portal.
+
+- 2026-12-26 — At `82724c21` on Apple silicon, ran `./gradlew clean` separately before each pair. Combining clean and verification in one request let included build logic compile before clean deleted its outputs. Discarded that run and one run with an archive link in transition. Kept the build cache warm and disabled configuration caching on both measured pairs. The abbreviated `chec` control selected the same 47 check tasks without native work and took 47 s, then 3 s. Full `check` took 103 s, then 6 s. Observed differences of 56 s and 3 s include configuration and scheduling. One pair each, control first. All three release links and distribution tests were cache hits on the clean native run. This does not estimate cold compilation.
+- Removing only `requireFreshTags` from the Digger fixture made plain `./gradlew check -q --console=plain` fail at the empty stderr assertion with `WARNING: requireFreshTags is not set`. Restored the fixture and forced each distribution task with `--rerun` on macosArm64. All 31 cases passed. Native reports showed 644 passing cases. Eleven additional native test tasks had no test sources.
+
+## Outcome
+
+Contributors can use [plain check](../context/GRADLE_PLAYBOOK.md#let-gradle-schedule-the-work) without a target flag. Use a separate invocation for publication. The ordinary suite excludes the intentionally manual [release rehearsal](../work/TOOL-288-release-rehearsal-retrospective.md). No other flag-gated ordinary suite surfaced in review.
+
+### Component map and test walkthrough
+
+1. **Local check.** In `b316ea8f` the [root build](../../build.gradle.kts) and included builds use the same selection. [NativeCliTest](../../tools-plugins/src/test/kotlin/com/zegreatrob/tools/plugins/NativeCliTest.kt) checks runnable and unsupported hosts in `localCheckSelectsOnlyRunnableTargets`, and scoped requests versus previews in `scopedChecksUseTheHostWhilePreviewUsesPublicationTargets`. The Digger fault above proves the distribution suite reaches `contributionFileMatchesJvmBytesAtAUnicodePath` on ordinary check.
+2. **Packages.** [CLI verification](../../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/CliVerification.kt) supplies extracted commands and archives. In `cc5d34b3` the shared spec aligned unversioned filenames. `checksumMatchesDownload` and `jvmChecksumMatchesDownloadAlongsideNativePackage` read each expected filename and compare its bytes with its sidecar. `relocatedCommandReportsReleaseVersion` checks JVM parity and the exact version even when the filename omits it.
+3. **Publication.** `actionsSelectsNativeOnlyWhenRequestedByTheWorkflow` protects the Actions split. The library guard covers both ways to enable native targets. The hosted result above exercises explicit Linux selection. Automatic local Linux selection has selector coverage only.
+
+**Independent review** — Earlier reviewers checked archive names and hosted selection. A fresh read-only agent reviewed the final wiring and assertions. It flagged a limit outside plain check. A local stable-version check requires Linux release files, but only explicit `-PnativeCli=linuxX64` declares their producer dependency. Automatic Linux selection alone does not guarantee validation order. Use the explicit target for release preparation as Actions does. No stable local release run or change to release wiring. The reviewer did not rerun the measurements.

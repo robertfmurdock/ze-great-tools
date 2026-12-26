@@ -25,7 +25,7 @@ Keep the full account here. If a lesson applies beyond the incident, add the sma
 **2026-12-23 — Claude Code told RoB the change was on strong ground, and the push failed CI.** [The run](https://github.com/robertfmurdock/ze-great-tools/actions/runs/51374459338) stopped before release on two test fixtures. Neither was a defect in shipped code, and both were reproducible before the push.
 
 - Claude reported that CI's `checkRelease` passed locally with the GitHub Checks gate on. Gradle had reused earlier results, because `GRADLE_CHECKS_WARNINGS_AS_ERRORS` is not an input of the test task. Forced to rerun, the new test inherited the variable and failed. An environment change proves nothing about a task that did not execute, so check that the task ran.
-- Claude listed the Linux native CLIs as untested and left them for CI. The same native test runs on Apple silicon and fails there. Claude disclosed the gap without asking whether it could be closed locally. The [Gradle playbook](context/GRADLE_PLAYBOOK.md#let-gradle-schedule-the-work) now says that `check` should run it, and [TOOL-294](work/TOOL-294-native-checks-by-default.md) owns the change.
+- Claude listed the Linux native CLIs as untested and left them for CI. The same native test runs on Apple silicon and fails there. Claude disclosed the gap without asking whether it could be closed locally. The [Gradle playbook](context/GRADLE_PLAYBOOK.md#let-gradle-schedule-the-work) now says that `check` should run it, and [TOOL-294](work_completed/TOOL-294-native-checks-by-default.md) owns the change.
 
 ## TOOL-268
 

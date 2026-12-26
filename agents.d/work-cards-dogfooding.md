@@ -125,4 +125,4 @@ The seven launches account for most of the increase, including commands that do 
 
 ## Finding an unanswered review question
 
-**2026-12-25 · [TOOL-295](work/TOOL-295-explore-required-card-content.md#execution-log)** — At `105665ad` the JVM CLI displayed `UNANSWERED` on 282 archived rows. Filtering that field for `UNANSWERED` returned zero. Missing text is display-only. The listing still needed a manual scan and a decision about which cards predated the rule.
+**2026-12-25 · [TOOL-295](work_completed/TOOL-295-explore-required-card-content.md#execution-log)** — At `105665ad` the JVM CLI displayed `UNANSWERED` on 282 archived rows. Filtering that field for `UNANSWERED` returned zero. Missing text is display-only. The listing still needed a manual scan and a decision about which cards predated the rule.
