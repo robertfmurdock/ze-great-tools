@@ -1,6 +1,6 @@
 package com.zegreatrob.tools.workcards
 
-private val workCardId = Regex("[A-Za-z]+-[0-9]+")
+internal val workCardId = Regex("[A-Za-z]+-[0-9]+")
 
 fun WorkCardLayout.findWorkCard(input: String): WorkCardLookup {
     val id = input.trim().takeIf(workCardId::matches) ?: return WorkCardLookup.Malformed(input.trim())

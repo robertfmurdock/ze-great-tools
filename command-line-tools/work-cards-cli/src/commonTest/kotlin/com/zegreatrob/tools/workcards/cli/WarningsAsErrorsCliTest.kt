@@ -82,6 +82,7 @@ class WarningsAsErrorsCliTest {
     @Test
     fun everyCommandPrintsWarningsAndFailsOnlyWhenWarningsAreErrors() = setup(object {
         val invocations = mapOf(
+            "check" to listOf(workspaceOption),
             "example" to listOf(workspaceOption, "--example-file=example.md"),
             "explain" to listOf("TOOL-1", workspaceOption),
             "list" to listOf(workspaceOption),

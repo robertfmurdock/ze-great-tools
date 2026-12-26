@@ -7,4 +7,4 @@ import com.zegreatrob.tools.cli.platformArgCorrection
 fun main(args: Array<String>) = cli().main(platformArgCorrection(args))
 
 internal fun cli() = WorkCards()
-    .subcommands(Example(), Explain(), ListWorkCards(), NextWorkCard(), References(), Skill())
+    .subcommands(CheckWorkCards(), Example(), Explain(), ListWorkCards(), NextWorkCard(), References(), Skill())

@@ -98,8 +98,7 @@ fun WorkCardLayout.sortedWorkCards(
 ): List<ListedWorkCard> {
     val order = cardOrder(sort, completion, direction, fields)
     completion?.let { warn(completionDeprecation(it)) }
-    val listing = ListingFields(fields, filter)
-    val cards = selectedLocations(selection).flatMap { (status, directory) -> cardsAt(status, directory, listing) }
+    val cards = readCards(selection, ListingFields(fields, filter))
     return orderCards(cards, order, warn).withDisplayValues(fields)
 }
 
@@ -111,6 +110,8 @@ private fun completionDeprecation(completion: String): String {
     }
     return "--completion=$completion is deprecated. The next major release may remove it. To migrate now, use $replacement."
 }
+
+internal fun WorkCardLayout.readCards(selection: WorkCardListStatus, listing: ListingFields) = selectedLocations(selection).flatMap { (status, directory) -> cardsAt(status, directory, listing) }
 
 private fun WorkCardLayout.selectedLocations(selection: WorkCardListStatus) = when (selection) {
     WorkCardListStatus.ACTIVE -> listOf(WorkCardStatus.ACTIVE to activeDirectory)

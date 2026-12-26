@@ -88,7 +88,7 @@ field("review") {
 
 ## Outcome
 
-RoB chose optional checks with repository-defined responses. [TOOL-297](../work/TOOL-297-configurable-card-checks.md) owns delivery. Until then, teams can use the two listing commands above to inspect omissions manually. Neither command enforces a rule.
+RoB chose optional checks with repository-defined responses. [TOOL-297](TOOL-297-configurable-card-checks.md) owns delivery. Until then, teams can use the two listing commands above to inspect omissions manually. Neither command enforces a rule.
 
 ### Component map and test walkthrough
 

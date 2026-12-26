@@ -9,14 +9,14 @@ import com.github.ajalt.clikt.parameters.types.boolean
 
 /** Every Work Cards command reports its warnings through one channel that warningsAsErrors can escalate. */
 abstract class WorkCardsCommand(name: String) : CliktCommand(name = name) {
-    private val warningsAsErrors by option(help = "Fail instead of printing the result when the command warns (default: false)")
+    private val warningsAsErrors by option(help = "Fail when the command warns (default: false). Only check keeps its report on failure.")
         .boolean()
         .default(false)
     private val warnings by findOrSetObject { Warnings() }
 
     protected fun warn(message: String) = warnings.add(message)
 
-    /** Call before printing a result so escalated warnings replace it. */
+    /** Call before printing a result unless the command must preserve its findings on failure. */
     protected fun reportWarnings() {
         warnings.messages.forEach { echo("WARNING: $it", err = true) }
         if (warningsAsErrors && warnings.messages.isNotEmpty()) {

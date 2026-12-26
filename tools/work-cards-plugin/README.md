@@ -162,13 +162,86 @@ the setting is absent, the path is absolute or leaves the project, or the file c
 
 Work Cards tasks print warnings prefixed with `WARNING:`. To fail any Work Cards task
 that warns, enable `warningsAsErrors`. The task prints its warnings, then fails without
-printing its result. The setting defaults to `false`.
+printing its result. The setting defaults to `false`. The field check keeps its findings
+available even when a warning fails the task.
 
 ```kotlin
 workCards {
     warningsAsErrors.set(true)
 }
 ```
+
+## Check for missing fields
+
+Use a rule to ask for an estimate during `./gradlew check`. Start with `report` to see
+what your team would need to fill in. Defining a field alone never enables a check.
+
+```kotlin
+workCards {
+    field("estimate") {
+        frontmatterKey.set("estimate")
+        missing.set("Unestimated")
+    }
+    checkField("estimate") {
+        status.set("active")
+        onMissing.set("report")
+        reason.set("Estimate the work before starting.")
+    }
+}
+```
+
+Run `./gradlew checkWorkCards -q` to see just the findings, even in projects without a
+`check` lifecycle task. The plugin connects the rules to the Gradle verification lifecycle
+when present. An active card without an estimate produces a line like this one.
+
+```text
+CPL-5 — estimate missing. Estimate the work before starting. (agents.d/work/CPL-5-plan.md)
+```
+
+Choose a response independently for each rule.
+
+| `onMissing` | Effect |
+|-------------|--------|
+| `report` | Print the finding. It stays informational even with `warningsAsErrors`. |
+| `warn` | Emit a warning. The check fails if `warningsAsErrors` is enabled. |
+| `fail` | Fail the check after reporting all findings. |
+
+Choose `active`, `archived` or `all` for `status`. Each rule needs a field name, a status,
+a response and a reason. The selected directories must exist. An absent, empty or
+whitespace-only value counts as missing. The display fallback never fills in a missing
+value. A card that actually contains the fallback text passes.
+
+For a team adopting reviews starting with ART-30, the following rule checks the
+`Reviewer:` line under `## Outcome` without requiring changes to older cards.
+
+```kotlin
+workCards {
+    field("review") {
+        section.set("Outcome")
+        pattern.set("^Reviewer: (.*)$")
+        missing.set("Unknown")
+    }
+    checkField("review") {
+        status.set("archived")
+        fromId.set("ART-30")
+        onMissing.set("warn")
+        reason.set("Name the reviewer.")
+    }
+}
+```
+
+`fromId` includes the stated number and higher numbers with the same case-sensitive
+prefix. It includes ART-100 and excludes ART-9 and APP-31. Older IDs stay exempt even
+after reopening and archiving again. Omit `fromId` to include every ID in scope. A
+nonblank match indicates presence only. The check cannot judge the answer.
+
+For automation, run `./gradlew checkWorkCards --json -q --console=plain`. The JSON array
+includes every finding even when the check fails. Quiet mode keeps warnings on stderr.
+See the [CLI example and JSON format](../../command-line-tools/work-cards-cli/README.md#check-for-missing-fields).
+
+Remove a `checkField` block to disable that rule and keep the field in listings. With
+no rules, the lifecycle skips the task and a direct check reads no card directories.
+Listing and explaining cards remain available while you fix omissions.
 
 ## Card layout
 
@@ -190,7 +263,7 @@ workCards {
 | `activeDirectory`   | `agents.d/work`           | Project-relative directory of active cards   |
 | `archivedDirectory` | `agents.d/work_completed` | Project-relative directory of archived cards |
 
-IDs are matched without regard to case, and the report spells the ID as the file name does.
+Card lookup ignores case and reports the ID as the file name spells it.
 An ID found more than once is reported as ambiguous.
 
 ## Card fields

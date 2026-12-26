@@ -234,6 +234,52 @@ To save the first example in `.work-cards`, use
 `{"status":"archived","completion":"git","direction":"newest"}`.
 Flags override the corresponding settings.
 
+## Check for missing fields
+
+Run `work-cards check` to check only the rules you choose. For a one-time report on
+active estimates, use the same field definition as `list` and add a rule by name.
+
+```shell
+work-cards check --field '{"name":"estimate","frontmatterKey":"estimate","missing":"Unestimated"}' \
+  --rule '{"field":"estimate","onMissing":"report","status":"active","reason":"Estimate the work before starting."}'
+```
+
+To check archived reviews starting at ART-30, put this in `.work-cards`.
+
+```json
+{
+  "fields": [
+    {"name":"review","section":"Outcome","pattern":"^Reviewer: (.*)$","missing":"Unknown"}
+  ],
+  "rules": [
+    {"field":"review","onMissing":"warn","status":"archived","fromId":"ART-30","reason":"Name the reviewer."}
+  ]
+}
+```
+
+Run `work-cards check --json` for machine-readable findings. For example, an archived
+ART-30 with a blank reviewer under `## Outcome` produces this array on stdout.
+
+```json
+[{"id":"ART-30","path":"agents.d/work_completed/ART-30-plan.md","field":"review","reason":"Name the reviewer.","response":"warn"}]
+```
+
+Use `report` for information, `warn` to follow `warningsAsErrors`, or `fail` to require the
+field. A failed check exits with status 1 after reporting all findings. Warnings go
+to stderr. JSON includes them even on failure. Set `"json": true` to save this format
+or use `--json=false` for text. A clean JSON report is `[]`.
+
+Each rule selects `active`, `archived` or `all` independently of listing options.
+The optional `fromId` compares numbers within the exact prefix. ART-100 qualifies,
+ART-9 and APP-31 do not. Reopening a card does not change its number. Blank and absent
+values are missing even when the listing displays a fallback.
+See [field checks in Gradle](../../tools/work-cards-plugin/README.md#check-for-missing-fields)
+for the same rules in a build.
+
+Repeat `--field` or `--rule` to supply several definitions. Each replaces its corresponding
+array as a group. Remove the rule to stop checking a field. With no rules, the check
+reads no card directories. Rules never gate `list` or `explain`.
+
 ## Suggest an ID
 
 `work-cards next --prefix TOOL` checks both card directories and suggests the next number.
@@ -244,13 +290,15 @@ The suggestion does not reserve an ID. Check again before merging concurrent wor
 
 Commands print warnings on stderr. Add `--warnings-as-errors=true` to any command, or set
 `"warningsAsErrors": true` in `.work-cards`, to exit with status 1 after printing the
-warnings and skip the result. The default is `false`, and the flag overrides the file.
+warnings. Only `check` keeps its report when warnings escalate. The default is `false`,
+and the flag overrides the file.
 
 ## Settings file
 
 Skill installation and replacement require explicit command-line options.
 Report options except `--workspace` can also come from a `.work-cards` JSON file in the
-workspace. Keys are the option names in camel case, and `fields` holds the `--field` objects.
+workspace. Keys are the option names in camel case, with two plural keys. Use `fields`
+for the `--field` objects and `rules` for the `--rule` objects.
 An option given on the command line replaces the file's value.
 
 ```json
@@ -273,5 +321,6 @@ An option given on the command line replaces the file's value.
 }
 ```
 
-A file that is not valid JSON, or a field that names both or neither source, prints a message
-to standard error and exits with status 1.
+Invalid JSON in the settings file produces an error on stderr and exit status 1.
+Commands that read fields also reject a field that names both sources or neither.
+With no rules, `check` skips field validation.

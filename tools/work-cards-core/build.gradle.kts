@@ -1,3 +1,5 @@
+@file:Suppress("UnstableApiUsage")
+
 import com.zegreatrob.tools.plugins.nativeCliTarget
 
 plugins {
@@ -22,6 +24,8 @@ kotlin {
 dependencies {
     commonMainApi(project(":tools-annotations"))
     commonMainImplementation(project(":git-adapter"))
+    commonMainImplementation(platform(project(":plugin-dependency-bom")))
+    commonMainImplementation("org.jetbrains.kotlinx:kotlinx-serialization-json")
 }
 
 publishing.publications.withType<MavenPublication>().configureEach {

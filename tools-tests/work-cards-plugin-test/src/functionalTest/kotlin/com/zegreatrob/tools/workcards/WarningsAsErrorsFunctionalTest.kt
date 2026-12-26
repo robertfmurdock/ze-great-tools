@@ -13,6 +13,7 @@ class WarningsAsErrorsFunctionalTest {
     private lateinit var workspace: TestWorkspace
 
     private val taskArguments = mapOf(
+        "checkWorkCards" to emptyList(),
         "explainWorkCard" to listOf("--card=TOOL-1"),
         "findWorkCardReferences" to listOf("--card=TOOL-1"),
         "installWorkCardsSkill" to emptyList(),

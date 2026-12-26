@@ -45,20 +45,20 @@ class ListWorkCardFieldsFunctionalTest : ListWorkCardFieldsTestSpec {
         "--filter-value=$value",
         *listOfNotNull(operator?.let { "--filter-operator=$it" }).toTypedArray(),
     )
-
-    private fun fieldsBuildScript(fields: List<Field>) = (
-        listOf("plugins { id(\"com.zegreatrob.tools.work-cards\") }", "workCards {") +
-            fields.map { field ->
-                "    field(\"${field.name}\") { " +
-                    listOfNotNull(
-                        field.section?.let { "section.set(${it.kotlinString()})" },
-                        field.pattern?.let { "pattern.set(${it.kotlinString()})" },
-                        field.frontmatterKey?.let { "frontmatterKey.set(${it.kotlinString()})" },
-                        field.missing?.let { "missing.set(${it.kotlinString()})" },
-                    ).joinToString("; ") + " }"
-            } +
-            listOf("}")
-        ).joinToString("\n")
-
-    private fun String.kotlinString() = "\"" + replace("\\", "\\\\").replace("\"", "\\\"").replace("$", "\\$") + "\""
 }
+
+internal fun fieldsBuildScript(fields: List<Field>) = (
+    listOf("plugins { id(\"com.zegreatrob.tools.work-cards\") }", "workCards {") +
+        fields.map { field ->
+            "    field(\"${field.name}\") { " +
+                listOfNotNull(
+                    field.section?.let { "section.set(${it.kotlinString()})" },
+                    field.pattern?.let { "pattern.set(${it.kotlinString()})" },
+                    field.frontmatterKey?.let { "frontmatterKey.set(${it.kotlinString()})" },
+                    field.missing?.let { "missing.set(${it.kotlinString()})" },
+                ).joinToString("; ") + " }"
+        } +
+        listOf("}")
+    ).joinToString("\n")
+
+internal fun String.kotlinString() = "\"" + replace("\\", "\\\\").replace("\"", "\\\"").replace("$", "\\$") + "\""

@@ -46,6 +46,21 @@ class WorkCardsPlugin : Plugin<Project> {
             task.activeDirectory.set(extension.activeDirectory)
             task.archivedDirectory.set(extension.archivedDirectory)
         }
+        val checkWorkCards = project.tasks.register("checkWorkCards", CheckWorkCardsTask::class.java) { task ->
+            task.group = "verification"
+            task.description = "Reports missing work card fields according to configured rules."
+            task.json.convention(false)
+            task.workspace.set(project.layout.projectDirectory)
+            task.activeDirectory.set(extension.activeDirectory)
+            task.archivedDirectory.set(extension.archivedDirectory)
+            task.fields.set(extension.fields)
+            task.rules.set(extension.rules)
+        }
+        project.pluginManager.withPlugin("lifecycle-base") {
+            project.tasks.named("check").configure { check ->
+                check.dependsOn(extension.rules.map { if (it.isEmpty()) emptyList() else listOf(checkWorkCards) })
+            }
+        }
         project.tasks.register("listWorkCards", ListWorkCardsTask::class.java) { task ->
             task.group = "help"
             task.description = "Lists work cards as Markdown with workspace-relative path links."

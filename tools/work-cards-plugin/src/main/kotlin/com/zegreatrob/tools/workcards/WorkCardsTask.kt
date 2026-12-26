@@ -50,7 +50,7 @@ abstract class WorkCardsTask : DefaultTask() {
         logger.quiet(result)
     }
 
-    private fun failIfEscalated() {
+    internal fun failIfEscalated() {
         if (warningsAsErrors.get() && warnings.isNotEmpty()) {
             throw GradleException("Warnings escalated to errors because warningsAsErrors is enabled: ${warnings.joinToString("; ")}")
         }

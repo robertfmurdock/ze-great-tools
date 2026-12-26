@@ -20,4 +20,11 @@ abstract class WorkCardsExtension @Inject constructor(private val objects: Objec
     fun field(name: String, action: Action<WorkCardFieldSpec>) {
         fields.add(objects.newInstance(WorkCardFieldSpec::class.java, name).also(action::execute))
     }
+
+    internal val rules = objects.listProperty(WorkCardRuleSpec::class.java)
+
+    /** Check an existing [field] during verification. Omit this rule to keep the field display-only. */
+    fun checkField(name: String, action: Action<WorkCardRuleSpec>) {
+        rules.add(objects.newInstance(WorkCardRuleSpec::class.java, name).also(action::execute))
+    }
 }
