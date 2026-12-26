@@ -14,7 +14,7 @@ Keep the full account here. If a lesson applies beyond the incident, add the sma
 
 ## TOOL-285 and TOOL-296
 
-**2026-12-25 — I changed the population of a delegated performance comparison.** I assigned [fixture timing](work/TOOL-285-git-fixture-cost.md) and then added a [Tagger control](work_completed/TOOL-296-tagger-skip-status.md) under the same test filter while a repeat was in progress. The repeat included 170 cases instead of 169. Two invocations also wrote the same JVM results directory, reporting EOF and a missing results file. Dividing source ownership left shared Gradle outputs and measurement inputs unassigned. We excluded the repeat, retained the matched 169-case samples and handed off the task before reproducing the exit mismatch in isolation. The separate 170-case run passed on JVM and Node with the unchanged-caller expectation. Agree on filters and task ownership before changing a measured suite.
+**2026-12-25 — I changed the population of a delegated performance comparison.** I assigned [fixture timing](work_completed/TOOL-285-git-fixture-cost.md) and then added a [Tagger control](work_completed/TOOL-296-tagger-skip-status.md) under the same test filter while a repeat was in progress. The repeat included 170 cases instead of 169. Two invocations also wrote the same JVM results directory, reporting EOF and a missing results file. Dividing source ownership left shared Gradle outputs and measurement inputs unassigned. We excluded the repeat, retained the matched 169-case samples and handed off the task before reproducing the exit mismatch in isolation. The separate 170-case run passed on JVM and Node with the unchanged-caller expectation. Agree on filters and task ownership before changing a measured suite.
 
 ## TOOL-291
 

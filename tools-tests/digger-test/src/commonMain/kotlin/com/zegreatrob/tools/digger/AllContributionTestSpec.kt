@@ -117,11 +117,18 @@ interface AllContributionTestSpec : SetupWithOverrides {
         result.output.freshTagsDefaultChangeWarnings().assertIsEqualTo(1, result.output)
     }
 
+    private fun initializeLocalHistory(vararg commits: String) = initializeGitRepo(
+        directory = projectDir,
+        remoteUrl = null,
+        addFileNames = addFileNames,
+        commits = commits.toList(),
+    )
+
     @Test
     fun freshTagsSetInTheSettingsFileDoesNotWarnOfTheDefaultChange() = longAsyncSetup(object {}) {
         setupWithDefaults()
         """{"requireFreshTags":false}""".writeToFile("$projectDir/.digger")
-        initializeGitRepo(directory = projectDir, addFileNames = addFileNames, commits = listOf("first"))
+        initializeLocalHistory("first")
     } exercise {
         runAllContributionData()
     } verify { result ->
@@ -131,7 +138,7 @@ interface AllContributionTestSpec : SetupWithOverrides {
     @Test
     fun freshTagsSetInTheAdapterDoesNotWarnOfTheDefaultChange() = longAsyncSetup(object {}) {
         setupWithOverrides(requireFreshTags = false)
-        initializeGitRepo(directory = projectDir, addFileNames = addFileNames, commits = listOf("first"))
+        initializeLocalHistory("first")
     } exercise {
         runAllContributionData()
     } verify { result ->
@@ -824,7 +831,7 @@ interface AllContributionTestSpec : SetupWithOverrides {
     fun canReplaceMajorRegex() = longAsyncSetup(object {}) {
         setupWithOverrides(majorRegex = ".*(big).*")
 
-        initializeGitRepo(commits = listOf("[patch] commit 1", "commit (big) 2", "[patch] commit 3"))
+        initializeLocalHistory("[patch] commit 1", "commit (big) 2", "[patch] commit 3")
     } exercise {
         runAllContributionData()
     } verify { result ->
@@ -836,7 +843,7 @@ interface AllContributionTestSpec : SetupWithOverrides {
     fun canReplaceMinorRegex() = longAsyncSetup(object {}) {
         setupWithOverrides(minorRegex = ".*mid.*")
 
-        initializeGitRepo(commits = listOf("[patch] commit 1", "commit (middle) 2", "[patch] commit 3"))
+        initializeLocalHistory("[patch] commit 1", "commit (middle) 2", "[patch] commit 3")
     } exercise {
         runAllContributionData()
     } verify { result ->
@@ -848,7 +855,7 @@ interface AllContributionTestSpec : SetupWithOverrides {
     fun canReplacePatchRegex() = longAsyncSetup(object {}) {
         setupWithOverrides(patchRegex = ".*tiny.*")
 
-        initializeGitRepo(commits = listOf("commit 1", "commit (tiny) 2", "commit 3"))
+        initializeLocalHistory("commit 1", "commit (tiny) 2", "commit 3")
     } exercise {
         runAllContributionData()
     } verify { result ->
@@ -860,7 +867,7 @@ interface AllContributionTestSpec : SetupWithOverrides {
     fun canReplaceNoneRegex() = longAsyncSetup(object {}) {
         setupWithOverrides(noneRegex = ".*(no).*")
 
-        initializeGitRepo(commits = listOf("commit (no) 1"))
+        initializeLocalHistory("commit (no) 1")
     } exercise {
         runAllContributionData()
     } verify { result ->
@@ -872,7 +879,7 @@ interface AllContributionTestSpec : SetupWithOverrides {
     fun canReplaceStoryRegex() = longAsyncSetup(object {}) {
         setupWithOverrides(storyRegex = ".*-(?<storyId>.*-.*)-.*")
 
-        initializeGitRepo(commits = listOf("commit -CowDog-99- 1"))
+        initializeLocalHistory("commit -CowDog-99- 1")
     } exercise {
         runAllContributionData()
     } verify { result ->
@@ -885,7 +892,7 @@ interface AllContributionTestSpec : SetupWithOverrides {
     fun canReplaceEaseRegex() = longAsyncSetup(object {}) {
         setupWithOverrides(easeRegex = """.*\[(?<ease>[0-5])\].*""")
 
-        initializeGitRepo(commits = listOf("commit [4] 1"))
+        initializeLocalHistory("commit [4] 1")
     } exercise {
         runAllContributionData()
     } verify { result ->
