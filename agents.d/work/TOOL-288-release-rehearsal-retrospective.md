@@ -27,8 +27,8 @@ Recommend to RoB whether to keep, narrow, replace or retire the rehearsal. RoB o
 
 ## Plan
 
-1. RoB decides whether to narrow the task to developer use, keep the current owner prerequisite, replace it or retire it. The investigation changed no tasks or release policy.
-2. After that decision, scope delivery around the evidence to preserve below. Review the disposition and its verification independently before closeout.
+1. Design focused end-to-end tests for the handoffs below. Prioritize a missing remote tag on resume, Portal recovery advice, successful promotion with notes after an uncertain reply, and a retained plugin resolving the correct successor dependency. Check which existing tests can carry the assertions and remove duplication.
+2. Compare remaining unique coverage and cost before retiring the duplicate simulation and its adopter instructions. Preserve shared helpers that ordinary tests use, public recovery behavior and genuine hosted acceptance checks. Review independently before removal. Do not run or expand the simulation for this assessment.
 
 ## Execution log
 
@@ -65,3 +65,5 @@ Narrow to a developer integration test for explicitly requested changes to those
 The strongest case for retirement is that optional tests can decay unnoticed. Actual maintenance includes strict-input and notes changes, shared server changes in TOOL-280 and the Dashboard fix. Moving the entire sequence into check buys regular detection at roughly 51–60 seconds per observed local execution, with overlap unknown. A narrower replacement could check the Portal advice and missing-ref wiring in normal verification first. Measure before committing to it. TOOL-268's protected Portal trial took 14.7 s warm versus 7.0 s, and those checks alone miss the successor.
 
 If equivalent routine coverage emerges or nobody will request the integration test when those paths change, reconsider retirement. Remove the dedicated task, Tagger configuration, composite test and templates and their instructions together. The local registry helpers still serve ordinary tests. Preserve recovery APIs and hosted acceptance requirements independently. A demonstrated upgrade decision based on running the adopter's actual build would warrant revisiting owner guidance.
+
+- 2026-12-26 — RoB questioned the premise of simulating a whole duplicate release and favors strategic targeted end-to-end tests. Pursue replacement rather than promoting the rehearsal into routine verification. No blanket approval to discard its unique assertions. No rehearsal requested.

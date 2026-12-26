@@ -28,9 +28,8 @@ The [TOOL-291](../work_completed/TOOL-291-warnings-as-errors.md) change passed e
 
 ## Plan
 
-1. Confirm explicit Linux verification and publication behavior on the next hosted run.
-2. Measure the overhead of a clean verification when a clean checkout is available. Review other checks that a contributor can miss without knowing a flag.
-3. Compare released library variants against the previous release.
+1. Measure the added cost of native verification under comparable clean and incremental conditions.
+2. Review other checks a contributor can miss without knowing a flag. Distinguish explicit Actions verification from automatic selection on a local Linux host.
 
 ## Execution log
 
@@ -41,3 +40,4 @@ The [TOOL-291](../work_completed/TOOL-291-warnings-as-errors.md) change passed e
 - **Independent review** — A second agent reviewed target selection against the Actions workflow and found no changes to hosted publication targets. Static review only. The hosted outcome still needs confirmation.
 - 2026-12-26 — Plain Apple silicon `check` passed with 644 native cases and 31 distribution cases across all three rebuilt CLI archives. The partly warm run took about six minutes and the immediate incremental run finished within six seconds. These are whole-build observations, not isolated overhead. Kotlin/Native printed cached object warnings. No tests in those reports failed or skipped.
 - RoB asked to leave host detection to KMP. Kotlin/Native supplies `HostManager.hostOrNull`. The repository selects only its two runnable CLI packages from that result. Cross-compilation support alone does not let the test launcher run a foreign binary.
+- 2026-12-26 — [Hosted run](https://github.com/robertfmurdock/ze-great-tools/actions/runs/51960373066/job/160652026979) passed on `b316ea8f`. Each CLI linked for Linux and ran `linuxX64Test` and `nativeDistributionTest`. The 228 publication fingerprint entries in [5.27.0](https://github.com/robertfmurdock/ze-great-tools/releases/tag/5.27.0) match [5.26.1](https://github.com/robertfmurdock/ze-great-tools/releases/tag/5.26.1) by project, publication, coordinates, extension and classifier, excluding version. No extra native publications. Registry delivery remained deferred for Central and Portal.

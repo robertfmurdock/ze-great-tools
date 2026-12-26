@@ -1,6 +1,6 @@
 # TOOL-132 — Publish signed and notarized native macOS CLIs
 
-**Work card protocol: 7**
+**Work card protocol: 8**
 
 ## Goal
 
@@ -33,10 +33,12 @@ Let Apple silicon users download `tagger`, `digger` and `work-cards` from the or
 
 ## Plan
 
-1. Confirm signing ownership and supported OS floor with the maintainer. Until credentials are available, exercise unsigned hosted builds, fingerprint selection and asset validation independently of publication.
+1. Await signing credentials. Confirm signing ownership and the supported OS floor when available. Keep the existing Linux job as sole publisher. Until credentials are available, exercise unsigned hosted builds, fingerprint selection and asset validation independently of publication.
 2. Prove signing, notarization and the extracted consumer checks on a protected macOS run. Confirm cleanup and failure handling before enabling publication.
 3. Integrate verified downloads into the single stable release, deliver the installation guides and verify the first public downloads.
 
 ## Execution log
 
 - 2026-12-18 — Split public distribution from TOOL-130 after local builds passed for all three CLIs at `f14d0a78`. The current Ubuntu workflow selects JVM downloads and has no native signing step. Publication remains deferred pending maintainer setup. The [subprocess performance investigation](../work_completed/TOOL-131-native-git-subprocess-overhead.md) is independent.
+
+- 2026-12-26 — RoB is waiting on signing credentials and asked about Linux. [Kotlin/Native](https://kotlinlang.org/docs/native-target-support.html) needs a Mac to produce final Apple binaries and run ARM64 tests. Linux can publish verified assets. [Apple’s Notary API](https://developer.apple.com/documentation/notaryapi) accepts web submissions and [rcodesign](https://github.com/indygreg/apple-code-sign-action/blob/main/README.md) offers third-party Linux signing. Prefer the existing Mac build job design for signing and verifying the same binaries, then transfer to Linux. No new signer selected.

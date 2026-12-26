@@ -43,7 +43,7 @@ RoB decides whether to build it. This card recommends a design, or explains why 
 
 ## Plan
 
-1. RoB decides whether to add the opt-in reminder below or keep display fields alone. Nothing has been enabled. If approved, write the delivery card with equivalent CLI and Gradle examples on JVM and JS where supported. Otherwise document the existing field recipe.
+1. [TOOL-297](TOOL-297-configurable-card-checks.md) owns delivery of configurable, opt-in checks. The examples below record earlier options.
 2. Have another reader try the Coupling setup before closeout.
 
 ## Execution log
@@ -90,3 +90,5 @@ field("review") {
 ```
 
 **Independent review** — The Fingerprint investigator independently reproduced the ten Coupling rows with the JVM CLI. The review corrected the strict-mode result, distinguished Gradle configuration from CLI settings and identified the timing limitation of an active listing. After that review the same archive command extracted [TOOL-286](../work_completed/TOOL-286-fingerprint-functional-feedback.md#outcome)'s answer when it became the 283rd row. No proposed option was implemented or exercised.
+
+- 2026-12-26 — RoB approved optional friction during check. Each repository should decide how to respond. TOOL-297 separates informational reporting from warnings and failure, with no policy enabled by default.

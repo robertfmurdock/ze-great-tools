@@ -18,14 +18,15 @@ Compatibility: no major change. Outside GitHub Actions, or when the feedback cha
 
 - TestKit with the existing fake API: a rejected and a timed-out request under a simulated Actions environment produce the chosen annotation or summary entry exactly once, and the build still succeeds. Without the Actions environment, nothing extra is written.
 - The output must never contain the token or response bodies. The existing secret checks in `ChecksTest` cover the log.
-- Confirm on a real CI run that the annotation or summary renders. That needs a push to a branch, which RoB can approve when the slice is ready.
+- Confirm on a real CI run that the annotation or summary renders. RoB authorized verification branch pushes on 2026-12-26.
 
 ## Plan
 
-1. With RoB's approval for a branch push, verify a rejected request on a hosted run. Confirm the successful job's summary shows the diagnostic once, without secrets. Review the final diff independently before closeout.
+1. Push the isolated verification branch with a login allowed to update workflows and verify a rejected request on a hosted run. Confirm the successful job's summary shows the diagnostic once, without secrets. Review the final diff independently before closeout.
 
 ## Execution log
 
 - 2026-12-25 — Chose the [job summary](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands#adding-a-job-summary) so readers see a reporting problem on the run page without an error annotation suggesting the build failed. No workflow changes. [ChecksTest](../../tools/github-checks-plugin/src/test/kotlin/com/zegreatrob/tools/checks/ChecksTest.kt) exercises HTTP 403 with strict warnings, a held response through the real client timeout, and separate step files on configuration cache reuse. The strict case originally left the previous report untouched. Removing the Actions guard wrote to an unrelated file outside Actions. Direct tests caught a duplicate entry and a write failure escaping when the destination was a directory. TestKit proves the file contents and build outcomes. Hosted rendering remains unverified.
 - **Independent review** — The coordinator traced the fixed diagnostics in CheckRun through the service and read the strict, timeout, deduplication, unavailable-file and cache-reuse assertions. Kept the explicit entry count for a clearer duplicate failure. The added direct cases took 0.002 s each. The existing real timeout took 2.093 s versus 2.290 s before and checks the client deadline without another build.
 - 2026-12-26 — [5.26.0 Build](https://github.com/robertfmurdock/ze-great-tools/actions/runs/51897961887/job/160454465782) reported a live Gradle check through 1,449 finished tasks and successful completion. No rejection, timeout or request failure appeared in its log. This verifies ordinary reporting only. The error summary still needs a hosted failure to check rendering.
+- 2026-12-26 — Branch-only commit `388ad978` on `verify/tool-292-readonly` restricts Checks to read and runs Gradle help without publication. Full local check passed. GitHub rejected the branch update because the CLI OAuth grant lacks workflow scope. SSH authentication was unavailable. Nothing was pushed. Do not merge the verification workflow into main. The ordinary workflow can publish snapshots and is unsuitable for this check.
