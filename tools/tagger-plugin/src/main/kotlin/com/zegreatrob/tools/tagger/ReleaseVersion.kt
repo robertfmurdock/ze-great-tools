@@ -32,9 +32,15 @@ abstract class ReleaseVersion : DefaultTask() {
     @get:Input
     abstract val showCommands: Property<Boolean>
 
-    @Input
+    /** Legacy eager assignment. Prefer versionProperty.set(provider) for lazy configuration. */
+    @get:Internal
     lateinit var version: String
-    private fun isSnapshot() = version.contains("SNAPSHOT")
+
+    @get:Input
+    val versionProperty: Property<String> = project.objects.property(String::class.java)
+        .convention(project.provider { version })
+
+    private fun isSnapshot() = versionProperty.get().contains("SNAPSHOT")
 
     @TaskAction
     fun execute() {

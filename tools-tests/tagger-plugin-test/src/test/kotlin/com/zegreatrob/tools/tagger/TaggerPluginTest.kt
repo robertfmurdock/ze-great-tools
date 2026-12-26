@@ -10,6 +10,20 @@ import kotlin.test.Test
 
 class TaggerPluginTest {
     @Test
+    fun snapshotAssignedAfterPluginApplicationDisablesReleaseTasks() = setup(object {
+        val project = ProjectBuilder.builder().build()
+    }) {
+        project.plugins.apply("com.zegreatrob.tools.tagger")
+        project.extensions.getByType(TaggerExtension::class.java).githubReleaseEnabled.set(true)
+    } exercise {
+        project.version = "1.2.3-SNAPSHOT"
+        listOf("tag", "release", "validateGithubReleaseAssets", "githubRelease", "githubReleaseUpload", "githubReleasePublish")
+            .filter { project.tasks.getByName(it).enabled }
+    } verify { enabled ->
+        enabled.assertIsEqualTo(emptyList())
+    }
+
+    @Test
     fun `plugin registers task`() = setup(object {
         val project = ProjectBuilder.builder().build()
     }) exercise {

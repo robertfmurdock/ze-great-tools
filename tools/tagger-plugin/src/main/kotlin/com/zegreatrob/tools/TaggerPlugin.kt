@@ -14,6 +14,8 @@ import com.zegreatrob.tools.tagger.ValidateGithubReleaseAssets
 import com.zegreatrob.tools.tagger.core.TagWarnings
 import org.gradle.api.Plugin
 import org.gradle.api.Project
+import org.gradle.api.Task
+import org.gradle.api.provider.Provider
 import org.gradle.api.tasks.Exec
 
 class TaggerPlugin : Plugin<Project> {
@@ -21,10 +23,17 @@ class TaggerPlugin : Plugin<Project> {
         project.plugins.apply("base")
         val tagger = createTaggerExtension(project)
         val exportToGithub = project.findProperty("exportToGithub")
-        val isSnapshot = project.version.toString().contains("SNAPSHOT")
+        tagger.releaseVersion.convention(project.provider { project.version.toString() })
+        tagger.snapshotProject.convention(project.provider { project.version.toString().contains("SNAPSHOT") })
+        if (tagger.snapshotProject.get()) tagger.snapshotProject.set(true)
         registerVersioningTasks(project, tagger, exportToGithub)
         val tag = registerTagTask(project, tagger)
-        val githubTasks = registerGithubTasks(project, tagger, tag, isSnapshot)
+        val version = project.provider {
+            val input = tag.get().versionProperty
+            input.finalizeValue()
+            input.get()
+        }
+        val githubTasks = registerGithubTasks(project, tagger, tag, version)
         project.tasks.named("githubRelease").configure { task ->
             task.mustRunAfter(
                 project.provider {
@@ -33,7 +42,7 @@ class TaggerPlugin : Plugin<Project> {
                 },
             )
         }
-        registerReleaseTask(project, tagger, tag, githubTasks.release, githubTasks.upload, githubTasks.publish, isSnapshot)
+        registerReleaseTask(project, tagger, tag, githubTasks.release, githubTasks.upload, githubTasks.publish, version)
         project.tasks.named("githubRelease").configure { task ->
             task.mustRunAfter(project.tasks.named("release"))
         }
@@ -52,12 +61,12 @@ class TaggerPlugin : Plugin<Project> {
         project: Project,
         tagger: TaggerExtension,
         tag: Any,
-        isSnapshot: Boolean,
+        version: Provider<String>,
     ): GithubTasks {
-        val validateAssets = registerValidateGithubReleaseAssetsTask(project, tagger, isSnapshot)
-        val release = registerGithubReleaseTask(project, tagger, tag, isSnapshot)
-        val upload = registerGithubReleaseUploadTask(project, tagger, release, validateAssets, isSnapshot)
-        val publish = registerGithubReleasePublishTask(project, tagger, upload, isSnapshot)
+        val validateAssets = registerValidateGithubReleaseAssetsTask(project, tagger, version)
+        val release = registerGithubReleaseTask(project, tagger, tag, version)
+        val upload = registerGithubReleaseUploadTask(project, tagger, release, validateAssets, version)
+        val publish = registerGithubReleasePublishTask(project, tagger, upload, version)
         return GithubTasks(release, upload, publish)
     }
 
@@ -131,8 +140,10 @@ class TaggerPlugin : Plugin<Project> {
         task.provenanceFile.set(tagger.provenanceFile)
         tagger.allowDetachedHeadProperty.orNull?.let { task.allowDetachedHead.set(it) }
         task.showCommands.set(tagger.showCommands)
-        task.version = "${project.version}"
-        task.enabled = !task.version.contains("SNAPSHOT")
+        val initial = project.version.toString()
+        task.version = initial
+        task.versionProperty.convention(project.provider { if (task.version == initial) tagger.releaseVersion.get() else task.version })
+        task.skipSnapshots(tagger, task.versionProperty)
         task.mustRunAfter(project.tasks.named("check"))
         task.mustRunAfter(project.provider { project.getTasksByName("check", true).toList() })
     }
@@ -147,36 +158,46 @@ class TaggerPlugin : Plugin<Project> {
         }
     }
 
-    private fun isGithubReleaseEnabled(isSnapshot: Boolean, tagger: TaggerExtension) = !isSnapshot && tagger.githubReleaseEnabled.get()
+    private fun Task.skipSnapshots(tagger: TaggerExtension, version: Provider<String>) {
+        val snapshot = tagger.snapshotProject
+        // Once a task has been disabled, a later project version cannot safely re-enable its finalizers.
+        if (snapshot.get()) {
+            snapshot.set(true)
+            enabled = false
+        }
+        onlyIf("release version is stable") { !snapshot.get() && !version.get().contains("SNAPSHOT") }
+    }
 
     private fun registerValidateGithubReleaseAssetsTask(
         project: Project,
         tagger: TaggerExtension,
-        isSnapshot: Boolean,
+        version: Provider<String>,
     ) = project.tasks.register("validateGithubReleaseAssets", ValidateGithubReleaseAssets::class.java) { task ->
         task.group = "verification"
         task.description = "Validates all configured GitHub release assets exist"
         task.assets.from(tagger.githubReleaseAssets)
         task.githubReleaseEnabled.set(tagger.githubReleaseEnabled)
-        task.enabled = isGithubReleaseEnabled(isSnapshot, tagger)
+        task.enabled = tagger.githubReleaseEnabled.get()
+        task.skipSnapshots(tagger, version)
     }
 
     private fun registerGithubReleaseTask(
         project: Project,
         tagger: TaggerExtension,
         tag: Any,
-        isSnapshot: Boolean,
+        version: Provider<String>,
     ) = project.tasks.register("githubRelease", Exec::class.java) { task ->
         task.group = "versioning"
         task.description =
             "Side effect: create GitHub release (published by default, configurable via githubReleaseDraft) via gh CLI. Requires tag to run first. Disabled for -SNAPSHOT versions. Idempotent - skips if release exists."
-        task.enabled = isGithubReleaseEnabled(isSnapshot, tagger)
+        task.enabled = tagger.githubReleaseEnabled.get()
+        task.skipSnapshots(tagger, version)
         task.dependsOn(tag)
         val verified = tagger.verification.isPresent
         val draft = tagger.githubReleaseDraft
         task.doFirst { require(!verified || draft.get()) { "Verified GitHub releases require draft mode" } }
         val arguments = project.objects.newInstance(GithubReleaseCreateArguments::class.java)
-        arguments.version.set(project.version.toString())
+        arguments.version.set(version)
         arguments.draft.set(tagger.githubReleaseDraft)
         task.commandLine("sh")
         task.argumentProviders.add(arguments)
@@ -187,19 +208,20 @@ class TaggerPlugin : Plugin<Project> {
         tagger: TaggerExtension,
         githubRelease: Any,
         validateAssets: Any,
-        isSnapshot: Boolean,
+        version: Provider<String>,
     ) = project.tasks.register("githubReleaseUpload", GithubAssetsTask::class.java) { task ->
-        task.configureVerification(tagger, project.version.toString(), publish = false)
+        task.configureVerification(tagger, version, publish = false)
         task.group = "versioning"
         task.description =
             "Side effect: upload assets to GitHub release via gh CLI. Requires githubRelease to run first. Disabled for -SNAPSHOT versions or when no assets configured. Idempotent - skips files already uploaded."
-        task.enabled = isGithubReleaseEnabled(isSnapshot, tagger)
+        task.enabled = tagger.githubReleaseEnabled.get()
+        task.skipSnapshots(tagger, version)
         task.onlyIf("GitHub release assets are configured") { it.inputs.files.isEmpty.not() }
         if (tagger.verification.orNull?.resume != true) task.dependsOn(githubRelease)
         task.dependsOn(validateAssets)
         task.inputs.files(tagger.githubReleaseAssets)
         val arguments = project.objects.newInstance(GithubReleaseUploadArguments::class.java)
-        arguments.version.set(project.version.toString())
+        arguments.version.set(version)
         arguments.projectDirectory.set(project.layout.projectDirectory)
         arguments.assets.from(tagger.githubReleaseAssets)
         task.commandLine("sh")
@@ -210,27 +232,30 @@ class TaggerPlugin : Plugin<Project> {
         project: Project,
         tagger: TaggerExtension,
         githubReleaseUpload: Any,
-        isSnapshot: Boolean,
+        version: Provider<String>,
     ) = project.tasks.register("githubReleasePublish", GithubAssetsTask::class.java) { task ->
-        task.configureVerification(tagger, project.version.toString(), publish = true)
+        task.configureVerification(tagger, version, publish = true)
         task.group = "versioning"
         task.description =
             "Side effect: publish draft GitHub release via gh CLI. Requires githubReleaseUpload to run first. Disabled for -SNAPSHOT versions or when githubReleaseDraft is false. Idempotent - skips if already published."
-        task.enabled = isGithubReleaseEnabled(isSnapshot, tagger)
+        task.enabled = tagger.githubReleaseEnabled.get()
+        task.skipSnapshots(tagger, version)
         task.inputs.property("githubReleaseDraft", tagger.githubReleaseDraft)
         task.onlyIf("GitHub release is a draft") { it.inputs.properties["githubReleaseDraft"] == true }
         task.dependsOn(githubReleaseUpload)
-        task.commandLine("sh", "-c", publishReleaseScript(project.version))
+        task.commandLine("sh", "-c", publishReleaseScript(), "sh")
+        task.argumentProviders.add { listOf(version.get()) }
     }
 
-    private fun publishReleaseScript(version: Any) = """
-        if gh release view $version --json isDraft --jq ".isDraft" | grep -q "false"; then
-            echo "Release $version already published, skipping"
+    private fun publishReleaseScript() = """
+        version="$1"
+        if gh release view "${'$'}version" --json isDraft --jq ".isDraft" | grep -q "false"; then
+            echo "Release ${'$'}version already published, skipping"
         else
-            gh release edit $version --draft=false || {
+            gh release edit "${'$'}version" --draft=false || {
                 edit_status=$?
-                if draft=$(gh release view $version --json isDraft --jq ".isDraft") && [ "${'$'}draft" = "false" ]; then
-                    echo "GitHub confirmed release $version was published after the edit failed"
+                if draft=$(gh release view "${'$'}version" --json isDraft --jq ".isDraft") && [ "${'$'}draft" = "false" ]; then
+                    echo "GitHub confirmed release ${'$'}version was published after the edit failed"
                 else
                     exit "${'$'}edit_status"
                 fi
@@ -245,13 +270,13 @@ class TaggerPlugin : Plugin<Project> {
         githubRelease: Any,
         githubReleaseUpload: Any,
         githubReleasePublish: Any,
-        isSnapshot: Boolean,
+        version: Provider<String>,
     ) {
         project.tasks.register("release", ReleaseVersion::class.java) { task ->
             task.group = "versioning"
             task.description =
                 "Orchestrator: assemble, then tag, optionally publish and create GitHub release. Disabled for -SNAPSHOT versions."
-            configureReleaseTask(task, project, tagger, tag, githubRelease, githubReleaseUpload, githubReleasePublish, isSnapshot)
+            configureReleaseTask(task, project, tagger, tag, githubRelease, githubReleaseUpload, githubReleasePublish, version)
         }
     }
 
@@ -263,20 +288,39 @@ class TaggerPlugin : Plugin<Project> {
         githubRelease: Any,
         githubReleaseUpload: Any,
         githubReleasePublish: Any,
-        isSnapshot: Boolean,
+        version: Provider<String>,
     ) {
         task.workingDirectory.set(tagger.workingDirectory)
         task.gitDirectory.set(tagger.gitDirectory)
         task.releaseBranch.set(tagger.releaseBranchProperty)
         task.showCommands.set(tagger.showCommands)
-        task.version = "${project.version}"
-        task.enabled = !isSnapshot
+        val initial = project.version.toString()
+        task.version = initial
+        task.versionProperty.convention(project.provider { if (task.version == initial) version.get() else task.version })
+        task.skipSnapshots(tagger, task.versionProperty)
         task.dependsOn(project.tasks.named("assemble"))
         task.mustRunAfter(project.tasks.named("check"))
-        task.dependsOn(tag)
+        task.dependsOn(
+            project.provider {
+                task.versionProperty.finalizeValue()
+                require(task.versionProperty.get() == version.get()) {
+                    "Tag and release versions differ. Configure tagger.releaseVersion to set both."
+                }
+                tag
+            },
+        )
         task.finalizedBy(githubRelease)
         task.finalizedBy(githubReleaseUpload)
         task.finalizedBy(githubReleasePublish)
-        task.finalizedBy(project.provider { project.getTasksByName("publish", true).toList() })
+        task.finalizedBy(
+            project.provider {
+                task.versionProperty.finalizeValue()
+                if (task.enabled && !tagger.snapshotProject.get() && !task.versionProperty.get().contains("SNAPSHOT")) {
+                    project.getTasksByName("publish", true).toList()
+                } else {
+                    emptyList()
+                }
+            },
+        )
     }
 }

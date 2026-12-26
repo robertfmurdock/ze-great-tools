@@ -2,6 +2,7 @@ package com.zegreatrob.tools.tagger
 
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.provider.Property
+import org.gradle.api.provider.Provider
 import org.gradle.api.tasks.Exec
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFiles
@@ -42,7 +43,7 @@ abstract class GithubAssetsTask : Exec() {
     @get:Input
     abstract val publishDraft: Property<Boolean>
 
-    internal fun configureVerification(tagger: TaggerExtension, tag: String, publish: Boolean) {
+    internal fun configureVerification(tagger: TaggerExtension, tag: Provider<String>, publish: Boolean) {
         verification.set(tagger.verification)
         notes.set(tagger.verifiedGithubReleaseNotes)
         requireDigests.set(tagger.requireGithubAssetDigests)

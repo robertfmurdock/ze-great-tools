@@ -18,8 +18,8 @@ tasks.withType<PublishToMavenRepository>().configureEach {
 }
 
 // The root multiplatform metadata also advertises every enabled target.
-if (providers.gradleProperty("nativeCli").isPresent) {
+if (nativeCliSelection() != null) {
     tasks.withType<AbstractPublishToMaven>().configureEach {
-        error("Publish libraries without -PnativeCli so CLI-only variants stay private.")
+        error("Publish libraries separately from native CLI verification so CLI-only variants stay private.")
     }
 }

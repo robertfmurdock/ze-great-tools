@@ -274,6 +274,7 @@ class AdditionalTasksFunctionalTest {
             }
             tagger {
                 releaseBranch = "master"
+                releaseVersion.set(providers.gradleProperty("candidate"))
                 githubReleaseEnabled.set(true)
                 githubReleaseDraft.set(providers.fileContents(setting).asText.map { it.contains("draft=true") })
             }
@@ -285,7 +286,7 @@ class AdditionalTasksFunctionalTest {
         )
     } exercise {
         val runner = pluginRunner(projectDir)
-            .withArguments("githubRelease", "-x", "tag", "-Pversion=1.2.3", "--configuration-cache", "--console=plain")
+            .withArguments("githubRelease", "-x", "tag", "-Pversion=1.2.0", "-Pcandidate=1.2.3", "--configuration-cache", "--console=plain")
         val first = runner.build()
         val firstArguments = output.takeIf { it.exists() }?.readLines().orEmpty()
         ConfigurationCacheRun(first, runner.build(), firstArguments)

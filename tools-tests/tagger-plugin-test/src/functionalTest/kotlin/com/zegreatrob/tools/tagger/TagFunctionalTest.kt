@@ -84,6 +84,100 @@ class TagFunctionalTest : TagTestSpec {
         .fold({ TestResult.Success(it) }, { TestResult.Failure(it.message.orEmpty()) })
 
     @Test
+    fun snapshotAtTagRealizationCannotPublishAfterAStableVersionIsAssigned() = setup(object {
+        lateinit var git: GitAdapter
+    }) {
+        configureWithDefaults()
+        File(buildFile).appendText(
+            """
+
+            version = "1.2.3-SNAPSHOT"
+            tasks.named("tag").get()
+            version = "1.2.3"
+            tagger.githubReleaseEnabled.set(true)
+            tasks.register("publish")
+            tasks.withType<Exec>().configureEach { doFirst { error("Unexpected GitHub invocation") } }
+            """.trimIndent(),
+        )
+        git = initializeGitRepo(listOf("init", "[patch] change"))
+    } exercise {
+        releaseRunner("--configuration-cache").build()
+    } verify { result ->
+        result.task(":tag")?.outcome.assertIsEqualTo(TaskOutcome.SKIPPED)
+        result.task(":release")?.outcome.assertIsEqualTo(TaskOutcome.SKIPPED)
+        result.task(":githubRelease")?.outcome.assertIsEqualTo(TaskOutcome.SKIPPED)
+        result.task(":publish").assertIsEqualTo(null)
+        git.listAllTagNames().assertIsEqualTo(emptyList())
+    }
+
+    @Test
+    fun conflictingReleaseVersionStopsBeforeTagging() = setup(object {
+        lateinit var git: GitAdapter
+    }) {
+        configureWithOverrides(releaseBranch = "master", userName = "Test", userEmail = "test@example.org")
+        File(buildFile).appendText(
+            """
+
+            tasks.named<com.zegreatrob.tools.tagger.ReleaseVersion>("release") {
+                versionProperty.set(providers.gradleProperty("candidate"))
+            }
+            """.trimIndent(),
+        )
+        git = initializeGitRepo(listOf("init", "[patch] change"), "1.2.0")
+    } exercise {
+        releaseRunner("-Pversion=1.2.1", "-Pcandidate=1.2.1-SNAPSHOT").buildAndFail()
+    } verify { result ->
+        result.output.contains("Configure tagger.releaseVersion").assertIsEqualTo(true, result.output)
+        git.listAllTagNames().assertIsEqualTo(listOf("1.2.0"))
+    }
+
+    @Test
+    fun legacyVersionAssignmentsStillTagTheRequestedVersion() = setup(object {
+        lateinit var git: GitAdapter
+    }) {
+        configureWithOverrides(releaseBranch = "master", userName = "Test", userEmail = "test@example.org")
+        File(buildFile).appendText(
+            """
+
+            tasks.named<com.zegreatrob.tools.tagger.TagVersion>("tag") { version = "1.2.1" }
+            tasks.named<com.zegreatrob.tools.tagger.ReleaseVersion>("release") { version = "1.2.1" }
+            """.trimIndent(),
+        )
+        git = initializeGitRepo(listOf("init", "[patch] change"), "1.2.0")
+    } exercise {
+        releaseRunner("-Pversion=1.2.9", "-Porg.gradle.kotlin.dsl.allWarningsAsErrors=true", "--configuration-cache").build()
+    } verify { result ->
+        result.task(":release")?.outcome.assertIsEqualTo(TaskOutcome.SUCCESS)
+        git.listAllTagNames().sorted().assertIsEqualTo(listOf("1.2.0", "1.2.1"))
+    }
+
+    @Test
+    fun lazySnapshotVersionSkipsTagAndReleaseWithoutPublishing() = setup(object {
+        lateinit var git: GitAdapter
+    }) {
+        configureWithDefaults()
+        File(buildFile).appendText(
+            """
+
+            val candidate = objects.property<String>()
+            tagger.releaseVersion.set(candidate)
+            tasks.register("publish")
+            tasks.named("tag").get()
+            tasks.named("release").get()
+            candidate.set("1.2.3-SNAPSHOT")
+            """.trimIndent(),
+        )
+        git = initializeGitRepo(listOf("init", "[patch] change"))
+    } exercise {
+        releaseRunner("-Pversion=1.2.3", "--configuration-cache").build()
+    } verify { result ->
+        result.task(":tag")?.outcome.assertIsEqualTo(TaskOutcome.SKIPPED)
+        result.task(":release")?.outcome.assertIsEqualTo(TaskOutcome.SKIPPED)
+        result.task(":publish").assertIsEqualTo(null)
+        git.listAllTagNames().assertIsEqualTo(emptyList())
+    }
+
+    @Test
     fun snapshotTagTaskIsSkippedEvenWhenWarningsAreErrors() = setup(object {
         lateinit var git: GitAdapter
     }) {
@@ -182,6 +276,11 @@ class TagFunctionalTest : TagTestSpec {
     } verify { quiet ->
         quiet.assertIsEqualTo(Streams(stdout = "", stderr = "$skipped\n"))
     }
+
+    private fun releaseRunner(vararg arguments: String) = GradleRunner.create()
+        .withPluginClasspath()
+        .withArguments("release", *arguments)
+        .withProjectDir(File(projectDir))
 
     private fun tagRunner(version: String, vararg arguments: String) = GradleRunner.create()
         .withPluginClasspath()

@@ -71,8 +71,13 @@ abstract class TagVersion : DefaultTask() {
     @get:Input
     abstract val configurationWarnings: ListProperty<String>
 
-    @Input
+    /** Legacy eager assignment. Prefer versionProperty.set(provider) for lazy configuration. */
+    @get:Internal
     lateinit var version: String
+
+    @get:Input
+    val versionProperty: Property<String> = project.objects.property(String::class.java)
+        .convention(project.provider { version })
 
     @TaskAction
     fun execute() {
@@ -95,7 +100,7 @@ abstract class TagVersion : DefaultTask() {
     private fun tag() = TaggerCore(
         GitAdapter(workingDirectory.get().asFile.absolutePath, commandLogger = commandLogger()),
     ).tag(
-        version,
+        versionProperty.get(),
         releaseBranch.orNull,
         userName.orNull,
         userEmail.orNull,

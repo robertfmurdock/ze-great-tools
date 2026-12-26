@@ -1,5 +1,6 @@
 @file:OptIn(org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi::class)
 
+import com.zegreatrob.tools.plugins.nativeCliSelection
 import com.zegreatrob.tools.plugins.nativeCliTarget
 import org.apache.tools.ant.filters.ReplaceTokens
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
@@ -129,7 +130,7 @@ kotlin.js().nodejs {
     }
 }
 
-if (providers.gradleProperty("nativeCli").isPresent) {
+if (nativeCliSelection() != null) {
     kotlin.targets.withType<KotlinNativeTarget>().configureEach {
         compilations.getByName("test").defaultSourceSet.dependencies {
             implementation("com.zegreatrob.tools:git-adapter")

@@ -7,6 +7,7 @@ import com.zegreatrob.tools.includedPublicationManifest
 import com.zegreatrob.tools.plugins.CliAssets
 import com.zegreatrob.tools.plugins.Destination
 import com.zegreatrob.tools.plugins.cliAssets
+import com.zegreatrob.tools.plugins.nativeCliSelection
 import com.zegreatrob.tools.plugins.plannedPublication
 import com.zegreatrob.tools.plugins.registerStage
 import com.zegreatrob.tools.plugins.releaseNotes
@@ -306,10 +307,12 @@ tasks.named<com.zegreatrob.tools.tagger.ValidateGithubReleaseAssets>("validateGi
     }
 }
 
+val nativeTarget = nativeCliSelection()
+
 tasks.aggregateFingerprints {
     dependsOn(toolsManifest.buildDependencies)
     publicationManifest.set(publicationManifestFile)
-    targetSelection.set(providers.gradleProperty("nativeCli").orElse("default"))
+    targetSelection.set(nativeTarget ?: "default")
 }
 
 fingerprintConfig {
@@ -331,13 +334,16 @@ tasks {
     }
     release {
         dependsOn("check")
-        if (version.contains("SNAPSHOT")) {
+        if (stableVersion.contains("SNAPSHOT")) {
             dependsOn(gradle.includedBuild("command-line-tools").task(":release"))
             dependsOn(gradle.includedBuild("tools").task(":release"))
         }
         finalizedBy(currentContributionData)
     }
     check {
+        if (nativeTarget == null) {
+            doLast { logger.quiet("Native CLI distribution and Kotlin/Native tests were not selected for this build.") }
+        }
         if (deployment?.checking == true) dependsOn("verifyPublicationPreview")
         if (project.version != Project.DEFAULT_VERSION && !project.version.toString().contains("SNAPSHOT")) {
             dependsOn("validateGithubReleaseAssets")

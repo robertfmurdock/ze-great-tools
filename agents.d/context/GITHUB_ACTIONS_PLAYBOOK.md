@@ -16,7 +16,7 @@ Use GitHub Actions to provide the execution environment and report results. Foll
 ## Critical Facts
 - Workflow YAML is thin and declarative
 - Business logic lives in `./gradlew` tasks, not workflow YAML
-- All automation must run locally with equivalent behavior
+- GitHub Actions is the only supported publisher. Keep verification runnable locally to the extent the host supports it.
 - Failures must terminate with non-zero exit codes
 
 ## Constraints

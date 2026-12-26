@@ -3,6 +3,7 @@ import com.zegreatrob.tools.plugins.RehearsePublication
 import com.zegreatrob.tools.plugins.assignPublicationVersions
 import com.zegreatrob.tools.plugins.configurePortalDistribution
 import com.zegreatrob.tools.plugins.configureReleasePortal
+import com.zegreatrob.tools.plugins.nativeCliSelection
 import com.zegreatrob.tools.plugins.plannedPublication
 import com.zegreatrob.tools.plugins.publicationArtifacts
 import com.zegreatrob.tools.plugins.registerStage
@@ -53,7 +54,7 @@ tasks.aggregateFingerprints {
 }
 
 tasks.generatePublicationFingerprints {
-    targetSelection.set(providers.gradleProperty("nativeCli").orElse("default"))
+    targetSelection.set(project.nativeCliSelection() ?: "default")
 }
 
 val releaseRoot = rootDir.parentFile

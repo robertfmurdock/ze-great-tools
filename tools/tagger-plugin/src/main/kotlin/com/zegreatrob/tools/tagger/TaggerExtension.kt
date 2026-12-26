@@ -17,6 +17,15 @@ import java.io.File
 open class TaggerExtension(
     objectFactory: ObjectFactory,
 ) {
+    /**
+     * Set with releaseVersion.set(providers.gradleProperty("candidate")) to supply a version for tagging
+     * and GitHub releases. Defaults to project.version. Must resolve when the release graph is built.
+     * Does not change publication coordinates or override a snapshot project.
+     */
+    val releaseVersion = objectFactory.property(String::class.java)
+
+    internal val snapshotProject = objectFactory.property(Boolean::class.java)
+
     val workingDirectory = objectFactory.directoryProperty()
 
     internal val gitDirectory = workingDirectory.map { directory ->
