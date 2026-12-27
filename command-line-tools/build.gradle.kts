@@ -1,6 +1,7 @@
 import com.zegreatrob.tools.fingerprint.FingerprintTask
 import com.zegreatrob.tools.plugins.CLI_INPUT_SCHEMA
-import com.zegreatrob.tools.plugins.NpmCliExtension
+import com.zegreatrob.tools.plugins.cliCommand
+import com.zegreatrob.tools.plugins.cliPackage
 import com.zegreatrob.tools.plugins.configureCliVerification
 import com.zegreatrob.tools.plugins.configureNativeVerification
 import com.zegreatrob.tools.plugins.configureRelativeKlibPaths
@@ -98,14 +99,14 @@ versionCatalogUpdate {
 
 @OptIn(ExperimentalKotlinGradlePluginApi::class)
 fun Project.configureNativeCli(target: KotlinNativeTarget) {
-    val command = name.removeSuffix("-cli")
-    val npmCli = extensions.getByType<NpmCliExtension>()
+    val command = cliCommand
+    val entry = "$cliPackage.nativeMain"
     target.binaries.executable(listOf(NativeBuildType.RELEASE)) {
         baseName = command
-        entryPoint = "com.zegreatrob.tools.${command.replace("-", "")}.cli.nativeMain"
+        entryPoint = entry
     }
     val classifier = target.konanTarget.name.replace('_', '-')
-    val archive = registerNativeZip(command, target.binaries.getExecutable("RELEASE").linkTaskProvider, npmCli, classifier)
+    val archive = registerNativeZip(command, target.binaries.getExecutable("RELEASE").linkTaskProvider, classifier)
     val checksum = registerZipChecksum(archive.name)
     configureNativeVerification(target.name, command, archive, checksum)
 }
@@ -113,7 +114,6 @@ fun Project.configureNativeCli(target: KotlinNativeTarget) {
 fun Project.registerNativeZip(
     command: String,
     linkTask: TaskProvider<out Task>,
-    npmCli: NpmCliExtension,
     classifier: String,
 ) = tasks.register<Zip>("nativeZip") {
     group = "distribution"
@@ -125,8 +125,7 @@ fun Project.registerNativeZip(
         rename { command }
         filePermissions { unix("755") }
     }
-    from("src/commonMain/resources")
-    if (npmCli.guideResourcesDir.isPresent) from(npmCli.guideResourcesDir)
+    from(project.extensions.getByType<KotlinMultiplatformExtension>().sourceSets.getByName("commonMain").resources)
 }
 
 // Checksum owns a directory, whereas each Zip owns one file in distributions.
@@ -153,7 +152,7 @@ if (providers.gradleProperty("nativeCli").orNull == "linuxX64") {
         include("tools-plugins/src/main/**/plugins/mp.gradle.kts")
     }
     val commands = subprojects.associate { module ->
-        val command = module.name.removeSuffix("-cli")
+        val command = module.cliCommand
         val suffix = module.name.split("-").joinToString("") { it.replaceFirstChar(Char::uppercase) }
         val fingerprint = tasks.register<FingerprintTask>("fingerprint$suffix") {
             mustRunAfter("kotlinStoreYarnLock")

@@ -12,6 +12,10 @@ Date the entry and link relevant evidence. Explain the original intent, what the
 
 Keep the full account here. If a lesson applies beyond the incident, add the smallest useful reminder to the [owning guidance](context/index.md#maintaining-guidance) and link back to the entry.
 
+## TOOL-303 and TOOL-304
+
+**2026-12-27 — I reported linked commands working while another build was rewriting them.** A fresh npm link had worked. On a repeated link, Digger and Work Cards initially failed with permission denied. I retried during snapshot assembly and accepted the transient success as evidence for [TOOL-303](work_completed/TOOL-303-assemble-cli-archives.md). After the [TOOL-304](work_completed/TOOL-304-cli-identity-and-guides.md) build stopped, the same two commands failed again. Their source launchers had mode 0644 and npm could leave existing links untouched. Tar permissions only protected installed archives. I added a non-executable launcher to the resource fixture and checked link targets after builds stopped. Verify the final filesystem state with no concurrent writer before reporting a repeated link as successful.
+
 ## TOOL-285 and TOOL-296
 
 **2026-12-25 — I changed the population of a delegated performance comparison.** I assigned [fixture timing](work_completed/TOOL-285-git-fixture-cost.md) and then added a [Tagger control](work_completed/TOOL-296-tagger-skip-status.md) under the same test filter while a repeat was in progress. The repeat included 170 cases instead of 169. Two invocations also wrote the same JVM results directory, reporting EOF and a missing results file. Dividing source ownership left shared Gradle outputs and measurement inputs unassigned. We excluded the repeat, retained the matched 169-case samples and handed off the task before reproducing the exit mismatch in isolation. The separate 170-case run passed on JVM and Node with the unchanged-caller expectation. Agree on filters and task ownership before changing a measured suite.

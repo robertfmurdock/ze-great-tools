@@ -1,5 +1,8 @@
 @file:OptIn(ExperimentalKotlinGradlePluginApi::class)
 
+import com.zegreatrob.tools.plugins.cliCommand
+import com.zegreatrob.tools.plugins.cliPackage
+import com.zegreatrob.tools.plugins.includeCliGuide
 import com.zegreatrob.tools.plugins.nativeCliTarget
 import org.apache.tools.ant.filters.ReplaceTokens
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
@@ -19,12 +22,7 @@ plugins {
 val generatedDirectory = project.layout.buildDirectory.dir("generated-sources/templates/kotlin/main")
 
 npmCli {
-    packageName.set("@continuous-excellence/digger")
     description.set("Privacy-controlled git analytics for team insights. CLI for extracting contribution statistics, commit analysis, and developer metrics from git repositories.")
-    binaryName.set("digger")
-    directory.set("command-line-tools/digger-cli")
-    guideResourcesDir.set(rootProject.layout.projectDirectory.dir("../tools/digger-guide/src/commonMain/resources"))
-    guideFile.set("help/digger-guide.md")
     keywords.set(
         listOf(
             "git-analytics",
@@ -44,13 +42,15 @@ npmCli {
     )
 }
 
+val cliMainClass = "$cliPackage.MainKt"
+
 kotlin {
     project.nativeCliTarget()
     jvmToolchain(21)
     jvm {
         binaries {
             executable {
-                mainClass.set("com.zegreatrob.tools.digger.cli.MainKt")
+                mainClass.set(cliMainClass)
             }
         }
     }
@@ -77,6 +77,9 @@ kotlin {
         allWarningsAsErrors = true
     }
 }
+
+includeCliGuide()
+tasks.withType<CreateStartScripts>().configureEach { applicationName = project.cliCommand }
 
 dependencies {
     commonMainImplementation(platform(libs.org.jetbrains.kotlinx.kotlinx.serialization.bom))
@@ -106,9 +109,6 @@ tasks {
         environment("GIT_CONFIG_SYSTEM", "/dev/null")
         environment("GIT_CONFIG_COUNT", "0")
         environment("GIT_CONFIG_PARAMETERS", "")
-    }
-    withType<CreateStartScripts> {
-        applicationName = "digger"
     }
     val confirmJvmDiggerCanRun = register<Exec>("confirmJvmDiggerCanRun") {
         group = "verification"

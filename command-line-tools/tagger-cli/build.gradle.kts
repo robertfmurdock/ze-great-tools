@@ -1,5 +1,8 @@
 @file:OptIn(ExperimentalKotlinGradlePluginApi::class)
 
+import com.zegreatrob.tools.plugins.cliCommand
+import com.zegreatrob.tools.plugins.cliPackage
+import com.zegreatrob.tools.plugins.includeCliGuide
 import com.zegreatrob.tools.plugins.nativeCliTarget
 import org.apache.tools.ant.filters.ReplaceTokens
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
@@ -17,12 +20,7 @@ plugins {
 val generatedDirectory = project.layout.buildDirectory.dir("generated-sources/templates/kotlin/main")
 
 npmCli {
-    packageName.set("@continuous-excellence/tagger")
     description.set("Deterministic semantic versioning from git history. Platform-neutral CLI for calculating versions based on commit messages, with zero configuration required.")
-    binaryName.set("tagger")
-    directory.set("command-line-tools/tagger-cli")
-    guideResourcesDir.set(rootProject.layout.projectDirectory.dir("../tools/tagger-guide/src/commonMain/resources"))
-    guideFile.set("help/tagger-guide.md")
     keywords.set(
         listOf(
             "semantic-versioning",
@@ -43,13 +41,15 @@ npmCli {
     )
 }
 
+val cliMainClass = "$cliPackage.MainKt"
+
 kotlin {
     project.nativeCliTarget()
     jvmToolchain(21)
     jvm {
         binaries {
             executable {
-                mainClass.set("com.zegreatrob.tools.tagger.cli.MainKt")
+                mainClass.set(cliMainClass)
             }
         }
     }
@@ -73,6 +73,9 @@ kotlin {
         allWarningsAsErrors = true
     }
 }
+
+includeCliGuide()
+tasks.withType<CreateStartScripts>().configureEach { applicationName = project.cliCommand }
 
 dependencies {
     commonMainImplementation(platform(libs.org.jetbrains.kotlinx.kotlinx.serialization.bom))
@@ -105,9 +108,6 @@ tasks {
         environment("GIT_CONFIG_SYSTEM", "/dev/null")
         environment("GIT_CONFIG_COUNT", "0")
         environment("GIT_CONFIG_PARAMETERS", "")
-    }
-    withType<CreateStartScripts> {
-        applicationName = "tagger"
     }
     val confirmJsTaggerCanRun = register<Exec>("confirmJsTaggerCanRun") {
         group = "verification"

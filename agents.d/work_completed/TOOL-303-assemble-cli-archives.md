@@ -23,5 +23,5 @@ After RoB approved both TOOL-300 migrations, [NpmCliPlugin](../../tools-plugins/
 ## Execution log
 
 - [Plugin tests](../../tools-plugins/src/test/kotlin/com/zegreatrob/tools/plugins/NpmCliPluginTest.kt) first exposed snapshot publication using the working directory. The npm stand-in now verifies both snapshot and release arguments on configuration cache reuse, including provenance for releases. No release was published.
-- At 9.8.7 all three tarballs and JVM ZIPs matched the 92803eab baseline byte for byte. All three commands linked into a temporary prefix returned the expected version and help with matching README and LICENSE. Offline npm dry runs accepted all three 9.8.7-SNAPSHOT tarballs.
+- At 9.8.7 all three tarballs and JVM ZIPs matched the 92803eab baseline byte for byte. Fresh links returned the expected version and help with matching README and LICENSE. [TOOL-304](TOOL-304-cli-identity-and-guides.md) exposed and fixed lost execute permissions on repeated links. Offline npm dry runs accepted all three 9.8.7-SNAPSHOT tarballs.
 - Repository check passed with in-process Kotlin compilation, including installed consumer checks.

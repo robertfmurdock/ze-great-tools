@@ -1,5 +1,7 @@
 @file:OptIn(org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi::class)
 
+import com.zegreatrob.tools.plugins.cliCommand
+import com.zegreatrob.tools.plugins.cliPackage
 import com.zegreatrob.tools.plugins.nativeCliSelection
 import com.zegreatrob.tools.plugins.nativeCliTarget
 import org.apache.tools.ant.filters.ReplaceTokens
@@ -25,6 +27,8 @@ val copyTemplates = tasks.register<Copy>("copyTemplates") {
     into(layout.buildDirectory.dir("generated-sources/templates/kotlin/main"))
 }
 
+val cliMainClass = "$cliPackage.MainKt"
+
 kotlin {
     project.nativeCliTarget()
     sourceSets.commonMain { kotlin.srcDir(copyTemplates) }
@@ -33,7 +37,7 @@ kotlin {
     jvm {
         binaries {
             executable {
-                mainClass.set("com.zegreatrob.tools.workcards.cli.MainKt")
+                mainClass.set(cliMainClass)
             }
         }
     }
@@ -47,12 +51,11 @@ kotlin {
 npmCli {
     files.set(listOf("kotlin/**/*.js", "kotlin/bin/work-cards", "README.md", "LICENSE"))
     repositoryUrl.set("git+https://github.com/robertfmurdock/ze-great-tools.git")
-    packageName.set("@continuous-excellence/work-cards")
     description.set("List, explain and find references to Markdown work cards in Git repositories.")
-    binaryName.set("work-cards")
-    directory.set("command-line-tools/work-cards-cli")
     keywords.set(listOf("markdown", "work-cards", "project-management"))
 }
+
+tasks.withType<CreateStartScripts>().configureEach { applicationName = project.cliCommand }
 
 dependencies {
     commonMainImplementation("com.zegreatrob.tools:work-cards-core")
@@ -70,8 +73,6 @@ dependencies {
     "jvmTestImplementation"(libs.org.jetbrains.kotlin.kotlin.test.junit5)
     "jvmTestImplementation"("org.junit.jupiter:junit-jupiter-engine")
 }
-
-tasks.withType<CreateStartScripts>().configureEach { applicationName = "work-cards" }
 
 extensions.getByType<DistributionContainer>().named("jvm") {
     distributionBaseName.set("work-cards")

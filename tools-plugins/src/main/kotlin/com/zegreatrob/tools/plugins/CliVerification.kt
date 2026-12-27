@@ -26,14 +26,17 @@ fun Project.configureCliVerification() {
     }
 }
 
-private fun Project.configureNativeTests(npmCli: NpmCliExtension, target: String) {
+private fun Project.configureNativeTests(kotlin: KotlinMultiplatformExtension, target: String) {
     val testHelp = tasks.register<Sync>("nativeTestHelp") {
-        from("src/commonMain/resources/help")
-        if (npmCli.guideResourcesDir.isPresent) from(npmCli.guideResourcesDir.dir("help"))
+        from(kotlin.sourceSets.getByName("commonMain").resources) {
+            include("help/**")
+            includeEmptyDirs = false
+            eachFile { path = path.removePrefix("help/") }
+        }
         into(layout.buildDirectory.dir("bin/$target/debugTest/help"))
     }
     tasks.withType<KotlinNativeTest>().configureEach {
-        if (npmCli.guideResourcesDir.isPresent) inputs.files(testHelp)
+        inputs.files(testHelp)
         environment("EXPECTED_VERSION", project.version.toString())
         environment("GIT_CONFIG_GLOBAL", "/dev/null")
         environment("GIT_CONFIG_SYSTEM", "/dev/null")
@@ -49,7 +52,7 @@ fun Project.configureNativeVerification(
     checksum: TaskProvider<out Task>,
 ) {
     val kotlin = extensions.getByType<KotlinMultiplatformExtension>()
-    configureNativeTests(extensions.getByType(), target)
+    configureNativeTests(kotlin, target)
     val extracted = layout.buildDirectory.dir("installed native é")
     val extractNative = tasks.register<Sync>("extractNative") {
         from(zipTree(nativeZip.flatMap { it.archiveFile }))

@@ -2,47 +2,43 @@ package com.zegreatrob.tools.plugins
 
 import org.gradle.api.Plugin
 import org.gradle.api.Project
-import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.Property
-import org.gradle.api.tasks.Copy
 import org.gradle.api.tasks.Exec
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.bundling.Compression
 import org.gradle.api.tasks.bundling.Tar
 import org.gradle.kotlin.dsl.create
 import org.gradle.kotlin.dsl.findByType
+import org.gradle.kotlin.dsl.named
 import org.gradle.kotlin.dsl.register
-import org.gradle.kotlin.dsl.withType
 import org.gradle.language.jvm.tasks.ProcessResources
 import org.gradle.process.CommandLineArgumentProvider
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.targets.js.npm.npmProject
 
+val Project.cliCommand: String get() = name.removeSuffix("-cli")
+val Project.cliPackage: String get() = "com.zegreatrob.tools.${cliCommand.replace("-", "")}.cli"
+
+fun Project.includeCliGuide() {
+    val root = rootProject.file("../tools/$cliCommand-guide/src/commonMain/resources")
+    val guide = root.resolve("help/$cliCommand-guide.md")
+    val resources = extensions.getByType(KotlinMultiplatformExtension::class.java).sourceSets.getByName("commonMain").resources
+    resources.srcDir(root)
+    resources.exclude { !it.isDirectory && it.file.startsWith(root) && it.file != guide }
+}
+
+private const val HOMEPAGE = "https://github.com/robertfmurdock/ze-great-tools"
+
 abstract class NpmCliExtension {
     abstract val packageName: Property<String>
     abstract val description: Property<String>
-    abstract val binaryName: Property<String>
-    abstract val binaryPath: Property<String>
     abstract val keywords: ListProperty<String>
-    abstract val directory: Property<String>
-    abstract val author: Property<String>
-    abstract val license: Property<String>
-    abstract val homepage: Property<String>
     abstract val repositoryUrl: Property<String>
-    abstract val bugsUrl: Property<String>
-    abstract val nodeEngine: Property<String>
     abstract val files: ListProperty<String>
-    abstract val guideResourcesDir: DirectoryProperty
-    abstract val guideFile: Property<String>
 
     init {
-        author.convention("rob@continuousexcellence.io")
-        license.convention("MIT")
-        homepage.convention("https://github.com/robertfmurdock/ze-great-tools")
-        repositoryUrl.convention("https://github.com/robertfmurdock/ze-great-tools.git")
-        bugsUrl.convention("https://github.com/robertfmurdock/ze-great-tools/issues")
-        nodeEngine.convention(">=23.0.0")
+        repositoryUrl.convention("$HOMEPAGE.git")
         files.convention(listOf("kotlin", "README.md", "LICENSE"))
     }
 }
@@ -50,6 +46,9 @@ abstract class NpmCliExtension {
 class NpmCliPlugin : Plugin<Project> {
     override fun apply(project: Project) {
         val npmCli = project.extensions.create<NpmCliExtension>("npmCli")
+        val command = project.cliCommand
+        val directory = project.projectDir.relativeTo(project.rootDir.parentFile).invariantSeparatorsPath
+        npmCli.packageName.convention("@continuous-excellence/$command")
         project.afterEvaluate {
             val kotlin = project.extensions.findByType<KotlinMultiplatformExtension>() ?: return@afterEvaluate
             val mainCompilation = kotlin.js().compilations.getByName("main")
@@ -59,67 +58,28 @@ class NpmCliPlugin : Plugin<Project> {
             val executableSync by lazy { project.tasks.named("jsProductionExecutableCompileSync") }
             val npmInstall = project.rootProject.tasks.named("kotlinNpmInstall")
 
-            mainCompilation.packageJson {
-                if (npmCli.packageName.isPresent) {
-                    name = npmCli.packageName.get()
-                    customField("package-name", npmCli.packageName.get())
-                }
-                if (npmCli.description.isPresent) {
-                    customField("description", npmCli.description.get())
-                }
-                if (npmCli.author.isPresent) {
-                    customField("author", npmCli.author.get())
-                }
-                if (npmCli.license.isPresent) {
-                    customField("license", npmCli.license.get())
-                }
-                if (npmCli.keywords.isPresent) {
-                    customField("keywords", npmCli.keywords.get().toTypedArray())
-                }
-                if (npmCli.binaryName.isPresent) {
-                    val binPath = npmCli.binaryPath.orNull ?: "kotlin/bin/${npmCli.binaryName.get()}"
-                    customField("bin", mapOf(npmCli.binaryName.get() to binPath))
-                }
-                if (npmCli.homepage.isPresent) {
-                    customField("homepage", npmCli.homepage.get())
-                }
-                if (npmCli.repositoryUrl.isPresent && npmCli.directory.isPresent) {
-                    customField(
-                        "repository",
-                        mapOf(
-                            "type" to "git",
-                            "url" to npmCli.repositoryUrl.get(),
-                            "directory" to npmCli.directory.get(),
-                        ),
-                    )
-                }
-                if (npmCli.bugsUrl.isPresent) {
-                    customField("bugs", mapOf("url" to npmCli.bugsUrl.get()))
-                }
-                if (npmCli.nodeEngine.isPresent) {
-                    customField("engines", mapOf("node" to npmCli.nodeEngine.get()))
-                }
-                if (npmCli.files.isPresent) {
-                    customField("files", npmCli.files.get().toTypedArray())
-                }
+            project.tasks.named<ProcessResources>("jsProcessResources") {
+                val launcher = "bin/$command"
+                inputs.property("executableLauncher", launcher)
+                filesMatching(launcher) { permissions { unix("755") } }
             }
 
-            if (npmCli.guideResourcesDir.isPresent) {
-                val copyGuideResources = project.tasks.register<Copy>("copyGuideResources") {
-                    group = "build"
-                    description = "Copy guide resources into generated resources directory"
-                    from(npmCli.guideResourcesDir)
-                    into(project.layout.buildDirectory.dir("generated/resources/commonMain"))
-                    if (npmCli.guideFile.isPresent) {
-                        include(npmCli.guideFile.get())
-                    }
-                }
-                project.tasks.withType<ProcessResources>().configureEach {
-                    dependsOn(copyGuideResources)
-                }
-                kotlin.sourceSets.named("commonMain").configure {
-                    resources.srcDir(copyGuideResources.map { it.destinationDir })
-                }
+            mainCompilation.packageJson {
+                name = npmCli.packageName.get()
+                customField("package-name", name)
+                npmCli.description.orNull?.let { customField("description", it) }
+                customField("author", "rob@continuousexcellence.io")
+                customField("license", "MIT")
+                customField("keywords", npmCli.keywords.get().toTypedArray())
+                customField("bin", mapOf(command to "kotlin/bin/$command"))
+                customField("homepage", HOMEPAGE)
+                customField(
+                    "repository",
+                    mapOf("type" to "git", "url" to npmCli.repositoryUrl.get(), "directory" to directory),
+                )
+                customField("bugs", mapOf("url" to "$HOMEPAGE/issues"))
+                customField("engines", mapOf("node" to ">=23.0.0"))
+                customField("files", npmCli.files.get().toTypedArray())
             }
 
             val rootLicense = project.rootProject.layout.projectDirectory.file("LICENSE")

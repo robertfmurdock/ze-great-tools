@@ -16,7 +16,7 @@ Use disposable exports of 7e41198b. Preserve installed commands, help, filenames
 
 ## Outcome
 
-**Advice** — Adopt [archive assembly](TOOL-303-assemble-cli-archives.md) and [shared identity and guides](../work/TOOL-304-cli-identity-and-guides.md) after review. They can land separately. The [Digger consumer check](TOOL-302-digger-npm-verification.md) is useful independently. Keep snapshot validation and jsLink. No separate task retirement or verification rewrite is justified.
+**Advice** — Adopt [archive assembly](TOOL-303-assemble-cli-archives.md) and [shared identity and guides](TOOL-304-cli-identity-and-guides.md) after review. They can land separately. The [Digger consumer check](TOOL-302-digger-npm-verification.md) is useful independently. Keep snapshot validation and jsLink. No separate task retirement or verification rewrite is justified.
 
 **Independent review** — A fresh reviewer repeated all six byte comparisons and traced the build, tests and release record readers in about 25 seconds. Token usage unavailable. Review added rollout constraints for linked documentation, existing copy-task tests, guide filtering and one-time reselection. The fourth CLI experiment followed that review.
 
