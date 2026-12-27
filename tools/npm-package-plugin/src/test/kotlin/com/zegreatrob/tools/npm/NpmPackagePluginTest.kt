@@ -16,8 +16,30 @@ class NpmPackagePluginTest {
     @TempDir lateinit var dir: File
 
     @Test
-    fun comparesTheInstalledFilesWithoutPublishingOrCountingTheReleaseVersion() = setup(object {
-        val manifest = dir.resolve("build/npm/manifest.json")
+    fun comparingAChangedPackageLeavesTheProjectsPublishTasksUnscheduled() = setup(object {
+        val build = consumer()
+        init {
+            dir.resolve("previous.tgz").pack(Entry("package.json", """{"name":"before"}"""))
+            dir.resolve("candidate.tgz").pack(Entry("package.json", """{"name":"after"}"""))
+            dir.resolve("build.gradle").appendText(
+                """
+                |
+                |tasks.register('jsPublish')
+                |tasks.register('publish') { dependsOn('jsPublish') }
+                """.trimMargin(),
+            )
+        }
+    }) exercise {
+        build.build()
+    } verify { result ->
+        result.task(":publish").assertIsEqualTo(null)
+        result.task(":jsPublish").assertIsEqualTo(null)
+        dir.resolve("build/npm/changes.json").readText().assertIsEqualTo("""["package.json"]""")
+        dir.resolve("build/npm/manifest.json").readText().contains("package.json").assertIsEqualTo(true)
+    }
+
+    @Test
+    fun reportsContentAndPermissionChangesButIgnoresTheReleaseVersion() = setup(object {
         val report = dir.resolve("build/npm/changes.json")
         val build = consumer()
         init {
@@ -34,10 +56,8 @@ class NpmPackagePluginTest {
         }
     }) exercise {
         build.build()
-    } verify { result ->
-        result.tasks.map { it.path }.assertIsEqualTo(listOf(":compareNpmPackages"))
+    } verify {
         report.readText().trim().assertIsEqualTo("""["README.md","bin/run"]""")
-        manifest.readText().contains("package.json").assertIsEqualTo(true)
     }
 
     @Test
