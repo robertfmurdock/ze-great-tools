@@ -1,8 +1,8 @@
 [libraries]
-commons-compress = "org.apache.commons:commons-compress:1.28.0"
-jackson-databind = "com.fasterxml.jackson.core:jackson-databind:2.23.1"
 com-github-ajalt-clikt-clikt = "com.github.ajalt.clikt:clikt:5.2.1"
 com-networknt-json-schema-validator = "com.networknt:json-schema-validator:3.0.9"
+commons-compress = "org.apache.commons:commons-compress:1.28.0"
+jackson-databind = "com.fasterxml.jackson.core:jackson-databind:2.23.1"
 okio = "com.squareup.okio:okio:3.19.0"
 org-jetbrains-kotlinx-kotlinx-coroutines-bom = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-bom", version.ref = "org-jetbrains-kotlinx" }
 org-jetbrains-kotlinx-kotlinx-datetime = "org.jetbrains.kotlinx:kotlinx-datetime:0.9.1"
