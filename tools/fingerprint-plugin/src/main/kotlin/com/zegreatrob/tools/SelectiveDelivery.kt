@@ -95,7 +95,8 @@ internal fun Project.configureDelivery(records: File, repository: File, destinat
         task.doLast { record.recordDelivery(repository, destinations, keyring) }
     }
     tasks.named { it in setOf("validateGithubReleaseAssets", "githubReleaseUpload", "githubReleasePublish") }.configureEach { task ->
-        task.dependsOn("publish")
-        task.onlyIf { policy == "approved" && proof.isFile }
+        val publish = tasks.named("publish")
+        task.dependsOn(publish)
+        task.onlyIf { policy == "approved" && publish.get().completedRelease() && proof.isFile }
     }
 }

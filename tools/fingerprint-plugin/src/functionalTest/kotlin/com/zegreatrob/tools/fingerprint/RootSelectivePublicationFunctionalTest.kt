@@ -179,15 +179,47 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
     }
 
     @Test
-    fun `skipped release blocks approved delivery even when publish is a finalizer`() = setup(object {}) {
+    fun `dry run preserves prior proof but skipped release blocks approved delivery even with publish as a finalizer`() = setup(object {
+        val proof = fileUnderProject("build/selective/delivery.tsv")
+    }) {
         deliveryProject("bom")
+        proof.writeText("previous delivery")
         fileUnderProject("hold").createNewFile()
     } exercise {
-        releaseDelivery()
-    } verify { result ->
+        val preview = runRoot("release", "-Pversion=2", "-PselectiveDelivery=approved", "--dry-run")
+        val inspected = proof.takeIf { it.exists() }?.readText()
+        val held = runRoot("release", "-Pversion=2", "-PselectiveDelivery=approved", "-x", ":stageSelectivePublication")
+        Triple(preview, inspected, held)
+    } verify { (preview, inspected, result) ->
+        preview.output.contains(":release SKIPPED").assertIsEqualTo(true, preview.output)
+        inspected.assertIsEqualTo("previous delivery")
         result.task(":release")?.outcome.assertIsEqualTo(TaskOutcome.SKIPPED)
         result.uploads().assertIsEqualTo(emptyList())
-        fileUnderProject("build/selective/delivery.tsv").exists().assertIsEqualTo(false)
+        proof.exists().assertIsEqualTo(false)
+        fileUnderProject("draft/delivery.tsv").exists().assertIsEqualTo(false)
+    }
+
+    @Test
+    fun `draft cannot reuse prior proof when release and publish are excluded`() = setup(object {}) {
+        deliveryProject("other")
+        fileUnderProject("build/selective/delivery.tsv").writeText("previous delivery")
+    } exercise {
+        runRoot("release", "githubReleaseUpload", "-Pversion=2", "-PselectiveDelivery=approved", "-x", ":release", "-x", ":publish")
+    } verify { result ->
+        result.task(":githubReleaseUpload")?.outcome.assertIsEqualTo(TaskOutcome.SKIPPED)
+        fileUnderProject("draft/delivery.tsv").exists().assertIsEqualTo(false)
+    }
+
+    @Test
+    fun `excluding delivery preparation cannot bypass verification before staging or tagging`() = setup(object {}) {
+        deliveryProject("other")
+    } exercise {
+        runRoot("release", "-Pversion=2", "-PselectiveDelivery=approved", "-x", ":prepareSelectiveDelivery", failure = true)
+    } verify { result ->
+        result.assertRefused("Selective delivery preparation did not complete")
+        result.task(":tag").assertIsEqualTo(null)
+        fileUnderProject("repo/sample/other/2/other-2.pom").exists().assertIsEqualTo(false)
+        fileUnderProject("draft/delivery.tsv").exists().assertIsEqualTo(false)
     }
 
     @Test

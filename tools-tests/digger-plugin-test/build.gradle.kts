@@ -1,5 +1,7 @@
 @file:Suppress("UnstableApiUsage")
 
+import org.gradle.api.attributes.java.TargetJvmEnvironment
+
 plugins {
     id("com.zegreatrob.tools.plugins.lint")
     id("com.zegreatrob.tools.plugins.test-suite")
@@ -18,7 +20,14 @@ testing {
 }
 
 configurations["functionalTestImplementation"].extendsFrom(configurations["testImplementation"])
-val testedPlugin = configurations.create("testedPlugin") { isCanBeConsumed = false }
+val testedPlugin = configurations.create("testedPlugin") {
+    isCanBeConsumed = false
+    attributes {
+        attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category.LIBRARY))
+        attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME))
+        attribute(TargetJvmEnvironment.TARGET_JVM_ENVIRONMENT_ATTRIBUTE, objects.named(TargetJvmEnvironment.STANDARD_JVM))
+    }
+}
 
 gradlePlugin {
     testSourceSets(sourceSets["test"], sourceSets["functionalTest"])

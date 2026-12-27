@@ -4,6 +4,9 @@ import com.zegreatrob.tools.fingerprint.FingerprintExtension
 import com.zegreatrob.tools.fingerprint.toHex
 import org.gradle.StartParameter
 import org.gradle.api.Project
+import org.gradle.api.Task
+import org.gradle.api.provider.Provider
+import org.gradle.api.publish.maven.tasks.PublishToMavenRepository
 import java.io.File
 import java.io.OutputStream
 import java.nio.file.Files
@@ -22,6 +25,7 @@ private fun List<String>.strictSection() = drop(4).dropWhile { it != STRICT_SECT
 private fun StartParameter.strictSelectiveInputs() = projectProperties["strictSelectiveInputs"]?.toBooleanStrict() ?: false
 
 private const val STAGE = "stageSelectivePublication"
+private const val PREPARE_DELIVERY = "prepareSelectiveDelivery"
 internal const val PLAN = "planSelectivePublication"
 
 internal fun List<String>.requests(name: String) = any { it == name || it == ":$name" }
@@ -119,7 +123,6 @@ private fun Project.configureSelectivePublication(
         return
     }
 
-    if (release && gradle.startParameter.deliveryPolicy() != null) Files.deleteIfExists(records.resolve("delivery.tsv").toPath())
     if (staging) {
         require(receipt.isFile && records.resolve("plan.tsv").isFile) { "Missing selective publication plan. Run planSelectivePublication first." }
         val saved = receipt.readLines()
@@ -138,7 +141,28 @@ private fun Project.configureSelectivePublication(
             verifyPlan()
         }
         val keyring = gradle.startParameter.deliveryKeyring()
-        if (destinations != null) previous.verifyDelivery(previous.readReleaseRecord(), destinations, repository, keyring)
+        val delivery = if (release) gradle.startParameter.deliveryPolicy() else null
+        if (delivery != null) {
+            val targets = requireNotNull(destinations)
+            // A skipped release can still trigger finalizers. Revoke old proof before staging or resuming.
+            val prepare = tasks.register(PREPARE_DELIVERY) { task ->
+                task.group = "publishing"
+                task.description = "Invalidate prior delivery proof and verify the planned baseline"
+                task.doLast {
+                    Files.deleteIfExists(records.resolve("delivery.tsv").toPath())
+                    previous.verifyDelivery(previous.readReleaseRecord(), targets, repository, keyring)
+                }
+            }
+            val consumers = if (resumePortal) setOf("deliverSelectiveCentral") else setOf(STAGE, "release", "tag")
+            tasks.named { it in consumers }.configureEach { it.requireDeliveryPreparation(prepare) }
+            gradle.taskGraph.whenReady { graph ->
+                if (consumers.any { graph.hasTask(":$it") }) {
+                    check(graph.hasTask(prepare.get())) { "Selective delivery preparation did not complete" }
+                }
+            }
+        } else if (destinations != null) {
+            previous.verifyDelivery(previous.readReleaseRecord(), destinations, repository, keyring)
+        }
         if (attempt != null) {
             if (release) {
                 attempt.verifyForDelivery(candidate, resuming = resumePortal)
@@ -163,7 +187,7 @@ private fun Project.configureSelectivePublication(
             }
         }
         if (release) {
-            gradle.startParameter.deliveryPolicy()?.let { policy ->
+            delivery?.let { policy ->
                 if (central != null) {
                     require(destinations?.keys == if (central.portal == null) setOf("central") else setOf("central", PORTAL))
                     configureCentral(central, records, repository, requireNotNull(destinations), requireNotNull(keyring), policy, ::verifyPlan)
@@ -191,6 +215,14 @@ private fun Project.configureSelectivePublication(
     }
 }
 
+private fun Task.requireDeliveryPreparation(prepare: Provider<Task>) {
+    dependsOn(prepare)
+    onlyIf {
+        check(prepare.get().completedRelease()) { "Selective delivery preparation did not complete" }
+        true
+    }
+}
+
 internal fun Project.participateInStaging() {
     val parent = gradle.parent ?: return
     val staging = parent.startParameter.taskNames.requests(STAGE) || parent.startParameter.stageBeforeTag()
@@ -210,6 +242,13 @@ internal fun Project.participateInStaging() {
         val deliveryKeyring = parent.startParameter.deliveryKeyring()
         val keyring = deliveryKeyring ?: parent.startParameter.projectProperties["selectiveKeyring"]?.let { File(it) }
         val staging = StagingPlan(records, keyring)
+        if (policy != null) {
+            val prepare = providers.provider { parent.rootProject.tasks.named(PREPARE_DELIVERY) }.flatMap { it }
+            allprojects { producer ->
+                producer.tasks.withType(PublishToMavenRepository::class.java).named { it.endsWith("ToSelectiveRepository") }
+                    .configureEach { it.requireDeliveryPreparation(prepare) }
+            }
+        }
         stagePublications(staging, repository)
         if (policy != null) {
             val hosted = parent.startParameter.centralDelivery()

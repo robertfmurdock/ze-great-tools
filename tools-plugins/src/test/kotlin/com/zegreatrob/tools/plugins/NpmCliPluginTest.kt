@@ -124,15 +124,17 @@ class NpmCliPluginTest {
     fun snapshotDryRunUsesTheBuiltArchiveOnCacheReuse() = publishArchive(
         "1.2.3-SNAPSHOT",
         listOf("--dry-run", "--access", "public", "--tag", "snapshot"),
+        plugins = listOf(npmPlugin, kotlinPlugin),
     )
 
     @Test
     fun releaseUsesTheBuiltArchiveWithProvenanceOnCacheReuse() = publishArchive(
         "1.2.3",
         listOf("--access", "public", "--provenance"),
+        plugins = listOf(kotlinPlugin, npmPlugin),
     )
 
-    private fun publishArchive(version: String, options: List<String>) = setup(object {
+    private fun publishArchive(version: String, options: List<String>, plugins: List<String>) = setup(object {
         val unpacked = directory.resolve("unpacked").apply { mkdirs() }
         val first = directory.resolve("first")
         val npmArguments = directory.resolve("npm-args.txt")
@@ -151,7 +153,8 @@ class NpmCliPluginTest {
         val build = cli(
             "fixture",
             version = version,
-            afterTargets = """afterEvaluate { tasks.named<Exec>("jsPublish") { executable = "$npm" } }""",
+            plugins = plugins,
+            beforeTargets = """tasks.named<Exec>("jsPublish") { executable = "$npm" }""",
         )
 
         init {

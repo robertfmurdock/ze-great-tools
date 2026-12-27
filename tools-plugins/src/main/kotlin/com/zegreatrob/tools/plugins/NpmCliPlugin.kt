@@ -9,12 +9,14 @@ import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.bundling.Compression
 import org.gradle.api.tasks.bundling.Tar
 import org.gradle.kotlin.dsl.create
-import org.gradle.kotlin.dsl.findByType
+import org.gradle.kotlin.dsl.getByType
 import org.gradle.kotlin.dsl.named
 import org.gradle.kotlin.dsl.register
+import org.gradle.kotlin.dsl.withType
 import org.gradle.language.jvm.tasks.ProcessResources
 import org.gradle.process.CommandLineArgumentProvider
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
+import org.jetbrains.kotlin.gradle.targets.js.dsl.KotlinJsTargetDsl
 import org.jetbrains.kotlin.gradle.targets.js.npm.npmProject
 
 val Project.cliCommand: String get() = name.removeSuffix("-cli")
@@ -49,39 +51,41 @@ class NpmCliPlugin : Plugin<Project> {
         val command = project.cliCommand
         val directory = project.projectDir.relativeTo(project.rootDir.parentFile).invariantSeparatorsPath
         npmCli.packageName.convention("@continuous-excellence/$command")
-        project.afterEvaluate {
-            val kotlin = project.extensions.findByType<KotlinMultiplatformExtension>() ?: return@afterEvaluate
-            val mainCompilation = kotlin.js().compilations.getByName("main")
-            val mainNpmProjectDir = mainCompilation.npmProject.dir
-            project.configureLocalSourceMaps(mainNpmProjectDir)
-            val packageJson = project.tasks.named("jsPackageJson")
-            val executableSync by lazy { project.tasks.named("jsProductionExecutableCompileSync") }
-            val npmInstall = project.rootProject.tasks.named("kotlinNpmInstall")
+        project.pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
+            val kotlin = project.extensions.getByType<KotlinMultiplatformExtension>()
+            val mainNpmProjectDir = project.objects.directoryProperty()
+            kotlin.targets.withType<KotlinJsTargetDsl>().named { it == "js" }.configureEach {
+                val mainCompilation = compilations.getByName("main")
+                mainNpmProjectDir.set(project.provider { mainCompilation.npmProject }.flatMap { it.dir })
+                project.configureLocalSourceMaps(mainNpmProjectDir)
+                mainCompilation.packageJson {
+                    name = npmCli.packageName.get()
+                    customField("package-name", name)
+                    npmCli.description.orNull?.let { customField("description", it) }
+                    customField("author", "rob@continuousexcellence.io")
+                    customField("license", "MIT")
+                    customField("keywords", npmCli.keywords.get().toTypedArray())
+                    customField("bin", mapOf(command to "kotlin/bin/$command"))
+                    customField("homepage", HOMEPAGE)
+                    customField(
+                        "repository",
+                        mapOf("type" to "git", "url" to npmCli.repositoryUrl.get(), "directory" to directory),
+                    )
+                    customField("bugs", mapOf("url" to "$HOMEPAGE/issues"))
+                    customField("engines", mapOf("node" to ">=23.0.0"))
+                    customField("files", npmCli.files.get().toTypedArray())
+                }
+            }
 
-            project.tasks.named<ProcessResources>("jsProcessResources") {
+            project.tasks.withType<ProcessResources>().named { it == "jsProcessResources" }.configureEach {
                 val launcher = "bin/$command"
                 inputs.property("executableLauncher", launcher)
                 filesMatching(launcher) { permissions { unix("755") } }
             }
 
-            mainCompilation.packageJson {
-                name = npmCli.packageName.get()
-                customField("package-name", name)
-                npmCli.description.orNull?.let { customField("description", it) }
-                customField("author", "rob@continuousexcellence.io")
-                customField("license", "MIT")
-                customField("keywords", npmCli.keywords.get().toTypedArray())
-                customField("bin", mapOf(command to "kotlin/bin/$command"))
-                customField("homepage", HOMEPAGE)
-                customField(
-                    "repository",
-                    mapOf("type" to "git", "url" to npmCli.repositoryUrl.get(), "directory" to directory),
-                )
-                customField("bugs", mapOf("url" to "$HOMEPAGE/issues"))
-                customField("engines", mapOf("node" to ">=23.0.0"))
-                customField("files", npmCli.files.get().toTypedArray())
-            }
-
+            val packageJson by lazy { project.tasks.named("jsPackageJson") }
+            val executableSync by lazy { project.tasks.named("jsProductionExecutableCompileSync") }
+            val npmInstall by lazy { project.rootProject.tasks.named("kotlinNpmInstall") }
             val rootLicense = project.rootProject.layout.projectDirectory.file("LICENSE")
             val parentLicense = project.rootProject.layout.projectDirectory.file("../LICENSE")
             val licenseFile = if (rootLicense.asFile.exists()) rootLicense else parentLicense
@@ -119,7 +123,7 @@ class NpmCliPlugin : Plugin<Project> {
                 }
             }
 
-            val isSnapshot = project.isSnapshot()
+            val isSnapshot = project.provider { project.isSnapshot() }
             val jsPublish = project.tasks.register<Exec>("jsPublish") {
                 group = "publishing"
                 description = "Publishes the JavaScript CLI to npm"
@@ -128,12 +132,14 @@ class NpmCliPlugin : Plugin<Project> {
                 mustRunAfter(project.tasks.named("check"))
                 workingDir(mainNpmProjectDir)
                 executable = "npm"
-                val options = if (isSnapshot) {
-                    listOf("--dry-run", "--access", "public", "--tag", "snapshot")
-                } else {
-                    listOf("--access", "public", "--provenance")
+                val options = isSnapshot.map { snapshot ->
+                    if (snapshot) {
+                        listOf("--dry-run", "--access", "public", "--tag", "snapshot")
+                    } else {
+                        listOf("--access", "public", "--provenance")
+                    }
                 }
-                argumentProviders.add(CommandLineArgumentProvider { listOf("publish", archive.get().asFile.absolutePath) + options })
+                argumentProviders.add(CommandLineArgumentProvider { listOf("publish", archive.get().asFile.absolutePath) + options.get() })
             }
 
             project.tasks.register("publish") {
