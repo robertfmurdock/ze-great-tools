@@ -46,7 +46,7 @@ private fun assertGuideOutput(statusCode: Int, output: String) {
     assertGuideIncludesRequiredPhrases(output)
 }
 
-private fun assertGuideIncludesRequiredPhrases(output: String) = requiredGuidePhrases.forEach { phrase ->
+internal fun assertGuideIncludesRequiredPhrases(output: String) = requiredGuidePhrases.forEach { phrase ->
     output
         .contains(Regex(phrase.toWhitespaceTolerantRegex()))
         .assertIsEqualTo(true, "Expected guide output to include phrase: $phrase")

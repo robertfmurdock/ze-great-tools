@@ -5,7 +5,6 @@ import org.apache.tools.ant.filters.ReplaceTokens
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.targets.js.nodejs.NodeJsRootPlugin
 import org.jetbrains.kotlin.gradle.targets.js.nodejs.NodeJsSetupTask
-import org.jetbrains.kotlin.gradle.targets.js.npm.npmProject
 import org.jetbrains.kotlin.gradle.targets.js.npm.tasks.KotlinNpmInstallTask
 
 plugins {
@@ -61,6 +60,9 @@ kotlin {
             binaries.executable()
             testTask {
                 useMocha { timeout = "10s" }
+                val archive = tasks.named<Tar>("jsCliTar").flatMap { it.archiveFile }
+                inputs.file(archive).withPathSensitivity(PathSensitivity.NONE)
+                doFirst { environment("DIGGER_PACKAGE", archive.get().asFile.absolutePath) }
                 environment("EXPECTED_VERSION", "${project.version}")
                 environment("GIT_CONFIG_GLOBAL", "/dev/null")
                 environment("GIT_CONFIG_SYSTEM", "/dev/null")
