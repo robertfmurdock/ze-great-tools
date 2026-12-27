@@ -39,6 +39,7 @@ fingerprintConfig {
         "digger-gradle",
         "fingerprint-plugin",
         "github-checks-plugin",
+        "npm-package-plugin",
         "tagger-plugin",
         "tagger-gradle",
         "tools-annotations",

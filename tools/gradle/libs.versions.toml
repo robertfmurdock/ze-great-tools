@@ -1,4 +1,6 @@
 [libraries]
+commons-compress = "org.apache.commons:commons-compress:1.28.0"
+jackson-databind = "com.fasterxml.jackson.core:jackson-databind:2.23.1"
 com-github-ajalt-clikt-clikt = "com.github.ajalt.clikt:clikt:5.2.1"
 com-networknt-json-schema-validator = "com.networknt:json-schema-validator:3.0.9"
 okio = "com.squareup.okio:okio:3.19.0"
