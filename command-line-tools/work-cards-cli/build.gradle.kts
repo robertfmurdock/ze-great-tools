@@ -44,10 +44,8 @@ kotlin {
     }
 }
 
-val npmFiles = listOf("kotlin/**/*.js", "kotlin/bin/work-cards", "README.md", "LICENSE")
-
 npmCli {
-    files.set(npmFiles)
+    files.set(listOf("kotlin/**/*.js", "kotlin/bin/work-cards", "README.md", "LICENSE"))
     repositoryUrl.set("git+https://github.com/robertfmurdock/ze-great-tools.git")
     packageName.set("@continuous-excellence/work-cards")
     description.set("List, explain and find references to Markdown work cards in Git repositories.")
@@ -92,9 +90,6 @@ tasks.named<Test>("jvmTest") {
 tasks.withType<Tar>().configureEach {
     if (name == "jsCliTar") {
         archiveFileName.set("work-cards-js.tgz")
-        into("package")
-        include(npmFiles + "package.json")
-        filesMatching("kotlin/bin/work-cards") { permissions { unix("755") } }
     }
 }
 

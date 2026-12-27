@@ -7,6 +7,7 @@ import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Copy
 import org.gradle.api.tasks.Exec
+import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.bundling.Compression
 import org.gradle.api.tasks.bundling.Tar
 import org.gradle.kotlin.dsl.create
@@ -14,6 +15,7 @@ import org.gradle.kotlin.dsl.findByType
 import org.gradle.kotlin.dsl.register
 import org.gradle.kotlin.dsl.withType
 import org.gradle.language.jvm.tasks.ProcessResources
+import org.gradle.process.CommandLineArgumentProvider
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.targets.js.npm.npmProject
 
@@ -48,16 +50,13 @@ abstract class NpmCliExtension {
 class NpmCliPlugin : Plugin<Project> {
     override fun apply(project: Project) {
         val npmCli = project.extensions.create<NpmCliExtension>("npmCli")
-        project.pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
-            project.tasks.register<CopyPackageFile>("copyReadme")
-        }
-
         project.afterEvaluate {
             val kotlin = project.extensions.findByType<KotlinMultiplatformExtension>() ?: return@afterEvaluate
             val mainCompilation = kotlin.js().compilations.getByName("main")
             val mainNpmProjectDir = mainCompilation.npmProject.dir
             project.configureLocalSourceMaps(mainNpmProjectDir)
             val packageJson = project.tasks.named("jsPackageJson")
+            val executableSync by lazy { project.tasks.named("jsProductionExecutableCompileSync") }
             val npmInstall = project.rootProject.tasks.named("kotlinNpmInstall")
 
             mainCompilation.packageJson {
@@ -123,41 +122,27 @@ class NpmCliPlugin : Plugin<Project> {
                 }
             }
 
-            val copyReadme = project.tasks.named("copyReadme", CopyPackageFile::class.java)
-            copyReadme.configure {
-                group = "distribution"
-                description = "Copies the README into the npm package"
-                dependsOn(packageJson, npmInstall)
-                source.from(project.layout.projectDirectory.file("README.md"))
-                destination.set(mainNpmProjectDir.map { it.file("README.md") })
-            }
-
             val rootLicense = project.rootProject.layout.projectDirectory.file("LICENSE")
             val parentLicense = project.rootProject.layout.projectDirectory.file("../LICENSE")
             val licenseFile = if (rootLicense.asFile.exists()) rootLicense else parentLicense
 
-            val copyLicense = project.tasks.register<CopyPackageFile>("copyLicense") {
-                group = "distribution"
-                description = "Copies the license into the npm package"
-                dependsOn(packageJson, npmInstall)
-                source.from(licenseFile)
-                destination.set(mainNpmProjectDir.map { it.file("LICENSE") })
-            }
+            val readme = project.layout.projectDirectory.file("README.md")
+            val docs = listOf(licenseFile.asFile, readme.asFile)
 
             val jsCliTar = project.tasks.register<Tar>("jsCliTar") {
                 group = "distribution"
                 description = "Packages the JavaScript CLI for npm"
-                dependsOn(
-                    copyReadme,
-                    copyLicense,
-                    packageJson,
-                    npmInstall,
-                    project.tasks.named("compileKotlinJs"),
-                    project.tasks.named("jsProcessResources"),
-                    project.tasks.named("compileProductionExecutableKotlinJs"),
-                    project.tasks.named("jsProductionExecutableCompileSync"),
-                )
-                from(mainNpmProjectDir)
+                dependsOn(npmInstall)
+                into("package")
+                from(docs, packageJson)
+                from(executableSync) {
+                    into("kotlin")
+                    val files = npmCli.files.get()
+                    if ("kotlin" !in files) {
+                        include(files.filter { it.startsWith("kotlin/") }.map { it.removePrefix("kotlin/") })
+                    }
+                    filesMatching("bin/*") { permissions { unix("755") } }
+                }
                 compression = Compression.GZIP
                 archiveFileName.convention("${project.name}-js.tgz")
             }
@@ -165,25 +150,30 @@ class NpmCliPlugin : Plugin<Project> {
             project.tasks.register<Exec>("jsLink") {
                 group = "build setup"
                 description = "Link CLI to local npm for development testing"
-                dependsOn(jsCliTar)
+                dependsOn(npmInstall)
+                inputs.files(docs, packageJson, executableSync)
                 workingDir(mainNpmProjectDir)
                 commandLine("npm", "link")
+                doFirst {
+                    docs.forEach { it.copyTo(workingDir.resolve(it.name), overwrite = true) }
+                }
             }
 
             val isSnapshot = project.isSnapshot()
             val jsPublish = project.tasks.register<Exec>("jsPublish") {
                 group = "publishing"
                 description = "Publishes the JavaScript CLI to npm"
-                dependsOn(jsCliTar)
+                val archive = jsCliTar.flatMap { it.archiveFile }
+                inputs.file(archive).withPathSensitivity(PathSensitivity.NONE)
                 mustRunAfter(project.tasks.named("check"))
                 workingDir(mainNpmProjectDir)
-                doFirst {
-                    if (isSnapshot) {
-                        commandLine("npm", "publish", "--dry-run", "--access", "public", "--tag", "snapshot")
-                    } else {
-                        commandLine("npm", "publish", "--access", "public", "--provenance")
-                    }
+                executable = "npm"
+                val options = if (isSnapshot) {
+                    listOf("--dry-run", "--access", "public", "--tag", "snapshot")
+                } else {
+                    listOf("--access", "public", "--provenance")
                 }
+                argumentProviders.add(CommandLineArgumentProvider { listOf("publish", archive.get().asFile.absolutePath) + options })
             }
 
             project.tasks.register("publish") {

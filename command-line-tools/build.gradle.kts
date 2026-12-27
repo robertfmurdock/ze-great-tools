@@ -26,13 +26,6 @@ group = "com.zegreatrob.tools"
 
 subprojects {
     plugins.withId("com.zegreatrob.tools.plugins.npm-cli") {
-        if (name != "work-cards-cli") {
-            tasks.withType<Tar>().matching { it.name == "jsCliTar" }.configureEach {
-                into("package")
-                include("kotlin/**", "package.json", "LICENSE", "README.md")
-                filesMatching("kotlin/bin/*") { permissions { unix("755") } }
-            }
-        }
         registerZipChecksum("jvmDistZip")
         // Each CLI declares its target after Kotlin DSL accessor generation so native selection
         // doesn't change the classpath of the JVM and Node test actions.
@@ -155,7 +148,7 @@ if (providers.gradleProperty("nativeCli").orNull == "linuxX64") {
         include("LICENSE", "gradle/wrapper/gradle-wrapper.properties")
         include("command-line-tools/kotlin-js-store/yarn.lock")
         include("command-line-tools/build.gradle.kts", "command-line-tools/gradle.properties", "command-line-tools/LICENSE")
-        include("tools-plugins/src/main/**/plugins/NpmCliPlugin.kt", "tools-plugins/src/main/**/plugins/CopyPackageFile.kt")
+        include("tools-plugins/src/main/**/plugins/NpmCliPlugin.kt")
         include("tools-plugins/src/main/**/plugins/NativeCli.kt", "tools-plugins/src/main/**/plugins/KlibPaths.kt")
         include("tools-plugins/src/main/**/plugins/mp.gradle.kts")
     }

@@ -7,7 +7,6 @@ import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class NpmCliPluginTest {
@@ -15,7 +14,7 @@ class NpmCliPluginTest {
     lateinit var directory: File
 
     @Test
-    fun npmTasksCanBeConfiguredBeforeKotlinTargetsAreDeclared() = setup(object {
+    fun npmMetadataCanBeConfiguredBeforeKotlinTargetsAreDeclared() = setup(object {
         init {
             directory.resolve("settings.gradle.kts").writeText(
                 """
@@ -32,9 +31,6 @@ class NpmCliPluginTest {
                 npmCli {
                     packageName.set("@continuous-excellence/fixture")
                     description.set("Fixture CLI")
-                }
-                tasks.named("copyReadme") {
-                    description = "Configured during project evaluation"
                 }
                 kotlin {
                     js { nodejs() }
@@ -89,100 +85,91 @@ class NpmCliPluginTest {
     }
 
     @Test
-    fun snapshotPublishReusesConfigurationCache() = publishReusesConfigurationCache(
+    fun snapshotDryRunUsesTheBuiltArchiveOnCacheReuse() = publishArchive(
         "1.2.3-SNAPSHOT",
-        listOf("publish", "--dry-run", "--access", "public", "--tag", "snapshot"),
+        listOf("--dry-run", "--access", "public", "--tag", "snapshot"),
     )
 
     @Test
-    fun releasePublishReusesConfigurationCache() = publishReusesConfigurationCache(
+    fun releaseUsesTheBuiltArchiveWithProvenanceOnCacheReuse() = publishArchive(
         "1.2.3",
-        listOf("publish", "--access", "public", "--provenance"),
+        listOf("--access", "public", "--provenance"),
     )
 
-    private fun publishReusesConfigurationCache(version: String, expectedArguments: List<String>) = setup(object {
-        val bin = directory.resolve("bin").apply { mkdirs() }
-        val output = directory.resolve("npm-args.txt")
-
-        init {
-            directory.resolve("settings.gradle.kts").writeText("rootProject.name = \"fixture\"")
-            directory.resolve("build.gradle.kts").writeText(
-                """
-                plugins {
-                    id("org.jetbrains.kotlin.multiplatform")
-                    id("com.zegreatrob.tools.plugins.npm-cli")
-                }
-                version = "$version"
-                kotlin {
-                    js {
-                        nodejs()
-                        binaries.executable()
-                    }
-                }
-                afterEvaluate {
-                    tasks.named<Exec>("jsPublish") {
-                        actions.add(1, Action { (this as Exec).executable = "${bin.resolve("npm").absolutePath}" })
-                    }
-                }
-                """.trimIndent(),
-            )
-            directory.resolve("build/js/packages/fixture").mkdirs()
-            bin.resolve("npm").apply {
-                writeText("#!/bin/sh\nprintf '%s\\n' \"\$@\" > '${output.absolutePath}'\n")
-                setExecutable(true)
-            }
-        }
-        val build = GradleRunner.create()
-            .withProjectDir(directory)
-            .withPluginClasspath()
-            .withArguments("jsPublish", "-x", "jsCliTar", "--configuration-cache")
+    private fun publishArchive(version: String, options: List<String>) = setup(object {
+        val build = npmBuild("jsPublish", version)
+        val archive = directory.resolve("build/distributions/fixture-js.tgz")
     }) exercise {
         build.build()
         build.build()
     } verify { result ->
         assertTrue(result.output.contains("Reusing configuration cache."))
-        assertEquals(expectedArguments, output.readLines())
+        assertTrue(archive.isFile)
+        val unpacked = directory.resolve("unpacked/package")
+        assertEquals("readme", unpacked.resolve("README.md").readText())
+        assertEquals("license", unpacked.resolve("LICENSE").readText())
+        assertEquals("console.log('fixture')", unpacked.resolve("kotlin/main.js").readText())
+        val expected = listOf("publish", archive.canonicalPath) + options
+        assertEquals(expected + expected, directory.resolve("npm-args.txt").readLines())
     }
 
     @Test
-    fun cleaningReadmeRemovesReadmeAndPreservesLicense() = setup(object {
-        val cleanedCopy = directory.resolve("build/js/packages/fixture/README.md")
-        val preservedCopy = directory.resolve("build/js/packages/fixture/LICENSE")
+    fun linkingMakesTheReadmeAndLicenseAvailableInTheLinkedDirectory() = setup(object {
+        val build = npmBuild("jsLink", "1.2.3")
+    }) exercise {
+        build.build()
+    } verify {
+        assertEquals(listOf("link"), directory.resolve("npm-args.txt").readLines())
+        val linked = File(directory.resolve("npm-directory.txt").readText().trim())
+        assertEquals(directory.resolve("build/js/packages/fixture").canonicalFile, linked.canonicalFile)
+        assertEquals("readme", linked.resolve("README.md").readText())
+        assertEquals("license", linked.resolve("LICENSE").readText())
+    }
 
-        init {
-            directory.resolve("settings.gradle.kts").writeText("rootProject.name = \"fixture\"")
-            directory.resolve("build.gradle.kts").writeText(
+    private fun npmBuild(task: String, version: String): GradleRunner {
+        val npm = directory.resolve("npm").apply {
+            writeText(
                 """
-                plugins {
-                    id("org.jetbrains.kotlin.multiplatform")
-                    id("com.zegreatrob.tools.plugins.npm-cli")
-                }
-                kotlin {
-                    js {
-                        nodejs()
-                        binaries.executable()
-                    }
-                }
+                #!/bin/sh
+                set -eu
+                if [ "$1" = publish ]; then
+                    mkdir -p '${directory.resolve("unpacked")}'
+                    tar -xzf "$2" -C '${directory.resolve("unpacked")}'
+                fi
+                pwd > '${directory.resolve("npm-directory.txt")}'
+                printf '%s\n' "$@" >> '${directory.resolve("npm-args.txt")}'
                 """.trimIndent(),
             )
-            directory.resolve("README.md").writeText("readme")
-            directory.resolve("LICENSE").writeText("license")
-            GradleRunner.create()
-                .withProjectDir(directory)
-                .withPluginClasspath()
-                .withArguments("copyReadme", "copyLicense", "-x", "jsPackageJson", "-x", "kotlinNpmInstall")
-                .build()
-            check(cleanedCopy.isFile) { "Expected a copied file at $cleanedCopy" }
-            check(preservedCopy.readText() == "license") { "Expected original contents at $preservedCopy" }
+            setExecutable(true)
         }
-    }) exercise {
-        GradleRunner.create()
+        directory.resolve("settings.gradle.kts").writeText("rootProject.name = \"fixture\"")
+        directory.resolve("build.gradle.kts").writeText(
+            """
+            plugins {
+                id("org.jetbrains.kotlin.multiplatform")
+                id("com.zegreatrob.tools.plugins.npm-cli")
+            }
+            version = "$version"
+            kotlin {
+                js {
+                    nodejs()
+                    binaries.executable()
+                }
+            }
+            afterEvaluate {
+                tasks.named<Exec>("$task") { executable = "${npm.absolutePath}" }
+            }
+            """.trimIndent(),
+        )
+        directory.resolve("README.md").writeText("readme")
+        directory.resolve("LICENSE").writeText("license")
+        val packageDir = directory.resolve("build/js/packages/fixture")
+        packageDir.resolve("kotlin").mkdirs()
+        packageDir.resolve("kotlin/main.js").writeText("console.log('fixture')")
+        packageDir.resolve("package.json").writeText("""{"name":"fixture","version":"$version"}""")
+        return GradleRunner.create()
             .withProjectDir(directory)
             .withPluginClasspath()
-            .withArguments("cleanCopyReadme")
-            .build()
-    } verify {
-        assertFalse(cleanedCopy.exists())
-        assertEquals("license", preservedCopy.readText())
+            .withArguments(task, "--configuration-cache", "-x", "jsPackageJson", "-x", "kotlinNpmInstall", "-x", "jsProductionExecutableCompileSync")
     }
 }
