@@ -60,6 +60,11 @@ When a plugin generates dependency requests from existing Gradle constraints, us
 ## Outside users' conventions
 - When a tool reads user-authored content, support the formats outside users commonly use, such as YAML frontmatter for Markdown metadata, not only this repository's own practice.
 
+## Digger
+- Digger helps people understand contribution history and relationships over time. Evaluate a feature by asking what it helps someone learn or verify about contributions across releases.
+- Releases define contributions. An arbitrary Git range can cover part of a contribution, one contribution or several. A PR can raise the question “What would the contribution be if we merged and released now?” Include work already pending on the target branch in that assessment.
+- Agents working on short tasks may rarely need that history. Make relevant questions cheaper to answer and easier to verify. Low invocation frequency alone is no reason to expand Digger into general Git inspection.
+
 ## Work card tooling
 - The work card system is the plugin and CLI tooling for consistent engagement with tracked work in Git. Support good practices without prescribing a repository's work process; favor configurability and require structure when it enables a useful tool capability.
 - This repository's [work card process](WORK_CHECKLIST.md) is one consumer's protocol, not a universal tool requirement. Preserve room for other repositories' workflows and guidance.
