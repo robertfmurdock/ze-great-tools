@@ -1,7 +1,7 @@
-Tagger calculates semantic versions from Git history and enforces the tagging policy.
-Version numbers live on Git tags. Commit content determines the next version.
+Tagger calculates semantic versions from Git history. For a machine-readable decision
+without creating a tag, run `tagger calculate-version --format=json`.
 
-Typical build script usage:
+Run the build script before tagging. The last command pushes a tag.
 
 ```bash
 VERSION=$(tagger calculate-version)
@@ -9,5 +9,4 @@ VERSION=$(tagger calculate-version)
 tagger tag --version $VERSION
 ```
 
-Use `--format=json` for machine-readable output. Build with the calculated version before tagging.
-For fit assessment and philosophy: tagger guide
+Run `tagger guide` for fit assessment and release checks.

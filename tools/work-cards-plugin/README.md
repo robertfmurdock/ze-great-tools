@@ -26,6 +26,9 @@ dependency. Direct use of it as a standalone library is unsupported.
 
 ## Give agents the Work Cards skill
 
+To install skills for all participating root plugins at once, use the
+[project skill installer](../../README.md#install-project-skills-with-gradle).
+
 From the project root, install the skill for the Gradle tasks in one step.
 
 ```shell
@@ -369,9 +372,14 @@ Choose the cards with `--card-status` and the order with `--sort`.
 
 ```shell
 ./gradlew listWorkCards --card-status=archived --sort=created -q --console=plain
-./gradlew listWorkCards --card-status=archived --sort=entered -q --console=plain
+./gradlew listWorkCards --card-status=archived --sort=entered --limit=5 -q --console=plain
 ./gradlew listWorkCards --card-status=all --sort=field:done --direction=oldest -q --console=plain
 ```
+
+The second command shows the first five matching cards after filtering and
+sorting. Use a positive integer for `--limit`. The heading keeps the total
+match count and says when rows were omitted. Use `--limit=all` for the full
+list (the default).
 
 The default `id` order uses numeric IDs. Both `id` and `field:NAME` work without Git.
 Date sorts default to `--direction=newest`. They order matching cards across both

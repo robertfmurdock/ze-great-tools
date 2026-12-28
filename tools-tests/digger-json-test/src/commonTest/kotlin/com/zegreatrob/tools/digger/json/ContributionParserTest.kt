@@ -28,6 +28,20 @@ class ContributionParserTest {
     }
 
     @Test
+    fun readingAnOldSummaryDoesNotInventAReleaseOrCommitList() = setup(object {
+        val legacy = """{"lastCommit":"end","firstCommit":"start","authors":[],"commitCount":3}"""
+    }) exercise {
+        ContributionParser.parseContribution(legacy)
+    } verify { summary ->
+        val contribution = checkNotNull(summary)
+        contribution.commitCount.assertIsEqualTo(3)
+        contribution.previousTagName.assertIsEqualTo(null)
+        contribution.previousTagCommit.assertIsEqualTo(null)
+        contribution.commitIds.assertIsEqualTo(null)
+        Json.parseToJsonElement(contribution.toJsonString()).assertIsEqualTo(Json.parseToJsonElement(legacy))
+    }
+
+    @Test
     fun willIgnoreExtraAttributes() = setup(object {
         val contribution = stubContribution()
         val jsonString = contribution.toJsonString()
@@ -112,7 +126,16 @@ class ContributionParserTest {
 
     @Test
     fun canRoundTripListSuccessfully() = setup(object {
-        val contributions = listOf(stubContribution(), stubContribution(), stubContribution())
+        val older = stubContribution()
+        val newer = stubContribution().copy(
+            previousTagName = older.tagName,
+            previousTagCommit = older.lastCommit,
+            commitCount = 3,
+            firstCommit = "first",
+            lastCommit = "last",
+            commitIds = listOf("last", "middle", "first"),
+        )
+        val contributions = listOf(newer, older)
     }) exercise {
         ContributionParser.parseContributions(contributions.toJsonString())
     } verify { result ->

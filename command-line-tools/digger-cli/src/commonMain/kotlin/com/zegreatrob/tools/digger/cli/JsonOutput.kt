@@ -4,6 +4,7 @@ import com.github.ajalt.clikt.core.CliktCommand
 import com.github.ajalt.clikt.core.CliktError
 import com.github.ajalt.clikt.core.ProgramResult
 import com.zegreatrob.tools.digger.core.InvalidRevert
+import com.zegreatrob.tools.digger.core.ReleaseQueryFailure
 import com.zegreatrob.tools.digger.core.TagVerificationFailure
 import com.zegreatrob.tools.digger.core.WarningsEscalated
 import com.zegreatrob.tools.digger.core.reportWarnings
@@ -45,6 +46,8 @@ private fun CliktCommand.report(format: OutputFormat, produce: () -> String): St
 } catch (escalated: WarningsEscalated) {
     reportFailure(format, escalated.message ?: "", "WARNINGS_AS_ERRORS")
 } catch (failure: TagVerificationFailure) {
+    reportFailure(format, failure.message, failure.code)
+} catch (failure: ReleaseQueryFailure) {
     reportFailure(format, failure.message, failure.code)
 } catch (failure: InvalidRevert) {
     reportFailure(format, failure.message, "INVALID_REVERT")

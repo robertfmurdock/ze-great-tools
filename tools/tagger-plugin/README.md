@@ -20,6 +20,14 @@ tagger {
 }
 ```
 
+## Give agents the Tagger skill
+
+Run `./gradlew showTaggerSkill -q --console=plain` to preview instructions for explaining
+the next version and snapshot reasons. Use the
+[project skill installer](../../README.md#install-project-skills-with-gradle) to share them.
+Ask for the next version in a fresh session. The answer should come from `calculateVersion`
+without running a release task.
+
 ## Query versions from a build script
 
 Use `tagger.lastVersionAndTag()` to read the previous version and tag from the configured working directory.

@@ -13,4 +13,5 @@ internal fun cli(tag: Tag = Tag(), calculateVersion: CalculateVersion = Calculat
     .subcommands(calculateVersion)
     .subcommands(tag)
     .subcommands(Guide())
+    .subcommands(Skill())
     .subcommands(GenerateSettingsFile())

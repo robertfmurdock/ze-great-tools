@@ -31,6 +31,25 @@ First-run workflow:
 4. Integrate into build scripts using --format=json for advanced automation with explicit status envelopes.
 5. Pipe output to downstream tools (e.g., Coupling for visualization and statistics).
 
+Reading a single release
+
+With complete history, use `digger release . --tag=v1` or
+`./gradlew diggerRelease --tag=v1 -q --console=plain`. Check the excluded
+`previousTagName` and `previousTagCommit` against your release records.
+Use `--only=authors` or `--only=stories` for one list. To trace individual changes,
+use `--include-commit-ids` on a summary and inspect each relevant commit with Git.
+
+Reading Gradle reports
+
+At a matching tag, `currentContributionData` covers the release ending at HEAD.
+After that tag, it covers the pending work. Read `digger/current.json` under the project's
+build directory. For the full history, read the array written by
+`allContributionData` to `digger/all.json` under the same directory.
+If the build overrides a task's `outputFile`, use that path instead. With `-PexportToGithub`
+and `GITHUB_ENV` set, the tasks append their results to the environment file instead of
+updating the reports. Only read a report after the task succeeds in file mode.
+An older file may survive a failed run.
+
 Checking release tags
 
 Both reports now credit commits up to a matching lightweight tag to that release. For example, a lightweight

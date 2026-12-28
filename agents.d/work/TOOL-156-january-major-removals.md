@@ -17,6 +17,10 @@ Deliver upgrade guidance with the major release so callers can identify changes 
 
 ## Compatible additions
 
+- [TOOL-322](../work_completed/TOOL-322-digger-release-boundary.md) — RoB approved including the previous release tag name and commit ID by default in both current and historical Digger reports. Verify current-major compatibility and document any migration needed at the major boundary.
+
+- Agent workflows include optional skills ([TOOL-310](../work_completed/TOOL-310-digger-skill.md), [TOOL-311](../work_completed/TOOL-311-tagger-skill.md), [TOOL-312](../work_completed/TOOL-312-project-skills.md)), compact release and card queries ([TOOL-315](../work_completed/TOOL-315-digger-release-query.md), [TOOL-316](../work_completed/TOOL-316-bounded-work-card-list.md)) and Digger commit evidence ([TOOL-318](../work_completed/TOOL-318-digger-commit-evidence.md)). Preserve existing commands, default payloads and Kotlin callers. No removal or default change proposed.
+
 - [TOOL-297](../work_completed/TOOL-297-configurable-card-checks.md) adds opt-in Work Cards field checks. Keep existing field declarations and unconfigured checks working. No default change or removal proposed.
 
 - [TOOL-291](../work_completed/TOOL-291-warnings-as-errors.md) warns on the current major when callers omit a setting whose default is approved to switch (Tagger push scope, Digger fresh tags, Fingerprint Maven inclusion and selection) or use Work Cards `--completion`. Callers can enforce migration with `warningsAsErrors`. At the boundary, remove each warning with its emission test when its default switches.

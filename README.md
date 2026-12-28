@@ -19,7 +19,42 @@
 ![NPM Version](https://img.shields.io/npm/v/@continuous-excellence/digger?label=npm%20@continuous-excellence/digger)
 [![Socket Badge](https://badge.socket.dev/npm/package/@continuous-excellence/digger)](https://socket.dev/npm/package/@continuous-excellence/digger)
 
-Basic tools for continuous development and release.
+## Choose a read-only command
+
+In a project that already uses these tools, run its local launcher from the repository root.
+Each package guide starts with a pinned npm alternative for Node.js 23+ and links to the
+Java 21 distribution. Git history queries need the relevant commits and release tags.
+
+| Question | npm package | First read |
+| --- | --- | --- |
+| What is the goal of a Markdown ticket? | [`@continuous-excellence/work-cards`](command-line-tools/work-cards-cli/README.md) | `work-cards explain ART-7 --section Goal` (use your ID and heading) |
+| Who contributed and which story IDs appear in this Git release? | [`@continuous-excellence/digger`](command-line-tools/digger-cli/README.md) | `digger current-contribution-data . --format=json` |
+| What is the next semantic version, and is it a snapshot? | [`@continuous-excellence/tagger`](command-line-tools/tagger-cli/README.md) | `tagger calculate-version --format=json` |
+
+Digger summarizes the release at HEAD or the work since the last matching tag. Tagger's
+calculation leaves tags unchanged.
+
+For agent guidance, see [Work Cards](skills/work-cards/SKILL.md), [Digger](skills/digger/SKILL.md)
+and [Tagger](skills/tagger/SKILL.md). When the installed launcher lists `skill` in its help,
+`work-cards skill`, `digger skill` or `tagger skill` prints instructions for that version.
+Teams can also [install the Work Cards skill](command-line-tools/work-cards-cli/README.md#give-agents-the-work-cards-skill).
+
+## Install project skills with Gradle
+
+If you apply Work Cards, Digger or Tagger in the root project, check `./gradlew tasks` for
+`installToolsSkills`. Only plugin versions that supply an export participate. Preview the
+available instructions with `showWorkCardsSkill`, `showDiggerSkill` or `showTaggerSkill`
+using `-q --console=plain`.
+
+Run `./gradlew :installToolsSkills` to write one `.agents/skills/<name>/SKILL.md` per
+participating root plugin. For Claude Code use `--target=claude` to select `.claude/skills`.
+A custom `--target=team/skills` names a project-relative **parent** directory. The existing
+`installWorkCardsSkill` command still takes the individual skill directory.
+
+Review the files before sharing them. Rerun after upgrading. Identical files stay untouched.
+The task reports each installation and fails on conflicting edits, leaving those files intact.
+Other skills may still be installed. Use `--force` only after reviewing **all** differences.
+Start a new agent session in the project to check discovery.
 
 ## Finding release versions
 

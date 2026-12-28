@@ -10,7 +10,7 @@ interface RecentWorkSkillTestSpec : WorkCardsSkillTestSpec {
     fun runExample(workspace: TestWorkspace, command: String): String
 
     @Test
-    fun exportedExamplesTraceLatestArchiveEntryToActiveWorkInBothDirections() = setup(object {
+    fun exportedExamplesTraceLatestArchiveEntryFromAShortListToActiveWorkInBothDirections() = setup(object {
         val workspace = TestWorkspace()
     }) {
         workspace.resolve("past/ART-1-old.md").writeText("# ART-1")
@@ -31,7 +31,8 @@ interface RecentWorkSkillTestSpec : WorkCardsSkillTestSpec {
         val explain = examples.single { "explain" in it && "--section" !in it }
         val references = examples.single { "references" in it.lowercase() }
         object {
-            val latestId = report(recent).lines().first { it.startsWith("- ") }.removePrefix("- ").substringBefore(" · ")
+            val archive = report(recent)
+            val latestId = archive.lines().first { it.startsWith("- ") }.removePrefix("- ").substringBefore(" · ")
             val release = report(explain.replace("ART-7", latestId))
             val incoming = report(references.replace("ART-7", latestId))
             val check = report(explain.replace("ART-7", "ART-4"))
@@ -42,6 +43,9 @@ interface RecentWorkSkillTestSpec : WorkCardsSkillTestSpec {
             }
         }
     } verifyAnd { reports ->
+        reports.archive.lines().first().assertIsEqualTo("**Archived work cards (3)** — showing 2. Use --limit=all for all matches.")
+        reports.archive.lines().filter { it.startsWith("- ") }.map { it.substringBefore(" · [") }
+            .assertIsEqualTo(listOf("- ART-6", "- ART-1"))
         reports.latestId.assertIsEqualTo("ART-6")
         reports.release.lines().last().assertIsEqualTo("2 → queue/ART-4-check.md")
         reports.incoming.lines().drop(1).assertIsEqualTo(
@@ -51,7 +55,7 @@ interface RecentWorkSkillTestSpec : WorkCardsSkillTestSpec {
         reports.docs.lines().first().assertIsEqualTo("ART-8 (active) — queue/ART-8-docs.md")
         reports.docs.lines()[3].assertIsEqualTo("3 | Update the guide.")
         reports.shallow.lines().filter { it.startsWith("- ") }.map { it.substringBefore(" · [") }
-            .assertIsEqualTo(listOf("- ART-1 · entered unknown", "- ART-6 · entered unknown", "- ART-9 · entered unknown"))
+            .assertIsEqualTo(listOf("- ART-1 · entered unknown", "- ART-6 · entered unknown"))
     } teardown {
         workspace.deleteRecursively()
     }

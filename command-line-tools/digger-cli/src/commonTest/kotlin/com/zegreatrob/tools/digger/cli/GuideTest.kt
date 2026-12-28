@@ -7,6 +7,18 @@ import kotlin.test.Test
 
 class GuideTest {
     @Test
+    fun skillDistinguishesCurrentWorkFromEarlierCredit() = setup(object {
+        val command = cli()
+    }) exercise {
+        command.test("skill")
+    } verify { result ->
+        result.statusCode.assertIsEqualTo(0, result.output)
+        result.output.startsWith("---\nname: digger\ndescription: ").assertIsEqualTo(true)
+        result.output.lines().filter { it.startsWith("    ") }
+            .assertIsEqualTo(listOf("    digger current-contribution-data . --format=json", "    digger release . --tag=v1 --format=json"))
+    }
+
+    @Test
     fun guideCommandShowsFitAssessment() = setup(object {
         val command = cli()
     }) exercise {

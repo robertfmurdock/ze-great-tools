@@ -1,5 +1,6 @@
 package com.zegreatrob.tools
 
+import com.zegreatrob.tools.skills.registerToolSkill
 import com.zegreatrob.tools.tagger.CalculateVersion
 import com.zegreatrob.tools.tagger.CommitReport
 import com.zegreatrob.tools.tagger.GithubAssetsTask
@@ -12,6 +13,7 @@ import com.zegreatrob.tools.tagger.TaggerExtension
 import com.zegreatrob.tools.tagger.TaggerGuideTask
 import com.zegreatrob.tools.tagger.ValidateGithubReleaseAssets
 import com.zegreatrob.tools.tagger.core.TagWarnings
+import com.zegreatrob.tools.tagger.guide.taggerSkill
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.Task
@@ -20,6 +22,7 @@ import org.gradle.api.tasks.Exec
 
 class TaggerPlugin : Plugin<Project> {
     override fun apply(project: Project) {
+        project.registerToolSkill("tagger") { taggerSkill(gradle = true) }
         project.plugins.apply("base")
         val tagger = createTaggerExtension(project)
         val exportToGithub = project.findProperty("exportToGithub")
@@ -83,7 +86,7 @@ class TaggerPlugin : Plugin<Project> {
     private fun registerTaggerGuideTask(project: Project) {
         project.tasks.register("taggerGuide", TaggerGuideTask::class.java) { task ->
             task.group = "help"
-            task.description = "Display comprehensive usage guide and best practices"
+            task.description = "Explain how Tagger calculates versions and when it can create a release tag."
         }
     }
 

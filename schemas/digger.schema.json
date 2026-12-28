@@ -115,6 +115,27 @@
             "null"
           ]
         },
+        "includeCommitIds": {
+          "description": "Include the full commit IDs in each contribution, newest first.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "releaseTag": {
+          "description": "Exact release tag for the release query. Omit for the current contribution.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "releaseOnly": {
+          "description": "Fields for the release query: summary, authors or stories.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "warningsAsErrors": {
           "description": "Treat warnings as errors and exit with a nonzero status.",
           "type": [
@@ -142,6 +163,9 @@
         "annotatedTagsOnly": true,
         "requireFreshTags": true,
         "tagRemote": true,
+        "includeCommitIds": true,
+        "releaseTag": true,
+        "releaseOnly": true,
         "warningsAsErrors": true
       }
     }

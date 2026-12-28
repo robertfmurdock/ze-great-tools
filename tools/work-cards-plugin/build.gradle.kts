@@ -11,6 +11,7 @@ kotlin {
 }
 
 dependencies {
+    implementation(project(":skills-gradle"))
     implementation(project(":work-cards-core"))
 }
 

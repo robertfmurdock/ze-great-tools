@@ -1,10 +1,12 @@
 package com.zegreatrob.tools.workcards
 
+import com.zegreatrob.tools.skills.includeToolSkill
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 
 class WorkCardsPlugin : Plugin<Project> {
     override fun apply(project: Project) {
+        project.includeToolSkill("work-cards", ::gradleWorkCardsSkill)
         val extension = project.extensions.create("workCards", WorkCardsExtension::class.java).apply {
             activeDirectory.convention(WorkCardLayout.DEFAULT_ACTIVE_DIRECTORY)
             archivedDirectory.convention(WorkCardLayout.DEFAULT_ARCHIVED_DIRECTORY)

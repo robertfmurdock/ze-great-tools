@@ -9,5 +9,9 @@ class WorkCards : NoOpCliktCommand(name = "work-cards") {
         versionOption(WORK_CARDS_VERSION)
     }
 
-    override fun help(context: Context) = "Read work cards kept as Markdown files in a workspace."
+    override fun help(context: Context) = """
+        Read Markdown work cards. For one section, use your card ID, heading and workspace path:
+
+        work-cards explain ART-7 --section Goal --workspace /path/to/project
+    """.trimIndent()
 }

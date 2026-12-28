@@ -5,11 +5,14 @@ import com.zegreatrob.tools.digger.json.toJsonString
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.provider.ListProperty
+import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.Internal
+import org.gradle.api.tasks.Optional
 import org.gradle.api.tasks.OutputFile
 import org.gradle.api.tasks.TaskAction
 import org.gradle.api.tasks.UntrackedTask
+import org.gradle.api.tasks.options.Option
 import java.io.FileOutputStream
 
 @UntrackedTask(because = "Contribution data depends on live Git history and can export to the environment")
@@ -19,6 +22,11 @@ abstract class CurrentContributionData : DefaultTask() {
 
     @Input
     var exportToGithubEnv: Boolean = false
+
+    @get:Input
+    @get:Optional
+    @get:Option(option = "include-commit-ids", description = "Include full commit IDs in each summary, newest first.")
+    val includeCommitIds: Property<Boolean> = project.objects.property(Boolean::class.java)
 
     @get:OutputFile
     abstract val outputFile: RegularFileProperty
@@ -35,7 +43,7 @@ abstract class CurrentContributionData : DefaultTask() {
         } else {
             null
         }
-        val output = diggerExtension.currentContributionData(configurationWarnings.get()).toJsonString()
+        val output = diggerExtension.currentContributionData(configurationWarnings.get(), includeCommitIds.orNull).toJsonString()
 
         val githubEnvFile = System.getenv("GITHUB_ENV")
         if (exportToGithubEnv && githubEnvFile != null) {

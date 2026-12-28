@@ -2,6 +2,7 @@ package com.zegreatrob.tools.workcards
 
 import com.zegreatrob.tools.InternalToolsApi
 
+// Previously published Gradle plugins can resolve this core through another Tools plugin.
 @InternalToolsApi
 fun workCardsSkill(
     explain: String,
@@ -13,10 +14,25 @@ fun workCardsSkill(
     filter: String,
     next: String,
     example: String,
+): String = workCardsSkill(explain, section, references, list, archived, recent, filter, null, null, next, example)
+
+@InternalToolsApi
+fun workCardsSkill(
+    explain: String,
+    section: String,
+    references: String,
+    list: String,
+    archived: String,
+    recent: String,
+    filter: String,
+    check: String?,
+    checkScope: String?,
+    next: String,
+    example: String,
 ): String = """
     ---
     name: work-cards
-    description: Look up Git-backed Markdown work cards by ID or section, find links before moving a card, trace recent work to active cards, list matching cards, or choose the next card ID. Use for work card requests, not general Markdown edits.
+    description: Read Markdown work cards by ID or section, find incoming links${if (check == null) "" else " or missing fields"}, trace recent work, filter cards or choose the next card ID. Skip general Markdown edits.
     ---
 
     # Work cards
@@ -51,11 +67,11 @@ fun workCardsSkill(
 
         $list
         $archived
-        $filter
+        $filter${listingAdvice(check, checkScope)}
 
     ## What just finished and where can I help?
 
-    Use the project's launcher to list cards by when they last entered the archive.
+    Sort by when cards last entered the archive.
 
         $recent
 
@@ -84,3 +100,22 @@ fun workCardsSkill(
     If settings are missing, consult project guidance or report what is missing.
     Do not invent a field, template or workflow.
 """.trimIndent()
+
+private fun listingAdvice(check: String?, scope: String?) = if (check == null) {
+    ""
+} else {
+    """
+
+    For a few cards, set the requested limit. Use `--limit=all` when checking every match.
+
+    ## Missing estimates or reviews
+
+    $scope
+
+        $check
+
+    With no applicable rule, an empty result proves nothing. Check status and
+    `fromId` (same prefix, inclusive number). Verify policy dates separately.
+    A blank or absent value is missing. Filtering for the displayed fallback
+    finds cards that literally contain it."""
+}

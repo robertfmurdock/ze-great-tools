@@ -30,6 +30,14 @@ To make any warning fail the report, set `digger { warningsAsErrors.set(true) }`
 `.digger`. The extension overrides the file. Each warning is still logged, then the task fails before writing or
 exporting credits.
 
+## Give agents the Digger skill
+
+Run `./gradlew showDiggerSkill -q --console=plain` to preview instructions for identifying
+contributors and story IDs at a release or since the last tag. Use the
+[project skill installer](../../README.md#install-project-skills-with-gradle) to share them.
+After installation, ask for credit on a specific earlier release and check that the answer
+excludes later commits.
+
 ## Read and write contributions in Kotlin
 
 The `com.zegreatrob.tools:digger-json` library supports Kotlin/JVM and Kotlin/JS consumers of contribution files.
@@ -77,6 +85,28 @@ Patterns and the label can also be set in a `.digger` file or a shared `.ze-grea
 in the project's `workingDirectory`; see the
 [Digger Guide](../digger-guide/src/commonMain/resources/help/digger-guide.md) for precedence, and the
 [convention file schemas](../../docs/convention-file-schemas.md) for editor validation.
+
+### Read one release
+
+```shell
+./gradlew diggerRelease --tag=5.11.2 --only=authors -q --console=plain
+./gradlew diggerRelease --tag=5.11.2 --only=stories -q --console=plain
+./gradlew diggerRelease --include-commit-ids -q --console=plain
+```
+
+The task prints JSON directly. Replace the tag with the exact release name from your full history.
+Use `--only=summary` for the whole contribution. Omit the selector to query the current contribution.
+The task uses `releaseTag` and `releaseOnly` from `.digger` when the corresponding options are absent.
+The authors and stories projections return just one list with its boundaries. Only the summary is a
+complete `Contribution` suitable for `ContributionParser`.
+
+For all three reports, `--include-commit-ids` adds full IDs in Git log order to summaries. Set
+`digger { includeCommitIds.set(true) }` for the tasks and extension methods, or set `includeCommitIds`
+in `.digger`. Task options take precedence over extension settings, then the file. The default is false.
+
+Each summary identifies the excluded release with `previousTagName` and `previousTagCommit` when
+available. Both properties are null for old files and windows without a previous release. The
+first included commit can predate that release on a merged branch.
 
 ### CurrentContributionData
 

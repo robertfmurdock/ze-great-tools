@@ -40,6 +40,12 @@ data class DiggerConfig(
     val requireFreshTags: Boolean? = null,
     @ConventionSetting("Configured Git remote publishing releases. Required for verification with multiple remotes.")
     val tagRemote: String? = null,
+    @ConventionSetting("Include the full commit IDs in each contribution, newest first.")
+    val includeCommitIds: Boolean? = null,
+    @ConventionSetting("Exact release tag for the release query. Omit for the current contribution.")
+    val releaseTag: String? = null,
+    @ConventionSetting("Fields for the release query: summary, authors or stories.")
+    val releaseOnly: String? = null,
     @ConventionSetting("Treat warnings as errors and exit with a nonzero status.")
     val warningsAsErrors: Boolean? = null,
 )
@@ -118,5 +124,8 @@ fun DiggerConfig.orElse(fallback: DiggerConfig) = DiggerConfig(
     annotatedTagsOnly = annotatedTagsOnly ?: fallback.annotatedTagsOnly,
     requireFreshTags = requireFreshTags ?: fallback.requireFreshTags,
     tagRemote = tagRemote ?: fallback.tagRemote,
+    includeCommitIds = includeCommitIds ?: fallback.includeCommitIds,
+    releaseTag = releaseTag ?: fallback.releaseTag,
+    releaseOnly = releaseOnly ?: fallback.releaseOnly,
     warningsAsErrors = warningsAsErrors ?: fallback.warningsAsErrors,
 )

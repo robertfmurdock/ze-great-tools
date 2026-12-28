@@ -1,7 +1,27 @@
 # Work Cards CLI
 
-Read the Markdown cards your team keeps in Git. Start with the active list, choose a card
-by ID, then read the part you need. You can also find links to a card before moving it.
+Read one section of a Markdown task card, even in another checkout. Substitute the project's
+ticket ID, heading and workspace path. Without `.work-cards`, the default directories are
+`agents.d/work` and `agents.d/work_completed` under the workspace.
+
+With Node.js 23+ (`node --version`), check the project launcher against the lockfile before use.
+If the versions differ, check the installed command's help before using newer options.
+
+```sh
+./node_modules/.bin/work-cards --version
+./node_modules/.bin/work-cards explain ART-7 --section Goal --workspace /path/to/project
+```
+
+If absent, npm can download this pinned example into its cache without adding a project dependency.
+Alternatively use the [Java 21 distribution](#install-the-jvm-cli).
+
+```sh
+npx --package=@continuous-excellence/work-cards@5.29.0 work-cards explain ART-7 --section Goal --workspace /path/to/project
+```
+
+Read the section on stdout and diagnostics on stderr. If the card is missing, check the workspace
+and directory settings with `work-cards explain --help`. For repeated lookups,
+[install the agent skill](#give-agents-the-work-cards-skill).
 
 ## Install the JVM CLI
 
@@ -51,6 +71,12 @@ accepted by both Java and JavaScript. A leading `(?i)` enables case-insensitive 
 on both. Other Java-specific syntax, such as `\Q...\E`, and regex error messages can differ.
 
 ## Give agents the Work Cards skill
+
+For a project that might use either the CLI or Gradle, copy
+`skills/work-cards/SKILL.md` from [the Tools repository](https://github.com/robertfmurdock/ze-great-tools)
+to `.agents/skills/work-cards/SKILL.md`.
+The portable entry reads instructions from the installed launcher. Install only
+one entry per host. The CLI export below already includes its commands.
 
 From the project root, install the skill for the CLI in one step.
 
@@ -164,6 +190,7 @@ to override them for `list`, `explain`, `references`, or `next`.
 | Option                   | Default  | Meaning                                             |
 |--------------------------|----------|-----------------------------------------------------|
 | `--status <name>`        | `active` | Cards to list: `active`, `archived`, `all`          |
+| `--limit <N>`            | `all`    | First N matches after filtering and sorting         |
 | `--field <json>`         | none     | Field to report after each title; repeatable        |
 | `--filter-field <name>`  | none     | Configured field to filter                          |
 | `--filter-value <value>` | none     | Exact text or decimal threshold                     |
@@ -191,9 +218,14 @@ empty results follow the
 
 ```shell
 work-cards list --status=archived --sort=created
-work-cards list --status=archived --sort=entered
+work-cards list --status=archived --sort=entered --limit=5
 work-cards list --status=all --field '{"name":"done","frontmatterKey":"done","missing":"?"}' --sort=field:done --direction=oldest
 ```
+
+The second command shows up to five recent archive entries. Use a positive
+integer for `--limit` or set `"limit": 5` in `.work-cards`. The heading keeps
+the total match count and says when rows were omitted. Use `--limit=all`
+for the full list.
 
 Use `id` for the default numeric order, `created` for first appearance,
 `entered` for the start of the current status or `field:NAME` for a configured

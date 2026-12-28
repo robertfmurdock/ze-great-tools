@@ -17,6 +17,11 @@ abstract class ListWorkCardsTask : WorkCardsTask() {
     @get:Option(option = "card-status", description = "Which work cards to list: active, archived, or all")
     abstract val status: Property<WorkCardListStatus>
 
+    @get:Input
+    @get:Optional
+    @get:Option(option = "limit", description = "Show the first N matches after sorting. Use all for every match (default).")
+    val limit: Property<String> = project.objects.property(String::class.java)
+
     @get:Internal
     abstract val workspace: DirectoryProperty
 
@@ -62,6 +67,7 @@ abstract class ListWorkCardsTask : WorkCardsTask() {
     @TaskAction
     fun list() {
         val selection = status.get()
+        val maximum = workCardLimit(limit.orNull)
         val filter = workCardFilter(filterField.orNull, filterValue.orNull, filterOperator.orNull)
         val cards = layout().sortedWorkCards(
             selection,
@@ -72,7 +78,7 @@ abstract class ListWorkCardsTask : WorkCardsTask() {
             completion.orNull,
             warn = ::warn,
         )
-        report(cards.toText(selection))
+        report(cards.toText(selection, limit = maximum))
     }
 
     private fun layout() = WorkCardLayout(

@@ -27,7 +27,8 @@ class WorkCardsSkillFunctionalTest :
         "listWorkCards",
         "listWorkCards --card-status=archived",
         "listWorkCards --filter-field=size --filter-value=S",
-        "listWorkCards --card-status=archived --sort=entered",
+        "checkWorkCards --json",
+        "listWorkCards --card-status=archived --sort=entered --limit=2",
         "nextWorkCardId --prefix=ART",
         "showWorkCardExample",
     ).map { "./gradlew $it -q --console=plain" }

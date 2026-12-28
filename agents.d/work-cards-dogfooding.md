@@ -47,6 +47,8 @@ The seven launches account for most of the increase, including commands that do 
 
 ## Getting started
 
+Follow-up — [TOOL-308](work_completed/TOOL-308-cold-agent-study.md) — Measure voluntary tool use and cost in fresh agent sessions.
+
 - **2026-12-15** — Opening [TOOL-111](work_completed/TOOL-111-render-cli-markdown.md), I used the project skill to run `./gradlew nextWorkCardId --prefix=TOOL showWorkCardExample -q --console=plain`. One invocation supplied the next ID and the card structure without a directory scan or help lookup.
 
 - **2026-12-14** — After [TOOL-110](work_completed/TOOL-110-install-and-dogfood-work-cards-skill.md), a fresh Codex session asked for TOOL-108’s goal and source lines read the context index and project skill, then ran only `explainWorkCard --card=TOOL-108 --section=Goal` with quiet flags. It correctly cited lines 5–7 without help, listings, file searches or extra card reads. AGENTS.md points to the skill, so automatic selection and fallback cannot be distinguished from this run.
@@ -66,6 +68,8 @@ The seven launches account for most of the increase, including commands that do 
 - **2026-12-13** — During [TOOL-107](work_completed/TOOL-107-work-card-publication-review.md), the installed CLI and Gradle agreed on seven reports. A typo in `--field` suggested changing Kotlin code, `nextWorkCardId` without a prefix suggested editing the task, and an empty `references` report printed only a heading. Repeated the affected commands after improving recovery and empty output in this checkout.
 
 ## Reading a card
+
+- **2026-12-28** — For [TOOL-308](work_completed/TOOL-308-cold-agent-study.md), the local Gradle `explainWorkCard --card=TOOL-156 --section=Goal` report returned 422 bytes in 3.32 s against a 24,016-byte card. A targeted `rg -n -A 6` returned 340 bytes in 0.008 s with the section length known. The skill file was 2,913 bytes. The report supplied boundaries without guessing the context length. Single observations before adding follow-up links, with project instructions present. No token count.
 
 - **2026-12-15** — During TOOL-111, piping `work-cards explain TOOL-111 --section Goal` from both packaged launchers preserved the path and original lines 5–8. The same command in a terminal rendered the heading without line numbers. The piped report gave me the source locations directly.
 
@@ -115,6 +119,8 @@ The seven launches account for most of the increase, including commands that do 
 
 ## Cards in another repository
 
+Follow-up — [TOOL-314](work_completed/TOOL-314-cli-first-use.md) — Give agents a short reproducible first read with each CLI.
+
 - **2026-12-10** — Reading Coupling's cards for the comparison used `cat`. Coupling has no work card plugin (only its own `listOpenWorkCards`), and this build's `explainWorkCard` has no workspace option. The `work-cards` CLI accepts `--workspace` but was not installed. Publication is [TOOL-86](work_completed/TOOL-86-publish-work-card-cli-and-plugin.md); Coupling's metadata needs are [TOOL-93](work_completed/TOOL-93-work-card-metadata-for-downstream-repos.md).
 - **2026-12-10** — Executing TOOL-92, `explainWorkCard --card=TOOL-92` served as the card read and its local reference list matched the links that needed context. Coupling's CPL-98 and CPL-102 precedents were again read with `cat` from a local checkout, for the same reason as above.
 - **2026-12-10** — Executing TOOL-93, `explainWorkCard --card=TOOL-93` served as the card read. Checking the plugin against Coupling's cards needed a scratch Gradle project that copied `agents.d/work` and included this repository's `tools` build, because the plugin is unpublished and Coupling's own build cannot apply it.
@@ -124,5 +130,7 @@ The seven launches account for most of the increase, including commands that do 
 - **2026-12-20** — [TOOL-159](work_completed/TOOL-159-assess-work-cards.md), Dashboard. The exported archive example starts at DASH-1. With npm 5.11.1, adding `--sort entered` surfaced DASH-30. Its explanation led to DASH-24, while `references DASH-30` found DASH-31’s next step at line 60 without searching Markdown. Dashboard’s local 5.5.0 install rejected the sort despite the newer lockfile. [TOOL-169](work_completed/TOOL-169-recent-work-skill.md) covers discovery.
 
 ## Finding an unanswered review question
+
+Follow-up — [TOOL-320](work_completed/TOOL-320-missing-field-discovery.md) — Help agents find missing card fields without scanning display labels.
 
 **2026-12-25 · [TOOL-295](work_completed/TOOL-295-explore-required-card-content.md#execution-log)** — At `105665ad` the JVM CLI displayed `UNANSWERED` on 282 archived rows. Filtering that field for `UNANSWERED` returned zero. Missing text is display-only. The listing still needed a manual scan and a decision about which cards predated the rule.

@@ -9,6 +9,7 @@ brief: Digger-first Git history queries and local dogfooding
 
 Reach for Digger first when you need to summarize commits for a release or handoff, identify who worked on a set of changes, or pull story IDs and version markers from commit messages. Use the repository's installed or pinned Digger and request JSON on stdout. Digger calls each summarized group of commits a *contribution* and uses tags to choose its boundaries.
 
+- Use `digger release . --tag=5.11.2` for one release (substitute the exact tag). Omit the tag for the current contribution. Use `--only=authors` or `--only=stories` for a smaller answer, or `--include-commit-ids` for commit evidence. Check `previousTagName` and `previousTagCommit` for the lower boundary when present.
 - Run `digger current-contribution-data . --format=json` from the target repo for the current contribution. When the latest matching tag is at HEAD, Digger reports the contribution ending at that tag.
 - Use `digger all-contribution-data . --format=json` when the task needs contribution windows across tags. Confirm that the checkout has the history and tags needed for the question.
 - Use Git directly for working-tree state, diffs, exact refs or ranges, individual commit evidence, and writes. If the task needs a different range or more detail than Digger provides, use Git for the missing evidence and continue the task.

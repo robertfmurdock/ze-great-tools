@@ -8,6 +8,7 @@ import com.zegreatrob.tools.digger.core.reportWarnings
 import com.zegreatrob.tools.digger.json.ConventionFileException
 import com.zegreatrob.tools.digger.json.DiggerConfig
 import com.zegreatrob.tools.digger.json.loadDiggerConfig
+import com.zegreatrob.tools.digger.json.releaseJson
 import com.zegreatrob.tools.digger.json.toConventionRegex
 import org.gradle.api.GradleException
 import org.gradle.api.logging.Logging
@@ -76,6 +77,10 @@ open class DiggerExtension(private val objectFactory: ObjectFactory) {
         .convention(fileConfig.map { it.requireFreshTags ?: freshTagsDefault.default(DiggerCore.Defaults.REQUIRE_FRESH_TAGS) })
 
     @Input
+    val includeCommitIds: Property<Boolean> = objectFactory.property(Boolean::class.java)
+        .convention(fileConfig.map { it.includeCommitIds ?: false })
+
+    @Input
     val warningsAsErrors: Property<Boolean> = objectFactory.property(Boolean::class.java)
         .convention(fileConfig.map { it.warningsAsErrors ?: false })
 
@@ -102,12 +107,13 @@ open class DiggerExtension(private val objectFactory: ObjectFactory) {
         DiggerCore.FRESH_TAGS_DEFAULT_CHANGE.takeIf { freshTagsDefault.usedWhile { requireFreshTags.get() } },
     )
 
-    private fun core(warn: (String) -> Unit) = DiggerCore(
+    private fun core(warn: (String) -> Unit, collectIds: Boolean?) = DiggerCore(
         label = label.get().ifBlank { null },
         tagRegex = tagRegex.get(),
         annotatedTagsOnly = annotatedTagsOnly.get(),
         requireFreshTags = requireFreshTags.get(),
         tagRemote = tagRemote.orNull,
+        includeCommitIds = collectIds ?: includeCommitIds.get(),
         gitWrapper = gitWrapper,
         warn = warn,
         messageDigger = MessageDigger(
@@ -137,12 +143,16 @@ open class DiggerExtension(private val objectFactory: ObjectFactory) {
 
     fun currentContributionData() = currentContributionData(configurationWarnings.get())
 
-    internal fun allContributionData(configurationWarnings: List<String>) = reporting(configurationWarnings) { warn ->
-        core(warn).allContributionData()
+    internal fun allContributionData(configurationWarnings: List<String>, collectIds: Boolean? = null) = reporting(configurationWarnings) { warn ->
+        core(warn, collectIds).allContributionData()
     }
 
-    internal fun currentContributionData(configurationWarnings: List<String>) = reporting(configurationWarnings) { warn ->
-        core(warn).currentContributionData()
+    internal fun currentContributionData(configurationWarnings: List<String>, collectIds: Boolean? = null) = reporting(configurationWarnings) { warn ->
+        core(warn, collectIds).currentContributionData()
+    }
+
+    internal fun release(configurationWarnings: List<String>, tag: String?, only: String?, collectIds: Boolean?) = reporting(configurationWarnings) { warn ->
+        core(warn, collectIds).releaseJson(tag, only)
     }
 
     fun headId(): String = gitWrapper.headCommitId()

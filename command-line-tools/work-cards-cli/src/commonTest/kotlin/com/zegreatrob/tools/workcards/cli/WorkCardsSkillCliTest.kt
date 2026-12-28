@@ -39,7 +39,8 @@ class WorkCardsSkillCliTest :
         "work-cards list",
         "work-cards list --status archived",
         "work-cards list --filter-field size --filter-value S",
-        "work-cards list --status archived --sort entered",
+        "work-cards check --json",
+        "work-cards list --status archived --sort entered --limit=2",
         "work-cards next --prefix ART",
         "work-cards example",
     )

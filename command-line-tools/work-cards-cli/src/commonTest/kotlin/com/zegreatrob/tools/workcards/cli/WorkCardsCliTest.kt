@@ -1,5 +1,6 @@
 package com.zegreatrob.tools.workcards.cli
 
+import com.github.ajalt.clikt.testing.test
 import com.zegreatrob.minassert.assertIsEqualTo
 import com.zegreatrob.testmints.setup
 import com.zegreatrob.tools.workcards.TestWorkspace
@@ -8,6 +9,16 @@ import com.zegreatrob.tools.workcards.writeText
 import kotlin.test.Test
 
 class WorkCardsCliTest {
+    @Test
+    fun helpShowsHowToReadOneSectionInAnotherWorkspace() = setup(object {
+        val command = cli()
+    }) exercise {
+        command.test("--help")
+    } verify { result ->
+        val help = result.stdout.replace(Regex("\\s+"), " ")
+        help.contains("work-cards explain ART-7 --section Goal --workspace").assertIsEqualTo(true, help)
+    }
+
     @Test
     fun reportsVersion() = setup(object {
         val workspace = TestWorkspace()

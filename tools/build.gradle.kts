@@ -40,6 +40,7 @@ fingerprintConfig {
         "fingerprint-plugin",
         "github-checks-plugin",
         "npm-package-plugin",
+        "skills-gradle",
         "tagger-plugin",
         "tagger-gradle",
         "tools-annotations",

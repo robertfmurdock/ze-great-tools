@@ -7,6 +7,7 @@ import com.zegreatrob.tools.adapter.git.ReleaseTag
 import com.zegreatrob.tools.adapter.git.RepositoryDepth
 
 @InternalToolsApi
+@OptIn(ExperimentalVersionOverloading::class)
 class DiggerCore(
     private val label: String?,
     private val gitWrapper: GitAdapter,
@@ -16,6 +17,7 @@ class DiggerCore(
     private val annotatedTagsOnly: Boolean = Defaults.ANNOTATED_TAGS_ONLY,
     private val requireFreshTags: Boolean? = null,
     private val tagRemote: String? = null,
+    @IntroducedAt("5.30.0") private val includeCommitIds: Boolean = false,
 ) {
     private fun matchingTags(): List<ReleaseTag> {
         if (requireFreshTags == null) warn(FRESH_TAGS_DEFAULT_CHANGE)
@@ -32,22 +34,39 @@ class DiggerCore(
     fun currentContributionData() = with(gitWrapper) {
         val tags = matchingTags()
         warnIfShallow()
-        if (tags.isEmpty()) return@with contribution(null, log())
+        if (tags.isEmpty()) return@with contribution(null, null, log())
         val head = headCommitId()
         val boundaries = tags.releaseBoundaries(head, historyIds(head))
-        contribution(boundaries.head, currentContributionCommits(boundaries.previous.firstOrNull()))
+        val previous = boundaries.previous.firstOrNull()
+        contribution(boundaries.head, previous, currentContributionCommits(previous))
+    }
+
+    fun release(tag: String?) = with(gitWrapper) {
+        if (tag == null) return@with currentContributionData()
+        val tags = matchingTags()
+        if (repositoryDepth() == RepositoryDepth.SHALLOW) {
+            throw ReleaseQueryFailure("SHALLOW_HISTORY", "Cannot select release '$tag' in a shallow checkout. Fetch full history and tags.")
+        }
+        val head = headCommitId()
+        val (selected, previous) = tags.releaseBoundaries(head, historyIds(head)).named(tag)
+        contribution(selected, previous, gitRange(selected.commitId, previous?.commitId))
     }
 
     fun allContributionData() = with(gitWrapper) {
         val tags = matchingTags()
         warnIfShallow()
-        allContributionCommits(tags, if (tags.isEmpty()) log() else releaseHistory()).map { (tag, commits) -> contribution(tag, commits) }
+        allContributionCommits(tags, if (tags.isEmpty()) log() else releaseHistory()).map { (tag, previous, commits) ->
+            contribution(tag, previous, commits)
+        }
     }
 
-    private fun contribution(tag: ReleaseTag?, commits: List<CommitRef>) = messageDigger.contribution(commits, warn).copy(
+    private fun contribution(tag: ReleaseTag?, previous: ReleaseTag?, commits: List<CommitRef>) = messageDigger.contribution(commits, warn).copy(
         label = label,
         tagName = tag?.ref?.name,
         tagDateTime = tag?.dateTime,
+        previousTagName = previous?.ref?.name,
+        previousTagCommit = previous?.commitId,
+        commitIds = if (includeCommitIds) commits.map(CommitRef::id) else null,
     )
 
     companion object {
@@ -65,7 +84,18 @@ class DiggerCore(
     }
 }
 
+@InternalToolsApi
+class ReleaseQueryFailure(val code: String, override val message: String) : RuntimeException(message)
+
 internal data class ReleaseBoundaries(val head: ReleaseTag?, val previous: Sequence<ReleaseTag>)
+
+private fun ReleaseBoundaries.named(tag: String): Pair<ReleaseTag, ReleaseTag?> {
+    val releases = listOfNotNull(head).asSequence() + previous
+    val window = releases.dropWhile { it.ref.name != tag }.take(2).toList()
+    val selected = window.firstOrNull()
+        ?: throw ReleaseQueryFailure("UNKNOWN_RELEASE", "No matching release '$tag' in the history of HEAD.")
+    return selected to window.getOrNull(1)
+}
 
 internal fun List<ReleaseTag>.releaseBoundaries(head: String, history: Sequence<String>): ReleaseBoundaries {
     // Git lists aliases in preference order. Keep the first eligible name for each commit.

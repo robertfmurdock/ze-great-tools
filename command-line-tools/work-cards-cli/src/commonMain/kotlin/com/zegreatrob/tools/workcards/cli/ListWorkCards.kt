@@ -13,6 +13,7 @@ import com.zegreatrob.tools.workcards.absoluteNormalized
 import com.zegreatrob.tools.workcards.sortedWorkCards
 import com.zegreatrob.tools.workcards.toText
 import com.zegreatrob.tools.workcards.workCardFilter
+import com.zegreatrob.tools.workcards.workCardLimit
 
 class ListWorkCards : WorkCardsCommand("list") {
     override fun help(context: Context) = "List work cards as Markdown with workspace-relative path links."
@@ -31,6 +32,7 @@ class ListWorkCards : WorkCardsCommand("list") {
     private val archivedDirectory by archivedDirectoryOption()
     private val fields by fieldOption()
     private val format by formatOption()
+    private val limit by option("--limit", help = "Show the first N matches after sorting. Use all for every match (default).")
     private val sort by option("--sort", help = "Order by id (default), created, entered or field:NAME (UTC). Unknown dates last.")
     private val completion by option("--completion", help = "Deprecated archive order. Use --sort=entered or --sort=field:NAME.")
     private val direction by option("--direction", help = "Date order: newest (default) or oldest")
@@ -41,6 +43,7 @@ class ListWorkCards : WorkCardsCommand("list") {
     override fun run() {
         val selection = WorkCardListStatus.valueOf(status.uppercase())
         try {
+            val maximum = workCardLimit(limit)
             val options = OrderOptions(sort, completion, direction).withDefaults(
                 OrderOptions(settings["sort"], settings["completion"], settings["direction"]),
             )
@@ -55,7 +58,7 @@ class ListWorkCards : WorkCardsCommand("list") {
             )
             reportWarnings()
             val render = markdownRenderer(format)
-            val source = cards.toText(selection, linkPaths = render == null || terminal.terminalInfo.ansiHyperLinks)
+            val source = cards.toText(selection, linkPaths = render == null || terminal.terminalInfo.ansiHyperLinks, limit = maximum)
             echo(render?.invoke(source) ?: source)
         } catch (failure: IllegalArgumentException) {
             throw CliktError(failure.message.orEmpty(), statusCode = 1)

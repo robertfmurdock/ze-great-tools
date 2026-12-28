@@ -6,6 +6,7 @@ import com.zegreatrob.testmints.setup
 import com.zegreatrob.tools.cli.readFromFile
 import com.zegreatrob.tools.cli.writeToFile
 import com.zegreatrob.tools.digger.AllContributionTestSpec
+import com.zegreatrob.tools.test.git.defaultAuthors
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
@@ -75,9 +76,108 @@ class AllContributionDataTest : AllContributionTestSpec {
         )
     }
 
+    override fun runRelease(vararg options: String): String {
+        val result = cli().test(listOf("release", projectDir, "--format=json") + options)
+        result.statusCode.assertIsEqualTo(0, result.output)
+        return Json.parseToJsonElement(result.stdout).jsonObject.getValue("data").toString()
+    }
+
     override fun verifyOutput(result: AllContributionTestSpec.AllContributionDataResult) {
         result.output.lines().filterNot { it.startsWith("WARNING: ") }.joinToString("\n")
             .assertIsEqualTo("Data written to ${outputFile}\n")
+    }
+
+    @Test
+    fun namedReleaseMatchesItsHistoryEntryAndReadsOnlyThatLogRange() = setup(object {
+        lateinit var first: String
+        lateinit var second: String
+    }) {
+        val git = initializeGitRepo(listOf("first"))
+        first = git.headCommitId()
+        git.newAnnotatedTag("v1", "HEAD", "Ada", "ada@example.org")
+        git.commit("second [TOOL-2]", "Bob", "bob@example.org", "Bob", "bob@example.org")
+        second = git.headCommitId()
+        git.newAnnotatedTag("v2", "HEAD", "Ada", "ada@example.org")
+        git.commit("later [TOOL-3]", "Jane", "jane@example.org", "Jane", "jane@example.org")
+        """{"releaseTag":"v2","includeCommitIds":false}""".writeToFile("$projectDir/.digger")
+    } exercise {
+        cli().test(listOf("--show-commands", "release", projectDir, "--include-commit-ids")) to
+            cli().test(listOf("all-contribution-data", projectDir, "--include-commit-ids", "--format=json"))
+    } verify { (release, history) ->
+        release.statusCode.assertIsEqualTo(0, release.output)
+        history.statusCode.assertIsEqualTo(0, history.output)
+        val selected = Json.parseToJsonElement(release.stdout).jsonObject.getValue("data").jsonObject
+        val all = Json.parseToJsonElement(history.stdout).jsonObject.getValue("data").jsonArray
+        selected.assertIsEqualTo(all.single { it.jsonObject["tagName"]?.jsonPrimitive?.content == "v2" }.jsonObject)
+        selected["commitIds"]?.jsonArray?.map { it.jsonPrimitive.content }.assertIsEqualTo(listOf(second))
+        val log = release.stderr.lines().single { "git --no-pager log " in it }
+        log.endsWith("^$first $second").assertIsEqualTo(true, log)
+    }
+
+    @Test
+    fun configuredAuthorProjectionExcludesPendingWorkAndStoryDetails() = setup(object {}) {
+        val git = initializeGitRepo(listOf("first [TOOL-1]"))
+        git.newAnnotatedTag("v1", "HEAD", "Ada", "ada@example.org")
+        git.commit("pending [TOOL-2]", "Jane", "jane@example.org", "Jane", "jane@example.org")
+        """{"releaseTag":"v1","releaseOnly":"authors"}""".writeToFile("$projectDir/.digger")
+    } exercise {
+        runRelease()
+    } verify { output ->
+        val report = Json.parseToJsonElement(output).jsonObject
+        report.keys.assertIsEqualTo(setOf("tagName", "lastCommit", "authors"))
+        report["authors"]?.jsonArray?.map { it.jsonPrimitive.content }.assertIsEqualTo(defaultAuthors)
+    }
+
+    @Test
+    fun pendingWindowWithoutStoriesReturnsAnEmptyListAndItsHead() = setup(object {
+        lateinit var head: String
+    }) {
+        head = initializeGitRepo(listOf("pending")).headCommitId()
+    } exercise {
+        runRelease("--only=stories")
+    } verify { output ->
+        val report = Json.parseToJsonElement(output).jsonObject
+        report.keys.assertIsEqualTo(setOf("lastCommit", "storyIds"))
+        report["lastCommit"]?.jsonPrimitive?.content.assertIsEqualTo(head)
+        report["storyIds"]?.jsonArray?.size.assertIsEqualTo(0)
+    }
+
+    @Test
+    fun mistypedProjectionFailsBeforeTryingToReachThePublisher() = setup(object {}) {
+        initializeGitRepo(listOf("pending")).addRemote("offline", "$projectDir/unavailable")
+    } exercise {
+        cli().test(listOf("--show-commands", "release", projectDir, "--only=story", "--require-fresh-tags", "--tag-remote=offline"))
+    } verify { result ->
+        result.statusCode.assertIsEqualTo(1, result.output)
+        val response = Json.parseToJsonElement(result.stdout).jsonObject
+        response["code"]?.jsonPrimitive?.content.assertIsEqualTo("INVALID_PROJECTION")
+        result.stderr.contains("ls-remote").assertIsEqualTo(false)
+    }
+
+    @Test
+    fun missingReleaseCannotFallBackToPendingCredits() = setup(object {}) {
+        initializeGitRepo(listOf("pending [TOOL-4]"))
+    } exercise {
+        cli().test(listOf("release", projectDir, "--tag=absent"))
+    } verify { result ->
+        result.statusCode.assertIsEqualTo(1, result.output)
+        val response = Json.parseToJsonElement(result.stdout).jsonObject
+        response["code"]?.jsonPrimitive?.content.assertIsEqualTo("UNKNOWN_RELEASE")
+        response["data"].assertIsEqualTo(null)
+    }
+
+    @Test
+    fun namedReleaseRejectsIncompleteHistoryEvenWithTheTargetTag() = setup(object {}) {
+        val git = initializeGitRepo(listOf("first", "second"))
+        git.newAnnotatedTag("v2", "HEAD", "Ada", "ada@example.org")
+        git.headCommitId().writeToFile("$projectDir/.git/shallow")
+    } exercise {
+        cli().test(listOf("release", projectDir, "--tag=v2"))
+    } verify { result ->
+        result.statusCode.assertIsEqualTo(1, result.output)
+        val response = Json.parseToJsonElement(result.stdout).jsonObject
+        response["code"]?.jsonPrimitive?.content.assertIsEqualTo("SHALLOW_HISTORY")
+        response["data"].assertIsEqualTo(null)
     }
 
     @Test

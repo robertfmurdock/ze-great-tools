@@ -119,7 +119,8 @@ class CheckWorkCardsFunctionalTest : CheckWorkCardsTestSpec {
                 }
                 """.trimIndent(),
             )
-            workCardsRunner(workspace, "check", "--configuration-cache").run()
+            // Re-read edits between builds even when file watcher events arrive late.
+            workCardsRunner(workspace, "check", "--configuration-cache", "--no-watch-fs").run()
         }
     }) {
         workspace.resolve("settings.gradle").writeText("")

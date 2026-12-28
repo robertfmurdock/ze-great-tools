@@ -22,22 +22,20 @@ plugins {
 val generatedDirectory = project.layout.buildDirectory.dir("generated-sources/templates/kotlin/main")
 
 npmCli {
-    description.set("Privacy-controlled git analytics for team insights. CLI for extracting contribution statistics, commit analysis, and developer metrics from git repositories.")
+    description.set("Get a Git release summary with contributors, co-authors, story IDs and contribution statistics grouped by release tag.")
     keywords.set(
         listOf(
             "git-analytics",
             "contribution-tracking",
-            "team-metrics",
+            "release-summary",
+            "git-tags",
+            "contributors",
+            "co-authors",
+            "story-ids",
             "git-statistics",
             "commit-analysis",
-            "developer-metrics",
-            "code-statistics",
             "git",
-            "contribution",
-            "pair",
-            "agile",
-            "coaching",
-            "statistics",
+            "json",
         ),
     )
 }

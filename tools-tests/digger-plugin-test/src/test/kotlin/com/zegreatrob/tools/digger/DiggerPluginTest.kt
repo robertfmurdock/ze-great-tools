@@ -8,13 +8,19 @@ import kotlin.test.Test
 
 class DiggerPluginTest {
     @Test
-    fun `plugin registers task`() = setup(object {
+    fun `report descriptions point to both files under the configured build directory`() = setup(object {
         val project = ProjectBuilder.builder().build()
+        val reports = project.layout.projectDirectory.dir("reports")
     }) exercise {
         project.plugins.apply("com.zegreatrob.tools.digger")
+        project.layout.buildDirectory.set(reports)
     } verify {
-        project.tasks.findByName("currentContributionData")
-            .assertIsNotEqualTo(null, "Expected currentContributionData task to be registered")
+        val current = project.tasks.getByName("currentContributionData") as CurrentContributionData
+        val all = project.tasks.getByName("allContributionData") as AllContributionData
+        val currentPath = current.outputFile.get().asFile.relativeTo(reports.asFile).invariantSeparatorsPath
+        val allPath = all.outputFile.get().asFile.relativeTo(reports.asFile).invariantSeparatorsPath
+        current.description.orEmpty().contains(currentPath).assertIsEqualTo(true, "Missing $currentPath in current report help")
+        all.description.orEmpty().contains(allPath).assertIsEqualTo(true, "Missing $allPath in history report help")
     }
 
     @Test

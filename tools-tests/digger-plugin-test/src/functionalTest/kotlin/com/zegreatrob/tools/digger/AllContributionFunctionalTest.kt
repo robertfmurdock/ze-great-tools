@@ -2,6 +2,7 @@ package com.zegreatrob.tools.digger
 
 import org.gradle.testkit.runner.GradleRunner
 import java.io.File
+import java.io.StringWriter
 
 class AllContributionFunctionalTest : AllContributionTestSpec {
     override lateinit var projectDir: String
@@ -77,6 +78,17 @@ class AllContributionFunctionalTest : AllContributionTestSpec {
     }
 
     private var enableTransparency: Boolean = false
+
+    override fun runRelease(vararg options: String): String {
+        val stdout = StringWriter()
+        GradleRunner.create()
+            .withPluginClasspath()
+            .withArguments(listOf("diggerRelease", "-q", "--configuration-cache", "--no-watch-fs") + options)
+            .withProjectDir(File(projectDir))
+            .forwardStdOutput(stdout)
+            .build()
+        return stdout.toString()
+    }
 
     override fun runAllContributionDataExpectingFailure(): String = GradleRunner.create()
         .withPluginClasspath()

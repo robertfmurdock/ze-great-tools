@@ -88,12 +88,15 @@ tagger [--version] <command>
   calculate-version [--format=json] [<git-repo>]  # next semver from git history
   tag --version <VERSION> [<git-repo>]            # create + push annotated tag
   guide                                           # fit assessment + workflow
+  skill                                           # print portable SKILL.md
   generate-settings-file                          # create .tagger template
 ```
 
 **Digger:**
 ```
 digger [--version] <command>
+  release <git-repo> [--tag=TAG] [--only=authors|stories]  # one contribution as JSON
+  skill                                             # print portable SKILL.md
   current-contribution-data [<options>] <git-repo>  # data since latest tag → currentContributionData.json
   all-contribution-data [<options>] <git-repo>      # data across all tags → allContributionData.json
   generate-settings-file [--file[=<path>]] [--merge=true]  # default .digger settings (stdout or PWD file)

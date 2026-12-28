@@ -3,7 +3,28 @@
 ![GitHub tag (latest by date)](https://img.shields.io/github/v/tag/robertfmurdock/ze-great-tools?label=Release)
 ![NPM Version](https://img.shields.io/npm/v/@continuous-excellence/digger?label=npm%20@continuous-excellence/digger)
 
-A program for extracting 'contribution data' from git repositories into JSON files.
+Get a Git release summary with contributors and story IDs. At a matching tag the report covers
+that release. After the tag it covers pending work. Start at the repository root with full Git
+history and release tags.
+
+With Node.js 23+ (`node --version`), check the project launcher against the lockfile before use.
+If the versions differ, check the installed command's help before using newer options.
+
+```sh
+./node_modules/.bin/digger --version
+./node_modules/.bin/digger current-contribution-data . --format=json
+```
+
+If absent, npm can download this pinned example into its cache without adding a project dependency.
+Alternatively use the [Java 21 distribution](#jvm-distribution-alternative).
+
+```sh
+npx --package=@continuous-excellence/digger@5.29.0 digger current-contribution-data . --format=json
+```
+
+Read JSON on stdout and diagnostics on stderr. Omitting `--format=json` writes a file instead.
+Without `.digger`, check the default tag matching and local tags with `digger guide`.
+If verification fails, resolve the reported history or publisher issue before relying on any file.
 
 ## Installation
 
@@ -16,7 +37,7 @@ You can install the tool using any NPM-like system. The npm package requires Nod
 ```bash
 npm i -D @continuous-excellence/digger # this will install it into a project as a dev dependency
 
-npx digger current-contribution-data $(pwd) # You can use npx to run a project's programs easily
+./node_modules/.bin/digger current-contribution-data . --format=json
 ```
 
 #### Global Example
@@ -131,12 +152,40 @@ tagger generate-settings-file --file=.zgt
 digger generate-settings-file --file=.zgt --merge=true
 ```
 
+### Read one release
+
+`digger release .` prints the current contribution in a JSON success envelope. Choose a specific
+release by its exact tag to exclude later work. For example, in this repository:
+
+```shell
+digger release . --tag=5.11.2 --only=authors
+digger release . --tag=5.11.2 --only=stories
+digger release . --tag=5.11.2 --include-commit-ids
+```
+
+The first two commands print the boundaries and one list, including an empty array if nothing matches.
+The third prints the whole summary with a newest-first `commitIds` array. Use `git show <id>`
+to inspect which change altered a story or read its attribution trailers. A story mention alone
+cannot establish delivery. With `--format=text`, the command writes `release.json` by default.
+
+A named query requires complete history and a matching tag reachable from HEAD. When several tags
+name the same commit, use the one Digger selects in the history report. Check the previous release
+against your records before trusting the result. Local tags may be missing.
+
+Set `releaseTag` and `releaseOnly` in `.digger` for release queries. Explicit `--tag` and
+`--only=summary|authors|stories` override the corresponding settings. For all three report commands,
+`--include-commit-ids` and `--no-include-commit-ids` override `includeCommitIds` (default false).
+A projection includes only the requested list and boundaries.
+
 ### Current Contribution Data
 
 The `current-contribution-data` command will collect the most recent contribution to the repository.
 
 When HEAD is at the latest matching tag, the report covers the release ending there. After another commit,
-it covers the work since that tag. To look up an earlier release, use `all-contribution-data`.
+it covers the work since that tag. To look up an earlier release, use `digger release . --tag=<tag>`.
+On a prospective merge commit the result includes unreleased target-branch work. A final squash or
+rebase can change the evidence. `previousTagName` and `previousTagCommit` identify the excluded
+release. The report omits both when it finds no earlier boundary.
 
 #### Output
 
@@ -186,13 +235,13 @@ The flag works with all subcommands and doesn't affect stdout (normal output rem
 
 ## Structured Output
 
-Both commands support structured output via the `--format` flag. Use `--format=json` for advanced build automation that
+All three commands support structured output via the `--format` flag. Use `--format=json` for advanced build automation that
 needs explicit status envelopes and error handling.
 
 ### Format Options
 
-- `--format=text` (default): Writes JSON to a file and prints a confirmation message
-- `--format=json`: Outputs structured JSON to stdout wrapped in a status envelope
+- `--format=text` writes JSON to a file and prints confirmation. The current and all reports use this by default.
+- `--format=json` prints a JSON status envelope on stdout. The release query uses this by default.
 
 ### Text Mode (Default)
 
@@ -227,8 +276,7 @@ is missing or unexpected. A missing previous tag can include earlier work even w
 
 Follow the [release credit example](../../docs/cli-json-schemas.md#credit-a-tagged-release) to select exactly
 one window with Bash and jq, read its email addresses and story IDs, and check the range against Git.
-Use `digger current-contribution-data . --format=json` at the latest matching tag or
-`digger all-contribution-data . --format=json` when HEAD has moved on.
+Use `digger release . --tag=5.11.2` to retrieve just that window even when HEAD has moved on.
 
 For other automation tasks, see the [parsing examples](../../docs/cli-json-schemas.md#parsing-examples)
 for story IDs, author addresses and version markers.
@@ -241,6 +289,7 @@ For a full listing of the available options in the program, please use the built
 digger --help
 digger current-contribution-data --help
 digger all-contribution-data --help
+digger release --help
 ```
 
 For fit-assessment guidance and workflow recommendations:

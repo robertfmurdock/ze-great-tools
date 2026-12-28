@@ -51,8 +51,8 @@ kotlin {
 npmCli {
     files.set(listOf("kotlin/**/*.js", "kotlin/bin/work-cards", "README.md", "LICENSE"))
     repositoryUrl.set("git+https://github.com/robertfmurdock/ze-great-tools.git")
-    description.set("List, explain and find references to Markdown work cards in Git repositories.")
-    keywords.set(listOf("markdown", "work-cards", "project-management"))
+    description.set("Read Markdown task cards in Git by ticket ID or heading. List work cards and find incoming links before moving a card.")
+    keywords.set(listOf("markdown", "work-cards", "task-cards", "tickets", "backlinks", "git", "agent-skills"))
 }
 
 tasks.withType<CreateStartScripts>().configureEach { applicationName = project.cliCommand }

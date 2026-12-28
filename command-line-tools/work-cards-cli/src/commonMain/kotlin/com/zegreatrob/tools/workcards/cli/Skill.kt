@@ -40,8 +40,10 @@ class Skill : WorkCardsCommand("skill") {
         references = "work-cards references ART-7",
         list = "work-cards list",
         archived = "work-cards list --status archived",
-        recent = "work-cards list --status archived --sort entered",
+        recent = "work-cards list --status archived --sort entered --limit=2",
         filter = "work-cards list --filter-field size --filter-value S",
+        check = "work-cards check --json",
+        checkScope = "Inspect `rules` in `.work-cards`. For a one-time [report](https://github.com/robertfmurdock/ze-great-tools/blob/main/command-line-tools/work-cards-cli/README.md#check-for-missing-fields), pass `--field` and `--rule` with `onMissing` set to `report`. Each replaces its configured array.",
         next = "work-cards next --prefix ART",
         example = "work-cards example",
     )

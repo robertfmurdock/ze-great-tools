@@ -14,6 +14,8 @@ internal fun cli(injectedWarnings: List<String>) = Digger()
     .subcommands(
         CurrentContributionData(injectedWarnings),
         AllContributionData(injectedWarnings),
+        Release(injectedWarnings),
         GenerateSettingsFile(),
         Guide(),
+        Skill(),
     )

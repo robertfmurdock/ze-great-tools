@@ -3,7 +3,27 @@
 ![GitHub tag (latest by date)](https://img.shields.io/github/v/tag/robertfmurdock/ze-great-tools?label=Release)
 ![NPM Version](https://img.shields.io/npm/v/@continuous-excellence/tagger?label=npm%20@continuous-excellence/tagger)
 
-An opinionated program for automatic semantic versioning via git tags and information in commits.
+Calculate the next semantic version from Git tags and commit messages without creating or pushing a tag.
+Start at the repository root with full Git history and release tags.
+
+With Node.js 23+ (`node --version`), check the project launcher against the lockfile before use.
+If the versions differ, check the installed command's help before using newer options.
+
+```sh
+./node_modules/.bin/tagger --version
+./node_modules/.bin/tagger calculate-version --format=json
+```
+
+If absent, npm can download this pinned example into its cache without adding a project dependency.
+Alternatively use the [Java 21 distribution](#jvm-distribution).
+
+```sh
+npx --package=@continuous-excellence/tagger@5.29.0 tagger calculate-version --format=json
+```
+
+Read the decision on stdout and diagnostics on stderr. Without `.tagger`, check the defaults in
+`tagger calculate-version --help`. For errors or unexpected snapshots, check the reported reason,
+branch and tag history before attempting a release.
 
 ## Installation
 
@@ -18,7 +38,7 @@ You can install the tool using any NPM-like system. The npm package requires Nod
 ```bash
 npm i -D @continuous-excellence/tagger # this will install it into a project as a dev dependency
 
-npx tagger calculate-version # You can use npx to run a project's programs easily
+./node_modules/.bin/tagger calculate-version --format=json
 ```
 
 #### Global Example

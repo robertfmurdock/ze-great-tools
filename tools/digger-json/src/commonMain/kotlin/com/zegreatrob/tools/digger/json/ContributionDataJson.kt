@@ -20,6 +20,9 @@ internal data class ContributionJson(
     val label: String? = null,
     val tagName: String? = null,
     val tagDateTime: Instant? = null,
+    val previousTagName: String? = null,
+    val previousTagCommit: String? = null,
+    val commitIds: List<String>? = null,
 )
 
 fun Iterable<Contribution>.toJsonString(): String = Json.encodeToString(map(Contribution::toJsonModel))
@@ -52,6 +55,9 @@ private fun Contribution.toJsonModel() = ContributionJson(
     label = label,
     tagName = tagName,
     tagDateTime = tagDateTime,
+    previousTagName = previousTagName,
+    previousTagCommit = previousTagCommit,
+    commitIds = commitIds,
     commitCount = commitCount,
 )
 
@@ -67,5 +73,8 @@ private fun ContributionJson.toModel() = Contribution(
     label = label,
     tagName = tagName,
     tagDateTime = tagDateTime,
+    previousTagName = previousTagName,
+    previousTagCommit = previousTagCommit,
+    commitIds = commitIds,
     commitCount = commitCount,
 )

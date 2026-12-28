@@ -53,7 +53,8 @@ class TaggerTest {
     }) exercise {
         command.test("--help")
     } verify { result ->
-        result.output.contains("--format=json").assertIsEqualTo(true, "Help should mention JSON format")
+        val help = result.output.replace(Regex("\\s+"), " ")
+        help.contains("tagger calculate-version --format=json").assertIsEqualTo(true, help)
         result.output.contains("machine-readable").assertIsEqualTo(true, "Help should mention machine-readable output")
     }
 

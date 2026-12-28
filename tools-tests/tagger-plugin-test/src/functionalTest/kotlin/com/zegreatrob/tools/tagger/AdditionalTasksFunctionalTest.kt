@@ -14,6 +14,55 @@ import java.io.File
 import kotlin.test.Test
 
 class AdditionalTasksFunctionalTest {
+    @Test
+    fun projectInstallsOnlyAppliedSkillsAndPreservesTeamEdits() = setup(object : TemporaryProject() {
+        val skills = File(projectDir, ".claude/skills")
+        val teamSkill = skills.resolve("tagger/SKILL.md")
+    }) {
+        writeBuildFileWithDigger(projectDir)
+        teamSkill.parentFile.mkdirs()
+        teamSkill.writeText("Team instructions")
+    } exercise {
+        pluginRunner(projectDir)
+            .withArguments("installToolsSkills", "--target=claude", "--configuration-cache", "--no-watch-fs")
+            .buildAndFail().output
+    } verify { output ->
+        output.contains("Installed .claude/skills/digger/SKILL.md").assertIsEqualTo(true, output)
+        output.contains(".claude/skills/tagger/SKILL.md differs").assertIsEqualTo(true, output)
+        teamSkill.readText().assertIsEqualTo("Team instructions")
+        skills.resolve("digger/SKILL.md").readLines().filter { it.startsWith("    ") }.assertIsEqualTo(
+            listOf("    ./gradlew currentContributionData -q --console=plain", "    ./gradlew diggerRelease --tag=v1 -q --console=plain"),
+        )
+        skills.list()?.sorted().assertIsEqualTo(listOf("digger", "tagger"))
+    }
+
+    @Test
+    fun eachProjectInstallsItsOwnSkillsRegardlessOfPluginOrder() = setup(object : TemporaryProject() {
+        val child = File(projectDir, "versioning")
+    }) {
+        child.mkdirs()
+        File(projectDir, "settings.gradle").writeText("include 'versioning'")
+        File(projectDir, "build.gradle").writeText(
+            """
+            plugins {
+                id 'com.zegreatrob.tools.digger'
+                id 'com.zegreatrob.tools.tagger'
+            }
+            """.trimIndent(),
+        )
+        child.resolve("build.gradle").writeText("plugins { id 'com.zegreatrob.tools.tagger' }")
+    } exercise {
+        pluginRunner(projectDir)
+            .withArguments("installToolsSkills", "--configuration-cache", "--no-watch-fs")
+            .build()
+    } verify {
+        val rootSkills = File(projectDir, ".agents/skills")
+        rootSkills.list()?.sorted().assertIsEqualTo(listOf("digger", "tagger"))
+        child.resolve(".agents/skills").list()?.toList().assertIsEqualTo(listOf("tagger"))
+        rootSkills.resolve("tagger/SKILL.md").readLines().filter { it.startsWith("    ") }
+            .assertIsEqualTo(listOf("    ./gradlew calculateVersion -q --console=plain"))
+    }
+
     private open class TemporaryProject : AutoCloseable {
         val projectDir = createTempDirectory().also { File(it, "settings.gradle").writeText("") }
 

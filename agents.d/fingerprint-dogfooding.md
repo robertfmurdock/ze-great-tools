@@ -4,6 +4,8 @@ Follow the [agent tool dogfooding guidance](context/WORK_CHECKLIST.md#agent-tool
 
 ## Covering the release graph
 
+Follow-up — [TOOL-321](work_completed/TOOL-321-fingerprint-cache-guidance.md) — Explain why a cached Fingerprint comparison can hide checkout paths.
+
 - **2026-12-22** — [TOOL-275](work_completed/TOOL-275-tools-selective-publication.md), local 9.9.8 against staged 5.23.0. `compareRelease` preserved the previous-version inventory across Linux CLI preparation. `planPublication` selected 898074 of 2527472 bytes, exactly matching the prior planner with that inventory. The version record alone missed changed delivery evidence. The new preview gate stopped a deferred marker changed to failure.
 
 - **2026-12-22** — [TOOL-274](work_completed/TOOL-274-fingerprint-tools-distribution.md), local bootstrap. The published delivery API consumed archived file objects and origin histories directly. Replaying a cleared Portal rejection selected one plugin and no Central bytes. Tools still needs a tagged build for each older Portal origin.

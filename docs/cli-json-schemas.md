@@ -120,7 +120,7 @@ For a real attempt, [gate publication on success](../command-line-tools/tagger-c
 
 ## Digger CLI
 
-Both reports exit unsuccessfully and return an error envelope without `data` when optional tag verification fails.
+All Digger reports exit unsuccessfully and return an error envelope without `data` when optional tag verification fails.
 The `code` distinguishes `TAG_MISMATCH`, `TAG_AUTHENTICATION_FAILED`, `TAG_HOST_KEY_FAILED`,
 `TAG_PUBLISHER_TIMEOUT`, and `TAG_PUBLISHER_UNAVAILABLE`. Other verification errors, including ambiguous
 remote selection, return `TAG_VERIFICATION_FAILED`.
@@ -134,6 +134,17 @@ there. Once HEAD advances, it reports subsequent work.
 
 The CLI puts an array of contribution objects in `data`, grouped by matching tags. The array can include
 untagged work. Select a release by its exact `tagName` regardless of its position.
+
+### release
+
+`digger release . --tag=5.11.2` returns one contribution in `data` by default. Without a tag
+or a configured `releaseTag`, the command selects the current contribution. `--only=authors`
+or `--only=stories` returns `lastCommit`, available tag boundaries (`tagName`, `previousTagName`,
+`previousTagCommit`) and exactly one array (`authors` or `storyIds`). An empty array is valid.
+
+A named release fails with `UNKNOWN_RELEASE` for a missing, ineligible or unreachable name,
+or `SHALLOW_HISTORY` for incomplete history. An invalid field selection returns `INVALID_PROJECTION`.
+No error response contains contribution data.
 
 ### Credit a tagged release
 
@@ -198,6 +209,10 @@ and `commitCount` (an integer). Optional fields are omitted when absent.
 
 - `dateTime` and `firstCommitDateTime` give the latest and earliest commit timestamps in ISO 8601 format.
 - `label` is the configured string. A tagged contribution can include `tagName` and the ISO 8601 `tagDateTime`.
+- `previousTagName` and `previousTagCommit` identify the excluded tag and the commit it points to.
+  Both are absent in older reports and when no previous matching tag was selected.
+- `commitIds` is an optional array of full Git IDs in log order, starting with `lastCommit`.
+  Enable it with `--include-commit-ids`. It contains no messages or author details.
 - `ease` is the highest integer ease score. `semver` is the highest-priority version marker.
 - `storyIds` lists distinct IDs in order of first appearance, starting with the oldest commit.
   The default pattern reads square brackets in commit subjects.

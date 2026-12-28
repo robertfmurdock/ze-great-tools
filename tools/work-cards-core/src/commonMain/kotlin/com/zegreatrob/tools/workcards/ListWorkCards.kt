@@ -139,10 +139,20 @@ private fun List<ListedWorkCard>.withDisplayValues(fields: List<WorkCardField>):
     }
 }
 
-fun List<ListedWorkCard>.toText(selection: WorkCardListStatus, linkPaths: Boolean = true): String {
+fun workCardLimit(value: String?): Int? = when (value) {
+    null, "all" -> null
+    else -> requireNotNull(value.toIntOrNull()?.takeIf { it > 0 }) { "Use a positive integer or all for --limit. Received '$value'." }
+}
+
+// Keep the original JVM default-argument entry point for previously compiled Gradle plugins.
+fun List<ListedWorkCard>.toText(selection: WorkCardListStatus, linkPaths: Boolean = true): String = toText(selection, linkPaths, limit = null)
+
+fun List<ListedWorkCard>.toText(selection: WorkCardListStatus, linkPaths: Boolean = true, limit: Int?): String {
     val summary = "**${selection.label.replaceFirstChar(Char::uppercase)} work cards ($size)**"
     if (isEmpty()) return "$summary\n\nNo work cards found."
-    return joinToString("\n", prefix = "$summary\n\n") { it.markdown(selection, linkPaths) }
+    val count = minOf(size, limit ?: size)
+    val notice = if (count < size) " — showing $count. Use --limit=all for all matches." else ""
+    return subList(0, count).joinToString("\n", prefix = "$summary$notice\n\n") { it.markdown(selection, linkPaths) }
 }
 
 private fun ListedWorkCard.markdown(selection: WorkCardListStatus, linkPaths: Boolean): String {

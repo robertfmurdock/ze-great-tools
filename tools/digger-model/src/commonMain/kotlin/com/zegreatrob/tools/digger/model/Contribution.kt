@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalTime::class)
+@file:OptIn(ExperimentalTime::class, ExperimentalVersionOverloading::class)
 
 package com.zegreatrob.tools.digger.model
 
@@ -18,6 +18,9 @@ data class Contribution(
     val label: String?,
     val tagName: String?,
     val tagDateTime: Instant?,
+    @IntroducedAt("5.30.0") val previousTagName: String? = null,
+    @IntroducedAt("5.30.0") val previousTagCommit: String? = null,
+    @IntroducedAt("5.30.0") val commitIds: List<String>? = null,
 ) {
     @Deprecated(
         "A contribution can carry several story IDs. Use storyIds instead. May be removed in next major version",

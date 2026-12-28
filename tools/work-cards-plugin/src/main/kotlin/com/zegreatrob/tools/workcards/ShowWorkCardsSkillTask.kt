@@ -17,8 +17,10 @@ fun gradleWorkCardsSkill(): String = workCardsSkill(
     references = command("findWorkCardReferences --card=ART-7"),
     list = command("listWorkCards"),
     archived = command("listWorkCards --card-status=archived"),
-    recent = command("listWorkCards --card-status=archived --sort=entered"),
+    recent = command("listWorkCards --card-status=archived --sort=entered --limit=2"),
     filter = command("listWorkCards --filter-field=size --filter-value=S"),
+    check = command("checkWorkCards --json"),
+    checkScope = "Inspect `checkField` rules in the build. See [field checks](https://github.com/robertfmurdock/ze-great-tools/blob/main/tools/work-cards-plugin/README.md#check-for-missing-fields).",
     next = command("nextWorkCardId --prefix=ART"),
     example = command("showWorkCardExample"),
 )

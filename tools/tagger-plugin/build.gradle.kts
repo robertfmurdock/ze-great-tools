@@ -16,6 +16,7 @@ kotlin {
 }
 
 dependencies {
+    implementation(project(":skills-gradle"))
     implementation(platform(project(":dependency-bom")))
     implementation(project(":tagger-gradle"))
     implementation(project(":tagger-guide"))

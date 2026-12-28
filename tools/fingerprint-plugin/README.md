@@ -343,6 +343,33 @@ in archives up to 64 MiB. It skips dependencies, unreadable or unfamiliar layout
 reports. Gradle skips the inspection when the generating task is up to date or restored from cache.
 Silence cannot establish reproducibility. The warning leaves reports and comparison results unchanged.
 
+### When a cached match disappears on a fresh runner
+
+If `planSelectivePublication` advances many versions after a checkout moves, start with the reason
+column in `build/selective/plan.tsv`. Separate publications with changed files from dependents that
+advance because they reference those publications. A saved digest alone cannot identify the files,
+their producer or the checkout where they were compiled.
+
+1. Check the task outcomes for both compilation and fingerprint generation. A compiler task marked
+   `FROM-CACHE` can restore a KLIB containing a different checkout's path. Even a fresh inspection
+   may miss that path because it searches for the current build root. A cached or up-to-date
+   generation task skips the inspection altogether.
+2. In two fresh checkout directories, use the same revision, uniform comparison version, toolchain,
+   targets and other inputs. Run `./gradlew generatePublicationFingerprints --no-build-cache -Pversion=1.2.3`
+   in each publishing build, substituting your comparison version. Start without previous project
+   outputs and confirm the producer tasks ran. Save both inventories and the corresponding archives.
+3. [Compare the saved inventories](#compare-saved-maven-publications) offline. For changed KLIBs,
+   compare the IR string tables for checkout paths and check the corresponding module checksums.
+   Repeat at the original path if you need to rule out variation between builds in the same location.
+   These checks require no staging or publication.
+
+In a [TestMints comparison](../../agents.d/selective-publication-ideas.md#fresh-runners-and-checkout-paths),
+the second checkout restored outputs from the first and retained all 107 publications without a
+warning. With fresh compilation, 80 publications changed directly and 25 more advanced through
+references. The [producer fix](../../agents.d/work_completed/TOOL-262-portable-klib-output.md)
+used relative source paths and provided a debugger command for published dependencies. Check source
+lookup on each affected target before adopting a similar change.
+
 ## Treat warnings as errors
 
 To fail on any Fingerprint warning instead of only logging it, set this in the root `build.gradle.kts`.

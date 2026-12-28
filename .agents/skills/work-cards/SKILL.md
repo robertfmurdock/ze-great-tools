@@ -1,6 +1,6 @@
 ---
 name: work-cards
-description: Look up Git-backed Markdown work cards by ID or section, find links before moving a card, trace recent work to active cards, list matching cards, or choose the next card ID. Use for work card requests, not general Markdown edits.
+description: Read Markdown work cards by ID or section, find incoming links or missing fields, trace recent work, filter cards or choose the next card ID. Skip general Markdown edits.
 ---
 
 # Work cards
@@ -37,11 +37,24 @@ match on a configured field.
     ./gradlew listWorkCards --card-status=archived -q --console=plain
     ./gradlew listWorkCards --filter-field=size --filter-value=S -q --console=plain
 
+For a few cards, set the requested limit. Use `--limit=all` when checking every match.
+
+## Missing estimates or reviews
+
+Inspect `checkField` rules in the build. See [field checks](https://github.com/robertfmurdock/ze-great-tools/blob/main/tools/work-cards-plugin/README.md#check-for-missing-fields).
+
+    ./gradlew checkWorkCards --json -q --console=plain
+
+With no applicable rule, an empty result proves nothing. Check status and
+`fromId` (same prefix, inclusive number). Verify policy dates separately.
+A blank or absent value is missing. Filtering for the displayed fallback
+finds cards that literally contain it.
+
 ## What just finished and where can I help?
 
-Use the project's launcher to list cards by when they last entered the archive.
+Sort by when cards last entered the archive.
 
-    ./gradlew listWorkCards --card-status=archived --sort=entered -q --console=plain
+    ./gradlew listWorkCards --card-status=archived --sort=entered --limit=2 -q --console=plain
 
 Newest comes first by default. Check configured filters and direction.
 If the command fails, check the launcher's options and configured sort or

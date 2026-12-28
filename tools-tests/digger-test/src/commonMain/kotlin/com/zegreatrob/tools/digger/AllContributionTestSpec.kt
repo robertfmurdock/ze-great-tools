@@ -4,6 +4,7 @@ import com.zegreatrob.minassert.assertIsEqualTo
 import com.zegreatrob.testmints.async.asyncSetup
 import com.zegreatrob.tools.adapter.git.CommitRef
 import com.zegreatrob.tools.adapter.git.TagRef
+import com.zegreatrob.tools.adapter.git.runProcess
 import com.zegreatrob.tools.cli.writeToFile
 import com.zegreatrob.tools.digger.json.ContributionParser.parseContributions
 import com.zegreatrob.tools.digger.model.Contribution
@@ -16,6 +17,10 @@ import com.zegreatrob.tools.test.git.initializeGitRepo
 import com.zegreatrob.tools.test.git.mergeInBranch
 import com.zegreatrob.tools.test.git.removeDirectory
 import com.zegreatrob.tools.test.git.switchToNewBranch
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -32,6 +37,7 @@ interface AllContributionTestSpec : SetupWithOverrides {
     fun setupWithDefaults()
     fun runAllContributionData(): AllContributionDataResult
     fun runAllContributionDataExpectingFailure(): String
+    fun runRelease(vararg options: String): String
     fun verifyOutput(result: AllContributionDataResult) = Unit
     private fun <C : Any> longAsyncSetup(
         context: C,
@@ -202,6 +208,32 @@ interface AllContributionTestSpec : SetupWithOverrides {
     }
 
     @Test
+    fun earlierReleaseIncludesOnlyItsOwnStoriesAndBoundaries() = longAsyncSetup(object {
+        lateinit var lower: TagRef
+        lateinit var upper: TagRef
+    }) {
+        setupWithDefaults()
+        val git = initializeGitRepo(listOf("first [TOOL-1]"))
+        git.config("user.name", "Test")
+        git.config("user.email", "test@example.org")
+        lower = git.addTag("v1")
+        git.addCommitWithMessage("second [TOOL-2] [TOOL-3]")
+        upper = git.addTag("v2")
+        git.addCommitWithMessage("pending [TOOL-3] [TOOL-4]")
+        """{"requireFreshTags":false,"releaseTag":"v1","releaseOnly":"authors"}""".writeToFile("$projectDir/.digger")
+    } exercise {
+        runRelease("--tag=v2", "--only=stories")
+    } verify { output ->
+        val report = Json.parseToJsonElement(output).jsonObject
+        report.keys.assertIsEqualTo(setOf("tagName", "lastCommit", "previousTagName", "previousTagCommit", "storyIds"))
+        report["storyIds"]?.jsonArray?.map { it.jsonPrimitive.content }.assertIsEqualTo(listOf("TOOL-2", "TOOL-3"))
+        report["tagName"]?.jsonPrimitive?.content.assertIsEqualTo(upper.name)
+        report["lastCommit"]?.jsonPrimitive?.content.assertIsEqualTo(upper.commitId)
+        report["previousTagName"]?.jsonPrimitive?.content.assertIsEqualTo(lower.name)
+        report["previousTagCommit"]?.jsonPrimitive?.content.assertIsEqualTo(lower.commitId)
+    }
+
+    @Test
     fun willIncludeAllTagSegments() = longAsyncSetup(object {
         lateinit var firstCommit: CommitRef
         lateinit var firstRelease: TagRef
@@ -240,6 +272,7 @@ interface AllContributionTestSpec : SetupWithOverrides {
         parseAll(result.data).assertIsEqualTo(
             listOf(
                 toContribution(
+                    previousTag = firstRelease,
                     lastCommit = secondCommit,
                     expectedAuthors = listOf(
                         "fourth@gui.io",
@@ -297,6 +330,7 @@ interface AllContributionTestSpec : SetupWithOverrides {
         parseAll(result.data).assertIsEqualTo(
             listOf(
                 toContribution(
+                    previousTag = midRelease,
                     firstCommit = thirdCommit,
                     lastCommit = mergeCommit,
                     expectedCommitCount = 2,
@@ -304,6 +338,7 @@ interface AllContributionTestSpec : SetupWithOverrides {
                     expectedAuthors = defaultAuthors,
                 ),
                 toContribution(
+                    previousTag = firstRelease,
                     firstCommit = secondCommit,
                     lastCommit = secondCommit,
                     expectedCommitCount = 1,
@@ -357,6 +392,7 @@ interface AllContributionTestSpec : SetupWithOverrides {
         parseAll(result.data).assertIsEqualTo(
             listOf(
                 toContribution(
+                    previousTag = firstRelease,
                     firstCommit = secondCommit,
                     lastCommit = mergeToMainCommit,
                     expectedCommitCount = 5,
@@ -413,6 +449,7 @@ interface AllContributionTestSpec : SetupWithOverrides {
         parseAll(result.data).assertIsEqualTo(
             listOf(
                 toContribution(
+                    previousTag = secondRelease,
                     firstCommit = secondCommit,
                     lastCommit = mergeInBranchCommit,
                     expectedCommitCount = 3,
@@ -420,6 +457,7 @@ interface AllContributionTestSpec : SetupWithOverrides {
                     expectedAuthors = defaultAuthors,
                 ),
                 toContribution(
+                    previousTag = firstRelease,
                     firstCommit = thirdCommit,
                     lastCommit = thirdCommit,
                     expectedCommitCount = 1,
@@ -473,6 +511,7 @@ interface AllContributionTestSpec : SetupWithOverrides {
         parseAll(result.data).assertIsEqualTo(
             listOf(
                 toContribution(
+                    previousTag = secondRelease,
                     lastCommit = mergeCommit,
                     firstCommit = secondCommit,
                     expectedCommitCount = 3,
@@ -480,6 +519,7 @@ interface AllContributionTestSpec : SetupWithOverrides {
                     expectedAuthors = defaultAuthors,
                 ),
                 toContribution(
+                    previousTag = firstRelease,
                     lastCommit = thirdCommit,
                     tag = secondRelease,
                     expectedAuthors = defaultAuthors,
@@ -531,6 +571,7 @@ interface AllContributionTestSpec : SetupWithOverrides {
         parseAll(result.data).assertIsEqualTo(
             listOf(
                 toContribution(
+                    previousTag = firstRelease,
                     lastCommit = mergeCommit,
                     firstCommit = secondCommit,
                     expectedCommitCount = 4,
@@ -548,6 +589,7 @@ interface AllContributionTestSpec : SetupWithOverrides {
 
     @Test
     fun willCountBothMergesAndAllFiveCommitsAcrossNestedBranches() = longAsyncSetup(object {
+        lateinit var commitIds: List<String>
         lateinit var firstCommit: CommitRef
         lateinit var firstRelease: TagRef
         lateinit var secondCommit: CommitRef
@@ -581,6 +623,8 @@ interface AllContributionTestSpec : SetupWithOverrides {
 
         merge2Commit = writes.next().mergeInBranch("branch1", "merge2")
         thirdRelease = writes.next().addTag("release3")
+        commitIds = runProcess(listOf("git", "rev-list", "release..release3"), projectDir).trim().lines()
+        """{"includeCommitIds":true}""".writeToFile("$projectDir/.digger")
     } exercise {
         runAllContributionData()
     } verify { result ->
@@ -588,17 +632,18 @@ interface AllContributionTestSpec : SetupWithOverrides {
         parseAll(result.data).assertIsEqualTo(
             listOf(
                 toContribution(
+                    previousTag = firstRelease,
                     lastCommit = merge2Commit,
                     firstCommit = secondCommit,
                     expectedCommitCount = 7,
                     tag = thirdRelease,
                     expectedAuthors = defaultAuthors,
-                ),
+                ).copy(commitIds = commitIds),
                 toContribution(
                     lastCommit = firstCommit,
                     tag = firstRelease,
                     expectedAuthors = defaultAuthors,
-                ),
+                ).copy(commitIds = listOf(firstCommit.id)),
             ),
         )
     }
@@ -643,6 +688,7 @@ interface AllContributionTestSpec : SetupWithOverrides {
         parseAll(result.data).assertIsEqualTo(
             listOf(
                 toContribution(
+                    previousTag = secondRelease,
                     lastCommit = merge2Commit,
                     firstCommit = fourthCommit,
                     expectedCommitCount = 2,
@@ -650,6 +696,7 @@ interface AllContributionTestSpec : SetupWithOverrides {
                     expectedAuthors = defaultAuthors,
                 ),
                 toContribution(
+                    previousTag = firstRelease,
                     lastCommit = merge1Commit,
                     firstCommit = secondCommit,
                     expectedCommitCount = 3,
@@ -696,6 +743,7 @@ interface AllContributionTestSpec : SetupWithOverrides {
         parseAll(result.data).assertIsEqualTo(
             listOf(
                 toContribution(
+                    previousTag = tag,
                     lastCommit = secondCommit,
                     expectedAuthors = defaultAuthors,
                     expectedEase = 3,
@@ -731,6 +779,7 @@ interface AllContributionTestSpec : SetupWithOverrides {
         parseAll(result.data).assertIsEqualTo(
             listOf(
                 toContribution(
+                    previousTag = tag,
                     lastCommit = secondCommit,
                     expectedAuthors = defaultAuthors,
                     expectedEase = 3,
@@ -935,6 +984,7 @@ interface AllContributionTestSpec : SetupWithOverrides {
     private fun toContribution(
         lastCommit: CommitRef,
         tag: TagRef? = null,
+        previousTag: TagRef? = null,
         firstCommit: CommitRef = lastCommit,
         expectedAuthors: List<String>,
         expectedEase: Int? = null,
@@ -951,6 +1001,8 @@ interface AllContributionTestSpec : SetupWithOverrides {
         label = expectedLabel,
         ease = expectedEase,
         storyIds = expectedStoryIds,
+        previousTagName = previousTag?.name,
+        previousTagCommit = previousTag?.commitId,
         tagName = tag?.name,
         tagDateTime = tag?.dateTime,
         commitCount = expectedCommitCount,

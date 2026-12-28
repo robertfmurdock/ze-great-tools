@@ -24,6 +24,7 @@ internal fun CliktCommand.createDiggerCore(directory: String, config: DiggerConf
         annotatedTagsOnly = config.annotatedTagsOnly ?: DiggerCore.Defaults.ANNOTATED_TAGS_ONLY,
         requireFreshTags = config.requireFreshTags,
         tagRemote = config.tagRemote,
+        includeCommitIds = config.includeCommitIds ?: false,
         messageDigger = config.messageDigger(),
         warn = warn,
     )

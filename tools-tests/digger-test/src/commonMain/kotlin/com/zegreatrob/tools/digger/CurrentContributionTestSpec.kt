@@ -604,6 +604,8 @@ interface CurrentContributionTestSpec : SetupWithOverrides {
 
     @Test
     fun willCountBothMergesAndAllFiveCommitsAcrossNestedBranches() = longAsyncSetup(object {
+        lateinit var previousRelease: TagRef
+        lateinit var commitIds: List<String>
         lateinit var merge2Commit: CommitRef
         lateinit var secondRelease: TagRef
         lateinit var secondCommit: CommitRef
@@ -614,7 +616,7 @@ interface CurrentContributionTestSpec : SetupWithOverrides {
         gitAdapter.config("user.email", "Test")
         val writes = GitWriteClock(projectDir, gitAdapter.show("HEAD")!!.dateTime)
 
-        writes.next().addTag("release")
+        previousRelease = writes.next().addTag("release")
         gitAdapter.switchToNewBranch("branch2")
         secondCommit = writes.next().addCommitWithMessage("second")
 
@@ -633,6 +635,8 @@ interface CurrentContributionTestSpec : SetupWithOverrides {
 
         merge2Commit = writes.next().mergeInBranch("branch1", "merge2")
         secondRelease = writes.next().addTag("release2")
+        commitIds = runProcess(listOf("git", "rev-list", "release..release2"), projectDir).trim().lines()
+        """{"includeCommitIds":true}""".writeToFile("$projectDir/.digger")
     } exercise {
         runCurrentContributionData()
     } verify { result ->
@@ -641,15 +645,17 @@ interface CurrentContributionTestSpec : SetupWithOverrides {
             toContribution(
                 lastCommit = merge2Commit,
                 firstCommit = secondCommit,
+                previousTag = previousRelease,
                 expectedCommitCount = 7,
                 tag = secondRelease,
                 expectedAuthors = defaultAuthors,
-            ),
+            ).copy(commitIds = commitIds),
         )
     }
 
     @Test
     fun willIgnoreTagsThatDoNotMatchRegex() = longAsyncSetup(object {
+        lateinit var previousRelease: TagRef
         lateinit var merge2Commit: CommitRef
         lateinit var secondCommit: CommitRef
     }) {
@@ -661,7 +667,7 @@ interface CurrentContributionTestSpec : SetupWithOverrides {
         gitAdapter.config("user.email", "Test")
         val writes = GitWriteClock(projectDir, gitAdapter.show("HEAD")!!.dateTime)
 
-        writes.next().addTag("v1.0.0")
+        previousRelease = writes.next().addTag("v1.0.0")
         gitAdapter.switchToNewBranch("branch2")
         secondCommit = writes.next().addCommitWithMessage("second")
 
@@ -688,6 +694,7 @@ interface CurrentContributionTestSpec : SetupWithOverrides {
             toContribution(
                 lastCommit = merge2Commit,
                 firstCommit = secondCommit,
+                previousTag = previousRelease,
                 expectedCommitCount = 7,
                 expectedAuthors = defaultAuthors,
             ),
@@ -697,6 +704,7 @@ interface CurrentContributionTestSpec : SetupWithOverrides {
     @Test
     fun willIncludeBranchCommitsThatPredateThePreviousMainRelease() = longAsyncSetup(object {
         lateinit var secondCommit: CommitRef
+        lateinit var previousRelease: TagRef
         lateinit var lastCommit: CommitRef
         lateinit var thirdRelease: TagRef
     }) {
@@ -711,7 +719,7 @@ interface CurrentContributionTestSpec : SetupWithOverrides {
         secondCommit = writes.next().addCommitWithMessage("second")
         gitAdapter.checkout("master")
         writes.next().addCommitWithMessage("third")
-        writes.next().addTag("release2")
+        previousRelease = writes.next().addTag("release2")
         gitAdapter.checkout("branch")
         writes.next().addCommitWithMessage("fourth")
         writes.next().addCommitWithMessage("fifth")
@@ -729,6 +737,7 @@ interface CurrentContributionTestSpec : SetupWithOverrides {
                 firstCommit = secondCommit,
                 expectedCommitCount = 5,
                 tag = thirdRelease,
+                previousTag = previousRelease,
                 expectedAuthors = defaultAuthors,
             ),
         )
@@ -737,6 +746,7 @@ interface CurrentContributionTestSpec : SetupWithOverrides {
     private fun toContribution(
         lastCommit: CommitRef,
         tag: TagRef? = null,
+        previousTag: TagRef? = null,
         firstCommit: CommitRef = lastCommit,
         expectedAuthors: List<String>,
         expectedEase: Int? = null,
@@ -753,6 +763,8 @@ interface CurrentContributionTestSpec : SetupWithOverrides {
         label = expectedLabel,
         ease = expectedEase,
         storyIds = expectedStoryIds,
+        previousTagName = previousTag?.name,
+        previousTagCommit = previousTag?.commitId,
         tagName = tag?.name,
         tagDateTime = tag?.dateTime,
         commitCount = expectedCommitCount,

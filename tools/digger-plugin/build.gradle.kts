@@ -15,6 +15,7 @@ kotlin {
 }
 
 dependencies {
+    implementation(project(":skills-gradle"))
     implementation(project(":digger-gradle"))
     implementation(project(":digger-guide"))
 }

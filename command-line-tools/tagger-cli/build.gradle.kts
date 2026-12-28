@@ -20,23 +20,19 @@ plugins {
 val generatedDirectory = project.layout.buildDirectory.dir("generated-sources/templates/kotlin/main")
 
 npmCli {
-    description.set("Deterministic semantic versioning from git history. Platform-neutral CLI for calculating versions based on commit messages, with zero configuration required.")
+    description.set("Calculate the next semantic version from Git tags and commit messages. Explain snapshots before creating a release tag.")
     keywords.set(
         listOf(
             "semantic-versioning",
             "semver",
             "git-tags",
             "release-automation",
-            "version-management",
-            "gradle-plugin",
+            "next-version",
+            "commit-messages",
+            "snapshot",
             "ci-cd",
-            "devops",
             "git",
-            "contribution",
-            "pair",
-            "agile",
-            "coaching",
-            "statistics",
+            "json",
         ),
     )
 }

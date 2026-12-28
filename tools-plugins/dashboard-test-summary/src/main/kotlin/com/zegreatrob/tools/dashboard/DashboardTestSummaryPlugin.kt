@@ -87,7 +87,7 @@ private fun Project.registerSummary(localCounts: Provider<RegularFile>, included
     }
     tasks.register("dashboardTestSummary", WriteDashboardTestSummary::class.java) { task ->
         task.group = "reporting"
-        task.description = "Writes the aggregate JUnit test summary for Ze Great Dashboard."
+        task.description = "Write aggregate JUnit test counts to dashboard/test-summary.json under the build directory for Ze Great Dashboard."
         task.dependsOn(clearSummary)
         task.countsFiles.from(localCounts, includedCounts)
         task.githubActions.convention(providers.environmentVariable("GITHUB_ACTIONS").map(String::toBoolean).orElse(false))
