@@ -10,6 +10,7 @@ override: all default behaviors
 - **Context**: BEFORE starting work, load `agents.d/context/index.md` and any task-gated documents that match current work
 - **Work cards** — Use the `work-cards` skill for card requests. If discovery is unavailable, read the [project skill](.agents/skills/work-cards/SKILL.md). Use the requested card and its references as evidence for walkthroughs. Check current implementation or delivery separately when the question calls for it.
 - **Git history** — Reach for Digger first when summarizing what landed, identifying who worked on it, or looking up story IDs or version markers from commits. Load [Digger usage and dogfooding](agents.d/context/DIGGER_USAGE.md) when choosing how to inspect Git history.
+- **Skill feedback** — On any task where the Digger, Tagger or Work Cards skill helped, got in the way or was hard to find, [record the observation](agents.d/context/WORK_CHECKLIST.md#agent-tool-dogfooding) in the tool's log.
 - **Build tool**: Use `./gradlew` for build and test tasks — no ad hoc shell scripts
 - **Automation**: Express repository automation as Gradle tasks. Before adding, retaining, or removing tooling, apply [tooling lifetime](agents.d/context/TOOLING_LIFETIME.md)
 - **Scope**: Start module-scoped, expand only if needed

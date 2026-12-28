@@ -2,6 +2,8 @@
 
 Follow the [agent tool dogfooding guidance](context/WORK_CHECKLIST.md#agent-tool-dogfooding). A useful observation might explain how Digger supplied the evidence for a handoff in one query, or why the agent needed Git to check the range. Keep a minimal reproduction when useful. Leave out private repository data and full command dumps.
 
+For skill feedback, note whether the guidance helped you choose a release boundary or find the evidence you needed. If you switched to Git, explain what the skill left unclear or what the report lacked.
+
 ## Commit evidence in a contribution
 
 Follow-up — [TOOL-318](work_completed/TOOL-318-digger-commit-evidence.md) — Return the commits behind a Digger contribution on request.

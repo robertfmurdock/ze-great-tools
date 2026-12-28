@@ -1,6 +1,6 @@
 # Work cards dogfooding log
 
-Follow the [agent tool dogfooding guidance](context/WORK_CHECKLIST.md#agent-tool-dogfooding). A useful observation might explain how one report answered the question or why the agent needed extra reads. When discovery mattered, record how the agent found the command if known. Distinguish misleading guidance from a command limitation. A successful command alone does not establish that the skill helped.
+Follow the [agent tool dogfooding guidance](context/WORK_CHECKLIST.md#agent-tool-dogfooding). A useful observation might explain how the skill led you straight to a card section or why you needed extra reads after following its advice.
 
 ## Diagnosing a Node skill walkthrough failure
 
