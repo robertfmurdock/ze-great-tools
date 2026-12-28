@@ -69,6 +69,8 @@ Follow-up — [TOOL-308](work_completed/TOOL-308-cold-agent-study.md) — Measur
 
 ## Reading a card
 
+- **2026-12-28** — At `b4cc7ed3`, `work-cards explain TOOL-308 --section Goal` followed by `work-cards references TOOL-308` returned identical goal lines and five source locations from three launchers. Repeated pairs took 0.29–0.30 s with installed Node, 0.82–0.83 s with the JVM and 0.15–0.16 s with a local macOS native build. [TOOL-324](work_completed/TOOL-324-work-cards-startup.md) separates first runs and setup costs. Node was already installed here.
+
 - **2026-12-28** — For [TOOL-308](work_completed/TOOL-308-cold-agent-study.md), the local Gradle `explainWorkCard --card=TOOL-156 --section=Goal` report returned 422 bytes in 3.32 s against a 24,016-byte card. A targeted `rg -n -A 6` returned 340 bytes in 0.008 s with the section length known. The skill file was 2,913 bytes. The report supplied boundaries without guessing the context length. Single observations before adding follow-up links, with project instructions present. No token count.
 
 - **2026-12-15** — During TOOL-111, piping `work-cards explain TOOL-111 --section Goal` from both packaged launchers preserved the path and original lines 5–8. The same command in a terminal rendered the heading without line numbers. The piped report gave me the source locations directly.
