@@ -6,12 +6,12 @@ import org.junit.jupiter.api.Test
 
 class MajorDefaultWarningsFunctionalTest : FingerprintFunctionalTestBase() {
     // Wording can change. These name the omitted setting and the choices that settle it, which callers copy from the warning.
-    private val manifestWarning = "aggregateFingerprints omits publicationManifest"
+    private val manifestWarning = "The publicationManifest default was used"
     private val manifestChoices = listOf(
         "publicationManifest.unsetConvention()",
         "publicationManifest.set(tasks.generatePublicationFingerprints.flatMap { it.manifest })",
     )
-    private val projectsWarning = "fingerprintConfig omits publicationProjects"
+    private val projectsWarning = "The publicationProjects default was used"
     private val projectsChoices = listOf("publicationProjects.set(includedProjects)", "publicationProjects.set(emptySet())")
 
     @Test
@@ -47,10 +47,11 @@ class MajorDefaultWarningsFunctionalTest : FingerprintFunctionalTestBase() {
     }
 
     @Test
-    fun `aggregation warns until the caller makes either publication manifest choice`() = setup(object {
-        val omitted = ""
+    fun `aggregation warns when the default manifest is finalized or read before clearing it`() = setup(object {
+        val frozen = "publicationManifest.finalizeValue()"
+        val clearedAfterRead = "publicationManifest.isPresent; publicationManifest.unsetConvention()"
     }) exercise {
-        (listOf(omitted) + manifestChoices).map { choice ->
+        (listOf(frozen, clearedAfterRead) + manifestChoices).map { choice ->
             writeProject(
                 "sample",
                 """plugins { id("com.zegreatrob.tools.fingerprint") }
@@ -59,7 +60,7 @@ class MajorDefaultWarningsFunctionalTest : FingerprintFunctionalTestBase() {
             gradle(testProjectDir, "aggregateFingerprints", "--rerun-tasks").output.occurrences(manifestWarning)
         }
     } verify { counts ->
-        counts.assertIsEqualTo(listOf(1, 0, 0))
+        counts.assertIsEqualTo(listOf(1, 1, 0, 0))
     }
 
     @Test
@@ -74,17 +75,19 @@ class MajorDefaultWarningsFunctionalTest : FingerprintFunctionalTestBase() {
     }
 
     @Test
-    fun `Maven inventory warns only when production is restricted without a publication projects choice`() = setup(object {
+    fun `restricted production warns when inherited projects are finalized or read before an override`() = setup(object {
         val restricted = """includedProjects.set(setOf("api"))"""
-        val unrestricted = ""
-        val configs = listOf(restricted) + projectsChoices.map { "$restricted; $it" } + unrestricted
+        val frozen = "$restricted; publicationProjects.finalizeValue()"
+        val overridden = "$restricted; publicationProjects.get(); publicationProjects.set(emptySet()); includedProjects.set(emptySet())"
+        val frozenAll = "publicationProjects.finalizeValue(); $restricted"
+        val configs = listOf(frozen, overridden) + projectsChoices.map { "$restricted; $it" } + listOf("", frozenAll)
     }) exercise {
         configs.map { config ->
             writeMavenProject(config)
             gradle(testProjectDir, "generatePublicationFingerprints", "--rerun-tasks").output.occurrences(projectsWarning)
         }
     } verify { counts ->
-        counts.assertIsEqualTo(listOf(1, 0, 0, 0))
+        counts.assertIsEqualTo(listOf(1, 1, 0, 0, 0, 0))
     }
 
     // A cache shared across test runs could already hold the omitted configuration's result.

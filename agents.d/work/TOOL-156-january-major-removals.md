@@ -28,6 +28,8 @@ Resolve unknowns on the preparation card. A retained item needs a reason and no 
 
 No removal follows from deprecation alone. See the [original assessment inventory](../work_completed/TOOL-155-plan-january-major-release-assessments.md#inventory).
 
+When deleting the temporary Gradle warning markers, remove the [TOOL-332 early-read cases](../work_completed/TOOL-332-finalized-migration-warnings.md#test-walkthrough) and 5.x warning advice in the four plugin READMEs. Keep the guide's migration advice for callers upgrading from 5.x and preserve unrelated warning escalation.
+
 ## Compatible additions
 
 [TOOL-331](TOOL-331-prepare-v6-upgrade-guide.md) owns the [compatibility inventory](TOOL-331-prepare-v6-upgrade-guide.md#prior-evidence-and-decision-history) and finished upgrade guide. [TOOL-325](TOOL-325-verify-5x-delivery.md) tracks public 5.x migration versions.

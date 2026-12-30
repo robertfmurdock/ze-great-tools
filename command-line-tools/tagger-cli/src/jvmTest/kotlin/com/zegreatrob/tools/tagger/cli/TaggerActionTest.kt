@@ -68,8 +68,8 @@ class LocalTaggerActionTest : TaggerActionTest("file:${System.getProperty("tagge
         result.exit.assertIsEqualTo(0, result.log)
         result.outputs["outcome"].assertIsEqualTo("success", result.log)
         result.log.contains("WARNING: Push scope is omitted").assertIsEqualTo(true, result.log)
-        result.log.contains("WARNING: Provenance is omitted").assertIsEqualTo(true, result.log)
-        result.log.contains("WARNING: Tag conflict checking is omitted").assertIsEqualTo(true, result.log)
+        result.log.contains("WARNING: The provenance default was used").assertIsEqualTo(true, result.log)
+        result.log.contains("WARNING: The failOnTagConflict default was used").assertIsEqualTo(true, result.log)
         origin.git("tag").assertIsEqualTo("1.0.0\n1.0.1\nprivate-note")
     }
 

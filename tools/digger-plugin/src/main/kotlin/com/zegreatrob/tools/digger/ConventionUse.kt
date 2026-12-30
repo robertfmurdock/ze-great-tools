@@ -1,9 +1,8 @@
 package com.zegreatrob.tools.digger
 
 /**
- * Tells whether a plugin convention, rather than the caller, supplies a property without changing its value.
- * A caller's set() or unsetConvention() bypasses the marked convention, so only omission is detected.
- * Mirrors Fingerprint's helper of the same name, which marks a whole provider.
+ * Remember every use on this extension. Finalization can freeze the value and a later
+ * override can replace it, but neither undoes a build's earlier read of the default.
  */
 internal class ConventionUse {
     @Volatile
@@ -13,8 +12,7 @@ internal class ConventionUse {
     fun <T : Any> default(value: T): T = value.also { used = true }
 
     @Synchronized
-    fun usedWhile(read: () -> Unit): Boolean {
-        used = false
+    fun wasUsedAfterResolving(read: () -> Unit): Boolean {
         read()
         return used
     }

@@ -25,6 +25,26 @@ release predates these migration settings. Wait for compatible 5.x plugins befor
 that resolves plugins from the Portal. With `warningsAsErrors` enabled, a new migration warning can stop a
 5.x build. Set each choice explicitly to migrate one setting at a time.
 
+### Set Gradle properties before the first read
+
+If your build reads a changing default, the affected task can warn even after you set an explicit value.
+The override still applies, but earlier build logic may have relied on the old value. With
+`warningsAsErrors`, even a read for logging can stop the task. Check your build scripts and convention
+plugins for early reads of Tagger’s `provenance` or `failOnTagConflict`,
+Digger’s `requireFreshTags`, Fingerprint’s `publicationManifest` or `publicationProjects`, or Certifier’s
+`verifyInstallation`.
+
+`finalizeValue()` reads the property immediately. With `finalizeValueOnRead()`, the first read freezes
+the value. If your build already finalizes Digger’s setting and you want to keep using local tags,
+make the choice before any read.
+
+```kotlin
+digger {
+    requireFreshTags.set(false)
+    requireFreshTags.finalizeValue()
+}
+```
+
 ## Tagger — carry the release decision across jobs
 
 Merge the relevant fields into your existing `.tagger` on a supporting 5.x version.

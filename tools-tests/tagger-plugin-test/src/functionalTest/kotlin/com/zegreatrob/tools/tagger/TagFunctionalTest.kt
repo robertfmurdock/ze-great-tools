@@ -209,18 +209,79 @@ class TagFunctionalTest : TagTestSpec {
         }
     }
 
+    @OptIn(InternalToolsApi::class)
     @Test
-    fun releaseSettingsOnTheTaskSuppressDefaultWarnings() = setup(object {
-        val runner = tagRunner("1.2.1")
+    fun explicitTagSettingsStayQuietWhenCalculationFreezesDefaultProvenance() = setup(object {
+        val runner = tagRunner("1.2.1", "calculateVersion", "--configuration-cache")
     }) {
         configureWithOverrides(releaseBranch = "master", userName = "Test", userEmail = "test@example.org", provenance = null, failOnTagConflict = null)
-        File(buildFile).appendText("\ntasks.tag { pushScope.set(\"all\"); provenance.set(\"disabled\"); failOnTagConflict.set(false) }\n")
-        injectWarning("Another warning")
+        File(buildFile).appendText(
+            """
+
+            tasks.calculateVersion { provenance.finalizeValue() }
+            tasks.tag {
+                mustRunAfter(tasks.calculateVersion)
+                pushScope.set("all")
+                provenance.set("disabled")
+                failOnTagConflict.set(false)
+                warningsAsErrors.set(true)
+            }
+            """.trimIndent(),
+        )
         initializeGitRepo(listOf("init", "[patch] change"), "1.2.0")
     } exercise {
         runner.build()
     } verify { result ->
-        result.output.lines().filter { it.startsWith("WARNING: ") }.assertIsEqualTo(listOf("WARNING: Another warning"), result.output)
+        result.task(":tag")?.outcome.assertIsEqualTo(TaskOutcome.SUCCESS)
+        result.output.lines().filter { it.startsWith("WARNING: ") }.assertIsEqualTo(listOf("WARNING: ${TagWarnings.OMITTED_PROVENANCE}"), result.output)
+    }
+
+    @OptIn(InternalToolsApi::class)
+    @Test
+    fun wiringProvenanceDirectlyToTheExtensionStillWarnsWhenFrozen() = setup(object {
+        val runner = tagRunner("1.2.1")
+    }) {
+        configureWithOverrides(releaseBranch = "master", userName = "Test", userEmail = "test@example.org", pushScope = "all", provenance = null, failOnTagConflict = false)
+        File(buildFile).appendText(
+            """
+
+            tasks.tag {
+                provenance.set(project.tagger.provenance)
+                provenance.finalizeValue()
+            }
+            """.trimIndent(),
+        )
+        initializeGitRepo(listOf("init", "[patch] change"), "1.2.0")
+    } exercise {
+        runner.build()
+    } verify { result ->
+        result.output.lines().filter { it.startsWith("WARNING: ") }.assertIsEqualTo(listOf("WARNING: ${TagWarnings.OMITTED_PROVENANCE}"), result.output)
+    }
+
+    @OptIn(InternalToolsApi::class)
+    @Test
+    fun frozenProvenanceAndOverriddenConflictDefaultBothWarnAfterAnEarlyRead() = setup(object {
+        val runner = tagRunner("1.2.1")
+        val warnings = listOf(TagWarnings.OMITTED_PROVENANCE, TagWarnings.OMITTED_CONFLICT_CHECK)
+    }) {
+        configureWithOverrides(releaseBranch = "master", userName = "Test", userEmail = "test@example.org", provenance = null, failOnTagConflict = null)
+        File(buildFile).appendText(
+            """
+
+            tagger.provenance.finalizeValue()
+            tasks.tag {
+                pushScope.set("all")
+                failOnTagConflict.get()
+                failOnTagConflict.set(true)
+            }
+            """.trimIndent(),
+        )
+        initializeGitRepo(listOf("init"), "1.2.0")
+    } exercise {
+        runner.buildAndFail()
+    } verify { result ->
+        result.output.contains("Cannot create tag '1.2.1' because HEAD is already tagged '1.2.0'.").assertIsEqualTo(true, result.output)
+        result.output.lines().filter { it.startsWith("WARNING: ") }.assertIsEqualTo(warnings.map { "WARNING: $it" }, result.output)
     }
 
     @Test

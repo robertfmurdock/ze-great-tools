@@ -70,8 +70,9 @@ class DiggerCore(
     )
 
     companion object {
-        const val FRESH_TAGS_DEFAULT_CHANGE = "requireFreshTags is not set, so Digger reports from local tags. " +
+        const val FRESH_TAGS_DEFAULT_CHANGE = "The requireFreshTags default was used. It lets Digger report from local tags. " +
             "The next major release will verify release tags against the publisher by default. " +
+            "In Gradle, set the value before its first read. " +
             "To keep today's behavior, set requireFreshTags to false: --no-require-fresh-tags, " +
             "\"requireFreshTags\": false in .digger, or digger { requireFreshTags.set(false) }. " +
             "To adopt the new default now, set it to true, adding tagRemote when the repository has more than one remote."

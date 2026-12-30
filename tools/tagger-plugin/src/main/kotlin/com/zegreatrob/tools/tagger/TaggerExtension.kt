@@ -89,12 +89,17 @@ open class TaggerExtension(
         .convention(mergedConfig.map { it.provenance ?: provenanceDefault.default(TaggerCore.Defaults.RELEASE_PROVENANCE) })
     val provenanceFile = objectFactory.property(String::class.java).convention(mergedConfig.map { it.provenanceFile })
 
-    internal fun calculationWarnings(task: CalculateVersion) = TagWarnings.forCalculation(provenanceDefault.explicitValue(task.provenance))
+    private val calculationInput = ProvenanceInput(provenance, provenanceDefault)
+    private val tagInput = ProvenanceInput(provenance, provenanceDefault)
+    internal val calculationProvenance = calculationInput.provider
+    internal val tagProvenance = tagInput.provider
+
+    internal fun calculationWarnings(task: CalculateVersion) = TagWarnings.forCalculation(calculationInput.valueForWarning(task.provenance, tagInput))
 
     internal fun tagWarnings(task: TagVersion) = TagWarnings.forConfiguration(
         task.pushScope.orNull,
-        provenanceDefault.explicitValue(task.provenance),
-        conflictDefault.explicitValue(task.failOnTagConflict),
+        tagInput.valueForWarning(task.provenance, calculationInput),
+        conflictDefault.valueForWarning(task.failOnTagConflict),
     )
 
     val implicitPatch = objectFactory.property(Boolean::class.java).apply {
@@ -203,18 +208,29 @@ open class TaggerExtension(
     }
 }
 
-/** Read the effective task input during configuration so task, extension and file overrides all bypass the marked default. */
+/** Both operations share the extension. A later override or finalization cannot undo an earlier default read. */
 private class ConventionUse {
     @Volatile
-    private var used = false
+    var used = false
+        private set
 
     fun <T : Any> default(value: T): T = value.also { used = true }
 
     @Synchronized
-    fun <T : Any> explicitValue(input: Provider<T>): T? {
-        used = false
-        return input.orNull.takeUnless { used }
+    fun <T : Any> valueForWarning(input: Provider<T>): T? = input.orNull.takeUnless { used }
+}
+
+private class ProvenanceInput(source: Provider<String>, private val convention: ConventionUse) {
+    @Volatile
+    private var inherited = false
+
+    val provider = source.map { value ->
+        if (convention.used) inherited = true
+        value
     }
+
+    // Unattributed extension reads warn too. Custom wiring can bypass these per-task providers.
+    fun valueForWarning(input: Provider<String>, other: ProvenanceInput): String? = input.orNull.takeUnless { convention.used && (inherited || !other.inherited) }
 }
 
 internal fun Regex.validateVersionRegex() {

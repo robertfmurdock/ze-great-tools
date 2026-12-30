@@ -62,7 +62,7 @@ class FingerprintPlugin @Inject constructor(private val features: BuildFeatures)
     private fun createExtension(project: Project, publicationProjectsUse: ConventionUse): FingerprintExtension {
         val extension = project.extensions.create("fingerprintConfig", FingerprintExtension::class.java)
         extension.includedProjects.convention(emptySet())
-        extension.publicationProjects.convention(publicationProjectsUse.marking(extension.includedProjects))
+        extension.publicationProjects.convention(publicationProjectsUse.markingRestrictedProjects(extension.includedProjects))
         extension.warningsAsErrors.convention(project.provider { project.rootWarningsAsErrors() })
         extension.includedBuilds.convention(emptySet())
         extension.compareToFile.convention(project.layout.file(project.providers.gradleProperty("fingerprintCompareToFile").map { project.file(it) }))
@@ -167,7 +167,8 @@ class FingerprintPlugin @Inject constructor(private val features: BuildFeatures)
         task.publicationManifest.convention(manifestUse.absent(project.providers))
         task.configurationWarnings.set(
             project.provider {
-                listOfNotNull(OMITTED_PUBLICATION_MANIFEST.takeIf { manifestUse.usedWhile { task.publicationManifest.isPresent } })
+                val usedDefault = manifestUse.wasUsedAfterResolving { task.publicationManifest.isPresent }
+                listOfNotNull(OMITTED_PUBLICATION_MANIFEST.takeIf { usedDefault })
             },
         )
     }

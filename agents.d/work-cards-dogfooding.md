@@ -4,6 +4,8 @@ Follow the [agent tool dogfooding guidance](context/WORK_CHECKLIST.md#agent-tool
 
 ## January major readiness
 
+**2026-12-30** — For [TOOL-332](work_completed/TOOL-332-finalized-migration-warnings.md), the repository skill's move instructions led me to combine `findWorkCardReferences` and `explainWorkCard` in one Gradle invocation. The incoming report found the cutover link even though it already pointed at the future archive path. The outgoing list identified five sibling links that needed the active directory after the move. A search for the old path alone would have missed both.
+
 **2026-12-30** — With no local semantic index, the project skill's `listWorkCards --limit=all` example surfaced both [the transition register](work/TOOL-156-january-major-removals.md) and [the concurrent delivery risk](work/TOOL-298-retained-delivery-freshness.md) among eight active cards. Searching for January alone would have missed the second decision.
 
 ## Diagnosing a Node skill walkthrough failure

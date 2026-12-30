@@ -4,14 +4,17 @@ import org.gradle.api.provider.Provider
 import org.gradle.api.provider.ProviderFactory
 
 /**
- * Tells whether a plugin convention, rather than the caller, supplies a property without changing its value.
- * A caller's set() or unsetConvention() bypasses the marked convention, so only omission is detected.
+ * A convention read still matters after finalization, an override or an explicit clear.
+ * Keep that history on the individual property, including a convention supplying no file.
  */
 internal class ConventionUse {
     @Volatile
     private var used = false
 
-    fun <T : Any> marking(convention: Provider<T>): Provider<T> = convention.map { value -> value.also { used = true } }
+    fun markingRestrictedProjects(convention: Provider<Set<String>>): Provider<Set<String>> = convention.map { projects ->
+        if (projects.isNotEmpty()) used = true
+        projects
+    }
 
     fun <T : Any> absent(providers: ProviderFactory): Provider<T> = providers.provider {
         used = true
@@ -19,8 +22,7 @@ internal class ConventionUse {
     }
 
     @Synchronized
-    fun usedWhile(read: () -> Unit): Boolean {
-        used = false
+    fun wasUsedAfterResolving(read: () -> Unit): Boolean {
         read()
         return used
     }

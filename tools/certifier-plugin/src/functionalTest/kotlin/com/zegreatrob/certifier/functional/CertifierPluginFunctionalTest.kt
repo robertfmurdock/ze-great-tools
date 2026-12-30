@@ -320,6 +320,38 @@ $installCertConfig
     }
 
     @Test
+    fun freezingTheDefaultFailsBeforeInstallationWithWarningsAsErrors() = assertStrictImportStops("verifyInstallation.finalizeValue()")
+
+    @Test
+    fun readingTheDefaultBeforePinningLegacyImportFailsBeforeInstallationWithWarningsAsErrors() = assertStrictImportStops(
+        """
+        verifyInstallation.get()
+        verifyInstallation.set(false)
+        """.trimIndent(),
+    )
+
+    private fun assertStrictImportStops(configuration: String) = setup(object {
+        val runner = isolatedRunner(verify = null)
+    }) {
+        buildFile.appendText(
+            """
+
+            tasks.installCert {
+                $configuration
+                warningsAsErrors.set(true)
+            }
+            """.trimIndent(),
+        )
+        input.writeText(bundle)
+    } exercise {
+        runner.buildAndFail()
+    } verify { result ->
+        result.output.contains("Warnings escalated to errors because warningsAsErrors is enabled:").assertIsEqualTo(true, result.output)
+        result.output.lines().count { it.startsWith("WARNING: ") && "verifyInstallation" in it }.assertIsEqualTo(1, result.output)
+        entry().assertIsEqualTo(null)
+    }
+
+    @Test
     fun explicitLegacyImportAcceptsBundlesWithoutWarningEvenWhenWarningsAreErrors() = setup(object {
         val runner = isolatedRunner(verify = false).apply { buildFile.appendText("\ntasks.installCert { warningsAsErrors.set(true) }\n") }
     }) {

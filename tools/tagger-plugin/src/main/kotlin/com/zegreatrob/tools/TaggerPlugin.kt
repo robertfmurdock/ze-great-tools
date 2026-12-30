@@ -118,7 +118,7 @@ class TaggerPlugin : Plugin<Project> {
             task.majorRegex.set(tagger.majorRegex)
             task.exportToGithubEnv.set(exportToGithub != null)
             task.warningsAsErrors.set(tagger.warningsAsErrors)
-            task.provenance.set(tagger.provenance)
+            task.provenance.set(tagger.calculationProvenance)
             task.provenanceFile.set(tagger.provenanceFile)
             task.configurationWarnings.set(project.provider { tagger.calculationWarnings(task) })
             task.showCommands.set(tagger.showCommands)
@@ -137,7 +137,7 @@ class TaggerPlugin : Plugin<Project> {
         task.pushScope.set(tagger.pushScope)
         task.failOnTagConflict.set(tagger.failOnTagConflict)
         task.configurationWarnings.set(project.provider { tagger.tagWarnings(task) })
-        task.provenance.set(tagger.provenance)
+        task.provenance.set(tagger.tagProvenance)
         task.provenanceFile.set(tagger.provenanceFile)
         tagger.allowDetachedHeadProperty.orNull?.let { task.allowDetachedHead.set(it) }
         task.showCommands.set(tagger.showCommands)

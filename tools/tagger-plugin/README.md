@@ -125,7 +125,11 @@ tagger {
 
 On a 5.x plugin supporting all three settings, choose the release policies explicitly before enabling strict mode.
 Omitting provenance warns during calculation and tagging. Omitting push scope or conflict checking warns during
-tagging. Strict mode turns each warning into a build failure. This example opts into the v6 defaults.
+tagging. Set `provenance` and `failOnTagConflict` before any build logic reads or finalizes them.
+A later override leaves the warning in place. Prefer the plugin's existing task bindings. If you wire
+one task directly to the extension while the other inherits the same default, Tagger may only report
+the inherited read. Strict mode turns each warning into a build failure.
+This example opts into the v6 defaults.
 
 ```kotlin
 tagger {

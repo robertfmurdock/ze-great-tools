@@ -48,9 +48,10 @@ class FreshTagsDefaultChangeFunctionalTest {
     }
 
     @Test
-    fun omittedSettingWarnsForTasksTheBuildRegistersItself() = setup(object {}) {
+    fun finalizedDefaultWarnsForTasksTheBuildRegistersItself() = setup(object {}) {
         File(projectDir, "build.gradle.kts").appendText(
             """
+            digger.requireFreshTags.finalizeValue()
             abstract class CallsTheExtension : DefaultTask() {
                 @get:Internal lateinit var extension: Any
                 @TaskAction fun report() {
@@ -70,6 +71,23 @@ class FreshTagsDefaultChangeFunctionalTest {
     } verify { outputs ->
         outputs.assertSecondReusedTheConfigurationCache()
         outputs.map { it.defaultChangeWarnings() }.assertIsEqualTo(listOf(3, 3), outputs.joinToString("\n"))
+    }
+
+    @Test
+    fun readingTheDefaultBeforePinningFalseStillWarnsOnBothReports() = setup(object {}) {
+        File(projectDir, "build.gradle.kts").appendText(
+            """
+            digger {
+                requireFreshTags.get()
+                requireFreshTags.set(false)
+            }
+            """.trimIndent(),
+        )
+    } exercise {
+        GradleRunner.create().withProjectDir(File(projectDir)).withPluginClasspath()
+            .withArguments("currentContributionData", "allContributionData", "--parallel").build()
+    } verify { result ->
+        result.output.defaultChangeWarnings().assertIsEqualTo(2, result.output)
     }
 
     @Test

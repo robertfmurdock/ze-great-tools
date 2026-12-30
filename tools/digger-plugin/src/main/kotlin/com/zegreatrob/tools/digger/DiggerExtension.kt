@@ -104,7 +104,7 @@ open class DiggerExtension(private val objectFactory: ObjectFactory) {
     internal val configurationWarnings: ListProperty<String> = objectFactory.listProperty(String::class.java)
 
     internal fun decideConfigurationWarnings(): List<String> = listOfNotNull(
-        DiggerCore.FRESH_TAGS_DEFAULT_CHANGE.takeIf { freshTagsDefault.usedWhile { requireFreshTags.get() } },
+        DiggerCore.FRESH_TAGS_DEFAULT_CHANGE.takeIf { freshTagsDefault.wasUsedAfterResolving { requireFreshTags.get() } },
     )
 
     private fun core(warn: (String) -> Unit, collectIds: Boolean?) = DiggerCore(

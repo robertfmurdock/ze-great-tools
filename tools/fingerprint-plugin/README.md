@@ -392,6 +392,8 @@ On Fingerprint 5.x, omitting `publicationManifest` keeps the aggregate productio
 The following choices were verified with Fingerprint 5.20.0 and Gradle 9.9.4.
 Choose one in the root `build.gradle.kts`. The January 2027 major release is planned to
 include the selected Maven inventory by default.
+On 5.x plugins with migration warnings, configure `publicationManifest` and, if you restrict production
+projects, `publicationProjects` before build logic reads or finalizes them. A later override still warns.
 
 **Include Maven files.** Use the standard producer even if only an included build publishes.
 Select builds with `fingerprintConfig.includedBuilds`. The production report includes them even

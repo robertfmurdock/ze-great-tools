@@ -25,6 +25,8 @@ Both contribution tasks and extension methods use local tags by default. To veri
 `digger { requireFreshTags.set(true) }` and configure noninteractive credentials. With multiple Git remotes,
 select the trusted publisher with `tagRemote.set("origin")` in the same block.
 The publisher query times out after 30 seconds. A failed check stops the report before output or export.
+To keep using local tags, set `requireFreshTags.set(false)`. On 5.x plugins with migration warnings,
+choose either value before build logic reads or finalizes the property. A later override still warns.
 
 To make any warning fail the report, set `digger { warningsAsErrors.set(true) }` or `"warningsAsErrors": true` in
 `.digger`. The extension overrides the file. Each warning is still logged, then the task fails before writing or

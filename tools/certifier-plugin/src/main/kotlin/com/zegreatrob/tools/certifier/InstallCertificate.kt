@@ -31,6 +31,7 @@ constructor(
     @Input
     val certificatePath = objectFactory.property(String::class.java)
 
+    @Volatile
     private var usedDefault = false
 
     @Input
@@ -52,10 +53,9 @@ constructor(
     val configurationWarnings = objectFactory.listProperty(String::class.java).convention(emptyList())
 
     init {
-        // Check the final selection, even if build logic read the convention before setting an override.
+        // Resolve the final input without forgetting a default read before finalization or an override.
         configurationWarnings.addAll(
             project.provider {
-                usedDefault = false
                 verifyInstallation.get()
                 if (usedDefault) listOf(VERIFICATION_WARNING) else emptyList()
             },
@@ -126,6 +126,7 @@ constructor(
     private data class ExecutionOutput(val exitCode: Int, val text: String)
 }
 
-private const val VERIFICATION_WARNING = "verifyInstallation is omitted, so an existing alias can keep a different certificate. " +
+private const val VERIFICATION_WARNING = "The verifyInstallation default was used. It lets an existing alias keep a different certificate. " +
     "The next major release will verify one certificate and read back the installed entry. " +
+    "Choose before the first read. " +
     "To keep today's behavior, set verifyInstallation.set(false). To adopt the new default now, set verifyInstallation.set(true)."

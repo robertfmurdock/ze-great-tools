@@ -18,8 +18,9 @@ tasks.installCert {
 
 Tools 5 retains keytool's input handling and treats an English “already exists” error as success by default.
 Tools 6 will verify installations by default. Choose `verifyInstallation.set(false)` explicitly to keep the
-legacy behavior. On 5.x versions with the migration warning, omitting the setting can stop the task before
-import if you enable `warningsAsErrors`.
+legacy behavior. On 5.x versions with the migration warning, choose either value before build logic reads
+or finalizes the property. Reading the default can stop the task before import with `warningsAsErrors`,
+even if you override it later.
 A localized repeat can fail and a successful repeat can leave an old certificate installed.
 To migrate, supply one approved X.509 certificate in PEM or DER, or a definite-length PKCS#7 container with one
 certificate, and enable verification. Split bundles with the owner first. Keep the configured path unchanged because

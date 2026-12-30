@@ -69,8 +69,8 @@ internal fun Project.registerPublicationFingerprints(
         task.manifest.set(layout.buildDirectory.file("publication-fingerprints.tsv"))
         task.configurationWarnings.set(
             provider {
-                val omitted = publicationProjectsUse.usedWhile { extension.publicationProjects.get() }
-                listOfNotNull(OMITTED_PUBLICATION_PROJECTS.takeIf { omitted && extension.includedProjects.get().isNotEmpty() })
+                val usedDefault = publicationProjectsUse.wasUsedAfterResolving { extension.publicationProjects.get() }
+                listOfNotNull(OMITTED_PUBLICATION_PROJECTS.takeIf { usedDefault })
             },
         )
     }
