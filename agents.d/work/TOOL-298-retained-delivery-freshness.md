@@ -26,3 +26,16 @@
 ## Execution log
 
 - 2026-12-26 — [TOOL-277](TOOL-277-fingerprint-github-delivery-adapter.md) traced the staged input at `82724c21`. The gap is visible in wiring. No concurrent release incident or duplicate upload was observed.
+- 2026-12-30 — At `0daa4d23` the Build job owns one workflow/ref group through distribution. No repository-wide exclusion for recovery or trusted status edits was evident. Both [dependency updates](../../.github/workflows/gradle-update.yml) and [wrapper updates](../../.github/workflows/update-gradle-wrapper.yml) can enable auto-merge. Checking the queue once or asking people to stop pushing cannot exclude a later run.
+
+## Decision evidence
+
+- **Risk.** [Item evidence](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/PublishedDelivery.kt) overrides channel evidence. A Portal submission records pending before upload. An item that was deferred at planning can therefore become ineligible while the receipt still matches the staged files. The live distribution check can stop delivery after the Git tag exists. This is a possible interleaving, not an observed incident.
+- **Coordination.** Leave Build in control by default. Before exceptional writes, one owner must exclude new starts, drain outstanding work, confirm other writers are idle and communicate handback. This covers writes after the last read without adding release requests. It depends on control of every writer.
+- **Refresh.** [Origin verification](../../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/MavenAssets.kt) already resolves the tag to a commit and checks the archive identity. Stage the verified SHA and asset ID and digest with the original receipt, then compare fresh tag targets and listings and all relevant status pages on those SHAs at stable approval. Two one-page origins would add six requests with the current helpers (two commit lookups, two listings, two status pages), more for pagination. This is a request estimate, not a latency measurement. Fail closed on moved tags, changed assets, uncertain history or incomplete responses. No repeat archive download needed. A later write can still race the tag.
+
+**Independent review** — A second agent reviewed the approval path and recovery procedure against the source. It identified three conditions for the options above.
+
+- Hold exclusion through the entire recovery, including fresh staging, status reconciliation and explicit handback. If a trusted writer cannot be excluded, stop exceptional writes. Existing publishing permissions still apply.
+- The cost assumes one check immediately before stable tagging after prerequisites for both `release` and `releaseAndDistribute`. Adding it to `verifyPublicationPreview` would also affect [checkRelease](../../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/PlannedPublication.kt) and could run too early.
+- The current status lookup uses a mutable version. A refresh would need both reads pinned to verified SHAs and contexts filtered by origin version. Compare retained items separately without replacing staged evidence. Replacing the [whole history](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/archive/ReleaseEvidence.kt) would invalidate the receipt even for unrelated rows or a successful catch-up.
