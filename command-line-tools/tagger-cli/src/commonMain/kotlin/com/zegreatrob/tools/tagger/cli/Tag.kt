@@ -46,21 +46,22 @@ class Tag internal constructor(
     private val userName: String? by option()
     private val userEmail: String? by option()
     private val allowDetachedHead by option("--allow-detached-head").boolean().default(false)
-    private val provenance by option("--provenance").default("disabled")
+    private val provenance by option("--provenance")
     private val provenanceFile by option("--provenance-file")
     private val pushScope by option("--push-scope", help = "Push all local tags (all, default) or only the new tag (requested).")
     private val dryRun by option("--dry-run").boolean().default(false)
-    private val failOnTagConflict by option(
+    private val conflictSetting by option(
         "--fail-on-tag-conflict",
         help = "Fail a release if HEAD has another tag but lacks the requested tag.",
-    ).boolean().default(false)
+    ).boolean()
+    private val failOnTagConflict get() = conflictSetting ?: TaggerCore.Defaults.FAIL_ON_TAG_CONFLICT
     private val warningsAsErrors by option().boolean().default(false)
     private val format by option("--format", help = "Output format for result")
         .enum<OutputFormat> { it.name.lowercase() }
         .default(OutputFormat.TEXT, defaultForHelp = "text")
 
     override fun run() {
-        report(TagWarnings.forConfiguration(pushScope) + additionalWarnings)
+        report(TagWarnings.forConfiguration(pushScope, provenance, conflictSetting) + additionalWarnings)
         val gitAdapter = GitAdapter(workingDirectory, commandLogger = commandLogger())
         handle(tag(gitAdapter))
     }
@@ -83,7 +84,7 @@ class Tag internal constructor(
             userName,
             userEmail,
             allowDetachedHead,
-            provenance,
+            provenance ?: TaggerCore.Defaults.RELEASE_PROVENANCE,
             provenanceFile,
             pushScope,
             dryRun = dryRun,

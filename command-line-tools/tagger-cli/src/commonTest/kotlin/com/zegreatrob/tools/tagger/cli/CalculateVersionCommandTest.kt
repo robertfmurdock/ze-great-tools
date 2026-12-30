@@ -104,6 +104,7 @@ class CalculateVersionCommandTest : CalculateVersionConventionFileTestSpec {
         forceSnapshot: Boolean?,
         warningsAsErrors: Boolean?,
         showCommands: Boolean?,
+        provenance: String?,
     ) {
         val baseFlags = if (showCommands == true) listOf("--show-commands", "-q") else listOf("-q")
         baseArguments = baseFlags + listOf("calculate-version") +
@@ -117,6 +118,7 @@ class CalculateVersionCommandTest : CalculateVersionConventionFileTestSpec {
                 noneRegex?.let { "--none-regex=$it" },
                 forceSnapshot?.let { "--force-snapshot=$it" },
                 warningsAsErrors?.let { "--warnings-as-errors=$it" },
+                provenance?.let { "--provenance=$it" },
             ) +
             listOf("--release-branch=master", projectDir)
     }

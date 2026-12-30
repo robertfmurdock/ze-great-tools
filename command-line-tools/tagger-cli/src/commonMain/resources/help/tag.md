@@ -7,6 +7,7 @@ Tagger uses a two-step workflow to separate version calculation from tagging:
 
 The `--version` flag is **required**. Typically, you pass the version from calculate-version output.
 
-You can manually override the calculated version when needed (for example, to correct a versioning mistake or handle an
-exceptional release). When overriding, ensure the version adheres to semantic versioning and follows your project's
-tagging policy.
+Use `--provenance=required` for both calculation and tagging to check the version and commit against the saved record.
+To manually override the calculated version, set `--provenance=disabled`. To try the other v6 defaults, use
+`--push-scope=requested`
+and `--fail-on-tag-conflict=true`. To keep the 5.x policies, set `--push-scope=all` and `--fail-on-tag-conflict=false`.

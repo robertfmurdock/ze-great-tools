@@ -156,7 +156,7 @@ interface AllContributionTestSpec : SetupWithOverrides {
         val origin = createTempDirectory()
     }) {
         cloneShallowRelease(origin, projectDir)
-        setupWithDefaults()
+        setupWithOverrides(requireFreshTags = false)
     } exercise {
         val shallow = runAllContributionData()
         fetchFullHistoryAndTags(projectDir)
@@ -878,7 +878,7 @@ interface AllContributionTestSpec : SetupWithOverrides {
 
     @Test
     fun canReplaceMajorRegex() = longAsyncSetup(object {}) {
-        setupWithOverrides(majorRegex = ".*(big).*")
+        setupWithOverrides(majorRegex = ".*(big).*", requireFreshTags = false)
 
         initializeLocalHistory("[patch] commit 1", "commit (big) 2", "[patch] commit 3")
     } exercise {
@@ -890,7 +890,7 @@ interface AllContributionTestSpec : SetupWithOverrides {
 
     @Test
     fun canReplaceMinorRegex() = longAsyncSetup(object {}) {
-        setupWithOverrides(minorRegex = ".*mid.*")
+        setupWithOverrides(minorRegex = ".*mid.*", requireFreshTags = false)
 
         initializeLocalHistory("[patch] commit 1", "commit (middle) 2", "[patch] commit 3")
     } exercise {
@@ -902,7 +902,7 @@ interface AllContributionTestSpec : SetupWithOverrides {
 
     @Test
     fun canReplacePatchRegex() = longAsyncSetup(object {}) {
-        setupWithOverrides(patchRegex = ".*tiny.*")
+        setupWithOverrides(patchRegex = ".*tiny.*", requireFreshTags = false)
 
         initializeLocalHistory("commit 1", "commit (tiny) 2", "commit 3")
     } exercise {
@@ -914,7 +914,7 @@ interface AllContributionTestSpec : SetupWithOverrides {
 
     @Test
     fun canReplaceNoneRegex() = longAsyncSetup(object {}) {
-        setupWithOverrides(noneRegex = ".*(no).*")
+        setupWithOverrides(noneRegex = ".*(no).*", requireFreshTags = false)
 
         initializeLocalHistory("commit (no) 1")
     } exercise {
@@ -926,7 +926,7 @@ interface AllContributionTestSpec : SetupWithOverrides {
 
     @Test
     fun canReplaceStoryRegex() = longAsyncSetup(object {}) {
-        setupWithOverrides(storyRegex = ".*-(?<storyId>.*-.*)-.*")
+        setupWithOverrides(storyRegex = ".*-(?<storyId>.*-.*)-.*", requireFreshTags = false)
 
         initializeLocalHistory("commit -CowDog-99- 1")
     } exercise {
@@ -939,7 +939,7 @@ interface AllContributionTestSpec : SetupWithOverrides {
 
     @Test
     fun canReplaceEaseRegex() = longAsyncSetup(object {}) {
-        setupWithOverrides(easeRegex = """.*\[(?<ease>[0-5])\].*""")
+        setupWithOverrides(easeRegex = """.*\[(?<ease>[0-5])\].*""", requireFreshTags = false)
 
         initializeLocalHistory("commit [4] 1")
     } exercise {

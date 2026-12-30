@@ -141,7 +141,10 @@ class FingerprintPlugin @Inject constructor(private val features: BuildFeatures)
             task.report.convention(project.layout.buildDirectory.file("publication-comparison.tsv"))
             task.outputs.upToDateWhen { false }
         }
-        registerAggregateFingerprintsTask(project, extension)
+        project.tasks.register("aggregateFingerprints", AggregateFingerprintsTask::class.java) { task ->
+            configureAggregateFingerprintsTask(task, project, extension)
+            warnOnOmittedPublicationManifest(task, project)
+        }
         project.registerReleaseComparison()
         project.participateInStaging()
         registerCompareAggregateFingerprints(project, extension)
@@ -152,18 +155,11 @@ class FingerprintPlugin @Inject constructor(private val features: BuildFeatures)
         }
     }
 
-    private fun registerAggregateFingerprintsTask(project: Project, extension: FingerprintExtension) {
-        project.tasks.register("aggregateFingerprints", AggregateFingerprintsTask::class.java) { task ->
-            configureAggregateFingerprintsTask(task, project, extension)
-        }
-    }
-
     private fun configureAggregateFingerprintsTask(task: AggregateFingerprintsTask, project: Project, extension: FingerprintExtension) {
         val localTask = project.tasks.named("generateFingerprint", FingerprintTask::class.java)
         setLocalTaskDependencies(task, localTask)
         addIncludedBuilds(task, project, extension)
         setAggregateOutputPaths(task, project)
-        warnOnOmittedPublicationManifest(task, project)
     }
 
     private fun warnOnOmittedPublicationManifest(task: AggregateFingerprintsTask, project: Project) {

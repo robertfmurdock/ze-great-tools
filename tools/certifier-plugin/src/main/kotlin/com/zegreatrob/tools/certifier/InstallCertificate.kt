@@ -5,7 +5,6 @@ import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
 import org.gradle.api.model.ObjectFactory
 import org.gradle.api.tasks.Input
-import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.TaskAction
 import org.gradle.api.tasks.UntrackedTask
 import org.gradle.jvm.toolchain.JavaLanguageVersion
@@ -32,18 +31,36 @@ constructor(
     @Input
     val certificatePath = objectFactory.property(String::class.java)
 
+    private var usedDefault = false
+
     @Input
-    val verifyInstallation = objectFactory.property(Boolean::class.java).convention(false)
+    val verifyInstallation = objectFactory.property(Boolean::class.java).convention(
+        project.provider {
+            usedDefault = true
+            false
+        },
+    )
 
     @Input
     val warningsAsErrors = objectFactory.property(Boolean::class.java).convention(false)
 
     private val directory = project.layout.projectDirectory
 
-    /** Not a supported API. Warnings decided at configuration time, reported before any import. */
+    /** Resolve with the inputs, before Gradle finalizes the choice and loses its source on uncached builds. */
     @InternalToolsApi
-    @Internal
+    @Input
     val configurationWarnings = objectFactory.listProperty(String::class.java).convention(emptyList())
+
+    init {
+        // Check the final selection, even if build logic read the convention before setting an override.
+        configurationWarnings.addAll(
+            project.provider {
+                usedDefault = false
+                verifyInstallation.get()
+                if (usedDefault) listOf(VERIFICATION_WARNING) else emptyList()
+            },
+        )
+    }
 
     private val warnings = mutableListOf<String>()
 
@@ -108,3 +125,7 @@ constructor(
 
     private data class ExecutionOutput(val exitCode: Int, val text: String)
 }
+
+private const val VERIFICATION_WARNING = "verifyInstallation is omitted, so an existing alias can keep a different certificate. " +
+    "The next major release will verify one certificate and read back the installed entry. " +
+    "To keep today's behavior, set verifyInstallation.set(false). To adopt the new default now, set verifyInstallation.set(true)."

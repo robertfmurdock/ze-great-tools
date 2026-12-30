@@ -245,26 +245,23 @@ Use only one selector at a time.
 
 ### Order by completion
 
-The archive-only `--completion` selector is deprecated
-and may be removed in the next major version. Replace `--completion=git` with
-`--sort=entered` and `--completion=field:done` with `--sort=field:done`.
-The new sorts also date active cards. Renaming an archived file resets the legacy
-Git date but preserves its status entry date.
+Version 6 will remove `--completion` and the `completion` key in `.work-cards`.
+On 5.x, replace `--completion=git` with `--sort=entered` and
+`--completion=field:done` with `--sort=field:done`. In settings, replace
+`"completion":"git"` with `"sort":"entered"` or move `"field:done"` to the `sort` key.
+Both sorts also date active cards. Use `--status=archived` to exclude them.
+Renaming a file within the archive resets the legacy Git date but preserves the entry date.
 
 ```shell
-work-cards list --status archived --completion git
-work-cards list --status archived --field '{"name":"done","frontmatterKey":"done","missing":"?"}' --completion field:done --direction oldest
+work-cards list --status archived --sort entered
+work-cards list --status archived --field '{"name":"done","frontmatterKey":"done","missing":"?"}' --sort field:done --direction oldest
 ```
 
-Omit both selectors for numeric ID order. Choose `git` for the archive commit time
+Omit both selectors for numeric ID order. Choose `entered` for the latest move into the archive
 or `field:NAME` for a UTC date such as `2026-12-16` or `2026-12-16T17:03:00Z`.
-Both default to newest first. Active cards and unknown dates appear last with
-`completion unknown`. See [completion ordering](../../tools/work-cards-plugin/README.md#order-by-completion)
+Both default to newest first and place unknown dates last.
+See [completion ordering](../../tools/work-cards-plugin/README.md#order-by-completion)
 for date syntax, first-parent history and shallow clone limitations.
-
-To save the first example in `.work-cards`, use
-`{"status":"archived","completion":"git","direction":"newest"}`.
-Flags override the corresponding settings.
 
 ## Check for missing fields
 

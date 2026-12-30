@@ -12,7 +12,6 @@ import com.zegreatrob.tools.tagger.TagVersion
 import com.zegreatrob.tools.tagger.TaggerExtension
 import com.zegreatrob.tools.tagger.TaggerGuideTask
 import com.zegreatrob.tools.tagger.ValidateGithubReleaseAssets
-import com.zegreatrob.tools.tagger.core.TagWarnings
 import com.zegreatrob.tools.tagger.guide.taggerSkill
 import org.gradle.api.Plugin
 import org.gradle.api.Project
@@ -121,6 +120,7 @@ class TaggerPlugin : Plugin<Project> {
             task.warningsAsErrors.set(tagger.warningsAsErrors)
             task.provenance.set(tagger.provenance)
             task.provenanceFile.set(tagger.provenanceFile)
+            task.configurationWarnings.set(project.provider { tagger.calculationWarnings(task) })
             task.showCommands.set(tagger.showCommands)
         }
     }
@@ -136,9 +136,7 @@ class TaggerPlugin : Plugin<Project> {
         task.warningsAsErrors.set(tagger.warningsAsErrors)
         task.pushScope.set(tagger.pushScope)
         task.failOnTagConflict.set(tagger.failOnTagConflict)
-        task.configurationWarnings.set(
-            task.pushScope.map(TagWarnings::forConfiguration).orElse(TagWarnings.forConfiguration(null)),
-        )
+        task.configurationWarnings.set(project.provider { tagger.tagWarnings(task) })
         task.provenance.set(tagger.provenance)
         task.provenanceFile.set(tagger.provenanceFile)
         tagger.allowDetachedHeadProperty.orNull?.let { task.allowDetachedHead.set(it) }

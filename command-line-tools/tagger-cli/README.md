@@ -494,8 +494,9 @@ workflow.
 
 ### Strict Mode (warningsAsErrors)
 
-Enable strict mode to fail builds when warnings are present. This is useful for CI/CD pipelines where you want to
-enforce clean execution.
+Strict mode fails builds on warnings. In 5.x, choose provenance explicitly for both calculation and tagging.
+For tagging, also choose push scope and conflict checking. Omitting these settings warns about the v6 defaults.
+The examples below opt into those defaults. Keep the calculation record with the build and tag the tested commit.
 
 Strict mode only controls policy warnings. Git operation failures, such as an annotated tag that cannot be created or
 pushed, always exit with a nonzero status regardless of the `warningsAsErrors` setting.
@@ -503,14 +504,17 @@ pushed, always exit with a nonzero status regardless of the `warningsAsErrors` s
 **Command-line flag:**
 
 ```bash
-tagger calculate-version --warnings-as-errors
-tagger tag --version 1.2.3 --warnings-as-errors
+tagger calculate-version --provenance=required --warnings-as-errors=true
+tagger tag --version 1.2.3 --provenance=required --push-scope=requested --fail-on-tag-conflict=true --warnings-as-errors=true
 ```
 
 **Configuration file:**
 
 ```json
 {
+  "provenance": "required",
+  "pushScope": "requested",
+  "failOnTagConflict": true,
   "warningsAsErrors": true
 }
 ```

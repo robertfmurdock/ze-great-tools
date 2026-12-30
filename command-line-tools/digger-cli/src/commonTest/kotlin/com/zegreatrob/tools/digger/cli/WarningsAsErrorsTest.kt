@@ -32,7 +32,7 @@ class WarningsAsErrorsTest {
     fun cleanup() = removeDirectory(projectDir)
 
     private fun run(vararg extra: String, command: String = "current-contribution-data") = cli(injectedWarnings = listOf(SYNTHETIC))
-        .test(listOf(command, projectDir, "--output-file=$outputFile") + extra)
+        .test(listOf(command, projectDir, "--output-file=$outputFile", "--no-require-fresh-tags") + extra)
 
     @Test
     fun byDefaultTheWarningIsPrintedAndTheReportIsWritten() = setup(object {}) exercise {

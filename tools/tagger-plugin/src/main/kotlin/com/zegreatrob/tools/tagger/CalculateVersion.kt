@@ -121,7 +121,7 @@ abstract class CalculateVersion : DefaultTask() {
         }
         val core = TaggerCore(GitAdapter(workingDirectory.get().asFile.absolutePath, commandLogger = commandLogger))
         return core.calculateNextVersion(
-            provenance = provenance.getOrElse("disabled"),
+            provenance = provenance.getOrElse(TaggerCore.Defaults.RELEASE_PROVENANCE),
             provenanceFile = provenanceFile.orNull,
             warningsAsErrors = warningsAsErrors.get(),
             reportRecord = { System.err.println("Calculation record: $it") },

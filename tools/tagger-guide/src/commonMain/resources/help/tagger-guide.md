@@ -23,11 +23,12 @@ Display the Tagger fit assessment and workflow guide.
 
 ## Verify the commit before tagging
 
-Use matching CLI, Gradle plugin and Action builds with provenance support (target 5.14.0, unavailable in 5.13.0).
-Verification defaults to `disabled`. To opt in, commit this configuration in `.tagger` before calculating.
+Use CLI, Gradle plugin and Action builds supporting all three release settings. On 5.x, omitting provenance
+warns during calculation and tagging. Omitting push scope or conflict checking warns during tagging.
+To adopt the v6 defaults, commit this configuration in `.tagger` before calculating.
 
 ```json
-{"releaseBranch":"main","provenance":"required"}
+{"releaseBranch":"main","provenance":"required","pushScope":"requested","failOnTagConflict":true}
 ```
 
 ```sh

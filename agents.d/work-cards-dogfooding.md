@@ -2,6 +2,10 @@
 
 Follow the [agent tool dogfooding guidance](context/WORK_CHECKLIST.md#agent-tool-dogfooding). A useful observation might explain how the skill led you straight to a card section or why you needed extra reads after following its advice.
 
+## January major readiness
+
+**2026-12-30** — With no local semantic index, the project skill's `listWorkCards --limit=all` example surfaced both [the transition register](work/TOOL-156-january-major-removals.md) and [the concurrent delivery risk](work/TOOL-298-retained-delivery-freshness.md) among eight active cards. Searching for January alone would have missed the second decision.
+
 ## Diagnosing a Node skill walkthrough failure
 
 **2026-12-21 · [TOOL-191](work_completed/TOOL-191-work-cards-node-timer.md)** — The two-second Mocha deadline can fail a correct packaged walkthrough. Under stress all 40 failures produced the same seven reports as the passing runs and ended at `node:internal/timers:574`. This makes a timeout plausible for [Build 50742360621](https://github.com/robertfmurdock/ze-great-tools/actions/runs/50742360621/job/156580298637), but the frame alone cannot identify the exception.

@@ -1,7 +1,5 @@
 package com.zegreatrob.tools.workcards
 
-import com.zegreatrob.tools.adapter.git.runProcess
-
 internal fun WorkCardLayout.archiveTimes(archived: List<ListedWorkCard>): Map<String, Long?> = runCatching {
     val history = git(
         "log", "--relative", "--first-parent", "--diff-merges=first-parent", "--no-renames", "--diff-filter=AD",
@@ -9,11 +7,6 @@ internal fun WorkCardLayout.archiveTimes(archived: List<ListedWorkCard>): Map<St
     )
     history.latestEntries(archived.map { it.path }.toSet())
 }.getOrDefault(emptyMap())
-
-internal fun WorkCardLayout.git(vararg args: String) = runProcess(
-    listOf("git", "--no-lazy-fetch", "--literal-pathspecs") + args,
-    workspace.absoluteNormalized().absolutePathString,
-)
 
 // NUL-delimited timestamps alternate with groups of status/path pairs, newest commit first.
 private fun String.latestEntries(paths: Set<String>): Map<String, Long?> = buildMap {

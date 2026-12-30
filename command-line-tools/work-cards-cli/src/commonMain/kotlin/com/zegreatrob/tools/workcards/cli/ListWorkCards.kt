@@ -15,7 +15,9 @@ import com.zegreatrob.tools.workcards.toText
 import com.zegreatrob.tools.workcards.workCardFilter
 import com.zegreatrob.tools.workcards.workCardLimit
 
-class ListWorkCards : WorkCardsCommand("list") {
+class ListWorkCards internal constructor(private val acceptCompletionSetting: Boolean) : WorkCardsCommand("list") {
+    constructor() : this(acceptCompletionSetting = true)
+
     override fun help(context: Context) = "List work cards as Markdown with workspace-relative path links."
 
     private val settings = SettingsFileSource(groupedKeys = setOf("sort", "completion", "direction")) { workspace }
@@ -43,6 +45,9 @@ class ListWorkCards : WorkCardsCommand("list") {
     override fun run() {
         val selection = WorkCardListStatus.valueOf(status.uppercase())
         try {
+            require(acceptCompletionSetting || "completion" !in settings) {
+                "Replace completion in .work-cards with sort. Use entered instead of git, or keep field:NAME."
+            }
             val maximum = workCardLimit(limit)
             val options = OrderOptions(sort, completion, direction).withDefaults(
                 OrderOptions(settings["sort"], settings["completion"], settings["direction"]),

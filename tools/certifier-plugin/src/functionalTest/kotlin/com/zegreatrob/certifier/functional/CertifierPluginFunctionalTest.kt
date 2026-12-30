@@ -62,7 +62,7 @@ $installCertConfig
     private val original by lazy { (bundle.substringBefore("-----END CERTIFICATE-----") + "-----END CERTIFICATE-----\n").toByteArray() }
     private val replacement by lazy { certificate(bundle.substringAfter("-----END CERTIFICATE-----").toByteArray()).encoded }
 
-    private fun isolatedRunner(verify: Boolean = true, certificatePath: String? = input.name, jdkSelector: String? = "21"): GradleRunner {
+    private fun isolatedRunner(verify: Boolean? = true, certificatePath: String? = input.name, jdkSelector: String? = "21"): GradleRunner {
         val source = File(System.getProperty("java.home"))
         if (!home.resolve("release").exists()) {
             listOf("bin", "lib", "conf", "release").forEach { name ->
@@ -84,7 +84,7 @@ $installCertConfig
             """.trimIndent(),
         )
         writeBuildFile(certificatePath, jdkSelector)
-        if (verify) buildFile.appendText("\ntasks.installCert { verifyInstallation.set(true) }\n")
+        if (verify != null) buildFile.appendText("\ntasks.installCert { verifyInstallation.set($verify) }\n")
         buildFile.appendText(
             """
 
@@ -190,15 +190,21 @@ $installCertConfig
     }
 
     @Test
-    fun defaultStillImportsFirstBundledCertificateAndAcceptsEnglishCollision() = setup(object {
-        val runner = isolatedRunner(verify = false).withEnvironment(System.getenv() + ("JAVA_TOOL_OPTIONS" to "-Duser.language=en"))
+    fun omittedVerificationWarnsButStillImportsFirstBundledCertificateAndAcceptsEnglishCollision() = setup(object {
+        val runner = isolatedRunner(verify = null).withEnvironment(System.getenv() + ("JAVA_TOOL_OPTIONS" to "-Duser.language=en"))
     }) {
         input.writeText(bundle)
     } exercise {
-        runner.build()
+        val imported = runner.build()
         input.writeBytes(replacement)
-        runner.build()
-    } verify {
+        imported to runner.withArguments(runner.arguments + "--no-configuration-cache").build()
+    } verify { (imported, repeated) ->
+        listOf(imported, repeated).forEach { result ->
+            val warnings = result.output.lines().filter { it.startsWith("WARNING: ") && "verifyInstallation" in it }
+            warnings.size.assertIsEqualTo(1, result.output)
+            warnings.single().contains("verifyInstallation.set(false)").assertIsEqualTo(true)
+            warnings.single().contains("verifyInstallation.set(true)").assertIsEqualTo(true)
+        }
         entry().assertIsEqualTo(certificate(original))
     }
 
@@ -314,10 +320,10 @@ $installCertConfig
     }
 
     @Test
-    fun warningsAsErrorsInstallsWhenNothingWarns() = setup(object {
-        val runner = isolatedRunner().apply { buildFile.appendText("\ntasks.installCert { warningsAsErrors.set(true) }\n") }
+    fun explicitLegacyImportAcceptsBundlesWithoutWarningEvenWhenWarningsAreErrors() = setup(object {
+        val runner = isolatedRunner(verify = false).apply { buildFile.appendText("\ntasks.installCert { warningsAsErrors.set(true) }\n") }
     }) {
-        input.writeBytes(original)
+        input.writeText(bundle)
     } exercise {
         runner.build()
     } verify {

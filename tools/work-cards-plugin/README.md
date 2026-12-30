@@ -410,23 +410,24 @@ your project records a date in a configured `done` field.
 
 ### Order by completion
 
-The archive-only `--completion` selector is deprecated
-and may be removed in the next major version. Replace `--completion=git` with
-`--sort=entered` and `--completion=field:done` with `--sort=field:done`.
-The new sorts also date active cards. Renaming an archived file resets the legacy
-Git date but preserves its status entry date.
+Version 6 will remove `--completion` and the `listWorkCards` task's `completion` property.
+On 5.x, replace `--completion=git` with `--sort=entered` and
+`--completion=field:done` with `--sort=field:done`. In task configuration, replace
+`completion.set("git")` with `sort.set("entered")` or use `sort.set("field:done")`.
+Both sorts also date active cards. Use `--card-status=archived` to exclude them.
+Renaming a file within the archive resets the legacy Git date but preserves the entry date.
 
 To see recent archive commits first, run the following command.
 
 ```shell
-./gradlew listWorkCards --card-status=archived --completion=git -q --console=plain
+./gradlew listWorkCards --card-status=archived --sort=entered -q --console=plain
 ```
 
 If you record completion dates in a [configured field](#card-fields) named `done`,
 you can list the earliest dates first.
 
 ```shell
-./gradlew listWorkCards --card-status=archived --completion=field:done --direction=oldest -q --console=plain
+./gradlew listWorkCards --card-status=archived --sort=field:done --direction=oldest -q --console=plain
 ```
 
 Without either selector, cards keep their numeric ID order. With either source, the
@@ -437,7 +438,8 @@ full ID and status order, then path.
   consulting Git. Use exactly `YYYY-MM-DD` (midnight UTC) or `YYYY-MM-DDTHH:mm:ssZ`
   (UTC, 24-hour clock), for example `2026-12-16T17:03:00Z`. Missing values, invalid
   dates and display placeholders supply no date. An uncommitted card can have a valid date.
-- **Git** uses the committer time of the latest addition of the current archive path
+- **Legacy Git ordering** (`--completion=git` in 5.x) uses the committer time of the latest addition of the current
+  archive path
   along HEAD's first-parent chain. A merge counts when the path enters that chain.
   Moving a card into the archive, re-archiving it or renaming it within the archive
   adds a path. Editing it in place keeps the previous time. This is a proxy for completion.
@@ -445,6 +447,6 @@ full ID and status order, then path.
   uncommitted changes. New paths and paths deleted at HEAD have no time. Shallow
   repositories, failed reads and Git versions without `--no-lazy-fetch` yield no times.
 
-Cards without a time always come last, marked `completion unknown`. This includes every active card in `active` and
-`all`.
+Cards without a time always come last. The legacy `--completion` selector marks every active card
+as `completion unknown` in `active` and `all`.
 Neither source falls back to the other.

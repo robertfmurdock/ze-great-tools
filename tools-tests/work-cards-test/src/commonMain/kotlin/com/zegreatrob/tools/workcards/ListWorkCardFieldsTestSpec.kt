@@ -70,7 +70,7 @@ interface ListWorkCardFieldsTestSpec {
     private fun Listing.shallowWarnings() = warnings.filter { it.startsWith("This checkout is shallow.") }
 
     @Test
-    fun completionWarnsThatItIsDeprecatedAndNamesItsSortReplacement() = setup(object {
+    fun completionWarnsOfRemovalInTheNextMajorAndNamesItsSortReplacement() = setup(object {
         val date = Field("done", "?", frontmatterKey = "done")
     }) {
         configure(listOf(date))
@@ -78,8 +78,9 @@ interface ListWorkCardFieldsTestSpec {
     } exercise {
         listOf(orderedListing("archived", "git"), orderedListing("archived", "field:done"), sortedListing("archived", "field:done"))
     } verify { (byGit, byField, sorted) ->
-        byGit.warnings.map { "--completion=git" in it && "--sort=entered" in it }.assertIsEqualTo(listOf(true), "$byGit")
-        byField.warnings.map { "--completion=field:done" in it && "--sort=field:done" in it }.assertIsEqualTo(listOf(true), "$byField")
+        val removal = "The next major release will remove it."
+        byGit.warnings.map { "--completion=git" in it && removal in it && "--sort=entered" in it }.assertIsEqualTo(listOf(true), "$byGit")
+        byField.warnings.map { "--completion=field:done" in it && removal in it && "--sort=field:done" in it }.assertIsEqualTo(listOf(true), "$byField")
         sorted.warnings.assertIsEqualTo(emptyList())
     }
 

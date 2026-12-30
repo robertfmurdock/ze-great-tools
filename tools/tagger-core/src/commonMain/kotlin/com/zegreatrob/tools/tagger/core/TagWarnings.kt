@@ -10,6 +10,20 @@ object TagWarnings {
         "(CLI --push-scope, Action push-scope, Gradle tagger { pushScope }, .tagger \"pushScope\")."
 
     fun forConfiguration(pushScope: String?): List<String> = listOfNotNull(OMITTED_PUSH_SCOPE.takeIf { pushScope == null })
+
+    const val OMITTED_PROVENANCE = "Provenance is omitted, so Tagger does not verify the calculation record. " +
+        "The next major release will require the record from calculation when tagging. " +
+        "To keep today's behavior, set provenance to 'disabled'. To adopt the new default now, set it to 'required' " +
+        "for both calculation and tagging and transfer the record with the build."
+
+    const val OMITTED_CONFLICT_CHECK = "Tag conflict checking is omitted, so another tag on HEAD can skip publication with a warning. " +
+        "The next major release will fail if HEAD has another tag but lacks the requested tag. " +
+        "To keep today's behavior, set failOnTagConflict to false. To adopt the new default now, set it to true " +
+        "(CLI --fail-on-tag-conflict, Action fail-on-tag-conflict)."
+
+    fun forCalculation(provenance: String?): List<String> = listOfNotNull(OMITTED_PROVENANCE.takeIf { provenance == null })
+
+    fun forConfiguration(pushScope: String?, provenance: String?, failOnTagConflict: Boolean?): List<String> = forConfiguration(pushScope) + forCalculation(provenance) + listOfNotNull(OMITTED_CONFLICT_CHECK.takeIf { failOnTagConflict == null })
 }
 
 /** The message format every Tagger adapter uses for its warning channel. */

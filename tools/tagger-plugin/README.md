@@ -123,11 +123,15 @@ tagger {
 
 ### Strict Mode (warningsAsErrors)
 
-By default, tagger warnings (like using deprecated options or risky configurations) don't fail the build. Enable strict
-mode to treat warnings as build failures:
+On a 5.x plugin supporting all three settings, choose the release policies explicitly before enabling strict mode.
+Omitting provenance warns during calculation and tagging. Omitting push scope or conflict checking warns during
+tagging. Strict mode turns each warning into a build failure. This example opts into the v6 defaults.
 
 ```kotlin
 tagger {
+    provenance.set("required")
+    pushScope.set("requested")
+    failOnTagConflict.set(true)
     warningsAsErrors.set(true)
 }
 ```
@@ -166,6 +170,15 @@ On a plugin version supporting conflict checks, use `tagger { failOnTagConflict.
 when warnings are allowed or the branch is wrong. A wrong branch alone still follows `warningsAsErrors`.
 Snapshot builds still skip the task. Use `false` to override `"failOnTagConflict": true` in `.tagger`
 or a shared settings file. The default is off.
+
+With required provenance, keep the calculation record with the build. Restore it on the tagging runner at
+`tagger.provenanceFile` and use the tested commit. For independently supplied versions set
+`tagger.provenance.set("disabled")` explicitly.
+
+Migrate eager `tag` and `release` task `version` assignments before v6. Set
+`tagger { releaseVersion.set(providers.gradleProperty("candidate")) }` for both tasks or set
+`versionProperty` on an individual task. The values must agree when Gradle builds the release graph.
+Publication coordinates still follow your build configuration.
 
 Pass the calculated stable version to the build. When scheduled together, `tag` runs after `check`.
 `release` depends on both `assemble` and `tag`. That alone does not order assembly before tagging.

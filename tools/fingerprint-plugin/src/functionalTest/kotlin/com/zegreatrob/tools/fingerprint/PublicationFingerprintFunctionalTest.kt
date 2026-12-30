@@ -49,8 +49,9 @@ class PublicationFingerprintFunctionalTest : FingerprintFunctionalTestBase() {
     }
 
     @Test
-    fun `selecting the platform removes disabled producers and keeps constraint changes in the digest`() = setup(object {
+    fun `a BOM outside production changes the digest without scheduling disabled publications`() = setup(object {
         val manifest = fileUnderProject("build/publication-fingerprints.tsv")
+        val projects = fileUnderProject("build/project-fingerprints.tsv")
         val comparison = fileUnderProject("build/publication-comparison.tsv")
         val args = arrayOf("--isolated-projects", "-Pversion=1")
         val compare = arrayOf(":comparePublicationFingerprints", "--baseline=build/publication-fingerprints.tsv")
@@ -61,12 +62,17 @@ class PublicationFingerprintFunctionalTest : FingerprintFunctionalTestBase() {
             plugins { `maven-publish`; id("com.zegreatrob.tools.fingerprint") }
             group = "example"
             publishing.publications.create<MavenPublication>("other")
+            fingerprintConfig {
+                includedProjects.set(setOf("api"))
+                publicationProjects.set(emptySet())
+            }
             tasks.aggregateFingerprints {
                 publicationManifest.set(tasks.generatePublicationFingerprints.flatMap { it.manifest })
             }
             """,
         )
-        settingsFile.appendText("\ninclude(\"platform\")")
+        settingsFile.appendText("\ninclude(\"api\", \"platform\")")
+        writeProjectFile("api/build.gradle.kts", """plugins { id("com.zegreatrob.tools.fingerprint") }""")
         writeProjectFile(
             "platform/build.gradle.kts",
             """
@@ -89,6 +95,7 @@ class PublicationFingerprintFunctionalTest : FingerprintFunctionalTestBase() {
         val all = manifest.readLines()
         val selected = gradle(testProjectDir, *compare, ":aggregateFingerprints", "-PselectBom", *args)
         val before = manifest.readLines()
+        val production = projects.readLines()
         val digest = aggregateFingerprintFile(testProjectDir).readText()
         gradle(testProjectDir, ":aggregateFingerprints", "-PselectBom", "-Pconstraint=2", *args)
         object {
@@ -96,6 +103,7 @@ class PublicationFingerprintFunctionalTest : FingerprintFunctionalTestBase() {
             val unfiltered = all.drop(1)
             val producers = selected.tasks.map { it.path }.filter { it.startsWith(":platform:generate") }.sorted()
             val filtered = before.drop(1)
+            val originalProjects = production
             val originalDigest = digest
         }
     } verify { result ->
@@ -105,6 +113,9 @@ class PublicationFingerprintFunctionalTest : FingerprintFunctionalTestBase() {
         result.unfiltered.map { it.split('\t')[2] }.assertIsEqualTo(listOf("other", "bom", "bom", "js", "kotlinMultiplatform"))
         result.producers.assertIsEqualTo(listOf(":platform:generateMetadataFileForBomPublication", ":platform:generatePomFileForBomPublication"))
         result.filtered.assertIsEqualTo(result.unfiltered.filter { it.split('\t')[2] in setOf("other", "bom") })
+        result.originalProjects.filter { it.endsWith("\tproject") }
+            .assertIsEqualTo(listOf("sample\t:\tproject", "sample\t:api\tproject"))
+        projects.readLines().assertIsEqualTo(result.originalProjects)
         comparison.readLines().assertIsEqualTo(
             listOf("publication-comparison-v1\tcomplete", "example\tplatform\t1\tunchanged", "example\tsample\t1\tunchanged"),
         )

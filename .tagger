@@ -3,5 +3,6 @@
     "releaseBranch": "main",
     "provenance": "required",
     "pushScope": "requested",
+    "failOnTagConflict": true,
     "warningsAsErrors": true
 }

@@ -22,6 +22,7 @@ class TagConfigFileFunctionalTest : TagTestSpec {
         allowDetachedHead: Boolean?,
         pushScope: String?,
         failOnTagConflict: Boolean?,
+        provenance: String?,
     ) {
         ConfigFileFunctionalTestSupport.setupConfigFileBuild(projectDir)
         ConfigFileFunctionalTestSupport.writeTaggerFile(
@@ -34,6 +35,7 @@ class TagConfigFileFunctionalTest : TagTestSpec {
                 ConfigFileFunctionalTestSupport.bool("allowDetachedHead", allowDetachedHead),
                 ConfigFileFunctionalTestSupport.quoted("pushScope", pushScope),
                 ConfigFileFunctionalTestSupport.bool("failOnTagConflict", failOnTagConflict),
+                ConfigFileFunctionalTestSupport.quoted("provenance", provenance),
             ),
         )
     }

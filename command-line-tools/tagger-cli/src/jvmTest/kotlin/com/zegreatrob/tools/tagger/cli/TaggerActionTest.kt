@@ -14,14 +14,15 @@ class TaggerActionTest512 : TaggerActionTest("5.12.0")
 class TaggerActionTest513 : TaggerActionTest("5.13.0")
 
 class LocalTaggerActionTest : TaggerActionTest("file:${System.getProperty("taggerPackage")}") {
-    override val explicitAllTagsScope = arrayOf("push-scope" to "all")
+    override val explicitTagSettings = arrayOf("push-scope" to "all", "fail-on-tag-conflict" to "false", "provenance" to "disabled")
+    override val independentVersionSettings = arrayOf("provenance" to "disabled")
 
     @Test
     fun conflictOptInFailsWithoutPublishingOutputsForADifferentTagOnHead() = setup(object {}) {
         checkout()
         repo.git("tag", "1.0.3")
     } exercise {
-        tag("version" to "1.0.9", "push-scope" to "requested", "fail-on-tag-conflict" to "true")
+        tag("version" to "1.0.9", "provenance" to "disabled", "push-scope" to "requested", "fail-on-tag-conflict" to "true")
     } verify { result ->
         result.exit.assertIsEqualTo(1, result.log)
         result.outputs.assertIsEqualTo(emptyMap())
@@ -34,7 +35,7 @@ class LocalTaggerActionTest : TaggerActionTest("file:${System.getProperty("tagge
         checkout()
         repo.resolve(".tagger").writeText("""{"releaseBranch":"main","failOnTagConflict":true}""")
     } exercise {
-        tag("push-scope" to "requested")
+        tag("provenance" to "disabled", "push-scope" to "requested")
     } verify { result ->
         result.exit.assertIsEqualTo(0, result.log)
         result.outputs.assertIsEqualTo(mapOf("version" to "1.0.1", "snapshot" to "false", "outcome" to "skipped"))
@@ -48,7 +49,7 @@ class LocalTaggerActionTest : TaggerActionTest("file:${System.getProperty("tagge
         repo.git("tag", "1.0.3")
         repo.resolve(".tagger").writeText("""{"releaseBranch":"master","failOnTagConflict":true}""")
     } exercise {
-        tag("version" to "1.0.9", "push-scope" to "requested", "fail-on-tag-conflict" to "false")
+        tag("version" to "1.0.9", "provenance" to "disabled", "push-scope" to "requested", "fail-on-tag-conflict" to "false")
     } verify { result ->
         result.exit.assertIsEqualTo(0, result.log)
         result.outputs.assertIsEqualTo(mapOf("version" to "1.0.9", "snapshot" to "false", "outcome" to "skipped"))
@@ -67,6 +68,8 @@ class LocalTaggerActionTest : TaggerActionTest("file:${System.getProperty("tagge
         result.exit.assertIsEqualTo(0, result.log)
         result.outputs["outcome"].assertIsEqualTo("success", result.log)
         result.log.contains("WARNING: Push scope is omitted").assertIsEqualTo(true, result.log)
+        result.log.contains("WARNING: Provenance is omitted").assertIsEqualTo(true, result.log)
+        result.log.contains("WARNING: Tag conflict checking is omitted").assertIsEqualTo(true, result.log)
         origin.git("tag").assertIsEqualTo("1.0.0\n1.0.1\nprivate-note")
     }
 
@@ -82,7 +85,7 @@ class LocalTaggerActionTest : TaggerActionTest("file:${System.getProperty("tagge
         repo.resolve(".tagger").writeText("""{"releaseBranch":"master","pushScope":"$setting"}""")
         repo.git("tag", "private-note", "HEAD~1")
     } exercise {
-        tag(*inputs)
+        tag("provenance" to "disabled", *inputs)
     } verify { result ->
         result.exit.assertIsEqualTo(0, result.log)
         origin.git("tag").assertIsEqualTo("1.0.0\n1.0.1")
@@ -156,8 +159,9 @@ abstract class TaggerActionTest(private val version: String) {
     protected val repo = root.resolve("checkout").apply { mkdir() }
     protected val origin = root.resolve("origin").apply { mkdir() }
 
-    // Released versions before push scope keep exercising the omitted input.
-    protected open val explicitAllTagsScope = emptyArray<Pair<String, String>>()
+    // Older CLI versions do not recognize the new inputs.
+    protected open val explicitTagSettings = emptyArray<Pair<String, String>>()
+    protected open val independentVersionSettings = emptyArray<Pair<String, String>>()
 
     @AfterTest
     fun cleanup() {
@@ -168,7 +172,7 @@ abstract class TaggerActionTest(private val version: String) {
     fun previewShowsHeadWithoutCreatingEitherTag() = setup(object {
         val head = checkout()
     }) exercise {
-        tag("tag-dry-run" to "true")
+        tag("tag-dry-run" to "true", *independentVersionSettings)
     } verify { result ->
         result.exit.assertIsEqualTo(0, result.log)
         result.outputs.assertIsEqualTo(mapOf("version" to "1.0.1", "snapshot" to "false", "outcome" to "preview"))
@@ -181,7 +185,7 @@ abstract class TaggerActionTest(private val version: String) {
     fun existingTagOnAnotherCommitSkipsWithoutMovingEitherRef() = setup(object {
         val original = checkoutWithConflict()
     }) exercise {
-        tag("version" to "1.0.0")
+        tag("version" to "1.0.0", *explicitTagSettings)
     } verify { result ->
         result.exit.assertIsEqualTo(0, result.log)
         result.outputs.assertIsEqualTo(mapOf("version" to "1.0.0", "snapshot" to "false", "outcome" to "skipped"))
@@ -214,7 +218,7 @@ abstract class TaggerActionTest(private val version: String) {
     fun strictConflictFailsWithTagDiagnostic() = setup(object {
         val original = checkoutWithConflict()
     }) exercise {
-        tag("version" to "1.0.0", "warnings-as-errors" to "true", *explicitAllTagsScope)
+        tag("version" to "1.0.0", "warnings-as-errors" to "true", *explicitTagSettings)
     } verify { result ->
         result.exit.assertIsEqualTo(1, result.log)
         result.log.contains("Tag 1.0.0 already exists on a different commit").assertIsEqualTo(true, result.log)
@@ -230,7 +234,7 @@ abstract class TaggerActionTest(private val version: String) {
             repo.git("branch", "--unset-upstream")
         }
     }) exercise {
-        action("allow-detached-head" to "true", "warnings-as-errors" to "true")
+        action("allow-detached-head" to "true", "warnings-as-errors" to "true", *independentVersionSettings)
     } verify { result ->
         result.exit.assertIsEqualTo(1, result.log)
         result.log.contains("WARNINGS_AS_ERRORS").assertIsEqualTo(true, result.log)
@@ -245,7 +249,7 @@ abstract class TaggerActionTest(private val version: String) {
             repo.git("checkout", "--detach")
         }
     }) exercise {
-        tag("allow-detached-head" to "true")
+        tag("allow-detached-head" to "true", *independentVersionSettings)
     } verify { result ->
         result.exit.assertIsEqualTo(0, result.log)
         result.outputs.assertIsEqualTo(mapOf("version" to "1.0.1", "snapshot" to "false", "outcome" to "success"))
@@ -256,7 +260,7 @@ abstract class TaggerActionTest(private val version: String) {
     fun ordinaryTagReachesOrigin() = setup(object {
         val head = checkout()
     }) exercise {
-        tag()
+        tag(*independentVersionSettings)
     } verify { result ->
         result.exit.assertIsEqualTo(0, result.log)
         result.outputs.assertIsEqualTo(mapOf("version" to "1.0.1", "snapshot" to "false", "outcome" to "success"))

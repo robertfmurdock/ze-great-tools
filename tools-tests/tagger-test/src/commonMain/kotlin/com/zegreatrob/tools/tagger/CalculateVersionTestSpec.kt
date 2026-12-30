@@ -4,6 +4,7 @@ import com.zegreatrob.minassert.assertIsEqualTo
 import com.zegreatrob.testmints.setup
 import com.zegreatrob.tools.adapter.git.GitAdapter
 import com.zegreatrob.tools.adapter.git.runProcess
+import com.zegreatrob.tools.tagger.core.TagWarnings
 import com.zegreatrob.tools.test.git.addCommitWithMessage
 import com.zegreatrob.tools.test.git.createTempDirectory
 import com.zegreatrob.tools.test.git.getEnvironmentVariable
@@ -40,6 +41,7 @@ interface CalculateVersionTestSpec {
         forceSnapshot: Boolean? = null,
         warningsAsErrors: Boolean? = null,
         showCommands: Boolean? = null,
+        provenance: String? = "disabled",
     )
 
     fun initializeGitRepo(
@@ -84,6 +86,18 @@ interface CalculateVersionTestSpec {
         val success = result.assertIsOfType<TestResult.Success>()
         success.message.assertIsEqualTo("1.2.1", "$success")
         (success.details.lines() + success.warnings).contains("WARNING: $warning").assertIsEqualTo(true, "$success")
+    }
+
+    @Test
+    fun omittedProvenanceWarnsThatTaggingWillRequireTheCalculationRecord() = setup(object {}) {
+        configureWithDefaults()
+        initializeGitRepo(commits = listOf("init", "[patch] change"), initialTag = "1.2.0")
+    } exercise {
+        execute()
+    } verify { result ->
+        val success = result.assertIsOfType<TestResult.Success>()
+        val warnings = success.details.lines() + success.warnings
+        warnings.contains("WARNING: ${TagWarnings.OMITTED_PROVENANCE}").assertIsEqualTo(true, "$success")
     }
 
     @Test

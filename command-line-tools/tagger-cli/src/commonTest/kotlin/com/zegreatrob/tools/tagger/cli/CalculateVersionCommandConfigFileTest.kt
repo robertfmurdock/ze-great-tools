@@ -76,6 +76,7 @@ class CalculateVersionCommandConfigFileTest :
         forceSnapshot: Boolean?,
         warningsAsErrors: Boolean?,
         showCommands: Boolean?,
+        provenance: String?,
     ) {
         val baseFlags = if (showCommands == true) listOf("--show-commands", "-q") else listOf("-q")
         baseArguments = baseFlags + listOf("calculate-version")
@@ -90,6 +91,7 @@ class CalculateVersionCommandConfigFileTest :
             versionRegex = versionRegex,
             forceSnapshot = forceSnapshot,
             warningsAsErrors = warningsAsErrors,
+            provenance = provenance,
         )
         Json.encodeToString(config)
             .writeToFile(taggerFile)

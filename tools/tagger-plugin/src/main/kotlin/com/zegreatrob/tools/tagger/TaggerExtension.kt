@@ -1,6 +1,7 @@
 package com.zegreatrob.tools.tagger
 
 import com.zegreatrob.tools.adapter.git.GitAdapter
+import com.zegreatrob.tools.tagger.core.TagWarnings
 import com.zegreatrob.tools.tagger.core.TaggerCore
 import com.zegreatrob.tools.tagger.core.VersionRegex
 import com.zegreatrob.tools.tagger.core.calculateNextVersion
@@ -12,6 +13,7 @@ import com.zegreatrob.tools.tagger.json.loadConventionConfig
 import com.zegreatrob.tools.tagger.json.orElse
 import org.gradle.api.GradleException
 import org.gradle.api.model.ObjectFactory
+import org.gradle.api.provider.Provider
 import java.io.File
 
 open class TaggerExtension(
@@ -79,9 +81,21 @@ open class TaggerExtension(
     }
 
     val pushScope = objectFactory.property(String::class.java).convention(mergedConfig.map { it.pushScope })
-    val failOnTagConflict = objectFactory.property(Boolean::class.java).convention(mergedConfig.map { it.failOnTagConflict ?: false })
-    val provenance = objectFactory.property(String::class.java).convention(mergedConfig.map { it.provenance ?: "disabled" })
+    private val conflictDefault = ConventionUse()
+    private val provenanceDefault = ConventionUse()
+    val failOnTagConflict = objectFactory.property(Boolean::class.java)
+        .convention(mergedConfig.map { it.failOnTagConflict ?: conflictDefault.default(TaggerCore.Defaults.FAIL_ON_TAG_CONFLICT) })
+    val provenance = objectFactory.property(String::class.java)
+        .convention(mergedConfig.map { it.provenance ?: provenanceDefault.default(TaggerCore.Defaults.RELEASE_PROVENANCE) })
     val provenanceFile = objectFactory.property(String::class.java).convention(mergedConfig.map { it.provenanceFile })
+
+    internal fun calculationWarnings(task: CalculateVersion) = TagWarnings.forCalculation(provenanceDefault.explicitValue(task.provenance))
+
+    internal fun tagWarnings(task: TagVersion) = TagWarnings.forConfiguration(
+        task.pushScope.orNull,
+        provenanceDefault.explicitValue(task.provenance),
+        conflictDefault.explicitValue(task.failOnTagConflict),
+    )
 
     val implicitPatch = objectFactory.property(Boolean::class.java).apply {
         convention(mergedConfig.map { it.implicitPatch ?: true })
@@ -186,6 +200,20 @@ open class TaggerExtension(
         loadConventionConfig { fileName -> File(directory, fileName).takeIf(File::isFile)?.readText() }
     } catch (exception: ConventionFileException) {
         throw GradleException(exception.message ?: "", exception)
+    }
+}
+
+/** Read the effective task input during configuration so task, extension and file overrides all bypass the marked default. */
+private class ConventionUse {
+    @Volatile
+    private var used = false
+
+    fun <T : Any> default(value: T): T = value.also { used = true }
+
+    @Synchronized
+    fun <T : Any> explicitValue(input: Provider<T>): T? {
+        used = false
+        return input.orNull.takeUnless { used }
     }
 }
 

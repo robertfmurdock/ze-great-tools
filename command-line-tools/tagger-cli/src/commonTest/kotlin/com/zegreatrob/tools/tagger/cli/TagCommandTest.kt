@@ -121,6 +121,7 @@ class TagCommandTest : TagTestSpec {
         allowDetachedHead: Boolean?,
         pushScope: String?,
         failOnTagConflict: Boolean?,
+        provenance: String?,
     ) {
         baseArguments = listOf("-q", "tag") +
             listOfNotNull(
@@ -131,6 +132,7 @@ class TagCommandTest : TagTestSpec {
                 allowDetachedHead?.let { "--allow-detached-head=$it" },
                 pushScope?.let { "--push-scope=$it" },
                 failOnTagConflict?.let { "--fail-on-tag-conflict=$it" },
+                provenance?.let { "--provenance=$it" },
             ) +
             listOf(projectDir)
     }
@@ -169,6 +171,7 @@ class TagCommandTest : TagTestSpec {
             "tag",
             "--release-branch=master",
             "--format=json",
+            "--provenance=disabled",
             "--user-name=Test User",
             "--user-email=test@example.com",
             "--version=1.2.4",
@@ -222,6 +225,8 @@ class TagCommandTest : TagTestSpec {
         "--release-branch=master",
         "--format=json",
         "--push-scope=all",
+        "--fail-on-tag-conflict=false",
+        "--provenance=disabled",
         "--user-name=Test User",
         "--user-email=test@example.com",
         "--version=1.2.4",
@@ -240,6 +245,7 @@ class TagCommandTest : TagTestSpec {
             "tag",
             "--release-branch=master",
             "--format=json",
+            "--provenance=disabled",
             "--user-name=Test User",
             "--user-email=test@example.com",
             "--warnings-as-errors=false",
@@ -283,7 +289,7 @@ class TagCommandTest : TagTestSpec {
     fun dryRunWithAnotherTagOnHeadReportsJsonErrorAndExitsZeroWhenWarningsAreAllowed() = setup(object {}) {
         initializeGitRepo(commits = listOf("init"), initialTag = "1.0.3")
     } exercise {
-        cli().test(conflictArguments() + "--dry-run=true")
+        cli().test(conflictArguments() + listOf("--dry-run=true", "--fail-on-tag-conflict=false"))
     } verify { result ->
         val json = Json.parseToJsonElement(result.stdout).jsonObject
         json["status"]?.jsonPrimitive?.content.assertIsEqualTo("error")
@@ -314,6 +320,7 @@ class TagCommandTest : TagTestSpec {
         "--version=1.0.9",
         "--release-branch=$branch",
         "--push-scope=requested",
+        "--provenance=disabled",
         "--format=json",
         "--warnings-as-errors=$strict",
     )

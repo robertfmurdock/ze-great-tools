@@ -102,7 +102,8 @@ interface TagTestSpec {
         warningsAsErrors: Boolean? = null,
         allowDetachedHead: Boolean? = null,
         pushScope: String? = null,
-        failOnTagConflict: Boolean? = null,
+        failOnTagConflict: Boolean? = false,
+        provenance: String? = "disabled",
     )
 
     fun execute(version: String): TestResult
@@ -160,10 +161,10 @@ interface TagTestSpec {
     }
 
     @Test
-    fun omittedPushScopeWarnsThatOnlyTheRequestedTagWillBePushedNextMajor() = setup(object {
+    fun omittedReleaseSettingsWarnBeforePushingAllLocalTags() = setup(object {
         val origin = createTempDirectory()
     }) {
-        configureWithOverrides(releaseBranch = "master", userName = "Test", userEmail = "test@example.org")
+        configureWithOverrides(releaseBranch = "master", userName = "Test", userEmail = "test@example.org", provenance = null, failOnTagConflict = null)
         runProcess(listOf("git", "init", "--bare"), origin)
         initializeGitRepo(listOf("init", "[patch] change"), "1.2.0", origin)
     } exercise {
@@ -171,48 +172,34 @@ interface TagTestSpec {
     } verifyAnd { result ->
         val message = result.assertIsOfType<TestResult.Success>().message
         message.contains("WARNING: ${TagWarnings.OMITTED_PUSH_SCOPE}").assertIsEqualTo(true, message)
+        message.contains("WARNING: ${TagWarnings.OMITTED_PROVENANCE}").assertIsEqualTo(true, message)
+        message.contains("WARNING: ${TagWarnings.OMITTED_CONFLICT_CHECK}").assertIsEqualTo(true, message)
         GitAdapter(origin).listAllTagNames().sorted().assertIsEqualTo(listOf("1.2.0", "1.2.1"))
     } teardown {
         removeDirectory(origin)
     }
 
     @Test
-    fun explicitPushScopeAllDoesNotWarnAboutTheUpcomingDefault() = explicitPushScopeDoesNotWarn("all")
+    fun explicitAllPushesTheUnpublishedBaselineWithoutAScopeWarning() = checkExplicitScope("all", expectedRemoteTags = listOf("1.2.0", "1.2.1"))
 
     @Test
-    fun explicitPushScopeRequestedDoesNotWarnAboutTheUpcomingDefault() = explicitPushScopeDoesNotWarn("requested")
+    fun explicitRequestedLeavesTheBaselineLocalWithoutAScopeWarning() = checkExplicitScope("requested", expectedRemoteTags = listOf("1.2.1"))
 
-    fun explicitPushScopeDoesNotWarn(pushScope: String) = setup(object {
-        val origin = createTempDirectory()
-    }) {
-        configureWithOverrides(releaseBranch = "master", userName = "Test", userEmail = "test@example.org", pushScope = pushScope)
-        injectWarning("Another warning")
-        runProcess(listOf("git", "init", "--bare"), origin)
-        initializeGitRepo(listOf("init", "[patch] change"), "1.2.0", origin)
-    } exercise {
-        execute("1.2.1")
-    } verifyAnd { result ->
-        val message = result.assertIsOfType<TestResult.Success>().message
-        message.lines().filter { it.startsWith("WARNING: ") }.assertIsEqualTo(listOf("WARNING: Another warning"), message)
-        GitAdapter(origin).listAllTagNames().contains("1.2.1").assertIsEqualTo(true)
-    } teardown {
-        removeDirectory(origin)
-    }
-
-    @Test
-    fun requestedScopeLeavesUnpublishedBaselineLocal() = setup(object {
+    private fun checkExplicitScope(pushScope: String, expectedRemoteTags: List<String>) = setup(object {
         val origin = createTempDirectory()
         lateinit var git: GitAdapter
     }) {
-        configureWithOverrides(releaseBranch = "master", userName = "Test", userEmail = "test@example.org", pushScope = "requested")
+        configureWithOverrides(releaseBranch = "master", userName = "Test", userEmail = "test@example.org", pushScope = pushScope)
+        injectWarning("Another warning")
         runProcess(listOf("git", "init", "--bare"), origin)
         git = initializeGitRepo(listOf("init", "[patch] change"), "1.2.0", origin)
     } exercise {
         execute("1.2.1")
     } verifyAnd { result ->
-        (result is TestResult.Success).assertIsEqualTo(true, result.toString())
+        val message = result.assertIsOfType<TestResult.Success>().message
+        message.lines().filter { it.startsWith("WARNING: ") }.assertIsEqualTo(listOf("WARNING: Another warning"), message)
         val receiver = GitAdapter(origin)
-        receiver.listAllTagNames().assertIsEqualTo(listOf("1.2.1"))
+        receiver.listAllTagNames().sorted().assertIsEqualTo(expectedRemoteTags)
         receiver.showTag(git.headCommitId())?.name.assertIsEqualTo("1.2.1")
         git.listAllTagNames().sorted().assertIsEqualTo(listOf("1.2.0", "1.2.1"))
     } teardown {
@@ -341,7 +328,7 @@ interface TagTestSpec {
         val expectedVersion = "1.0.0"
         lateinit var gitAdapter: GitAdapter
     }) {
-        configureWithDefaults()
+        configureWithOverrides(releaseBranch = "master")
 
         val originDirectory = createTempDirectory()
         val originGitAdapter = GitAdapter(originDirectory)

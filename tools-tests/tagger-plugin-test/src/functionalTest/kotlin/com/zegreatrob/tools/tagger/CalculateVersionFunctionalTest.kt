@@ -48,6 +48,7 @@ class CalculateVersionFunctionalTest : CalculateVersionConventionFileTestSpec {
         forceSnapshot: Boolean?,
         warningsAsErrors: Boolean?,
         showCommands: Boolean?,
+        provenance: String?,
     ) {
         enableTransparency = showCommands != null
         setup()
@@ -78,6 +79,7 @@ class CalculateVersionFunctionalTest : CalculateVersionConventionFileTestSpec {
             }
                 ${if (forceSnapshot != null) "forceSnapshot.set($forceSnapshot)" else ""}
                 ${if (warningsAsErrors != null) "warningsAsErrors.set($warningsAsErrors)" else ""}
+                ${if (provenance != null) "provenance.set(\"$provenance\")" else ""}
                 ${if (showCommands != null) "showCommands.set($showCommands)" else ""}
             }
             """.trimIndent(),
@@ -100,7 +102,7 @@ class CalculateVersionFunctionalTest : CalculateVersionConventionFileTestSpec {
 
     @Test
     fun normalRunWarnsOnStdout() = setup(object {}) {
-        configureWithDefaults()
+        configureWithOverrides(provenance = "disabled")
         injectWarning("Synthetic warning")
         initializeGitRepo(commits = listOf("init", "[patch] change"), initialTag = "1.2.0")
     } exercise {
@@ -112,7 +114,7 @@ class CalculateVersionFunctionalTest : CalculateVersionConventionFileTestSpec {
 
     @Test
     fun quietRunPrintsOnlyTheVersionAndWarnsOnStderr() = setup(object {}) {
-        configureWithDefaults()
+        configureWithOverrides(provenance = "disabled")
         injectWarning("Synthetic warning")
         initializeGitRepo(commits = listOf("init", "[patch] change"), initialTag = "1.2.0")
     } exercise {

@@ -75,7 +75,7 @@ fun WorkCardLayout.listWorkCards(
 ): List<ListedWorkCard> = sortedWorkCards(selection, null, fields, filter)
 
 @Deprecated(
-    "Completion only dates archived paths. Use sortedWorkCards with entered or field:NAME. May be removed in next major version.",
+    "Completion only dates archived paths. Use sortedWorkCards with entered or field:NAME. The next major release will remove this overload.",
     ReplaceWith("sortedWorkCards(selection, if (completion == \"git\") \"entered\" else completion, fields, filter, direction)"),
 )
 fun WorkCardLayout.listWorkCards(
@@ -108,7 +108,7 @@ private fun completionDeprecation(completion: String): String {
     } else {
         "--sort=$completion, which also dates active cards"
     }
-    return "--completion=$completion is deprecated. The next major release may remove it. To migrate now, use $replacement."
+    return "--completion=$completion is deprecated. The next major release will remove it. To migrate now, use $replacement."
 }
 
 internal fun WorkCardLayout.readCards(selection: WorkCardListStatus, listing: ListingFields) = selectedLocations(selection).flatMap { (status, directory) -> cardsAt(status, directory, listing) }

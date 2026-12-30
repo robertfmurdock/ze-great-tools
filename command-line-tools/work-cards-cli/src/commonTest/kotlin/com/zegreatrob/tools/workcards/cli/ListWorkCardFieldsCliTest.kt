@@ -1,5 +1,6 @@
 package com.zegreatrob.tools.workcards.cli
 
+import com.github.ajalt.clikt.testing.test
 import com.zegreatrob.minassert.assertIsEqualTo
 import com.zegreatrob.testmints.setup
 import com.zegreatrob.tools.workcards.ListWorkCardFieldsTestSpec
@@ -56,6 +57,19 @@ class ListWorkCardFieldsCliTest : ListWorkCardFieldsTestSpec {
         "--filter-value=$value",
         *listOfNotNull(operator?.let { "--filter-operator=$it" }).toTypedArray(),
     )
+
+    @Test
+    fun retiredCompletionSettingStopsTheListEvenWithAnExplicitSort() = setup(object {}) {
+        workspace.writeSettingsFile("completion" to "\"git\"")
+        writeCard("agents.d/work/CPL-1-a.md", "# Active")
+    } exercise {
+        ListWorkCards(acceptCompletionSetting = false).test(listOf("--workspace=${workspace.path}", "--sort=id"))
+    } verify { run ->
+        run.statusCode.assertIsEqualTo(1, run.stderr)
+        run.stdout.assertIsEqualTo("")
+        run.stderr.contains("Replace completion in .work-cards with sort").assertIsEqualTo(true, run.stderr)
+        run.stderr.contains("entered").assertIsEqualTo(true, run.stderr)
+    }
 
     @Test
     fun explicitSortOverridesInheritedCompletion() = setup(object {}) {

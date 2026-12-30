@@ -34,11 +34,13 @@ class TagCommandConfigFileTest : TagTestSpec {
         allowDetachedHead: Boolean?,
         pushScope: String?,
         failOnTagConflict: Boolean?,
+        provenance: String?,
     ) {
         val config = TaggerConfig(
             releaseBranch = releaseBranch,
             pushScope = pushScope,
             failOnTagConflict = failOnTagConflict,
+            provenance = provenance,
             userName = userName,
             userEmail = userEmail,
             warningsAsErrors = warningsAsErrors,
@@ -56,7 +58,7 @@ class TagCommandConfigFileTest : TagTestSpec {
         initializeGitRepo(listOf("initial"))
     } exercise {
         cli().test(
-            listOf("-q", "tag", "--version=1.0.0", "--dry-run=true", projectDir),
+            listOf("-q", "tag", "--version=1.0.0", "--dry-run=true", "--provenance=disabled", projectDir),
             envvars = mapOf("PWD" to runDirectory),
         )
     } verifyAnd { result ->

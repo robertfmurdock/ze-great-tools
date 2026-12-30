@@ -14,6 +14,7 @@ import com.github.ajalt.clikt.parameters.types.enum
 import com.zegreatrob.tools.adapter.git.GitAdapter
 import com.zegreatrob.tools.cli.loadHelpResource
 import com.zegreatrob.tools.tagger.core.SnapshotReason
+import com.zegreatrob.tools.tagger.core.TagWarnings
 import com.zegreatrob.tools.tagger.core.TaggerCore
 import com.zegreatrob.tools.tagger.core.VersionRegex
 import com.zegreatrob.tools.tagger.core.VersionResult
@@ -25,7 +26,7 @@ enum class OutputFormat {
 }
 
 class CalculateVersion internal constructor(
-    private val configurationWarnings: List<String>,
+    private val additionalWarnings: List<String>,
 ) : CliktCommand() {
     constructor() : this(emptyList())
 
@@ -62,7 +63,8 @@ class CalculateVersion internal constructor(
         help = "Use json for structured data with version, snapshot status, and diagnostic flags.",
     ).enum<OutputFormat> { it.name.lowercase() }
         .default(OutputFormat.TEXT, defaultForHelp = "text")
-    private val provenance by option("--provenance").default("disabled")
+    private val provenance by option("--provenance")
+    private val configurationWarnings get() = TagWarnings.forCalculation(provenance) + additionalWarnings
     private val provenanceFile by option("--provenance-file")
     private val warningsAsErrors by option().boolean().default(false)
     private val majorRegex by option().default(VersionRegex.Defaults.major.pattern)
@@ -88,7 +90,7 @@ class CalculateVersion internal constructor(
         var saved: String? = null
         val result = TaggerCore(GitAdapter(workingDirectory, commandLogger = commandLogger))
             .calculateNextVersion(
-                provenance = provenance,
+                provenance = provenance ?: TaggerCore.Defaults.RELEASE_PROVENANCE,
                 provenanceFile = provenanceFile,
                 warningsAsErrors = warningsAsErrors,
                 reportRecord = { saved = it },

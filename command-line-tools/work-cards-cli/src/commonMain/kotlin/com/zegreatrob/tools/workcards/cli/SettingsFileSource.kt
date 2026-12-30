@@ -31,6 +31,8 @@ class SettingsFileSource(
 
     internal operator fun get(key: String): String? = values(key).lastOrNull()
 
+    internal operator fun contains(key: String): Boolean = settings?.containsKey(key) == true
+
     private fun values(key: String): List<String> = when (val value = settings?.get(key)) {
         null -> emptyList()
         is JsonArray -> value.map { it.text() }

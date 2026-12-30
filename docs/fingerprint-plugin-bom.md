@@ -249,9 +249,9 @@ skips the producer’s build directory. Keep generated outputs reproducible and 
 inputs, including environment values and files read by custom tasks. Keep files stable during each
 request. If verification fails, restore access, rerun `planSelectivePublication` and review the new plan.
 
-If you freeze custom inputs yourself, omit the flag or pass `-PstrictSelectiveInputs=false` on both
-requests. The original receipt checks still apply. You cannot disable strict checking for an existing
-strict plan.
+Tools 5 skips the extra checks when you omit the flag. Tools 6 will enable them by default.
+If you freeze custom inputs yourself, pass `-PstrictSelectiveInputs=false` on both requests.
+The original receipt checks still apply. You cannot disable strict checking for an existing strict plan.
 
 If staging stops, keep `build/selective/` and the repository together. Rerun the same
 `stageSelectivePublication` command without replanning or cleaning. Use one writer at a time.

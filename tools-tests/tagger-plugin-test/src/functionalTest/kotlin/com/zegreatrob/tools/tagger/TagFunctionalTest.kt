@@ -48,6 +48,7 @@ class TagFunctionalTest : TagTestSpec {
         allowDetachedHead: Boolean?,
         pushScope: String?,
         failOnTagConflict: Boolean?,
+        provenance: String?,
     ) {
         setup()
         File(buildFile).writeText(
@@ -63,6 +64,7 @@ class TagFunctionalTest : TagTestSpec {
                 ${if (allowDetachedHead != null) "allowDetachedHead = $allowDetachedHead" else ""}
                 ${if (pushScope != null) "pushScope.set(\"$pushScope\")" else ""}
                 ${if (failOnTagConflict != null) "failOnTagConflict.set($failOnTagConflict)" else ""}
+                ${if (provenance != null) "provenance.set(\"$provenance\")" else ""}
             }
             """.trimIndent(),
         )
@@ -192,25 +194,27 @@ class TagFunctionalTest : TagTestSpec {
 
     @OptIn(InternalToolsApi::class)
     @Test
-    fun omittedPushScopeWarnsWhenTheConfigurationCacheIsStoredAndReused() = setup(object {
+    fun omittedReleaseSettingsWarnWhenTheConfigurationCacheIsStoredAndReused() = setup(object {
         val runner = tagRunner("1.2.1", "--configuration-cache")
-        val warning = "WARNING: ${TagWarnings.OMITTED_PUSH_SCOPE}"
+        val warnings = listOf(TagWarnings.OMITTED_PUSH_SCOPE, TagWarnings.OMITTED_PROVENANCE, TagWarnings.OMITTED_CONFLICT_CHECK)
     }) {
-        configureWithOverrides(releaseBranch = "master", userName = "Test", userEmail = "test@example.org")
+        configureWithOverrides(releaseBranch = "master", userName = "Test", userEmail = "test@example.org", provenance = null, failOnTagConflict = null)
         initializeGitRepo(listOf("init", "[patch] change"), "1.2.0")
     } exercise {
         listOf(runner.build().output, runner.build().output)
     } verify { (stored, reused) ->
         reused.contains("Reusing configuration cache").assertIsEqualTo(true, reused)
-        listOf(stored, reused).map { it.split(warning).size - 1 }.assertIsEqualTo(listOf(1, 1), stored + reused)
+        listOf(stored, reused).forEach { output ->
+            output.lines().filter { it.startsWith("WARNING: ") }.assertIsEqualTo(warnings.map { "WARNING: $it" }, output)
+        }
     }
 
     @Test
-    fun pushScopeSetOnTheTaskDoesNotWarnThatItIsOmitted() = setup(object {
+    fun releaseSettingsOnTheTaskSuppressDefaultWarnings() = setup(object {
         val runner = tagRunner("1.2.1")
     }) {
-        configureWithOverrides(releaseBranch = "master", userName = "Test", userEmail = "test@example.org")
-        File(buildFile).appendText("\ntasks.tag { pushScope.set(\"all\") }\n")
+        configureWithOverrides(releaseBranch = "master", userName = "Test", userEmail = "test@example.org", provenance = null, failOnTagConflict = null)
+        File(buildFile).appendText("\ntasks.tag { pushScope.set(\"all\"); provenance.set(\"disabled\"); failOnTagConflict.set(false) }\n")
         injectWarning("Another warning")
         initializeGitRepo(listOf("init", "[patch] change"), "1.2.0")
     } exercise {

@@ -105,10 +105,10 @@ abstract class TagVersion : DefaultTask() {
         userName.orNull,
         userEmail.orNull,
         allowDetachedHead.getOrElse(false),
-        provenance.getOrElse("disabled"),
+        provenance.getOrElse(TaggerCore.Defaults.RELEASE_PROVENANCE),
         provenanceFile.orNull,
         pushScope.orNull,
-        failOnTagConflict = failOnTagConflict.getOrElse(false),
+        failOnTagConflict = failOnTagConflict.getOrElse(TaggerCore.Defaults.FAIL_ON_TAG_CONFLICT),
     )
 
     private fun handle(result: TagResult) {

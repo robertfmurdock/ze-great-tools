@@ -1,5 +1,12 @@
 package com.zegreatrob.tools.workcards
 
+import com.zegreatrob.tools.adapter.git.runProcess
+
+internal fun WorkCardLayout.git(vararg args: String) = runProcess(
+    listOf("git", "--no-lazy-fetch", "--literal-pathspecs") + args,
+    workspace.absoluteNormalized().absolutePathString,
+)
+
 internal enum class HistoryEvent(override val label: String) : CardDate {
     CREATED("created"),
     ENTERED("entered"),

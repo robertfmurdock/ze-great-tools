@@ -13,11 +13,11 @@ fun TaggerCore.tag(
     userName: String?,
     userEmail: String?,
     allowDetachedHead: Boolean = false,
-    provenance: String = "disabled",
+    provenance: String = TaggerCore.Defaults.RELEASE_PROVENANCE,
     provenanceFile: String? = null,
     pushScope: String? = null,
     dryRun: Boolean = false,
-    failOnTagConflict: Boolean = false,
+    failOnTagConflict: Boolean = TaggerCore.Defaults.FAIL_ON_TAG_CONFLICT,
 ): TagResult {
     val requestedOnly = when (pushScope) {
         null, "all" -> false

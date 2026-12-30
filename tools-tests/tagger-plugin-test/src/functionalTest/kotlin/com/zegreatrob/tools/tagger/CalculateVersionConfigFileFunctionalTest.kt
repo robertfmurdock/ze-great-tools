@@ -34,6 +34,7 @@ class CalculateVersionConfigFileFunctionalTest :
         forceSnapshot: Boolean?,
         warningsAsErrors: Boolean?,
         showCommands: Boolean?,
+        provenance: String?,
     ) {
         enableTransparency = showCommands != null
         ConfigFileFunctionalTestSupport.setupConfigFileBuild(projectDir)
@@ -51,6 +52,7 @@ class CalculateVersionConfigFileFunctionalTest :
                 ConfigFileFunctionalTestSupport.escaped("noneRegex", noneRegex),
                 ConfigFileFunctionalTestSupport.bool("forceSnapshot", forceSnapshot),
                 ConfigFileFunctionalTestSupport.bool("warningsAsErrors", warningsAsErrors),
+                ConfigFileFunctionalTestSupport.quoted("provenance", provenance),
             ),
         )
     }
