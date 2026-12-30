@@ -33,7 +33,9 @@
                   <project path="$PROJECT_DIR$/tools/git-adapter" />
                   <project path="$PROJECT_DIR$/tools/git-test" />
                   <project path="$PROJECT_DIR$/tools/github-checks-plugin" />
+                  <project path="$PROJECT_DIR$/tools/npm-package-plugin" />
                   <project path="$PROJECT_DIR$/tools/plugin-dependency-bom" />
+                  <project path="$PROJECT_DIR$/tools/skills-gradle" />
                   <project path="$PROJECT_DIR$/tools/tagger-core" />
                   <project path="$PROJECT_DIR$/tools/tagger-gradle" />
                   <project path="$PROJECT_DIR$/tools/tagger-guide" />
@@ -119,7 +121,9 @@
             <option value="$PROJECT_DIR$/tools/git-adapter" />
             <option value="$PROJECT_DIR$/tools/git-test" />
             <option value="$PROJECT_DIR$/tools/github-checks-plugin" />
+            <option value="$PROJECT_DIR$/tools/npm-package-plugin" />
             <option value="$PROJECT_DIR$/tools/plugin-dependency-bom" />
+            <option value="$PROJECT_DIR$/tools/skills-gradle" />
             <option value="$PROJECT_DIR$/tools/tagger-core" />
             <option value="$PROJECT_DIR$/tools/tagger-gradle" />
             <option value="$PROJECT_DIR$/tools/tagger-guide" />

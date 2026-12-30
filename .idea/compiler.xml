@@ -9,6 +9,12 @@
       <module name="tools.dashboard-test-summary" target="21" />
       <module name="tools.dashboard-test-summary.main" target="21" />
       <module name="tools.dashboard-test-summary.test" target="21" />
+      <module name="tools.npm-package-plugin" target="21" />
+      <module name="tools.npm-package-plugin.main" target="21" />
+      <module name="tools.npm-package-plugin.test" target="21" />
+      <module name="tools.skills-gradle" target="21" />
+      <module name="tools.skills-gradle.main" target="21" />
+      <module name="tools.skills-gradle.test" target="21" />
       <module name="tools.work-cards-core.main" target="21" />
       <module name="tools.work-cards-core.test" target="21" />
     </bytecodeTargetLevel>
