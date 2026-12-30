@@ -131,6 +131,12 @@ Sum only the four sequential build totals. Preparation took 83.56s first, then 3
 
 ## Stable distribution
 
+GitHub Actions owns release builds and publication. The [Build job](../../.github/workflows/main.yml) serializes runs by workflow and ref. Stable releases use `main`, so one job owns planning through tagging and distribution. Other refs can run concurrently. Approval checks the delivery history staged during planning. A separate writer could invalidate it before tagging.
+
+The release owner checks **Actions → Build** for queued and active runs, including reruns. Catch-up, retries and delivery status corrections must share the stable job’s concurrency group. An empty queue alone cannot prevent another push. If work overlaps, stop recovery and inspect the affected runs, tags and origin statuses. If interrupted before tagging, start with fresh planning once the conflict is resolved.
+
+**Recovery commands below are reference only.** Local diagnosis can use read-only previews and dry runs. Build has no recovery dispatch. If a retry or status correction is needed, bring the run and origin evidence to RoB for a serialized Actions recovery path. Never publish locally, write statuses alongside Build or rerun a release to repair delivery.
+
 Stable release commands require the approved 40-character lowercase `GITHUB_SHA` before tagging. [Tagger](../../tools/tagger-plugin/README.md#verify-and-resume-a-github-draft) records the attempt under `build/github-release-<version>.json`, verifies GitHub digests and downloaded bytes and promotes the draft with the CLI and Dashboard notes. Preserve the attempt, exact assets and notes for recovery. CI has no automatic cross-run draft restore. On interruption inspect GitHub and the original attempt before acting. Do not recreate missing evidence or rerun the release to retry distribution.
 
 The root `release` publishes one GitHub release. Tagger checks the uploaded asset set and SHA-256 values before publishing its draft. The release includes the version record, fingerprints, CLI download links and versions, selected CLI archives and npm tarballs, Dashboard JAR and, when Central has additions, `central.zip` from the same signed Gradle publications. Keep signing credentials and `GITHUB_SHA` available during preparation. Snapshots retain their earlier workflow.
@@ -142,9 +148,9 @@ The [commit workflow](../../.github/workflows/main.yml) asks Gradle for one stab
   -Pversion="$TAGGER_VERSION" --no-configuration-cache
 ```
 
-The combined command tags and publishes when run without `--dry-run`. Supply credentials as in the workflow. The [release init script](../../gradle/release.init.gradle.kts) strips registry and signing variables from Gradle fork tasks across the composite. The Gradle process itself still receives them.
+Only the workflow runs the combined command without `--dry-run` and supplies publishing credentials. The [release init script](../../gradle/release.init.gradle.kts) strips registry and signing variables from Gradle fork tasks across the composite. The Gradle process itself still receives them.
 
-The tag waits for verification and assembly. Each destination stages after GitHub publication. With `--continue`, an upload failure leaves other branches eligible. Actions records npm and Dashboard outcomes. Gradle records Central and Tools Portal history at each origin. The standalone `release` command publishes to GitHub. To distribute all channels again from the tagged checkout, run `stagePortal` before `distributeRelease` with the same version.
+The tag waits for verification and assembly. Each destination stages after GitHub publication. With `--continue`, an upload failure leaves other branches eligible. Actions records npm and Dashboard outcomes. Gradle records Central and Tools Portal history at each origin. The standalone `release` command publishes to GitHub. Replaying all channels with `distributeRelease` requires `stagePortal` first at the same tagged version.
 
 ### Verify published CLI downloads
 
@@ -186,11 +192,16 @@ For rehearsals, exclude live credentials and block registry writes independently
 
 Before 2027-01-01 UTC, new Central and Tools Portal payloads get a pending GitHub status described as `Deferred by Tools quota pause`. The GitHub record identifies the chosen versions and original files. Consult the registries before using them. An ordinary pending status indicates a possible attempt. Missing, failed and interrupted attempts require investigation.
 
-The first eligible stable `releaseAndDistribute` follows the published record across origin tags. If a snapshot follows or there is no new release, run the following from the existing release tag with authenticated GitHub access. Preview is read-only. For delivery supply the same signing, Sonatype and Portal environment variables as CI. Stop if staging fails.
+The first eligible stable `releaseAndDistribute` follows the published record across origin tags. A snapshot leaves delivery deferred. To inspect outstanding items from the existing release tag, use authenticated GitHub access.
 
 ```sh
 VERSION=X.Y.Z
 ./gradlew :tools:previewCatchUp --release="$VERSION"
+```
+
+For [Actions recovery only](#stable-distribution), use the existing release tag and its version with Build’s signing, Sonatype and Portal credentials. Stop if staging fails.
+
+```sh
 ./gradlew stagePortal -Pversion="$VERSION" --no-configuration-cache
 ./gradlew catchUpTools -I gradle/release.init.gradle.kts --parallel --continue --no-configuration-cache \
   -Pversion="$VERSION" -Pgradle.publish.key="$GRADLE_PUBLISH_KEY" -Pgradle.publish.secret="$GRADLE_PUBLISH_SECRET"
@@ -200,7 +211,7 @@ VERSION=X.Y.Z
 
 ### Retry one channel
 
-Use authenticated `gh`. Check out the exact tag except for a standalone npm retry, which stages the specified version from GitHub. Inspect the failed step and registry first. Never rerun release or create another tag to repair delivery. Add `-Pversion=X.Y.Z --no-configuration-cache` to each command. For Tools Portal and Dashboard, run the stage command first and stop on failure. Central and npm automatically stage fresh inputs.
+Inspect the failed step and registry first. Never create another tag to repair delivery. For [Actions recovery only](#stable-distribution), use authenticated `gh` and the exact tag except for a standalone npm retry, which stages the specified version from GitHub. Add `-Pversion=X.Y.Z --no-configuration-cache` to each command. For Tools Portal and Dashboard, run the stage command first and stop on failure. Central and npm automatically stage fresh inputs.
 
 | Destination | Stage | Deliver | Retry considerations |
 | --- | --- | --- | --- |
@@ -223,7 +234,7 @@ gh api "repos/robertfmurdock/ze-great-tools/statuses/$ORIGIN_SHA" -f context="di
 
 ## Maven incident recovery
 
-If Central succeeded and Portal rejected a plugin, leave Central success intact. [Fingerprint](../../tools/fingerprint-plugin/README.md#retry-delivery-from-a-published-release) skips successful origins and plugins on ordinary replay. After the clearance above, stage Portal and rerun its channel. Only cleared or deferred plugins are eligible. An unresolved attempt blocks replay for that selection.
+Follow [stable distribution](#stable-distribution) for all writes. If Central succeeded and Portal rejected a plugin, leave Central success intact. [Fingerprint](../../tools/fingerprint-plugin/README.md#retry-delivery-from-a-published-release) skips successful origins and plugins on ordinary replay. After the clearance above, stage Portal and rerun its channel. Only cleared or deferred plugins are eligible. An unresolved attempt blocks replay for that selection.
 
 A fresh Central delivery records pending before opening Nexus staging, then success after close and release. An interrupted run stays pending. A successful replay skips uploads. An all-retained release can deliver earlier deferred versions. GitHub archival and previews do not publish files to Central. An actual retry can consume [Central publishing quota](https://central.sonatype.org/publish/maven-central-publishing-limits/).
 

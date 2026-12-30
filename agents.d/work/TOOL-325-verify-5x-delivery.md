@@ -17,7 +17,7 @@ Run `./gradlew :tools:previewCatchUp --release=5.30.0` with the current 5.x tag 
 ## Plan
 
 1. Blocked on the quota pause through December 31 UTC. After the pause check the latest stable 5.x record again and refresh the preview. Check normal stable delivery first. Confirm that the specific 5.x migration versions remain available even if the latest release advances.
-2. If still needed, the authorized release owner follows [deferred delivery](../context/GITHUB_ACTIONS_PLAYBOOK.md#deferred-tools-delivery) from the existing tag. First settle [TOOL-298](TOOL-298-retained-delivery-freshness.md) or have the release owner explicitly coordinate exclusive delivery with everyone able to publish, from planning through distribution. Actions concurrency covers the same workflow and ref only. This card grants no publishing permission.
+2. Follow [deferred delivery](../context/GITHUB_ACTIONS_PLAYBOOK.md#deferred-tools-delivery) under the [single-publisher decision](../work_completed/TOOL-298-retained-delivery-freshness.md). If no eligible stable run delivers the needed versions, report the missing pins to RoB and keep verification open. The current Build workflow has no standalone recovery input. Do not start a separate publisher or rerun release as a retry.
 3. Fetch the selected BOM POM, plugin markers and implementation POMs and JARs at their own versions. Confirm each marker points to the expected implementation. Record actual resolution separately from release metadata and pass the pins to [TOOL-331](TOOL-331-prepare-v6-upgrade-guide.md). A public 404 cannot clear a retry.
 4. Have another contributor check the pins against the actual registry records.
 
