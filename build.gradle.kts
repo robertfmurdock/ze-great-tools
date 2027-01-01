@@ -358,6 +358,7 @@ tasks {
         group = "verification"
         description = "Check the planned release packages and report test results before publication"
         dependsOn(check, named("dashboardTestSummary"))
+        if (stableVersion.contains("SNAPSHOT")) dependsOn(currentContributionData)
     }
     clean {
         dependsOn(provider { gradle.includedBuilds.map { it.task(":clean") }.toList() })

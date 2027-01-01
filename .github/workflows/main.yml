@@ -123,8 +123,15 @@ jobs:
           test -n "$SMOKE_TEST_VERSION"
           test "$SMOKE_TEST_SNAPSHOT" = true
           test "$SMOKE_TEST_OUTCOME" = calculated
+      - name: Identify automated Gradle update push
+        id: gradle-update
+        if: ${{ github.event_name == 'push' && contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
+        run: |
+          if [[ "$GITHUB_REF" =~ ^refs/heads/cpr-gradle-update/create-update-branch/[1-9][0-9]*$ ]]; then
+            echo "generated=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: Release snapshot
-        if: ${{ contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
+        if: ${{ contains(env.TAGGER_VERSION, 'SNAPSHOT') && steps.gradle-update.outputs.generated != 'true' }}
         env:
           ORG_GRADLE_PROJECT_signingKey: ${{ secrets.SIGNING_KEY }}
           ORG_GRADLE_PROJECT_signingPassword: ${{ secrets.SIGNING_PASSWORD }}

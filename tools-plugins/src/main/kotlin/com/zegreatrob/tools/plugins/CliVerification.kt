@@ -22,7 +22,15 @@ fun Project.configureCliVerification() {
     subprojects {
         tasks.withType<Test>().matching { it.name == "jvmTest" }.configureEach { exclude("**/NativeDistributionTest*") }
     }
-    tasks.named("check") { dependsOn(provider { (getTasksByName("check", true) - this).toList() }) }
+    tasks.named("check") {
+        dependsOn(provider { (getTasksByName("check", true) - this).toList() })
+        // jsPublish uses npm --dry-run only for snapshot packages.
+        dependsOn(
+            provider {
+                subprojects.filter { it.version.toString().contains("SNAPSHOT") }.map { it.tasks.named("jsPublish") }
+            },
+        )
+    }
     tasks.register("collectResults") {
         group = "verification"
         description = "Collects test results from CLI modules"

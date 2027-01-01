@@ -1,6 +1,7 @@
 package com.zegreatrob.tools.plugins
 
 import com.zegreatrob.testmints.setup
+import org.gradle.testfixtures.ProjectBuilder
 import org.gradle.testkit.runner.GradleRunner
 import org.gradle.testkit.runner.TaskOutcome
 import org.junit.jupiter.api.io.TempDir
@@ -13,6 +14,26 @@ import kotlin.test.assertEquals
 
 class CliVerificationTest {
     @TempDir lateinit var directory: File
+
+    @Test
+    fun checkSelectsNpmDryRunsWithoutPublishingStablePackages() = setup(object {
+        val root = ProjectBuilder.builder().withProjectDir(directory).build()
+        val check = root.tasks.register("check")
+        val snapshot = ProjectBuilder.builder().withParent(root).withName("snapshot-cli").build()
+        val stable = ProjectBuilder.builder().withParent(root).withName("stable-cli").build()
+    }) {
+        root.configureCliVerification()
+        snapshot.version = "1.2.3-SNAPSHOT"
+        stable.version = "1.2.3"
+        listOf(snapshot, stable).forEach {
+            it.tasks.register("check")
+            it.tasks.register("jsPublish")
+        }
+    } exercise {
+        check.get().let { task -> task.taskDependencies.getDependencies(task).map { it.path }.toSet() }
+    } verify { selected ->
+        assertEquals(setOf(":snapshot-cli:check", ":stable-cli:check", ":snapshot-cli:jsPublish"), selected)
+    }
 
     @Test
     fun onlyChangedCommandsLinkButEveryPackageStillRunsThroughVerification() = setup(object {

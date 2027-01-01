@@ -2,6 +2,12 @@
 
 Follow the [agent tool dogfooding guidance](context/WORK_CHECKLIST.md#agent-tool-dogfooding). A useful observation might explain how the skill led you straight to a card section or why you needed extra reads after following its advice.
 
+## Build and release review
+
+**2027-01-01** — The repository skill's `listWorkCards --limit=all` surfaced active work on retained Linux links and release preparation alongside the next ID and example in one Gradle invocation. Reading those plans narrowed [TOOL-339](work_completed/TOOL-339-publish-update-snapshots-once.md) to duplicate snapshot delivery and gave its follow-up existing owners to consult.
+
+**2027-01-01** — At TOOL-339 closeout the available work-cards skill suggested checking incoming references before moving the card. Running `findWorkCardReferences --card=TOOL-339` alongside `nextWorkCardId --prefix=TOOL` identified this log’s link and suggested [TOOL-340](work/TOOL-340-rank-remaining-ci-costs.md) in one invocation.
+
 ## Closing the v6 handoffs
 
 **2027-01-01** — The project skill’s incoming reference report for TOOL-156 surfaced two anchored references on one line in selective-publication-ideas.md. Preserving the section anchors mattered when archiving the seven related cards.
