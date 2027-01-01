@@ -20,10 +20,10 @@ The CLI examples target `@continuous-excellence/tagger@5.30.0` and `@continuous-
 If you use the Tagger Action, check both the wrapper's supported inputs and the npm version selected by
 `tagger-version`. Pin the package if your workflow must stay on 5.x.
 
-Gradle plugin versions can differ from the GitHub release and from each other. The Plugin Portal's 5.11.1
-release predates these migration settings. Wait for compatible 5.x plugins before adding them to a build
-that resolves plugins from the Portal. With `warningsAsErrors` enabled, a new migration warning can stop a
-5.x build. Set each choice explicitly to migrate one setting at a time.
+Gradle plugin versions can differ from the GitHub release and from each other. Before adding a migration
+setting, check whether the 5.x plugin your build resolves supports it. With
+`warningsAsErrors` enabled, a new migration warning can stop a 5.x build. Set each choice explicitly
+to migrate one setting at a time.
 
 ### Set Gradle properties before the first read
 

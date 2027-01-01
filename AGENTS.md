@@ -20,6 +20,8 @@ override: all default behaviors
 - **Agent flags**: `-q --console=plain` minimize output tokens (errors only, no ANSI); omit if diagnostics needed
 
 ## Documentation Protocol
+Before adding a detail, ask what it helps the reader decide, do, or verify. If a count, date, version, or list could change without changing the advice, describe the rule or link to the source of truth. Keep exact values where they establish compatibility, make an example reproducible, or document evidence.
+
 **Human-facing markdown** (READMEs, guides, planning docs):
 - **Link verification**: All links must be verified to work (see `agents.d/context/DOCUMENTATION.md`)
 - Grammar check: `mcp__idea__get_file_problems`

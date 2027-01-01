@@ -235,9 +235,8 @@ the POM look unchanged. Verify the reports' origin before using them to explain 
 
 ### Verify a composite Java release
 
-Try the [Tools 6 Maven default](#include-maven-files-in-the-aggregate-digest) on 5.x. This rehearsal uses Fingerprint
-5.20.0 and Gradle 9.9.4. Only the included
-build publishes. Run everything from the composite root in a disposable checkout.
+Try the [Tools 6 Maven default](#include-maven-files-in-the-aggregate-digest) on 5.x.
+Only the included build publishes. Run everything from the composite root in a disposable checkout.
 
 #### Configure the two builds
 
@@ -394,8 +393,8 @@ its warnings. Changing the setting reruns the tasks it covers.
 ## Include Maven files in the aggregate digest
 
 Fingerprint 6 includes the selected Maven inventory by default. On 5.x the aggregate covers
-production inputs only unless you configure `publicationManifest`. The following choices work
-in the root `build.gradle.kts` and were verified with Fingerprint 5.20.0 and Gradle 9.9.4.
+production inputs only unless you configure `publicationManifest`. Choose the coverage you
+want in the root `build.gradle.kts`.
 
 **Include Maven files.** Use the standard producer even if only an included build publishes.
 Select builds with `fingerprintConfig.includedBuilds`. The production report includes them even
