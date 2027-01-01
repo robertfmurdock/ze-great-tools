@@ -6,7 +6,7 @@
 
 Let a Gradle release owner use an approved plan to distribute exactly the selected Maven publications and Gradle plugins and capture what each destination received.
 
-Compatible v6 incubation under [TOOL-156](../work/TOOL-156-january-major-removals.md#compatible-additions). No change to ordinary publication defaults.
+Compatible v6 incubation under [TOOL-156](TOOL-156-january-major-removals.md#compatible-additions). No change to ordinary publication defaults.
 
 ## Flow and component map
 

@@ -6,11 +6,11 @@
 
 Give RoB a complete record for deciding the default and separately whether callers need an opt-out. [TOOL-182](../work_completed/TOOL-182-digger-tag-freshness.md) implemented opt-in verification. Preserve current-major omission and explicit false.
 
-Deliver a self-contained tag verification entry in the [January register](../work/TOOL-156-january-major-removals.md#digger-release-tag-verification).
+Deliver a self-contained tag verification entry in the [January register](TOOL-156-january-major-removals.md#digger-release-tag-verification).
 
 ## Flow
 
-A CLI or Gradle caller requests current or all credits with a missing local release tag. Local mode can silently move credit. Verification compares the publisher inventory before reporting. Carry evidence for both paths into [TOOL-156](../work/TOOL-156-january-major-removals.md#digger-release-tag-verification), which owns any release change.
+A CLI or Gradle caller requests current or all credits with a missing local release tag. Local mode can silently move credit. Verification compares the publisher inventory before reporting. Carry evidence for both paths into [TOOL-156](TOOL-156-january-major-removals.md#digger-release-tag-verification), which owns any release change.
 
 ## Constraints and acceptance evidence
 
@@ -18,7 +18,7 @@ Identify the earliest verified distributions for each adapter. Compare omitted, 
 
 ## Outcome and evidence walkthrough
 
-The [January register](../work/TOOL-156-january-major-removals.md#digger-release-tag-verification) now gives release maintainers the migration commands, observed credits, connectivity tradeoff and remaining decisions. The [implementation](TOOL-182-digger-tag-freshness.md#outcome) links back. No release change.
+The [January register](TOOL-156-january-major-removals.md#digger-release-tag-verification) now gives release maintainers the migration commands, observed credits, connectivity tradeoff and remaining decisions. The [implementation](TOOL-182-digger-tag-freshness.md#outcome) links back. No release change.
 
 - **Question and sources.** Can callers detect silently shifted credit, and when will verification prevent a report? The first release tag containing ecf7968b was 5.16.0. Installed that npm package and checked both downloaded ZIPs against release checksums. Used the local Gradle plugin implementation classpath in a separate build because the Portal still lists 5.11.1.
 - **Measurement.** In an isolated full-history clone, the bare publisher tagged e88b3e09, b6769c59 and 5a8c7d53 as v0, v1 and v2. Started the consumer with v0 and v2 only. Compared current and all JSON, exit status and task failures for every register cell. Fetched only v1, then pointed origin at a nonexistent path. A separate tagless clone traced Git with GIT_TRACE2_EVENT against the public HTTPS origin.

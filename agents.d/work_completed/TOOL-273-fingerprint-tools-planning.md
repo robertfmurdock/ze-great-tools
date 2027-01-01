@@ -4,7 +4,7 @@
 
 ## Goal
 
-Let the Tools build remove its transitive advance calculation without losing new or retired publications, deferred origins, previous TSVs or Dashboard decisions. Follow-up from [TOOL-272](TOOL-272-plugin-release-orchestration.md). Keep existing plugin callers compatible with [TOOL-156](../work/TOOL-156-january-major-removals.md).
+Let the Tools build remove its transitive advance calculation without losing new or retired publications, deferred origins, previous TSVs or Dashboard decisions. Follow-up from [TOOL-272](TOOL-272-plugin-release-orchestration.md). Keep existing plugin callers compatible with [TOOL-156](TOOL-156-january-major-removals.md).
 
 ## Flow and component map
 

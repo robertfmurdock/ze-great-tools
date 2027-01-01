@@ -14,7 +14,7 @@ Proposed by [TOOL-161](../work_completed/TOOL-161-assess-github-checks.md). RoB 
 
 - In [ChecksTest](../../tools/github-checks-plugin/src/test/kotlin/com/zegreatrob/tools/checks/ChecksTest.kt), reject a live PATCH with 429 and a secret-bearing body on loopback. Require one warning with ID and rate advice and no further requests. Exercise the same rejection handler on completion in two successful Gradle builds. Check cache reuse, distinct IDs in the respective warnings and no leaked token or response text.
 - Reject a failing build's final PATCH. Require its ID and the original build failure. Keep the rejected-create case free of invented IDs and preserve successful payloads. No automatic retries or closure.
-- Current-major diagnostic addition only. No DSL, environment, payload or caller migration. No removal for [TOOL-156](../work/TOOL-156-january-major-removals.md).
+- Current-major diagnostic addition only. No DSL, environment, payload or caller migration. No removal for [TOOL-156](TOOL-156-january-major-removals.md).
 
 ## Outcome
 

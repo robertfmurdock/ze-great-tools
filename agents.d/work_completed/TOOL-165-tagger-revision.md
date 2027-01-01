@@ -30,7 +30,7 @@ Let a maintainer keep passing the version through any build they choose. Tagger 
 
 ## Policy and recovery
 
-Disabled remains the current default. Any switch requires a separate decision through [TOOL-156](../work/TOOL-156-january-major-removals.md).
+Disabled remains the current default. Any switch requires a separate decision through [TOOL-156](TOOL-156-january-major-removals.md).
 
 | Mode | Missing file | Wrong version, wrong commit or invalid file |
 | --- | --- | --- |
@@ -56,7 +56,7 @@ For an intentionally independent version, use --provenance=disabled.
 
 ## Outcome
 
-Verification is opt-in on the current major. The 5.14.0 CLI and Action shipped. Gradle passed TestKit and an independent consumer build using a local Maven repository. The [publication pause](TOOL-136-pause-maven-publishing.md) withheld the public plugin. [TOOL-156](../work/TOOL-156-january-major-removals.md) tracks the first public plugin check and the separate default decision.
+Verification is opt-in on the current major. The 5.14.0 CLI and Action shipped. Gradle passed TestKit and an independent consumer build using a local Maven repository. The [publication pause](TOOL-136-pause-maven-publishing.md) withheld the public plugin. [TOOL-156](TOOL-156-january-major-removals.md) tracks the first public plugin check and the separate default decision.
 
 ## Component map
 

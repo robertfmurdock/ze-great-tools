@@ -4,7 +4,7 @@
 
 ## Goal
 
-Let an agent ask for the five most recently archived cards or a small number of matching active cards without consuming the entire list. Preserve unlimited output by default. Incubate on the current major with no default switch or removal in [TOOL-156](../work/TOOL-156-january-major-removals.md).
+Let an agent ask for the five most recently archived cards or a small number of matching active cards without consuming the entire list. Preserve unlimited output by default. Incubate on the current major with no default switch or removal in [TOOL-156](TOOL-156-january-major-removals.md).
 
 ## Flow
 

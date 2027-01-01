@@ -4,7 +4,7 @@
 
 ## Goal
 
-Let a release operator use Fingerprint to stage and retry signed Tools publications from a published GitHub release, preserving the quota pause and independent channel history. Follow-up from [TOOL-272](../work_completed/TOOL-272-plugin-release-orchestration.md). Preserve existing selective delivery through [TOOL-156](../work/TOOL-156-january-major-removals.md).
+Let a release operator use Fingerprint to stage and retry signed Tools publications from a published GitHub release, preserving the quota pause and independent channel history. Follow-up from [TOOL-272](../work_completed/TOOL-272-plugin-release-orchestration.md). Preserve existing selective delivery through [TOOL-156](TOOL-156-january-major-removals.md).
 
 ## Flow and component map
 

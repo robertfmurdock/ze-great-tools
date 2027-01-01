@@ -4,7 +4,7 @@
 
 ## Goal
 
-Give agents a small optional Digger skill for answering who contributed and which stories appear in a release. Keep existing commands and defaults. Incubate on the current major with no default switch or removal in [TOOL-156](../work/TOOL-156-january-major-removals.md).
+Give agents a small optional Digger skill for answering who contributed and which stories appear in a release. Keep existing commands and defaults. Incubate on the current major with no default switch or removal in [TOOL-156](TOOL-156-january-major-removals.md).
 
 ## Flow
 

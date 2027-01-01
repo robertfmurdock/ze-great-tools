@@ -13,7 +13,7 @@ In a [Certifier](../../tools/certifier-plugin) guide, show a service owner suppl
 ## Constraints and acceptance evidence
 
 - Prove the example on disposable runtimes with a local HTTPS fixture. Require rejection before configuration, success for the configured worker, rejection for a wrong hostname and rejection in a sibling using the same JDK. Verify unchanged cacerts and a required baseline chain. Rotate at the same path with configuration reuse and require the new service to succeed and the old private issuer to fail. Keep credentials out of logs and source.
-- Show how to move off a previously modified home by starting with a clean one. Removing the task property cannot undo an earlier import. Exercise the existing [installCert](../../tools/certifier-plugin/src/main/kotlin/com/zegreatrob/tools/certifier/InstallCertificate.kt) on a separate disposable home for persistent callers. No new API, deprecation or default change. Route any later break through [TOOL-156](../work/TOOL-156-january-major-removals.md) after both paths ship and pass.
+- Show how to move off a previously modified home by starting with a clean one. Removing the task property cannot undo an earlier import. Exercise the existing [installCert](../../tools/certifier-plugin/src/main/kotlin/com/zegreatrob/tools/certifier/InstallCertificate.kt) on a separate disposable home for persistent callers. No new API, deprecation or default change. Route any later break through [TOOL-156](TOOL-156-january-major-removals.md) after both paths ship and pass.
 - Limit claims to default JSSE clients in that worker. Explain why wrapper downloads, dependency resolution, unrelated forks and custom trust managers need separate provisioning.
 
 ## Outcome and component map

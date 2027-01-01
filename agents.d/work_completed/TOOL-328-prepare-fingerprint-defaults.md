@@ -23,10 +23,17 @@ Use the original cutover steps below to verify the released change.
 - **Switch expectations.** In [PublicationFingerprintFunctionalTest](../../tools/fingerprint-plugin/src/functionalTest/kotlin/com/zegreatrob/tools/fingerprint/PublicationFingerprintFunctionalTest.kt) compare omission with explicit inclusion for the empty inventory. Keep the cleared run producer-free. In the early realization selection example pin production-only explicitly, check omitted projects against all and keep the old subset through explicit inheritance. Run the isolated BOM example with omitted defaults on the candidate and compare with the prepared explicit path.
 - **Baseline.** Compare using the same version, target and plugin first. Check exact project rows and Maven inventory. On upgrading the plugin, establish a new trusted baseline with the intended coverage. Check unchanged replay and a covered edit before allowing snapshot override. The plugin version itself changes the digest.
 
-## Plan
+## Outcome and component map
 
-1. Compare the [released defaults](TOOL-156-january-major-removals.md#release-evidence) with the 5.31.0 opt-ins. Check the isolated BOM case, cleared manifest, explicit subset and non-strict selective mode against the guide. Use existing evidence under [testing guidance](../context/TESTING.md#tests-and-temporary-experiments).
-2. Record any missing baseline or stale-input evidence and the scope of independent review.
+2027-01-01 — The [plugin](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/FingerprintPlugin.kt) wires the generated manifest by convention and selects all subprojects independently of production. Explicit subsets, custom manifests and clearing the convention remain supported. Selective staging defaults to strict.
+
+### Test walkthrough
+
+PublicationFingerprintFunctionalTest’s BOM outside production changes the digest with production unchanged. Clearing the inventory skips generation even when empty. [RootSelectivePublicationFunctionalTest](../../tools/fingerprint-plugin/src/functionalTest/kotlin/com/zegreatrob/tools/fingerprint/RootSelectivePublicationFunctionalTest.kt) rejects a changed retained main resource before parallel uploads by default. Opting out requires replanning and keeps the source guard. Owners still declare custom inputs and establish their own baseline.
+
+See the [6.0.0 release evidence](TOOL-156-january-major-removals.md#release-evidence) and [migration steps](../../docs/upgrading-to-v6.md).
+
+**Independent review** — See [cutover reviews](TOOL-156-january-major-removals.md#execution-log) and the preparation reviews below. The coordinator reconciled the final tag diff and guide after fixes. No second registry inspection or independent review of this closeout text.
 
 ## Execution log
 

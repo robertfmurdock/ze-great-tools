@@ -79,7 +79,7 @@ affected assessments. Keep the end-to-end user benefit and its verification toge
 
 ## Outcome
 
-Seven assessments can proceed independently. [TOOL-156](../work/TOOL-156-january-major-removals.md) owns the January boundary. The assessment criteria above apply to every row.
+Seven assessments can proceed independently. [TOOL-156](TOOL-156-january-major-removals.md) owns the January boundary. The assessment criteria above apply to every row.
 
 ## Inventory
 

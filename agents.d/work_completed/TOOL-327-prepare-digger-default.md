@@ -14,10 +14,17 @@ CLI options and the Gradle extension override `.digger`. CLI `ContributionComman
 
 Compare missing, restored and unreachable publisher cases below on both reports. Preserve explicit false, precedence, failure diagnostics and older JSON. Make local-only histories explicit before cutover.
 
-## Plan
+## Outcome and component map
 
-1. Compare 5.31.0 with 6.0.0 for the three publisher cases below. Check current, all and compact queries, explicit local mode and migration from the Kotlin getter without changing JSON.
-2. Match the consumer evidence to the [released versions](TOOL-156-january-major-removals.md#release-evidence) and record which cases the independent review covered.
+2027-01-01 — CLI and Gradle take the verified default from [DiggerCore](../../tools/digger-core/src/commonMain/kotlin/com/zegreatrob/tools/digger/core/DiggerCore.kt). Explicit false keeps local reporting. Contribution loses the singular getter while the JSON bridge keeps both keys and old input.
+
+### Test walkthrough
+
+[CurrentContributionTestSpec](../../tools-tests/digger-test/src/commonMain/kotlin/com/zegreatrob/tools/digger/CurrentContributionTestSpec.kt) missingReleaseBlocksCurrentUntilRestoringOnlyV1 and its all-report counterpart reject missing v1 with omission and explicit true, then restore credit. unavailablePublisherBlocksBothExportsByDefault covers failed access. The compact query counts a single publisher read. The local 6.0.0 compact query with explicit false returned 5.31.1 as predecessor. No private publisher access tested.
+
+See the [6.0.0 release evidence](TOOL-156-january-major-removals.md#release-evidence) and [migration steps](../../docs/upgrading-to-v6.md).
+
+**Independent review** — See [cutover reviews](TOOL-156-january-major-removals.md#execution-log) and the preparation reviews below. The coordinator reconciled the final tag diff and guide after fixes. No second registry inspection or independent review of this closeout text.
 
 ## Execution log
 

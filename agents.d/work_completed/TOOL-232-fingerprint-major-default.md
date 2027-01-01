@@ -10,7 +10,7 @@ Can Fingerprint make a selected POM change visible by default without imposing d
 
 1. Start with [TOOL-229](../work_completed/TOOL-229-fingerprint-declarative-adoption.md). Compare today's unwired aggregate, the existing explicit provider and a proposed default with a production-only opt-out. Include a root without Maven that publishes through an included build.
 2. Trace the selected producer through aggregate generation, previous-version comparison, independent graph audit and next candidate generation. Keep production and publication selection independent. Include a custom manifest and a consumer with no Maven publications.
-3. Show what callers can try on the current major, what happens when they upgrade without edits and how to retain production-only behavior. Feed the evidence and any proposed implementation into [TOOL-156](../work/TOOL-156-january-major-removals.md).
+3. Show what callers can try on the current major, what happens when they upgrade without edits and how to retain production-only behavior. Feed the evidence and any proposed implementation into [TOOL-156](TOOL-156-january-major-removals.md).
 
 ## Constraints and acceptance evidence
 
@@ -21,7 +21,7 @@ Can Fingerprint make a selected POM change visible by default without imposing d
 
 ## Outcome
 
-[January Maven default](../selective-publication-ideas.md#january-maven-default) recommends a standard convention conditional on upgrade checks. The existing property supports early adoption and an opt-out. [TOOL-233](TOOL-233-fingerprint-maven-convention.md) records the proposal for RoB’s decision in [TOOL-156](../work/TOOL-156-january-major-removals.md).
+[January Maven default](../selective-publication-ideas.md#january-maven-default) recommends a standard convention conditional on upgrade checks. The existing property supports early adoption and an opt-out. [TOOL-233](TOOL-233-fingerprint-maven-convention.md) records the proposal for RoB’s decision in [TOOL-156](TOOL-156-january-major-removals.md).
 
 ## Execution log
 

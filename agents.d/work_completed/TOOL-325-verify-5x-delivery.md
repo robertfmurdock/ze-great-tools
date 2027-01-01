@@ -4,7 +4,7 @@
 
 ## Goal
 
-Give Gradle users publicly resolvable 5.x versions for trying the v6 settings before upgrading. Leave activation to [TOOL-156](../work/TOOL-156-january-major-removals.md).
+Give Gradle users publicly resolvable 5.x versions for trying the v6 settings before upgrading. Leave activation to [TOOL-156](TOOL-156-january-major-removals.md).
 
 ## Flow
 
@@ -24,7 +24,7 @@ The stable Build published the deferred versions. The catch-up preview reported 
 
 ## Execution log
 
-- 2027-01-01 — Build 53142568586 released 5.31.1. The catch-up preview reported success across Central and Portal. Public GETs resolved the Tools BOM at 5.31.0 and the Tagger, Digger, Work Cards, Fingerprint and Certifier Portal markers at 5.31.0. Each marker selected its corresponding `com.zegreatrob.tools:<name>-plugin:5.31.0` implementation. Central served the matching implementation POMs and readable JARs. These are the migration pins for [TOOL-331](../work/TOOL-331-prepare-v6-upgrade-guide.md).
+- 2027-01-01 — Build 53142568586 released 5.31.1. The catch-up preview reported success across Central and Portal. Public GETs resolved the Tools BOM at 5.31.0 and the Tagger, Digger, Work Cards, Fingerprint and Certifier Portal markers at 5.31.0. Each marker selected its corresponding `com.zegreatrob.tools:<name>-plugin:5.31.0` implementation. Central served the matching implementation POMs and readable JARs. These are the migration pins for [TOOL-331](TOOL-331-prepare-v6-upgrade-guide.md).
 
 - 2027-01-01 UTC — Before the first stable push after the pause, `:tools:previewCatchUp --release=5.31.0` reported all 53 Central entries and seven Portal plugins deferred. The BOM and all five migration plugins select 5.31.0. GitHub Checks retains 5.26.0 and npm Package retains 5.29.0. The preview now identifies the stable release trigger. Recheck the resulting record and public resolution after Build runs.
 

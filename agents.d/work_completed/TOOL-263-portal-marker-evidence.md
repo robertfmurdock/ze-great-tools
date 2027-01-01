@@ -6,7 +6,7 @@
 
 Let a producer check whether a Portal plugin ID resolves to its intended signed implementation before trusting a uniform or mixed release. Today the [12.8.0 samples](../selective-publication-ideas.md#what-a-new-runner-actually-finds) fail even unsigned byte equality. Repeating that finding alone leaves the owner unable to diagnose the next version.
 
-Keep the existing signed opt-in for the [v6 transition](../work/TOOL-156-january-major-removals.md#compatible-additions). The [hosted assessment](../selective-publication-ideas.md#hosted-selective-delivery) remains in force. Preserve ordinary releases, snapshots, approval, pause and credentials. No live writes.
+Keep the existing signed opt-in for the [v6 transition](TOOL-156-january-major-removals.md#compatible-additions). The [hosted assessment](../selective-publication-ideas.md#hosted-selective-delivery) remains in force. Preserve ordinary releases, snapshots, approval, pause and credentials. No live writes.
 
 ## Flow and component map
 

@@ -55,7 +55,7 @@ Recommend keeping the receipt and adding [optional extra file checks](TOOL-269-s
 
 RoB agreed to optional checks and favors strict behavior by default. Keep the current guard. Target automatic checks for supported producer inputs with an explicit opt-out of the additional coverage. This avoids making every owner discover the omissions by hand. Strictness cannot reveal an undeclared input. The disposable probe needed task names and established feasibility only for those producers.
 
-Today follow the replay above and freeze custom inputs. [TOOL-269](TOOL-269-selective-extra-inputs.md) owns automatic discovery, additional declarations, failure handling and a clean documented replay without probe code. Incubate on the current major and verify the default transition under [TOOL-156](../work/TOOL-156-january-major-removals.md#possible-default-changes).
+Today follow the replay above and freeze custom inputs. [TOOL-269](TOOL-269-selective-extra-inputs.md) owns automatic discovery, additional declarations, failure handling and a clean documented replay without probe code. Incubate on the current major and verify the default transition under [TOOL-156](TOOL-156-january-major-removals.md#possible-default-changes).
 
 ## Execution log
 

@@ -4,7 +4,7 @@
 
 ## Goal
 
-Let an agent trace a contribution to every included commit without reconstructing Git ranges. Keep ordinary summaries compact and existing Kotlin and JSON callers compatible. Incubate on the current major with no default switch or removal in [TOOL-156](../work/TOOL-156-january-major-removals.md).
+Let an agent trace a contribution to every included commit without reconstructing Git ranges. Keep ordinary summaries compact and existing Kotlin and JSON callers compatible. Incubate on the current major with no default switch or removal in [TOOL-156](TOOL-156-january-major-removals.md).
 
 ## Flow
 

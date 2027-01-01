@@ -16,7 +16,7 @@ Proposed by [TOOL-157](../work_completed/TOOL-157-assess-tagger.md). Let Action 
 
 - [TOOL-50](../work_completed/TOOL-50-create-github-action-wrapper.md) smoke coverage exercises explicit force only. Extend the Action exercise through the real npm parser and a disposable local origin. Bare flags currently fail before policy runs. Prove dry-run shows SHA and leaves both refs absent, detached opt-in reaches policy, and strict warnings fail with the actual diagnostic.
 - A non-strict conflict returns zero with TAG_ERROR. Preserve the [warning contract](../work_completed/TOOL-61-fix-tagger-operation-failure-exit-code.md), expose the skip to downstream steps and prove no ref moved. Verify ordinary tag, snapshot, and build outputs with a following step. Test pinned supported CLI versions including preview text. Avoid shipping an Action that assumes unavailable npm changes.
-- Default false currently overrides file true. Test unchanged defaults and explicit true/false alongside any opt-in inheritance with conflicting settings before considering deprecation. Record shipped migration, consumer results and obsolete fallback tests in [TOOL-156](../work/TOOL-156-january-major-removals.md) before any approved breaking change.
+- Default false currently overrides file true. Test unchanged defaults and explicit true/false alongside any opt-in inheritance with conflicting settings before considering deprecation. Record shipped migration, consumer results and obsolete fallback tests in [TOOL-156](TOOL-156-january-major-removals.md) before any approved breaking change.
 
 ## Outcome
 

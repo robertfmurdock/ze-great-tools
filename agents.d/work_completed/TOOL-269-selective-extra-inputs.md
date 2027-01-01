@@ -4,7 +4,7 @@
 
 ## Goal
 
-Catch stale retention decisions in two requests. Following [TOOL-250](TOOL-250-selective-plan-inputs.md), target strict checking by default within root selective publication, with an explicit opt-out for owners who freeze custom inputs. Incubate as a compatible current-major opt-in under [TOOL-156](../work/TOOL-156-january-major-removals.md#possible-default-changes).
+Catch stale retention decisions in two requests. Following [TOOL-250](TOOL-250-selective-plan-inputs.md), target strict checking by default within root selective publication, with an explicit opt-out for owners who freeze custom inputs. Incubate as a compatible current-major opt-in under [TOOL-156](TOOL-156-january-major-removals.md#possible-default-changes).
 
 ## Flow
 

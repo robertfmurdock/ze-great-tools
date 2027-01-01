@@ -4,7 +4,7 @@
 
 ## Goal
 
-Let a release analyst request one current or named release summary, just its contributors, or just its story IDs. Preserve existing reports and defaults. Incubate on the current major with no default switch or removal in [TOOL-156](../work/TOOL-156-january-major-removals.md).
+Let a release analyst request one current or named release summary, just its contributors, or just its story IDs. Preserve existing reports and defaults. Incubate on the current major with no default switch or removal in [TOOL-156](TOOL-156-january-major-removals.md).
 
 ## Flow
 

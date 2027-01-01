@@ -21,7 +21,7 @@ Compatibility: no major change. Results, exit codes, defaults and `warningsAsErr
 - For each plugin (Tagger, Digger, Work Cards, Certifier, GitHub Checks), run a task with a synthetic warning and capture stdout and stderr separately. TestKit's `output` merges them, so use separate writers. Under `-q`, stderr has the warning once and stdout has only the result, or nothing for tasks that print none. In a normal run the warning appears once, on stdout. Fingerprint's seam is `internal`, so an in-module test checks the level its channel chooses.
 - Repeat one quiet run from a configuration cache entry stored by a normal run, so a stored log level would be caught.
 - Every result-printing task whose channel can warn, plus `previousVersion` and `commitReport`, has a quiet run asserting its exact output. An exact match on TestKit's merged output counts, since it leaves no room for anything on either stream.
-- Tagger's shipped `calculateVersion` warnings already go to stderr in their own format. Leave them for [TOOL-156](../work/TOOL-156-january-major-removals.md#candidate-register). Its `tag` skip message keeps its text and follows the same rule as other warnings.
+- Tagger's shipped `calculateVersion` warnings already go to stderr in their own format. Leave them for [TOOL-156](TOOL-156-january-major-removals.md#candidate-register). Its `tag` skip message keeps its text and follows the same rule as other warnings.
 
 Evidence behind the choice, from Gradle 9.9.4 on 2026-12-23: `-q` hides `logger.warn`, Gradle's deprecation summary and the Problems API report link. Java compiler warnings, `logger.error` and `System.err` reach stderr under `-q`. Gradle has no convention of its own for nudging about warnings in quiet runs.
 

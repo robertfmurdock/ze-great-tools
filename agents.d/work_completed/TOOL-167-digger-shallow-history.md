@@ -14,7 +14,7 @@ Give analysts a chance to recover missing history before assigning credit. [TOOL
 
 ## Outcome
 
-RoB approved one extra Git call per report and a warning on confirmed shallow history on the current major. No new setting, migration, change to report data or [major removal](../work/TOOL-156-january-major-removals.md).
+RoB approved one extra Git call per report and a warning on confirmed shallow history on the current major. No new setting, migration, change to report data or [major removal](TOOL-156-january-major-removals.md).
 
 ## Execution log
 

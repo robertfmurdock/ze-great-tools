@@ -14,7 +14,7 @@ Give Gradle release owners a verified way to catch missing required GitHub asset
 
 ## Outcome
 
-Delivered caller wiring and recovery in the guide. Existing dependencies cover the observed gap without an API or default change. Best-effort uploads stay caller-owned. No breaking switch approved for [TOOL-156](../work/TOOL-156-january-major-removals.md).
+Delivered caller wiring and recovery in the guide. Existing dependencies cover the observed gap without an API or default change. Best-effort uploads stay caller-owned. No breaking switch approved for [TOOL-156](TOOL-156-january-major-removals.md).
 
 ## Execution log
 

@@ -55,7 +55,7 @@ Both adapters reuse [field extraction](../../tools/work-cards-plugin/README.md#s
 
 ## Outcome
 
-Teams can [configure Gradle](../../tools/work-cards-plugin/README.md#check-for-missing-fields) or [run the CLI](../../command-line-tools/work-cards-cli/README.md#check-for-missing-fields). Removing the last rule leaves fields usable in reports and removes the verification dependency. [TOOL-156](../work/TOOL-156-january-major-removals.md#compatible-additions) records compatibility. No release or policy switch is required to complete this card.
+Teams can [configure Gradle](../../tools/work-cards-plugin/README.md#check-for-missing-fields) or [run the CLI](../../command-line-tools/work-cards-cli/README.md#check-for-missing-fields). Removing the last rule leaves fields usable in reports and removes the verification dependency. [TOOL-156](TOOL-156-january-major-removals.md#compatible-additions) records compatibility. No release or policy switch is required to complete this card.
 
 ### Component map and test walkthrough
 

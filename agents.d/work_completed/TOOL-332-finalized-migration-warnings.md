@@ -4,12 +4,12 @@
 
 ## Goal
 
-Let 5.x Gradle consumers find settings affected by [the v6 cutover](../work/TOOL-156-january-major-removals.md) even when build logic finalizes them before task execution. Determine which warnings disappear, fix confirmed gaps and keep callers who choose before the first read quiet.
+Let 5.x Gradle consumers find settings affected by [the v6 cutover](TOOL-156-january-major-removals.md) even when build logic finalizes them before task execution. Determine which warnings disappear, fix confirmed gaps and keep callers who choose before the first read quiet.
 
 ## Flow
 
 1. A build leaves a changing default unspecified and calls `finalizeValue()` before requesting the affected operation. Gradle can freeze today's value before a later read asks whether the convention supplied it.
-2. Trace [Tagger](../work/TOOL-326-prepare-tagger-defaults.md) calculation and tagging, [Digger](../work/TOOL-327-prepare-digger-default.md) reports, [Fingerprint](../work/TOOL-328-prepare-fingerprint-defaults.md) aggregation and project selection, and [Certifier](../work/TOOL-329-prepare-certifier-decision.md) installation from configuration through the existing warning channel.
+2. Trace [Tagger](TOOL-326-prepare-tagger-defaults.md) calculation and tagging, [Digger](TOOL-327-prepare-digger-default.md) reports, [Fingerprint](TOOL-328-prepare-fingerprint-defaults.md) aggregation and project selection, and [Certifier](TOOL-329-prepare-certifier-decision.md) installation from configuration through the existing warning channel.
 3. Each affected operation warns through its existing channel if the changing default has been read, even before an override. Explicit choices before the first read stay quiet. A later override still controls the operation unless strict warnings stop it.
 
 ## Constraints and acceptance evidence
@@ -44,7 +44,7 @@ Gradle TestKit owns these cases because the source of a property can disappear w
 
 ## Outcome
 
-Each affected property now retains the fact that Gradle resolved its changing convention. The warning decision still resolves the effective input, leaving final values, provider laziness and 5.x behavior intact apart from the intended warnings and escalation. Fingerprint records restricted selection when inherited, eliminating a second read of the production list. Shared core messages describe the default consumed without claiming it is still selected. At cutover remove the transition markers, Tagger's two temporary provenance providers (restore direct bindings), migration-only tests and warning messages per [TOOL-156](../work/TOOL-156-january-major-removals.md).
+Each affected property now retains the fact that Gradle resolved its changing convention. The warning decision still resolves the effective input, leaving final values, provider laziness and 5.x behavior intact apart from the intended warnings and escalation. Fingerprint records restricted selection when inherited, eliminating a second read of the production list. Shared core messages describe the default consumed without claiming it is still selected. At cutover remove the transition markers, Tagger's two temporary provenance providers (restore direct bindings), migration-only tests and warning messages per [TOOL-156](TOOL-156-january-major-removals.md).
 
 **Independent review** — /root/review332 reviewed the tests, guide and production diff in several passes (about two minutes of active review, tokens unavailable). It caught incomplete Fingerprint read coverage, missing guidance on finalization on read and a shared Tagger marker that made an explicit strict tag fail after calculation. Tracking inheritance per task fixed the mixed invocation. Review then identified bypass via direct wiring. Both cases failed before their fixes and passed afterward. The final guard marks only inheritance of an observed default. I reviewed that last guard and documented the custom binding limit after the independent review. No new runtime dependencies, tasks or publication. IDEA formatted and reported no problems in the five user documents.
 

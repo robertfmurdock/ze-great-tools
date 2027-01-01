@@ -6,7 +6,7 @@
 
 Give a v6 consumer a documented root declaration and two Gradle requests for selective release. Deliver the working integration and fix gaps in the caller path. TestMints is a disposable consumer until v6.
 
-Design for v6. Incubate as a compatible opt-in under [TOOL-156](../work/TOOL-156-january-major-removals.md#compatible-additions). No change to ordinary publication defaults.
+Design for v6. Incubate as a compatible opt-in under [TOOL-156](TOOL-156-january-major-removals.md#compatible-additions). No change to ordinary publication defaults.
 
 ## Flow
 

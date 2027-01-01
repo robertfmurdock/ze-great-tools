@@ -84,7 +84,7 @@ In [TOOL-242](#tool-242) I left known requirements to a disposable trial. Here I
 
 **2026-12-22 — I closed the investigation without asking RoB for a decision.** [TOOL-237](work_completed/TOOL-237-fingerprint-publication-selection.md) delivered a verified 5.x configuration and [evidence for changing January’s default](selective-publication-ideas.md#publication-project-selection). I called the choice open and pointed to the transition card. RoB had to ask what we delivered, what we learned and whether I needed his agreement before I asked for approval. Repeating that handoff across a release would leave him to rediscover the choices and reconstruct their context in January.
 
-I checked that I had authority for every claimed decision but never checked whether I had asked for the decisions outside my authority. The major candidate was needed to verify the change. We already had the evidence to choose the default. RoB approved independent Maven project selection when asked. [TOOL-156](work/TOOL-156-january-major-removals.md#fingerprint-maven-inclusion) now records the decision, implementation and candidate checks. No further approval is needed for that choice.
+I checked that I had authority for every claimed decision but never checked whether I had asked for the decisions outside my authority. The major candidate was needed to verify the change. We already had the evidence to choose the default. RoB approved independent Maven project selection when asked. [TOOL-156](work_completed/TOOL-156-january-major-removals.md#fingerprint-maven-inclusion) now records the decision, implementation and candidate checks. No further approval is needed for that choice.
 
 ## TOOL-242
 
@@ -118,7 +118,7 @@ The [fresh checkout replay](selective-publication-ideas.md#normal-reruns) produc
 
 RoB wanted the safest complete integration to be the easiest to adopt. I [reproduced a silent omission](selective-publication-ideas.md#reproduction-and-results). The audit verified all three Java publication files while the aggregate missed a POM edit because the caller had left out one provider. I counted that line as a small saving and recommended documenting the wiring. That left every caller responsible for preventing the same mistake.
 
-I had compared the alternatives, but my review bundled the one-time baseline change with ongoing producer work. I had evidence of extra tasks in Java and no measure of their cost in a large composite. I never checked how the [January release plan](work/TOOL-156-january-major-removals.md) could let callers try the safer behavior before a switch. RoB had to remind me of that opportunity after closeout.
+I had compared the alternatives, but my review bundled the one-time baseline change with ongoing producer work. I had evidence of extra tasks in Java and no measure of their cost in a large composite. I never checked how the [January release plan](work_completed/TOOL-156-january-major-removals.md) could let callers try the safer behavior before a switch. RoB had to remind me of that opportunity after closeout.
 
 Asking which default I would recommend once callers had migrated would have exposed the gap. The [revised findings](selective-publication-ideas.md#declarative-adoption) prioritize evaluating Maven inclusion by default. [TOOL-232](work_completed/TOOL-232-fingerprint-major-default.md) covers producer cost, opt-out and migration evidence. The default remains undecided.
 
@@ -209,7 +209,7 @@ I extracted synchronous check reporting, exercised rejection followed by another
 
 **2026-12-20 — Codex reported a release check as an implementation blocker.**
 
-I read “ship” in [TOOL-165](work_completed/TOOL-165-tagger-revision.md) as requiring a public Gradle install before closing the card. I replaced the plan with that wait and asked RoB to decide where it belonged. I checked registry availability without first comparing the original TestKit acceptance criteria with [TOOL-156](work/TOOL-156-january-major-removals.md). RoB’s question exposed the distinction. I recorded the isolated plugin consumer result separately from public delivery. TOOL-156 retains the public check before any default change.
+I read “ship” in [TOOL-165](work_completed/TOOL-165-tagger-revision.md) as requiring a public Gradle install before closing the card. I replaced the plan with that wait and asked RoB to decide where it belonged. I checked registry availability without first comparing the original TestKit acceptance criteria with [TOOL-156](work_completed/TOOL-156-january-major-removals.md). RoB’s question exposed the distinction. I recorded the isolated plugin consumer result separately from public delivery. TOOL-156 retains the public check before any default change.
 
 ## TOOL-160
 

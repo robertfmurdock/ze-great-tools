@@ -4,7 +4,7 @@
 
 ## Goal
 
-Opt-in for release owners under [TOOL-156](../work/TOOL-156-january-major-removals.md#compatible-additions). Detect missing or invalid publication signatures without a separate manual audit. Preserve unsigned callers and ordinary publication. Approved in RoB's [workflow decision](TOOL-255-signed-selective-release.md).
+Opt-in for release owners under [TOOL-156](TOOL-156-january-major-removals.md#compatible-additions). Detect missing or invalid publication signatures without a separate manual audit. Preserve unsigned callers and ordinary publication. Approved in RoB's [workflow decision](TOOL-255-signed-selective-release.md).
 
 ## Flow
 

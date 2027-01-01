@@ -4,7 +4,7 @@
 
 ## Goal
 
-Let a Gradle maintainer restrict production fingerprinting and still cover every intended Maven publication. Deliver a verified 5.x setup in the [Fingerprint guide](../../tools/fingerprint-plugin/README.md#include-maven-files-in-the-aggregate-digest). If current settings cannot express the required coverage, deliver the smallest compatible fix here. Recommend the omitted `publicationProjects` behavior in the [January design](../selective-publication-ideas.md#january-maven-default). RoB approved [including the selected inventory](../work/TOOL-156-january-major-removals.md#fingerprint-maven-inclusion). Changing its membership needs a separate decision.
+Let a Gradle maintainer restrict production fingerprinting and still cover every intended Maven publication. Deliver a verified 5.x setup in the [Fingerprint guide](../../tools/fingerprint-plugin/README.md#include-maven-files-in-the-aggregate-digest). If current settings cannot express the required coverage, deliver the smallest compatible fix here. Recommend the omitted `publicationProjects` behavior in the [January design](../selective-publication-ideas.md#january-maven-default). RoB approved [including the selected inventory](TOOL-156-january-major-removals.md#fingerprint-maven-inclusion). Changing its membership needs a separate decision.
 
 ## Flow
 
@@ -18,11 +18,11 @@ Let a Gradle maintainer restrict production fingerprinting and still cover every
 - Use local producers and [dry-run audits](../../tools/fingerprint-plugin/README.md#audit-maven-publication-coverage) against intended release tasks. Separate temporary publishing pauses from intended scope. No client migration, credentials or remote publication.
 - Verify unchanged production selection, explicit overrides and production-only opt-out. Check a standalone inventory as well as aggregation. Count customer edits, extra producers and clean/repeat cost on a representative composite. Record baseline churn separately from changes due to a plugin upgrade.
 - Show the omission in the original audit. After the fix, require the BOM POM and module in the inventory, a passing coverage audit, a stable unchanged digest and a BOM-only change visible in the comparison and aggregate. Confirm the snapshot override cannot hide that change. Verify deliberately excluded publications stay out under the documented restricted setup.
-- Compare ongoing cost and omission risk separately from upgrade churn. Give each caller a working configuration and explain what would change the recommendation. Preserve 5.x defaults. Record the proposed major behavior and migration checks in [TOOL-156](../work/TOOL-156-january-major-removals.md#fingerprint-maven-inclusion).
+- Compare ongoing cost and omission risk separately from upgrade churn. Give each caller a working configuration and explain what would change the recommendation. Preserve 5.x defaults. Record the proposed major behavior and migration checks in [TOOL-156](TOOL-156-january-major-removals.md#fingerprint-maven-inclusion).
 
 ## Outcome
 
-The [5.20.0 guide](../../tools/fingerprint-plugin/README.md#cover-a-bom-outside-the-production-list) covers both release scopes without changing production or plugin defaults. [Results and advice](../selective-publication-ideas.md#publication-project-selection) support independent all-project selection. [TOOL-156](../work/TOOL-156-january-major-removals.md#fingerprint-maven-inclusion) owns the separate decision and candidate checks.
+The [5.20.0 guide](../../tools/fingerprint-plugin/README.md#cover-a-bom-outside-the-production-list) covers both release scopes without changing production or plugin defaults. [Results and advice](../selective-publication-ideas.md#publication-project-selection) support independent all-project selection. [TOOL-156](TOOL-156-january-major-removals.md#fingerprint-maven-inclusion) owns the separate decision and candidate checks.
 
 ## Execution log
 

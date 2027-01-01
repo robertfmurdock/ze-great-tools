@@ -4,7 +4,7 @@
 
 ## Goal
 
-Let release operators determine which tags a fresh Tagger invocation can publish and where they can go before running it. Deliver an accurate CLI preview and matching caller guidance for the CLI, Action and Gradle plugin. Let callers opt into pushing only the requested tag through an argument. Keep all tags as the current-major default. Both modes respect Git’s configured push destination. [TOOL-156](../work/TOOL-156-january-major-removals.md#possible-default-changes) owns the approved switch to requested-only by default in the next major.
+Let release operators determine which tags a fresh Tagger invocation can publish and where they can go before running it. Deliver an accurate CLI preview and matching caller guidance for the CLI, Action and Gradle plugin. Let callers opt into pushing only the requested tag through an argument. Keep all tags as the current-major default. Both modes respect Git’s configured push destination. [TOOL-156](TOOL-156-january-major-removals.md#possible-default-changes) owns the approved switch to requested-only by default in the next major.
 
 ## Flow
 
@@ -25,7 +25,7 @@ The [shared success cases](../../tools-tests/tagger-test/src/commonMain/kotlin/c
 
 ## Outcome
 
-The [Tagger guide](../../tools/tagger-guide/src/commonMain/resources/help/tagger-guide.md#choose-which-tags-to-push) shows how to preview and restrict publication today in a local build. Unconfigured callers still push all tags. [TOOL-156](../work/TOOL-156-january-major-removals.md#possible-default-changes) tracks shipped versions and the next major default.
+The [Tagger guide](../../tools/tagger-guide/src/commonMain/resources/help/tagger-guide.md#choose-which-tags-to-push) shows how to preview and restrict publication today in a local build. Unconfigured callers still push all tags. [TOOL-156](TOOL-156-january-major-removals.md#possible-default-changes) tracks shipped versions and the next major default.
 
 ### Test walkthrough
 

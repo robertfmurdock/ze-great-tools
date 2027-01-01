@@ -4,7 +4,7 @@
 
 ## Goal
 
-Compatible opt-in under [TOOL-156](../work/TOOL-156-january-major-removals.md#compatible-additions). Let a release owner retry without restoring generated signing outputs by hand. Approved in RoB's [workflow decision](TOOL-255-signed-selective-release.md). Preserve unsigned retry and ordinary publication.
+Compatible opt-in under [TOOL-156](TOOL-156-january-major-removals.md#compatible-additions). Let a release owner retry without restoring generated signing outputs by hand. Approved in RoB's [workflow decision](TOOL-255-signed-selective-release.md). Preserve unsigned retry and ordinary publication.
 
 ## Flow
 

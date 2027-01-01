@@ -14,10 +14,17 @@ CLI and Gradle release calculations can save a version and commit. The Action de
 
 With an unrelated local tag and an alternate push destination, show preview and actual refs agree for both scopes. Keep explicit `all` and the configured destination. Confirm omission warns only under the old default.
 
-## Plan
+## Outcome and component map
 
-1. Compare the released CLI, Action package selection and Gradle plugin with the handoff below. Account for requested-only pushes, calculation transfer, conflict failure, explicit overrides and migration from eager version inputs.
-2. Check the comparison against [TOOL-156’s release evidence](TOOL-156-january-major-removals.md#release-evidence) and record which adapters the existing independent review covered.
+2027-01-01 — The [Action](../../action.yml) forwards supplied options to the selected npm CLI (latest unless pinned) and returns the calculation path. TaggerCore and the Gradle extension now require provenance and reject conflicts. Omitted scope selects requested. Task versionProperty takes providers, and releaseVersion and core remain available.
+
+### Test walkthrough
+
+[TagTestSpec](../../tools-tests/tagger-test/src/commonMain/kotlin/com/zegreatrob/tools/tagger/TagTestSpec.kt) checks omittedScopeLeavesTheBaselineLocal against both explicit tag sets, missing record transfer advice and rejection with warnings allowed. Disabled provenance, conflict opt-out and all-tags remain explicit. Action defaultScopePushesOnlyNewTag exercises the local package. No hosted job or live latest resolution inferred.
+
+See the [6.0.0 release evidence](TOOL-156-january-major-removals.md#release-evidence) and [migration steps](../../docs/upgrading-to-v6.md).
+
+**Independent review** — See [cutover reviews](TOOL-156-january-major-removals.md#execution-log) and the preparation reviews below. The coordinator reconciled the final tag diff and guide after fixes. No second registry inspection or independent review of this closeout text.
 
 ## Execution log
 

@@ -13,7 +13,7 @@ Start with expected names from the CI plan, download into a fresh attempt-specif
 ## Constraints and acceptance evidence
 
 - Exercise the guide in a disposable Gradle consumer. With A passing and B failing, check exact totals. Remove B, leave an old B in another attempt and verify the missing path and absent summary despite A. Restore B as skipped, check new attempt identity and totals. Contrast the existing directory fallback that still counts A.
-- Explain that a present file can be stale, empty of cases or incomplete. The workflow owns the expected set and download provenance. No reader, schema or plugin default change. Preserve both paths on this major. Route any later break through [TOOL-156](../work/TOOL-156-january-major-removals.md) after a shipped and tested migration.
+- Explain that a present file can be stale, empty of cases or incomplete. The workflow owns the expected set and download provenance. No reader, schema or plugin default change. Preserve both paths on this major. Route any later break through [TOOL-156](TOOL-156-january-major-removals.md) after a shipped and tested migration.
 
 ## Outcome
 

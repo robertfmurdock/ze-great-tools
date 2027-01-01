@@ -6,7 +6,7 @@
 
 Let a BOM or plugin author declare a dependency by coordinate once and obtain its assigned version during selective publication, including when another build owns it.
 
-Design for v6. Incubate as a compatible opt-in under [TOOL-156](../work/TOOL-156-january-major-removals.md#compatible-additions). No change to ordinary publication defaults.
+Design for v6. Incubate as a compatible opt-in under [TOOL-156](TOOL-156-january-major-removals.md#compatible-additions). No change to ordinary publication defaults.
 
 ## Flow
 

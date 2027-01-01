@@ -4,7 +4,7 @@
 
 ## Goal
 
-Let a release owner supply the trusted previous tag and the candidate from existing policy without maintaining a record download, a `calculateVersion` callback or a comparison-version file in CI. Deliver a runnable [consumer guide](../../docs/fingerprint-plugin-bom.md#run-the-composite-release-from-a-clean-checkout) and compatible opt-in under [TOOL-156](../work/TOOL-156-january-major-removals.md#compatible-additions). Keep ordinary publication and explicit local planning available.
+Let a release owner supply the trusted previous tag and the candidate from existing policy without maintaining a record download, a `calculateVersion` callback or a comparison-version file in CI. Deliver a runnable [consumer guide](../../docs/fingerprint-plugin-bom.md#run-the-composite-release-from-a-clean-checkout) and compatible opt-in under [TOOL-156](TOOL-156-january-major-removals.md#compatible-additions). Keep ordinary publication and explicit local planning available.
 
 ## Flow and component map
 

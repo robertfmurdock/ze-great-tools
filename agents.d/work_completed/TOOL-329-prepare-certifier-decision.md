@@ -14,10 +14,17 @@ Trace omitted and explicit `verifyInstallation` through import and readback. Kee
 
 Compare single certificates, bundles, alias collisions, repeat imports and rotation. Record public availability, supported formats and what explicit settings preserve. Distinguish strict verification from deleting the legacy path.
 
-## Plan
+## Outcome and component map
 
-1. Check the 5.31.0 opt-in and warning against the [guide](../../docs/upgrading-to-v6.md). Compare omission on [6.0.0](TOOL-156-january-major-removals.md#release-evidence) with strict import and confirm explicit false retains file import.
-2. Account for the bundle and collision cases consolidated after independent review and record any gaps in readback or rotation evidence.
+2027-01-01 — The [install task](../../tools/certifier-plugin/src/main/kotlin/com/zegreatrob/tools/certifier/InstallCertificate.kt) defaults to checking one certificate and reading back the installed entry. Explicit false preserves keytool file import.
+
+### Test walkthrough
+
+[CertifierPluginFunctionalTest](../../tools/certifier-plugin/src/functionalTest/kotlin/com/zegreatrob/certifier/functional/CertifierPluginFunctionalTest.kt) rejectsPemBundleByDefaultWithoutImportingAnEntry checks the empty store. The consolidated explicitLegacyMode case imports the first certificate and tolerates an English collision with warnings escalated. rotationAtSamePathFailsAndKeepsOriginalTrust checks the original entry survives. Simulated missing readback remains a unit check. No system trust store changed.
+
+See the [6.0.0 release evidence](TOOL-156-january-major-removals.md#release-evidence) and [migration steps](../../docs/upgrading-to-v6.md).
+
+**Independent review** — See [cutover reviews](TOOL-156-january-major-removals.md#execution-log) and the preparation reviews below. The coordinator reconciled the final tag diff and guide after fixes. No second registry inspection or independent review of this closeout text.
 
 ## Execution log
 

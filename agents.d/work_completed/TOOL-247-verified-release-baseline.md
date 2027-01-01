@@ -6,11 +6,11 @@
 
 Let a release owner select GitHub releases as the baseline source without downloading per-build files or assuming every tagged version reached its destination.
 
-Design for v6. Incubate as a compatible opt-in under [TOOL-156](../work/TOOL-156-january-major-removals.md#compatible-additions). No change to ordinary publication defaults.
+Design for v6. Incubate as a compatible opt-in under [TOOL-156](TOOL-156-january-major-removals.md#compatible-additions). No change to ordinary publication defaults.
 
 ## Flow and component map
 
-1. [Root selectivePublication](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/RootSelectivePublication.kt) accepts either a local record or a trusted GitHub tag plus named file-backed Maven destinations. Existing directory, record and explicit uniform bootstrap calls remain available under [TOOL-156](../work/TOOL-156-january-major-removals.md#compatible-additions).
+1. [Root selectivePublication](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/RootSelectivePublication.kt) accepts either a local record or a trusted GitHub tag plus named file-backed Maven destinations. Existing directory, record and explicit uniform bootstrap calls remain available under [TOOL-156](TOOL-156-january-major-removals.md#compatible-additions).
 2. [planSelectivePublication](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/SelectivePublication.kt) clears the old plan. For GitHub, [GitHubRelease](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/GitHubRelease.kt) checks publication status and reuses [compareRelease](../../tools/fingerprint-plugin/README.md#compare-a-release) transfers for the [portable record](TOOL-243-selective-release-record.md) and delivery.tsv. The tag must equal the candidate. No fallback search.
 3. [PublicationEvidence](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/PublicationEvidence.kt) calls [DeliveryEvidence](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/DeliveryEvidence.kt) before comparison. The complete receipt binds the record digest to each destination and Maven path. Verify each assigned version using the [streaming file digest](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/StagedCandidate.kt). The staging receipt binds the source and proof. Root staging rechecks the files.
 4. [Release gates](../selective-publication-ideas.md#keep-the-release-gates) stay with the caller. [TOOL-248](TOOL-248-selective-release-delivery.md) owns producing destination results and Portal delivery. [TOOL-249](TOOL-249-selective-release-workflow.md) owns release policy integration and TestMints replay.

@@ -38,7 +38,7 @@ The [Tagger convention scenarios](../../tools-tests/tagger-test/src/commonMain/k
 
 [GitHelper](../../tools/git-test/src/commonMain/kotlin/com/zegreatrob/tools/test/git/GitHelper.kt) in `59da16c6` saves a lookup per initial commit and a branch query per remote. The [all](../../tools-tests/digger-test/src/commonMain/kotlin/com/zegreatrob/tools/digger/AllContributionTestSpec.kt) and [current](../../tools-tests/digger-test/src/commonMain/kotlin/com/zegreatrob/tools/digger/CurrentContributionTestSpec.kt) specs each skip remote add, fetch and upstream setup in eight local histories. That removes 48 launches per suite by inspection. The shared remote default remains available for other callers. No production changes.
 
-**Independent review** — The Checks agent reviewed both final specs against `38c9e090` and found no changes to histories, paths or assertions. The review took about 40 seconds. Token counts unavailable. It prompted a [migration note](../work/TOOL-156-january-major-removals.md#digger-release-tag-verification) for when omitted verification starts requiring a publisher. No test changes after review.
+**Independent review** — The Checks agent reviewed both final specs against `38c9e090` and found no changes to histories, paths or assertions. The review took about 40 seconds. Token counts unavailable. It prompted a [migration note](TOOL-156-january-major-removals.md#digger-release-tag-verification) for when omitted verification starts requiring a publisher. No test changes after review.
 
 ## Component map and test walkthrough
 

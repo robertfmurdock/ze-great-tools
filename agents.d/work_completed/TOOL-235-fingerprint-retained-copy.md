@@ -19,7 +19,7 @@ Generate the four selected files with assemble/check. Preserve them outside buil
 
 ## Outcome
 
-The [worked 5.20.0 example](../selective-publication-ideas.md#retained-copy-on-5200) shows how to compare and retry independently of public attachment. The publisher must supply an authoritative binding. No workflow adoption, default change or [TOOL-156](../work/TOOL-156-january-major-removals.md) cleanup.
+The [worked 5.20.0 example](../selective-publication-ideas.md#retained-copy-on-5200) shows how to compare and retry independently of public attachment. The publisher must supply an authoritative binding. No workflow adoption, default change or [TOOL-156](TOOL-156-january-major-removals.md) cleanup.
 
 ## Evidence walkthrough
 

@@ -4,7 +4,7 @@
 
 ## Goal
 
-Use available 5.x features in everyday contributor and release paths ahead of [TOOL-156](../work/TOOL-156-january-major-removals.md). Preserve external defaults and the existing release contract.
+Use available 5.x features in everyday contributor and release paths ahead of [TOOL-156](TOOL-156-january-major-removals.md). Preserve external defaults and the existing release contract.
 
 ## Flow
 

@@ -14,10 +14,17 @@ Start with a caller's current version and omitted settings. Show the verified 5.
 
 Trace each example to consumer evidence and the owning card. Cover publisher access and offline behavior, tag destinations, changed Maven coverage and fresh baselines. Identify retained deprecations and unsupported combinations. Label unreleased behavior clearly.
 
-## Plan
+## Outcome and component map
 
-1. Compare the [published guide](../../docs/upgrading-to-v6.md) with the [6.0.0 release evidence](TOOL-156-january-major-removals.md#release-evidence) and the tool cards. Check the eight defaults, three retirements and retained overrides. Flag any example that depends on an unverified package or behavior.
-2. Reconcile the final guide with the independent readings below, including changes after those reviews. Record remaining gaps before closeout.
+2027-01-01 — The [published guide](../../docs/upgrading-to-v6.md) maps the eight changed omissions and three retirements in the [register](TOOL-156-january-major-removals.md#candidate-register) to settings and replacements. The 5.30.0 npm and 5.31.0 Gradle examples use the [verified pins](TOOL-325-verify-5x-delivery.md). The Action wrapper and selected package remain independent.
+
+### Test walkthrough
+
+Checked the guide against 5.31.1..6.0.0 and the five register walkthroughs. Explicit legacy settings remain available for each default. Kotlin clients must rebuild for the removed APIs. No adopter installation, hosted transfer or reproduction of the historical experiments below was required or performed.
+
+See the [6.0.0 release evidence](TOOL-156-january-major-removals.md#release-evidence) and [migration steps](../../docs/upgrading-to-v6.md).
+
+**Independent review** — See [cutover reviews](TOOL-156-january-major-removals.md#execution-log) and the preparation reviews below. The coordinator reconciled the final tag diff and guide after fixes. No second registry inspection or independent review of this closeout text.
 
 ## Execution log
 

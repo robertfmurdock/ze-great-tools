@@ -4,7 +4,7 @@
 
 ## Goal
 
-Let an agent recognize next-version, snapshot and blocked-release questions and answer them using the project’s Tagger configuration. Preserve existing publication behavior. Incubate on the current major with no default switch or removal in [TOOL-156](../work/TOOL-156-january-major-removals.md).
+Let an agent recognize next-version, snapshot and blocked-release questions and answer them using the project’s Tagger configuration. Preserve existing publication behavior. Incubate on the current major with no default switch or removal in [TOOL-156](TOOL-156-january-major-removals.md).
 
 ## Flow
 

@@ -14,10 +14,17 @@ Follow CLI, settings, Gradle and Kotlin callers from legacy completion through h
 
 Check renames, active and archived cards, missing field values and warnings across shipped targets. Identify shared history code needed after any removal.
 
-## Plan
+## Outcome and component map
 
-1. Match the packaged Gradle migration and CLI ordering evidence to the [released versions](TOOL-156-january-major-removals.md#release-evidence). Check rejection of stale settings even with explicit sort, archive renames and active field ordering.
-2. Record any target gaps and which removal and compatibility checks received independent review.
+2027-01-01 — CLI, Gradle and Kotlin callers now use sort. The completion flags, property and overload are gone. The CLI rejects the old key before applying overrides. CardHistory still supplies entry dates.
+
+### Test walkthrough
+
+[CLI](../../command-line-tools/work-cards-cli/src/commonTest/kotlin/com/zegreatrob/tools/workcards/cli/ListWorkCardFieldsCliTest.kt) retiredCompletionSettingStopsTheListEvenWithAnExplicitSort expects failure with migration advice. [Shared checks](../../tools-tests/work-cards-test/src/commonMain/kotlin/com/zegreatrob/tools/workcards/ListWorkCardFieldsTestSpec.kt) creationAndEntrySurviveArchiveRename keeps A ahead of renamed B for entry. Field ordering dates active cards and puts unknowns last. No separate installed Linux migration trial.
+
+See the [6.0.0 release evidence](TOOL-156-january-major-removals.md#release-evidence) and [migration steps](../../docs/upgrading-to-v6.md).
+
+**Independent review** — See [cutover reviews](TOOL-156-january-major-removals.md#execution-log) and the preparation reviews below. The coordinator reconciled the final tag diff and guide after fixes. No second registry inspection or independent review of this closeout text.
 
 ## Execution log
 

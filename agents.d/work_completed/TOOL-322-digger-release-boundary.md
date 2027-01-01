@@ -4,7 +4,7 @@
 
 ## Goal
 
-Let an agent verify which release Digger excluded when answering “What would the contribution be if we merged and released now?” Include the previous release boundary by default in both current and historical reports. Preserve current-major compatibility and coordinate any breaking rollout with [TOOL-156](../work/TOOL-156-january-major-removals.md).
+Let an agent verify which release Digger excluded when answering “What would the contribution be if we merged and released now?” Include the previous release boundary by default in both current and historical reports. Preserve current-major compatibility and coordinate any breaking rollout with [TOOL-156](TOOL-156-january-major-removals.md).
 
 ## Flow
 

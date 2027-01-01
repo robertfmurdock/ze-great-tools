@@ -26,7 +26,7 @@ Behavior for opted-in release callers running `tagger tag` without a dry run
 | Creation or push fails | `error` | 1 | Report the failed operation |
 
 - A conflict fails with either warning setting. Preserve the conflict when another skip reason also applies. Use the core outcome in text, JSON and Gradle so adapters never infer policy from message text.
-- Keep the [shipped warning contract](../context/TOOL_DESIGN.md) for unchanged callers. Use one compatible opt-in across adapters. Close on current-major evidence. [TOOL-156](../work/TOOL-156-january-major-removals.md) owns any approved default switch.
+- Keep the [shipped warning contract](../context/TOOL_DESIGN.md) for unchanged callers. Use one compatible opt-in across adapters. Close on current-major evidence. [TOOL-156](TOOL-156-january-major-removals.md) owns any approved default switch.
 - Reuse existing Git coverage for creation, push failure and retries. For the conflict, verify the requested ref stays absent locally and at the receiver on a real tagging attempt. A preview cannot prove this. A successful local retry still says nothing about remote presence.
 
 ## Defect escape

@@ -22,7 +22,7 @@ TOOL-160 reproduced the gap with identical Maven inventories. The relocated Java
 
 - In fresh source trees at different paths run `./gradlew aggregateFingerprints -Pversion=5.11.1 --no-build-cache` with default targets. Compare all three CLI JS KLIBs byte for byte, check decompressed entries for checkout roots and require identical project manifests and aggregate digests. Run compareAggregateFingerprints against the saved first digest. Include the existing CLI package checks.
 - Change only the Work Cards next-command help text. Require a changed CLI artifact, npm tarball and aggregate. Revert and require the original digest. Keep the tracked artifact set and Fingerprint’s byte comparison intact.
-- Current-major producer fix, no caller migration. Document the possible first mismatch against previously path-dependent bytes. No change to published interfaces, release policy or default selection. No uploads. RoB decides priority. Any breaking alternative requires separate consideration under [TOOL-156](../work/TOOL-156-january-major-removals.md).
+- Current-major producer fix, no caller migration. Document the possible first mismatch against previously path-dependent bytes. No change to published interfaces, release policy or default selection. No uploads. RoB decides priority. Any breaking alternative requires separate consideration under [TOOL-156](TOOL-156-january-major-removals.md).
 
 ## Outcome and verification
 

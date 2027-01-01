@@ -14,7 +14,7 @@ In the [guide](../../tools-plugins/dashboard-test-summary/README.md) and [root b
 
 - Extend the [composite scenarios](../../tools-plugins/dashboard-test-summary/src/test/kotlin/com/zegreatrob/tools/dashboard/DashboardTestSummaryTest.kt). Compare split and paired wiring with a renamed build in a nonmatching directory, isolation off/on and fresh/reused configuration cache. Change a producer case between runs. Require current exact v1 totals including a shared build once and the failed assertion despite build failure. A producer crash must leave no summary.
 - Compare root task graph and totals over the same inputs before and after. Preserve participating builds. Check both summary and counts entry points, since the file dependency reaches both. No claim of shard completeness.
-- No deprecation. Any future replacement must ship alongside the tested original before deprecation and go through [TOOL-156](../work/TOOL-156-january-major-removals.md) for removal.
+- No deprecation. Any future replacement must ship alongside the tested original before deprecation and go through [TOOL-156](TOOL-156-january-major-removals.md) for removal.
 
 ## Outcome
 

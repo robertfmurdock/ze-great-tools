@@ -15,7 +15,7 @@ Can a TestMints release owner migrate from uniform publication and release eithe
 
 ## Constraints and acceptance evidence
 
-- Use local repositories and simulated hosted actions only. Leave the sibling checkout untouched. Record fixture substitutions, skipped gates and what they leave unverified. [TOOL-156](../work/TOOL-156-january-major-removals.md) owns major candidate verification.
+- Use local repositories and simulated hosted actions only. Leave the sibling checkout untouched. Record fixture substitutions, skipped gates and what they leave unverified. [TOOL-156](TOOL-156-january-major-removals.md) owns major candidate verification.
 - After migration, run the following sequence with a fresh candidate each time. Compare the exact planned and delivered Maven coordinates, versions and Portal requests with the expected dependencies, including target redirects. Distinguish producer tasks that rerun from releases that advance.
 
 | Isolated edit | Expected result |

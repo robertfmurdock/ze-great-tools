@@ -6,7 +6,7 @@
 
 Let a CI owner use protected storage to start the next plan or resume one approved staged attempt after losing the checkout. Ordinary [local replay](../../docs/fingerprint-plugin-bom.md#retry-after-gradle-signs-again) assumes intact paths and workspace state.
 
-Incubate as a compatible opt-in for the [v6 transition](../work/TOOL-156-january-major-removals.md#compatible-additions). The [hosted assessment](../selective-publication-ideas.md#hosted-selective-delivery) remains in force. Preserve ordinary releases, snapshots, approval, pause and credentials. No live writes.
+Incubate as a compatible opt-in for the [v6 transition](TOOL-156-january-major-removals.md#compatible-additions). The [hosted assessment](../selective-publication-ideas.md#hosted-selective-delivery) remains in force. Preserve ordinary releases, snapshots, approval, pause and credentials. No live writes.
 
 ## Flow
 

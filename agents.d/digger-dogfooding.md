@@ -4,6 +4,10 @@ Follow the [agent tool dogfooding guidance](context/WORK_CHECKLIST.md#agent-tool
 
 For skill feedback, note whether the guidance helped you choose a release boundary or find the evidence you needed. If you switched to Git, explain what the skill left unclear or what the report lacked.
 
+## Closing the v6 handoffs
+
+**2027-01-01** — The local JVM CLI with `release . --tag=6.0.0 --only=stories --no-require-fresh-tags` returned both exact endpoints but only TOOL-156, TOOL-331 and TOOL-325. The register connected the other five handoffs to that diff. This was local history only.
+
 ## Commit evidence in a contribution
 
 Follow-up — [TOOL-318](work_completed/TOOL-318-digger-commit-evidence.md) — Return the commits behind a Digger contribution on request.

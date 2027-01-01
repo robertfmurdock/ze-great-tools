@@ -10,7 +10,7 @@ Let Gradle callers adopt Maven coverage or pin production-only behavior now. Del
 
 1. In the root build, set the aggregate’s publicationManifest from the standard generator to include Maven. To retain production-only behavior, leave explicit providers out and call publicationManifest.unsetConvention(). Keep custom producers and their dependencies intact.
 2. Compare at the previous version, audit the intended publish graph independently and regenerate at the candidate version. Explain when the caller must withhold the snapshot override until a new trusted stable baseline exists.
-3. Pass the verified examples and evidence to [TOOL-156](../work/TOOL-156-january-major-removals.md#fingerprint-maven-inclusion). This card closes on current-major delivery.
+3. Pass the verified examples and evidence to [TOOL-156](TOOL-156-january-major-removals.md#fingerprint-maven-inclusion). This card closes on current-major delivery.
 
 ## Constraints and acceptance evidence
 
@@ -21,7 +21,7 @@ Let Gradle callers adopt Maven coverage or pin production-only behavior now. Del
 
 ## Outcome
 
-[Root wiring and baseline policy](../../tools/fingerprint-plugin/README.md#include-maven-files-in-the-aggregate-digest) verified on 5.20.0. No plugin or default change. [TOOL-156](../work/TOOL-156-january-major-removals.md#fingerprint-maven-inclusion) owns the upgrade decision.
+[Root wiring and baseline policy](../../tools/fingerprint-plugin/README.md#include-maven-files-in-the-aggregate-digest) verified on 5.20.0. No plugin or default change. [TOOL-156](TOOL-156-january-major-removals.md#fingerprint-maven-inclusion) owns the upgrade decision.
 
 ### Component map and test walkthrough
 

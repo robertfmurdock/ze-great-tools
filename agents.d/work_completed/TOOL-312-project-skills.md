@@ -4,7 +4,7 @@
 
 ## Goal
 
-Let a consumer maintainer expose available project commands to future agents without prescribing tool use in AGENTS.md. Keep installation opt-in. Incubate on the current major with no default switch or removal in [TOOL-156](../work/TOOL-156-january-major-removals.md).
+Let a consumer maintainer expose available project commands to future agents without prescribing tool use in AGENTS.md. Keep installation opt-in. Incubate on the current major with no default switch or removal in [TOOL-156](TOOL-156-january-major-removals.md).
 
 ## Flow
 

@@ -4,7 +4,7 @@
 
 ## Goal
 
-Let a release owner plan and stage selective Maven updates across builds without hand-entering assignments, copying planner code or picking publish tasks. Incubate on the current major. RoB retains adoption and breaking-change decisions. See [TOOL-156](../work/TOOL-156-january-major-removals.md).
+Let a release owner plan and stage selective Maven updates across builds without hand-entering assignments, copying planner code or picking publish tasks. Incubate on the current major. RoB retains adoption and breaking-change decisions. See [TOOL-156](TOOL-156-january-major-removals.md).
 
 ## Flow and component map
 

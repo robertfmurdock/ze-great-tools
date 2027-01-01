@@ -54,10 +54,15 @@ Use the [Tagger evidence](TOOL-326-prepare-tagger-defaults.md#prior-evidence-and
 
 Use the approved register to check the released changes. Compare actual omitted behavior to the previously verified opt-in across affected adapters. Confirm preserved overrides, deferred paths and unrelated safeguards still work. Check the resulting diff for leftover warnings, stale defaults and accidental API removals. Keep shared coverage.
 
-## Plan
+## Outcome and component map
 
-1. Reconcile the five tool handoffs in the register with the released 6.0.0 defaults and removals. Use the existing release checks and record any uncovered adapter or explicit override. The cutover and publication are complete.
-2. Compare the [upgrade guide](../../docs/upgrading-to-v6.md) with the released behavior. Account for the follow-up edits after independent review below and record any remaining review gaps before closeout.
+2027-01-01 — The [upgrade guide](../../docs/upgrading-to-v6.md) and candidate register cover all eight changes and three retirements. Local Digger placed 6.0.0 at d1a3fa93 after 5.31.1 (66219a9d). The tag diff switches each convention in its owner and removes the corresponding migration trackers. The guide keeps the earlier warning advice for 5.x.
+
+### Test walkthrough
+
+Follow each linked register entry to its omission, override and refusal checks. The [release evidence](#release-evidence) connects those source checks to the distributed versions. The guide and preparation cards are closed together. Earlier handoffs below are historical.
+
+See the [6.0.0 release evidence](#release-evidence) and [migration steps](../../docs/upgrading-to-v6.md).
 
 ## Execution log
 

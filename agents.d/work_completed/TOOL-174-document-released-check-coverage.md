@@ -12,7 +12,7 @@ Proposed by [TOOL-161](TOOL-161-assess-github-checks.md). Let a composite build 
 
 ## Outcome
 
-RoB chose 5.9.0 for the example. Owners on 5.8.0 can change just the version or keep completion-only reporting for included builds. Documentation only. No change to [TOOL-156](../work/TOOL-156-january-major-removals.md).
+RoB chose 5.9.0 for the example. Owners on 5.8.0 can change just the version or keep completion-only reporting for included builds. Documentation only. No change to [TOOL-156](TOOL-156-january-major-removals.md).
 
 ## Execution log and test walkthrough
 
