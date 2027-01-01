@@ -5,6 +5,7 @@ import com.zegreatrob.tools.plugins.cliPackage
 import com.zegreatrob.tools.plugins.configureCliVerification
 import com.zegreatrob.tools.plugins.configureNativeVerification
 import com.zegreatrob.tools.plugins.configureRelativeKlibPaths
+import com.zegreatrob.tools.plugins.plannedCliVerification
 import nl.littlerobots.vcu.plugin.versionSelector
 import org.gradle.crypto.checksum.Checksum
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
@@ -24,6 +25,8 @@ plugins {
 }
 
 group = "com.zegreatrob.tools"
+
+val cliVerificationPlan by lazy { plannedCliVerification(rootDir.parentFile) }
 
 subprojects {
     plugins.withId("com.zegreatrob.tools.plugins.npm-cli") {
@@ -108,7 +111,7 @@ fun Project.configureNativeCli(target: KotlinNativeTarget) {
     val classifier = target.konanTarget.name.replace('_', '-')
     val archive = registerNativeZip(command, target.binaries.getExecutable("RELEASE").linkTaskProvider, classifier)
     val checksum = registerZipChecksum(archive.name)
-    configureNativeVerification(target.name, command, archive, checksum)
+    configureNativeVerification(target.name, command, archive, checksum, if (target.name == "linuxX64") cliVerificationPlan else null)
 }
 
 fun Project.registerNativeZip(

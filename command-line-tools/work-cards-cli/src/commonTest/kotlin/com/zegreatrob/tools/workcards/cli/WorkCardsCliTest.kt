@@ -26,7 +26,7 @@ class WorkCardsCliTest {
         runPackagedCli(workspace, "--version")
     } verifyAnd { run ->
         run.exitCode.assertIsEqualTo(0, run.stderr)
-        run.stdout.trim().assertIsEqualTo("work-cards version $WORK_CARDS_VERSION")
+        run.stdout.trim().assertIsEqualTo("work-cards version $packagedVersion")
     } teardown {
         workspace.deleteRecursively()
     }

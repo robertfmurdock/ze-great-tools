@@ -7,6 +7,8 @@ import kotlin.js.json
 @JsNonModule
 private external val childProcess: dynamic
 
+actual val packagedVersion: String get() = WORK_CARDS_VERSION
+
 actual fun runPackagedCli(workingDirectory: TestWorkspace, vararg arguments: String): CliRun {
     val launcher = js("process.env.WORK_CARDS_LAUNCHER") as String
     val options = json("cwd" to workingDirectory.path, "encoding" to "utf8")

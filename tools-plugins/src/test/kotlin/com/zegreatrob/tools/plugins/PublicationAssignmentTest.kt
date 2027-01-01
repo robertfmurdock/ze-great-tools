@@ -38,18 +38,7 @@ class PublicationAssignmentTest {
             root.version = "2.0.0"
             core.version = root.version
             root.gradle.startParameter.setTaskNames(listOf("checkRelease"))
-            val manifest = directory.resolve("build/planned/publication-fingerprints.tsv")
-            manifest.parentFile.mkdirs()
-            manifest.writeText(
-                "publication-fingerprints-v1\t1.0.0\tdefault\tcomplete\n" +
-                    ":tools\t:core\tmain\texample\tcore-jvm\t1.0.0\tpom\t\t42\t${"a".repeat(64)}\n",
-            )
-            directory.resolve("build/publication-plan.tsv").writeText(
-                "publication-plan-v1\t2.0.0\t1.0.0\t${manifest.digest()}\tevidence\tselective\t0\t42\n" +
-                    "Portal\t${dashboard.name}\t2.0.0\tadvance\tnew\n" +
-                    "Central\texample:core-jvm\t1.0.0\tretain\tunchanged\n",
-            )
-            directory.resolve("build/planned/preview.sha256").writeText("tools\t$approvedGroup\t${dashboard.name}\ttrue\tchecksum")
+            directory.writeApprovedPublication(approvedGroup)
         }
     }
 
@@ -91,4 +80,19 @@ class PublicationAssignmentTest {
     } verify {
         assertEquals("Unexpected managed dependency version in com.zegreatrob.tools:bom", it?.message)
     }
+}
+
+internal fun File.writeApprovedPublication(approvedGroup: String) {
+    val manifest = resolve("build/planned/publication-fingerprints.tsv")
+    manifest.parentFile.mkdirs()
+    manifest.writeText(
+        "publication-fingerprints-v1\t1.0.0\tdefault\tcomplete\n" +
+            ":tools\t:core\tmain\texample\tcore-jvm\t1.0.0\tpom\t\t42\t${"a".repeat(64)}\n",
+    )
+    resolve("build/publication-plan.tsv").writeText(
+        "publication-plan-v1\t2.0.0\t1.0.0\t${manifest.digest()}\tevidence\tselective\t0\t42\n" +
+            "Portal\t${dashboard.name}\t2.0.0\tadvance\tnew\n" +
+            "Central\texample:core-jvm\t1.0.0\tretain\tunchanged\n",
+    )
+    resolve("build/planned/preview.sha256").writeText("tools\t$approvedGroup\t${dashboard.name}\ttrue\tchecksum")
 }

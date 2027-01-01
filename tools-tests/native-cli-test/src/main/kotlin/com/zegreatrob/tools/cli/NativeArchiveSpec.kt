@@ -23,27 +23,29 @@ abstract class NativeArchiveSpec(private val command: String) {
         NATIVE("nativeCommand"),
     }
 
-    private val version = System.getenv("EXPECTED_VERSION")
+    private val version = checkNotNull(System.getProperty("packageVersion"))
     private val archiveVersion = if (version == "unspecified") "" else "-$version"
 
     @Test
     fun checksumMatchesDownload() {
         val platform = if (System.getProperty("os.name") == "Linux") "linux-x64" else "macos-arm64"
-        verifyDownload("$command$archiveVersion-$platform.zip", "nativeZip")
+        verifyDownload("$command$archiveVersion-$platform.zip", "native")
     }
 
     @Test
     fun jvmChecksumMatchesDownloadAlongsideNativePackage() {
         val name = if (command == "work-cards") "work-cards$archiveVersion.zip" else "$command-cli$archiveVersion-jvm.zip"
-        verifyDownload(name, "jvmDistZip")
+        verifyDownload(name, "jvm")
     }
 
-    private fun verifyDownload(name: String, task: String) = setup(object {
-        val archive = File("build/distributions", name)
-        val digest = File("build/cli-checksums/$task", "$name.sha256")
+    private fun verifyDownload(name: String, runtime: String) = setup(object {
+        val archive = File(System.getProperty("${runtime}Archive"))
+        val digest = File(System.getProperty("${runtime}Checksum"))
     }) exercise {
         digest.readText().trim()
     } verify { checksum ->
+        archive.name.assertIsEqualTo(name)
+        digest.name.assertIsEqualTo("$name.sha256")
         checksum.assertIsEqualTo(MessageDigest.getInstance("SHA-256").digest(archive.readBytes()).toHexString())
     }
 
