@@ -26,19 +26,135 @@ Recommend to RoB whether to offer a combined GitHub opt-in, separate capabilitie
 
 ## Plan
 
-1. Sketch the ideal TestMints Gradle configuration and GitHub Actions workflow. Walk a retained plugin and a partially failed delivery through both projects. Show what TestMints would have to build with today’s APIs.
-2. Compare the alternatives above, including a shared reader with separately enabled writes. Recommend the smallest useful change, if any. Bring RoB the caller examples, tradeoffs and precise adoption decision before implementation.
-3. Record RoB’s decision and who checked the migration comparison. [TOOL-298](../work_completed/TOOL-298-retained-delivery-freshness.md) owns the separate single-publisher decision.
+RoB selected [reader incubation](../work/TOOL-337-read-github-archives.md) with caller-owned writes on 2027-01-01 after reviewing the caller sketch, recurring checks and source estimates. The public spelling and [producer layout](../work/TOOL-338-testmints-archive-producer.md) remain open. This completes the recommendation. The December advice applied to an unchanged TestMints workflow.
+
+**Independent review** — The coordinator checked the research agent’s examples against TestMints root, workflow, plugin convention, Action templates and BOM, and Tools archive, Tagger, approval and status code. Corrected the Central reference count and made the producer and snapshot assumptions explicit. Token use unavailable. No second migration implementation or timing. See the evidence limits below.
 
 ## Execution log
 
 - 2027-01-01 — RoB clarified that TestMints should move to the Tools model. Treat its current publication order as migration work. The December comparison below measured savings for an unchanged TestMints workflow. It did not measure the code a new adopter could avoid.
 
-### Recommendation for a shared release model
+### 2027-01-01 — TestMints adopting the archive model
 
-Design the read path around one retained publication. If B retained a plugin from A, a fresh checkout planning C must follow B’s version record to A, verify the archive against its tag and commit, and read the delivery history for that origin. Show both projects obtaining that result without duplicating pagination, asset checks or status parsing. Preserve the verified listing for Tools CLI planning. TestMints needs a plan for the first baseline and for switching from publishing registries first to publishing the archive first.
+**Proposed caller first.** Design sketch for TestMints `cc80370e` against Tools `ac22a091`. Names for the GitHub reader and local wiring are illustrative. No implementation, adoption or rehearsal. Keep the root’s master branch, draft, npm candidate and JavaScript comparison. Give the Maven publications one owner, here called `libraries`.
 
-Keep planning usable with read access. A publisher could later use the same origin identity to record pending and successful deliveries. Keep signing, clearance and retry authority explicit. A common model strengthens the case for sharing status conventions too. Confirm both callers can use them before committing to a public writer. No adapter implementation or hosted migration approved.
+```kotlin
+// Shared build logic
+val policy = ArchivePublication("libraries", "com.zegreatrob.testmints")
+val repository = "robertfmurdock/testmints"
+
+// Root, planning and approval with contents and statuses read access
+val history = GitHubArchives(repository, baseline, comparisonDirectory)
+archivePublication(policy, releaseSources, evidence = history::read,
+    accompanyingFiles = files(history.inputs, uniformFingerprints))
+
+// Included producer root, before child projects configure
+archiveAssignment(policy, rootDir.parentFile, setOf("checkRelease", "releaseAndDistribute"))
+    ?.let { applyArchivePublication(it) }
+
+// Inside tagger { } on the approved stable release path only
+requireGithubAssetDigests.set(true)
+verifyGithubRelease(approvedSha, attemptFile)
+verifiedGithubReleaseNotes.set(notes)
+githubReleaseAssets.from(uniformFingerprints, verifiedRecord, selectedSignedArchive)
+```
+
+`baseline` is an explicit confirmed first release or the trusted previous tag and peeled commit. `history.read()` would return existing `ArchiveEvidence` and reject drift against the initial verified identities. No network call during configuration. `history.inputs` includes a stable identity file and verified listing in the checkout, produced before planning consumes them. Keep the original files through approval. Save the uniform candidate's aggregate digest, log, project and publication manifests before assigning mixed versions. Attach the mixed version record and include `central.zip` only for additions. Give each registry task a dependency on the record produced through successful GitHub promotion, following the npm variant. A finalizer alone can run after failure.
+
+```yaml
+# Proposed stable push path within today's serialized job. Keep full checkout,
+# tool setup and reports. Supply the trusted baseline to the comparison below.
+- if: github.event_name == 'push' && !contains(env.TAGGER_VERSION, 'SNAPSHOT')
+  run: ./gradlew planPublication -Pversion="$TAGGER_VERSION" --no-configuration-cache
+- if: github.event_name == 'push'
+  run: ./gradlew checkRelease -Pversion="$TAGGER_VERSION" --no-configuration-cache
+- if: github.event_name == 'push' && github.ref == 'refs/heads/master' && !contains(env.TAGGER_VERSION, 'SNAPSHOT')
+  run: ./gradlew releaseAndDistribute --continue -Pversion="$TAGGER_VERSION" --no-configuration-cache
+- if: github.event_name == 'push' && contains(env.TAGGER_VERSION, 'SNAPSHOT')
+  run: ./gradlew release -Pversion="$TAGGER_VERSION" --no-configuration-cache
+```
+
+Keep TestMints’ previousVersion and calculateVersion steps around the comparison request shown under discovery below. Export PREVIOUS_VERSION and PREVIOUS_ASSETS to subsequent steps. Require compare success before a stable plan that depends on the saved comparison. Keep the existing draft enablement and npm asset, and gate each upload on the promoted record. Use `checkRelease` for assembly and verification, applying assignments only on stable builds. Keep `release` for snapshots, without Portal. Move credentials to the steps that need them. A planning-only job can use `permissions: {contents: read, statuses: read}`. In a single job with write permissions, merely changing step names provides no isolation. Bind the read token explicitly, avoid persisted write credentials during verification and scope the writer to protected publication. Retain signing when preparing signed files. A split runner needs a protected transfer and revalidation of the exact checkout, plan inputs, receipts and candidate bytes. The cost model assumes the same workspace.
+
+**Advice to RoB.** Share **read-only GitHub archive evidence** first. Include complete status reads for retained items. Keep Tagger's existing version, verified draft and resume entry points. Keep upload decisions in Fingerprint's existing recovery API. A writer removes relatively little glue once reads are shared, and neither user can delegate clearance. Even after migration the same read checks recur across both projects. If supporting the Tools ZIP format and status vocabulary is too expensive, leave the adapters in the callers. Sharing just HTTP calls would still leave both adopters deciding whether A is safe to retain.
+
+**Decision.** RoB chose the reader for the Tools archive format and effective Central/Portal statuses. Writes stay caller-owned. No proposed API spelling, publisher, migration or change to [Tools' serialization policy](../work_completed/TOOL-298-retained-delivery-freshness.md) is approved by this recommendation.
+
+#### Cost before choosing a GitHub API
+
+TestMints already pins Fingerprint 6.0.0 on three roots. Its root calls `planSelectivePublication` with a local record and repository, but push CI requests aggregate comparison and a uniform release. `publishReleaseCandidate` already makes npm wait for `githubReleasePublish`. The root `release` finalizes with `publish`, which fans out to two Maven builds. The plugins build also schedules Portal. Neither Maven path consumes that promoted variant. The [older simulated migration](../../docs/fingerprint-plugin-bom.md#what-changed-in-the-testmints-rehearsal) used a record and destination proofs **before** promotion. Keep that API, protected attempts and its file-specific checks for its users. Those proofs cannot be replaced by commit statuses.
+
+The [archive API](../../docs/fingerprint-plugin-bom.md#plan-an-archive-before-registry-delivery) takes one producer, with direct children and conventional paths. Calling it twice collides on the same root tasks and files and splits the graph across the umbrella and plugin constraints. For an equivalent comparison assume consolidation under `libraries` **in every option**. This is a cost model, not a decision to move projects. Keeping both builds would instead require a multi-build assignment and validation design. No GitHub option supplies it.
+
+| Shared migration in every TestMints option | Customer changes and source-based scale |
+| --- | --- |
+| Root and catalogs | Replace root lines 2, 81–86, 89, 94–99, 121–124, 128–139, 190, 194–195 and 203 (−34). Keep snapshot routing, adjust included-build counts and test reports, allow the new stable request and guard against excluded prerequisites. Use the shared policy, producer manifest, saved candidate, gate, promotion and record handoff. For scale, Tools root lines 85–100, 105–111, 125–132, 205–219, 235–243 and 355–359 are +60 reference lines. Move the Tagger 5.11.0 pin to the verified 6.0.0 line and carry calculation provenance. |
+| Producers and templates | Move two plugin directories, merge catalogs, settings, check/report wiring and fixture paths. Replace two BOM version strings and both constraint declarations (+4/−4 expressions). Use project constraints and derive template tokens from the assigned target project versions. Preserve public `bomVersion` compatibility, check the umbrella exists at the advertised pin and avoid a generated dependency cycle. [applyArchivePublication](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/archive/ArchiveRelease.kt) sets project versions. It does **not** populate the [staging map](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/StageSelectivePublication.kt) read by `publicationDependency`. Test both metadata and generated requests. |
+| Shared conventions and publisher tasks | Keep signing, quota, source inventory, archive creation, verification, registry checks and publisher selection. Replace stable blanket publishing and closing finalizers. Tools reference sizes are +44 lines for producer gates and local mirror (tools/build.gradle.kts 165–208), +44 for Central (210, 217–233, 239–264), +140 for RecoverMaven.kt and +135 for Portal selection/submission (Distribution.kt 184–318). Keep the npm variant. Distinguish selected bytes from the full inventory and verify staged files and signatures. |
+| Workflow and operator | Replace push comparison lines 84–86, build 92–99 and release 110–118 (−20). Budget +6 lines for previous-version export, fresh directory and comparison, +6 for the steps above, +2 for snapshot release and +1 for statuses permission. Move signing/Sonatype variables out of job scope (+4/−4) and keep both Portal inputs (+2). Keep npm dispatch unchanged. Add the two Portal recovery requests and one authorized clearance command below (+3/−0). |
+
+These are **reference spans and illustrative edits**, not a measured migration total. File moves, imports, mixed Kotlin compiler/catalog compatibility, credential isolation, release notes, exact-tag retry wiring, tests and actual signing costs remain unmeasured. The prior rehearsal cannot price them. No option gets credit for removing that work.
+
+#### Incremental caller differences for the same archive
+
+1. **Existing APIs.** Supply `evidence = { localEvidence(baseline, comparisonDirectory) }`. After authenticated discovery pass `ArchiveEvidence.published(version, manifestText, recordText, deliveries)`. Produce one `ArchiveDelivery(origin, channel, name, state)` per entry. Own the listing, origin walk, fresh status checks, approval identity and callback binding. Use the supported published formats and local parsers. Do not import Tools' private helpers.
+2. **Combined.** Declare `val github = GitHubArchive(repository, baseline, comparisonDirectory)`, pass `github::read`, and bind `github.delivery(verifiedOrigins)` in the publisher. A shared convention must recreate this binding with the write token inside the included build. A root extension cannot do that alone. Couples the read format, status writes and the split of authority across builds.
+3. **Split.** Use the reader above and optionally `val statuses = GitHubDelivery(repository, verifiedOrigins)` at delivery. The reader alone leaves writes local. The original `fingerprint { delivery { github() } }` **status-only** probe would instead leave discovery, archive verification and origin traversal local. The zero-argument version hides the repository, verified SHA and legacy vocabulary it needs. Prefer explicit bindings if shipping this capability.
+
+```kotlin
+// Publisher, with either local or proposed callbacks bound to verified origins
+val central = PublishedDelivery.central(modules, paused, freshVersion, stagingClear,
+    statuses::centralHistory, ::remoteDigest, statuses::recordModule)
+// Upload central.files if due. Call central.released() only after confirmation.
+val portal = PublishedDelivery.portal(selected, statuses.portalHistory(origin), fresh)
+val writer = statuses.at(origin)
+portal.begin(id, writer::recordPlugin)
+// Submit this due ID and call portal.accepted(id) only on confirmation.
+```
+
+**Incremental line model.** Count only the adapter substitutions below, on top of the common migration. TestMints starts without these adapters. Tools starts with them. Each cell is additions/removals. These figures isolate the duplication a new customer avoids. They cannot be summed with shared reference spans as a patch estimate.
+
+| Choice | TestMints root / shared / CI | Tools root / shared / CI | Both producers / publisher call sites / operator |
+| --- | --- | --- | --- |
+| Existing | +1/−0 · +157/−0 · +11/−0 | +0/−0 · +0/−0 · +0/−0 | +0/−0 each |
+| Status only | +1/−0 · +114/−0 · +11/−0 | +0/−0 · +4/−6 · +0/−0 | +0/−0 each |
+| Reader only | +2/−0 · +6/−0 · +0/−0 | +2/−1 · +3/−21 · +0/−11 | +0/−0 each |
+| Split, both | +2/−0 · +2/−0 · +0/−0 | +2/−1 · +7/−27 · +0/−11 | +0/−0 each |
+| Combined | +2/−0 · +1/−0 · +0/−0 | +2/−1 · +6/−27 · +0/−11 | +0/−0 each |
+
+- TestMints reference port uses 63 lines of ReleaseEvidence.kt and 94 of DistributionHistory.kt. Status-only substitutes two binding lines for 45–94 except five retained lines of local glue. Reader-only exposes the same verified status reads for recovery and retains the quota description and five-line writer. Both options that include a writer assume compatible method references at the same call sites. Count a declaration and one callback line for the reader, otherwise one callback. The 11-line listing step is Tools workflow 85–95. These source proxies omit additional hardening in the local version and assume reuse of common archive handling. In particular a planning reader does not eliminate registry staging, ZIP creation/inspection in the publisher or recovery from an older checkout.
+- Tools uses the conservative substitutions in the December table below plus a reader declaration and replacement callback. Keep listing-backed preview, Dashboard status handling, CLI records and npm integrity verification. Supply verified `release.json` **before** `saveCliPlan`, bind it in `accompanyingFiles` and preserve offline inputs. Moving the CI step requires this ordering. All 17 Tools production lines referencing `archive.internal` still have uses outside a transport replacement. TestMints assumes zero such imports. Tools-specific marker, version, assignment and ZIP code is **not** a supported external dependency.
+- Common inputs are build and group, checkout sources, candidate, repository, baseline, staged directory, approved SHA, protected attempt, notes and quota policy. Tools adds independent Dashboard selection and permits deferred reuse. No new format switches. Keep one root evidence callback, Tools' independent callback, Central history/digest/write and Portal write plus a Portal history value. All options keep `gh`, one GitHub identity per privilege scope, signing key/password, Sonatype pair, Portal pair and npm OIDC. TestMints' PAT itself needs matching access. Job permission changes do not grant PAT scopes. No manual transfer in the normal job. A draft restart needs the protected attempt, same SHA, notes and exact assets.
+
+#### What happens on every release
+
+1. **Discover.** Use the approved repository and full history. [Tagger](../../tools/tagger-core/src/commonMain/kotlin/com/zegreatrob/tools/tagger/core/LastVersionAndTag.kt) derives the version from the described tag, dropping a hyphen suffix. Require an unambiguous exact stable tag and expected peeled commit. Reject a shallow, stale, mismatched or ambiguous checkout. A null result needs explicit confirmation of no prior release and complete visibility. TestMints has prior releases. Seed its first archive by confirming a legacy published release lacks the record, supplying `ArchiveEvidence.missing(version, MissingArchive.MISSING_VERSIONS)` and advancing the full inventory at a fresh version after reconciling previous deliveries. Never infer this from an empty fallback list, draft, partial download or authorization failure. Resolve unfinished attempts before switching writers.
+2. **Compare and plan.** Persist the previous version and fresh directory across steps. Run `:compareRelease --github --directory="$PREVIOUS_ASSETS" --reports=all --export-match --stage-asset=publication-versions.tsv` at that version. Only a successful match forces snapshot. Locally omit export and inspect the result. Failed comparison cannot authorize stable reuse. Save checkout descriptors at the old version and the uniform candidate separately. Verify staged bytes against the complete published listing, unique IDs, upload state, sizes and digests. Re-fetch unverifiable data from a trusted source or stop. A complete legacy absence is a policy decision. Do not silently downgrade a modern archive.
+3. **Follow the origin.** In a fresh C checkout follow B's `publication-versions.tsv` and `publication-fingerprints.tsv` to A for retained Action Mint or a Tools plugin. Resolve A independently, verify its published `central.zip` digest and `Central-v1` inventory tag/SHA, selected module files, signatures, marker target and transitive POM/module references against B's assignments. B needs no ZIP if it selected nothing. Fetch **every** status page on each verified origin SHA. Filter by exact `distribution/A/` even when A and B share a SHA. Newest per context wins, an item overrides its channel. Preserve `Deferred by Tools quota pause` and ID-only `Tools Portal retry cleared`. Missing, failed or pending history cannot authorize retention. Deferral needs explicit policy.
+4. **Approve.** Bind repository, tag, commit, release and asset identities in the initial receipt inputs. Recompare at approval, including all mutable status facts. Abort on incomplete pages, moved tags, changed policy, assignments, sources or files. [ArchiveEvidence](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/archive/ReleaseEvidence.kt) hashes effective facts but does not itself bind the SHA. Today's Tools rereads staged rows under single-publisher serialization. Neither a diagnostic preview nor an unchanged stale file supplies fresh evidence. Require verified mixed POMs, module metadata, BOM constraints and marker targets before tagging. Publish the verified GitHub draft first. Only then stage independent registry deliveries from the published record.
+5. **Recover.** A fresh Central delivery records pending before staging and success after close/release. On uncertainty inspect public bytes, staging and propagation before any clearance. When Portal rejects one plugin, leave pending and keep Central success. In the same serialized owner workflow inspect the exact ID, version and pending reviews. Only after confirmed absence and authorization write the [single-ID clearance](../context/GITHUB_ACTIONS_PLAYBOOK.md#retry-one-channel) on the verified origin SHA. In a clean checkout of that origin use `./gradlew stagePortal -Pversion="$ORIGIN" --no-configuration-cache`, then `./gradlew :libraries:distributePortal -Pversion="$ORIGIN" --no-configuration-cache` with protected publisher credentials (Tools uses `:tools:distributePortal`). The second build needs the staged assignments before configuration. Recheck staged bytes and JAR. For this example every other ID succeeded. Only the cleared ID becomes due. Write pending before submission. A lost pending reply stops submission, a lost success reply requires external reconciliation. No writer grants clearance, infers freshness from missing history or retries a consumed clearance. Commands are illustrative, with no new dispatch authorized.
+
+**Producer example.** The published plugin convention already uses the library group. The plugins root’s dashboard group serves reporting. Under the single-producer assumption replace the two versioned plugin strings in testmints-bom with project constraints. In the Action plugin, keep copyTemplates deriving coordinates from these constraints. The target projects must already have their assigned versions.
+
+```kotlin
+// testmints-bom, inside dependencies.constraints
+api(project(":action-mint-plugin"))
+api(project(":mint-logs-plugin"))
+
+// action-mint-plugin, after assignment
+val actionConstraints = listOf("action", "action-async", "action-annotation", "action-processor").map { module ->
+    val target = project(":$module")
+    dependencies.constraints.add("runtimeOnly", "com.zegreatrob.testmints:$module:${target.version}")
+}
+```
+
+This sketch assumes cross-project access. Verify project isolation and the actual generated dependencies before migration. If isolation is required, supply the approved assignments through producer conventions. Keep the old protected library-only path available for outstanding attempts.
+
+**Recurring cost.** TestMints push requests rise from seven to eight including npm installation and report collection. Planning precedes configuration with mixed versions. Checks and approval stay separate from publisher credentials. Existing check scripts also request two staging builds and seven consumer builds when both execute, aside from TestKit. Tools keeps one opt-in, two selective requests and eight top-level calls on a stable push including priming and CLI inputs. Both models add one nested request per due older Portal origin if using Tools catch-up. Cleared Portal recovery still takes two commands, one clearance and two status writes for success. No API option demonstrates a network saving.
+
+For two lightweight origin tags A and B with one listing and status page each, one pass takes eight API requests (two exact ref lookups, two published listings, two ZIPs and two status pages), assuming B also selected files. Reusing the staged manifest and record by digest adds no downloads for those files. Revalidating all identities and statuses at the other three evidence calls adds 18 requests if ZIP bytes can be reused, giving 26 versus 32 with fresh ZIPs. Add annotated tag dereferences, extra pages, retries and separate baseline discovery when needed. Comparison requests one `gh release download` on a match, five on a complete mismatch with the extra record, each potentially multiple HTTP calls. These estimates exclude publishing, registry and CLI/Dashboard traffic. Four reads are an upper-cost example for the existing callback schedule, not an observed latency or a guarantee against concurrent writes.
+
+**Evidence limits.** [TOOL-278](../work_completed/TOOL-278-fingerprint-archive-planning-api.md) compared identical assignments, reasons, 899,804 selected bytes, six marker targets and ten BOM constraints with alternate staged evidence. [ArchiveApprovalTest](../../tools/fingerprint-plugin/src/test/kotlin/com/zegreatrob/tools/archive/ArchiveApprovalTest.kt) rejects a supplied change from success to failure. [DistributionTest](../../tools-plugins/src/test/kotlin/com/zegreatrob/tools/plugins/DistributionTest.kt) checks cross-page overrides and single-use clearance. [MavenRecoveryTest](../../tools-plugins/src/test/kotlin/com/zegreatrob/tools/plugins/MavenRecoveryTest.kt) asserts uploaded bytes, event order, blocked replay and an empty Central retry with only the rejected plugin resubmitted. None establishes correct remote targeting. Before promotion of any API, require ordinary verification for same-SHA tags, changed identity at approval, interrupted pagination and lost replies. Preserve existing callback callers, offline previews, protected attempts and old statuses. No default switch or removal follows from this proposal.
 
 ### Original investigation
 

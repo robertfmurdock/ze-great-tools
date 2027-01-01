@@ -19,7 +19,7 @@ Keep the staged receipt and the existing single publisher. RoB confirmed on 2026
 
 ## Execution log
 
-- 2026-12-26 — [TOOL-277](../work/TOOL-277-fingerprint-github-delivery-adapter.md) traced the staged input at `82724c21`. The gap is visible in wiring. No concurrent release incident or duplicate upload was observed.
+- 2026-12-26 — [TOOL-277](TOOL-277-fingerprint-github-delivery-adapter.md) traced the staged input at `82724c21`. The gap is visible in wiring. No concurrent release incident or duplicate upload was observed.
 - 2026-12-30 — At `0daa4d23` the Build job owns one workflow/ref group through distribution. No repository-wide exclusion for recovery or trusted status edits was evident. Both [dependency updates](../../.github/workflows/gradle-update.yml) and [wrapper updates](../../.github/workflows/update-gradle-wrapper.yml) can enable auto-merge. Checking the queue once or asking people to stop pushing cannot exclude a later run.
 - 2026-12-30 — After reviewing the competing-writer scenario, RoB confirmed that separate publishers are outside the operating model. Updated the release playbook and the migration handoff. Source review only. No rehearsal, registry write or workflow intervention.
 
