@@ -22,7 +22,7 @@ Release maintainers can verify a mixed CLI release without linking fresh Linux r
 
 ## Plan
 
-1. At the next authorized normal Linux release, compare the actual checkRelease graph and elapsed time with the CLI record. Check Dashboard, all parity suites and Work Cards linuxX64Test. Record a mixed and an all-retained run when available. No publication, rehearsal or push to obtain timings. The packaging build script itself is a shared fingerprint input, so the first release with this change should advance all three.
+1. At the next normal mixed Linux release, compare fresh links and retained inputs with the CLI record. Check Dashboard, all parity suites and Work Cards linuxX64Test. Compare with the all-retained run below. No publication, rehearsal or push to obtain timings.
 2. Close on representative Linux evidence. No measured speedup claimed from a dry run.
 
 ## Execution log
@@ -41,3 +41,5 @@ Release maintainers can verify a mixed CLI release without linking fresh Linux r
 - Warm focused cases took 4.33 s including TestKit startup and 2.29 s respectively (12.51 s combined after script compilation). Three dry runs isolate selection from cache hits. Five consumer builds distinguish warm reuse, changed tests, corruption and missing proof. Disabling the download task saved about half a second but could not verify cache restoration.
 
 **Independent review** — A fresh reviewer traced Dashboard, the launcher, cache hits, CLI record and npm staging. The pre-extraction digest issue was fixed during review. The coordinator rechecked the final shared gate, local cache and missing-proof examples after the reviewer flagged their absence. No second review of those changes. Review time about a minute, token use unavailable.
+
+- 2027-01-01 — [6.1.1](https://github.com/robertfmurdock/ze-great-tools/releases/tag/6.1.1) cli-versions.tsv retained all three at 6.1.0. [Build #1669](https://github.com/robertfmurdock/ze-great-tools/actions/runs/53211281060/job/164780482145) logged three extractRetainedJvm tasks, all three nativeDistributionTest and linuxX64Test tasks, dashboardTestSummary and no linkReleaseExecutableLinuxX64. checkRelease took 8m49s. This establishes the all-retained path. It does not isolate time saved.

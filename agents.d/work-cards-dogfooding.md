@@ -4,6 +4,8 @@ Follow the [agent tool dogfooding guidance](context/WORK_CHECKLIST.md#agent-tool
 
 ## Build and release review
 
+**2027-01-01** — During GitHub issue triage the project skill pointed to `listWorkCards --limit=all`. Gradle could not open its file hash lock. The installed JVM CLI accepted `work-cards list --limit=all` and returned the same six active paths as GitHub main. The skill supplied the limit option but I had to locate the fallback separately.
+
 **2027-01-01** — The repository skill's `listWorkCards --limit=all` surfaced active work on retained Linux links and release preparation alongside the next ID and example in one Gradle invocation. Reading those plans narrowed [TOOL-339](work_completed/TOOL-339-publish-update-snapshots-once.md) to duplicate snapshot delivery and gave its follow-up existing owners to consult.
 
 **2027-01-01** — At TOOL-339 closeout the available work-cards skill suggested checking incoming references before moving the card. Running `findWorkCardReferences --card=TOOL-339` alongside `nextWorkCardId --prefix=TOOL` identified this log’s link and suggested [TOOL-340](work/TOOL-340-rank-remaining-ci-costs.md) in one invocation.
