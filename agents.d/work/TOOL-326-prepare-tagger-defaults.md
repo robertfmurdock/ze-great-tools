@@ -16,9 +16,8 @@ With an unrelated local tag and an alternate push destination, show preview and 
 
 ## Plan
 
-1. Use [TOOL-325](TOOL-325-verify-5x-delivery.md) to confirm the public Gradle pin. Verify both command defaults against the chosen binaries, including the CLI package the Action runs.
-2. Confirm the transfer instructions, legacy version migration and independent-version opt-out against the released adapters. Retain undecided behavior.
-3. Confirm the prepared choices on the v6 candidate when TOOL-156 activates them.
+1. Compare the released CLI, Action package selection and Gradle plugin with the handoff below. Account for requested-only pushes, calculation transfer, conflict failure, explicit overrides and migration from eager version inputs.
+2. Check the comparison against [TOOL-156’s release evidence](TOOL-156-january-major-removals.md#release-evidence) and record which adapters the existing independent review covered.
 
 ## Execution log
 
@@ -31,6 +30,7 @@ With an unrelated local tag and an alternate push destination, show preview and 
 
 - The JVM tag omission check failed with only the old scope warning. The calculation check saw only the synthetic warning. After forwarding the omitted settings, scoped JVM CLI and packaged Action checks, Gradle TestKit and plugin validation passed. Calculation now has a dedicated warning case independent of escalation. The scoped run measured 242 and 260 ms on JVM and 872 ms and 13.695 s in TestKit (the slow case ran first in its suite under contention). This replaces the removed invocation per adapter in the count. These measurements do not establish a speedup. The stored and reused cache check took 1.646 s for both requests. Additional unrelated tag-only fixtures were then pinned to disabled provenance for combined verification.
 - Verified unchanged `disabled` literals with `javap` in the JVM CLI and Gradle tasks. IDEA formatting and inspection covered the five changed Tagger help and README files. No links added to those files. The workflow inherits the root settings. No other active strict release caller in this checkout requires a settings migration.
+- 2027-01-01 — [TOOL-325](../work_completed/TOOL-325-verify-5x-delivery.md) confirmed the 5.31.0 migration pin.
 
 ## Cutover handoff
 

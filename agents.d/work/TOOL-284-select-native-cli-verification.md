@@ -23,9 +23,10 @@ Release maintainers can verify a mixed CLI release without linking fresh Linux r
 
 ## Plan
 
-1. Use the existing command selection from [CliPlan](../../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/CliPlan.kt). Keep fresh producers for selected commands and ordinary local checks. For retained commands, resolve the exact published JVM and Linux archives by origin and verify the bytes against trusted digests before extraction. Never relabel a retained package with the candidate version.
+1. Reuse the [per-command fingerprints](../work_completed/TOOL-333-reuse-unaffected-clis.md) and existing command selection from [CliPlan](../../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/CliPlan.kt). Keep fresh producers for selected commands and ordinary local checks. For retained commands, resolve the exact published JVM and Linux archives by origin and verify the bytes against trusted digests before extraction. Never relabel a retained package with the candidate version.
 2. Expose one set of Gradle file providers per command for archives, sidecars, extracted executables and expected version. Wire the distribution suite and Work Cards launcher to those providers. Replace hardcoded build paths in the shared spec. Preserve Dashboard aggregation. Remove direct edges to fresh producers only on the retained path.
 3. Declare origin, target, digests, test runtime and actual files as inputs where consumed. Keep credentials outside cache keys and outputs. A cache miss resolves the same verified origin. A changed test reruns against that origin. Demonstrate a warm repeat, changed tests, tampering, missing proof and a changed command. Check selection independently from cache hits. Verify the published CLI record and npm actions agree with the tested origins.
+4. Record who checked the retained and changed task graphs, including the Work Cards launcher and Dashboard.
 
 ## Execution log
 

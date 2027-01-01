@@ -8,6 +8,8 @@ Follow the [agent tool dogfooding guidance](context/WORK_CHECKLIST.md#agent-tool
 
 ## January major readiness
 
+**2027-01-01** — During the open-card review the project skill’s `findWorkCardReferences --card=TOOL-325` surfaced an inbound link from archived TOOL-298 outside the active list. That link needed only a path repair. The active plans still asked contributors to wait for versions already recorded in TOOL-325’s execution log.
+
 **2026-12-31** — The repository skill's whole-card command `explainWorkCard --card=TOOL-325` put the single-publisher constraint and the dated 5.30.0 example together. Checking the latest GitHub release before running the preview caught a change to all five migration pins.
 
 **2026-12-30** — The project skill’s incoming reference report for TOOL-298 surfaced two distinct links from TOOL-277 and the recovery step in TOOL-325. Repeating `findWorkCardReferences --card=TOOL-298` after the move confirmed all four paths including this log’s earlier entry. Reading the linked paragraphs also exposed stale instructions that a path replacement would leave intact.

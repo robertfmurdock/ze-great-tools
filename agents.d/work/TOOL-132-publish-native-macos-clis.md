@@ -33,9 +33,10 @@ Let Apple silicon users download `tagger`, `digger` and `work-cards` from the or
 
 ## Plan
 
-1. Await signing credentials. Confirm signing ownership and the supported OS floor when available. Keep the existing Linux job as sole publisher. Until credentials are available, exercise unsigned hosted builds, fingerprint selection and asset validation independently of publication.
+1. Exercise unsigned hosted builds, fingerprint selection and asset validation independently of publication. Signing awaits maintainer credentials, signing ownership and the supported OS floor. Keep the existing Linux job as sole publisher.
 2. Prove signing, notarization and the extracted consumer checks on a protected macOS run. Confirm cleanup and failure handling before enabling publication.
 3. Integrate verified downloads into the single stable release, deliver the installation guides and verify the first public downloads.
+4. Record who checked the published downloads and which supported macOS versions they exercised.
 
 ## Execution log
 

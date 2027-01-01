@@ -4,13 +4,13 @@
 
 ## Goal
 
-Can a build author declare their publications, GitHub as the evidence source and their release policy, then plan, verify, deliver and retry a selective release without writing GitHub integration code or adopting Tools’ conventions? Find out what can safely disappear from the build and CI, from confirming a first release to recovering a partially delivered one.
+What should TestMints have to write to adopt the Tools release model? Show how both projects could plan, verify, deliver and retry a selective release using GitHub evidence. Identify which integration code they can share and which decisions each release owner must make.
 
 Recommend to RoB whether to offer a combined GitHub opt-in, separate capabilities, status handling alone or keep the existing APIs. Judge each by recurring work removed across two consumers, safety and the conventions Fingerprint would have to support. Show the smallest useful caller setup and its limits. RoB owns adoption.
 
 ## Flow
 
-1. **Discover the baseline.** Start from the [Tools workflow](../../.github/workflows/main.yml) at `e89fd03a`. Trace how Tagger identifies the previous version, how the caller confirms a first release, and how [compareRelease](../../tools/fingerprint-plugin/README.md#compare-a-release) informs the snapshot decision. Show what GitHub can establish about the repository, tag, commit and published release, and what needs a trusted caller decision. Check both Actions and local use.
+1. **Discover the baseline.** Start from the current [Tools workflow](../../.github/workflows/main.yml) and the proposed TestMints workflow. Record the revisions examined. Trace how Tagger identifies the previous version, how the caller confirms a first release, and how [compareRelease](../../tools/fingerprint-plugin/README.md#compare-a-release) informs the snapshot decision. Show what GitHub can establish about the repository, tag, commit and published release, and what needs a trusted caller decision. Check both Actions and local use.
 2. **Plan and approve.** Follow [listing and asset verification](../../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/ReleaseEvidence.kt) and [origin history](../../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/DistributionHistory.kt) into [TOOL-278’s evidence boundary](../work_completed/TOOL-278-fingerprint-archive-planning-api.md). Explore fetching and verifying the uniform fingerprints and version record, resolving retained origins and supplying current delivery facts directly. Show what can be reused from comparison, what must be read again before approval, and how the [root](../../build.gradle.kts) and [producer](../../tools/build.gradle.kts) reach verified assignments before tagging.
 3. **Deliver and recover.** Follow the published archive through [TOOL-276](../work_completed/TOOL-276-fingerprint-delivery-api.md), [Central](../../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/RecoverMaven.kt) and [Portal](../../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/Distribution.kt). Trace paginated status reads into typed evidence and pending and successful writes to the correct origin commit. After Central succeeds and Portal rejects one plugin, compare [manual clearance](../context/GITHUB_ACTIONS_PLAYBOOK.md#deferred-tools-delivery) with adapter assistance. Show how a clean checkout would retry only the cleared ID.
 4. **Use the published result.** Trace how a fresh checkout could plan the next release using only the documented inputs and retain an item whose selecting tag predates the previous release. Account for every file, status and permission needed to recover that history without the previous runner’s workspace.
@@ -18,7 +18,7 @@ Recommend to RoB whether to offer a combined GitHub opt-in, separate capabilitie
 ## Constraints and acceptance evidence
 
 - Write the caller examples first. Compare today’s setup, a single GitHub declaration covering planning and recovery, and independently usable planning and status adapters. Include the original `fingerprint { delivery { github() } }` probe and a Kotlin adapter passed to the [recovery API](../../tools/fingerprint-plugin/README.md#retry-delivery-from-a-published-release). Show the planning-only case with read access. No DSL spelling is settled.
-- Compare the same options against a second consumer with different conventions. Check the [TestMints rehearsal](../../docs/fingerprint-plugin-bom.md#what-changed-in-the-testmints-rehearsal) for publication order and trust model first. Use another consumer if necessary. Distinguish actual usage from simulation. Identify assumptions about tags, release order, archive layout, status names and CI.
+- Compare the same TestMints target with existing APIs and each proposed option. Separate today’s workflow, the [simulated selective release](../../docs/fingerprint-plugin-bom.md#what-changed-in-the-testmints-rehearsal) and the proposed migration. Show how to bootstrap the first trusted archive and switch publication order. Identify assumptions about tags, release order, archive layout, status names and CI.
 - Show the complete customer diff for each option across root, shared conventions, producers, publisher tasks, CI and operator commands. Count added and removed lines separately, settings, callbacks, credentials, permissions, GitHub requests and Gradle invocations. Separate migration from recurring work. Account for remaining CLI dependencies, staging files, manual transfers and `archive.internal` calls. Check whether Tools keeps [one root opt-in and two selective requests](../work_completed/TOOL-275-tools-selective-publication.md) and explain any extra work.
 - Use existing tests, implementation and prior delivery evidence. Label proposed behavior and unverified assumptions. Distinguish confirmed first release and confirmed missing legacy assets from failed or incomplete discovery, drafts and inaccessible releases. Check tag and commit identity, complete listings, asset sizes and digests, partial downloads, stale data and evidence or policy changes between planning and approval. Compare assignments, reasons, selected bytes, markers and BOM constraints with the existing path. Uncertainty must block unsafe reuse, tagging and uploads. Diagnostic previews cannot confer approval.
 - Trace the required status reads and writes across pages, item overrides, quota deferral, retained origins and two tags sharing a commit. Ambiguous targets, failed reads, interrupted writes and missing replay history must never grant permission to publish. Rejected attempts stay pending until explicit clearance. A consumed clearance cannot be reused. No live writes.
@@ -26,10 +26,21 @@ Recommend to RoB whether to offer a combined GitHub opt-in, separate capabilitie
 
 ## Plan
 
-1. RoB to decide whether to keep the current APIs as recommended or pursue a separate reader despite the limited second use. [TOOL-298](../work_completed/TOOL-298-retained-delivery-freshness.md) covers the independent question of Tools' approval inputs. Neither proposal authorizes implementation.
-2. Record the adoption decision and its rationale before closing.
+1. Sketch the ideal TestMints Gradle configuration and GitHub Actions workflow. Walk a retained plugin and a partially failed delivery through both projects. Show what TestMints would have to build with today’s APIs.
+2. Compare the alternatives above, including a shared reader with separately enabled writes. Recommend the smallest useful change, if any. Bring RoB the caller examples, tradeoffs and precise adoption decision before implementation.
+3. Record RoB’s decision and who checked the migration comparison. [TOOL-298](../work_completed/TOOL-298-retained-delivery-freshness.md) owns the separate single-publisher decision.
 
 ## Execution log
+
+- 2027-01-01 — RoB clarified that TestMints should move to the Tools model. Treat its current publication order as migration work. The December comparison below measured savings for an unchanged TestMints workflow. It did not measure the code a new adopter could avoid.
+
+### Recommendation for a shared release model
+
+Design the read path around one retained publication. If B retained a plugin from A, a fresh checkout planning C must follow B’s version record to A, verify the archive against its tag and commit, and read the delivery history for that origin. Show both projects obtaining that result without duplicating pagination, asset checks or status parsing. Preserve the verified listing for Tools CLI planning. TestMints needs a plan for the first baseline and for switching from publishing registries first to publishing the archive first.
+
+Keep planning usable with read access. A publisher could later use the same origin identity to record pending and successful deliveries. Keep signing, clearance and retry authority explicit. A common model strengthens the case for sharing status conventions too. Confirm both callers can use them before committing to a public writer. No adapter implementation or hosted migration approved.
+
+### Original investigation
 
 - 2026-12-22 — RoB requested a write-up after TOOL-276 moved retry decisions into Fingerprint but left GitHub status handling in Tools. The opt-in spelling and adapter scope remain open.
 - 2026-12-22 — After reviewing TOOL-278, RoB broadened the investigation to the full GitHub evidence path. A status adapter alone would still leave release discovery, first-release handling, downloads and verification with each caller.

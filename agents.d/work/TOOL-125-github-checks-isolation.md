@@ -1,6 +1,6 @@
 # TOOL-125 — Preserve GitHub Checks task visibility under isolation
 
-**Work card protocol: 7**
+**Work card protocol: 8**
 
 ## Goal
 
@@ -22,6 +22,7 @@ Reproduce with `ChecksTest.includedWorkSharesOneCheckWithSameNamedRootWorkOnFres
 
 1. Blocked on a supported way for a single root application to observe included task starts under strict isolation. [TOOL-128](../work_completed/TOOL-128-investigate-explicit-github-checks-instrumentation.md) showed why overlap alone is insufficient. When a candidate becomes available, exercise included-only work that spans a reporting interval and finishes before root task execution. Require a live update while that work runs, followed by its completion in the same check.
 2. Deliver the start observation through the plugin and verify the overlap sequence, included-only case and diagnostic traversal. If a solution requires launcher cooperation or weaker live coverage, bring that contract change to RoB with the failing sequence.
+3. Record who reviewed the included-only sequence and what evidence rules out a completion-only update.
 
 ## Execution log
 

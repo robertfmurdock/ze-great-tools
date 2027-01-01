@@ -16,8 +16,8 @@ Check renames, active and archived cards, missing field values and warnings acro
 
 ## Plan
 
-1. Use [TOOL-325](TOOL-325-verify-5x-delivery.md) for a public Gradle pin. Confirm the packaged Gradle migration and identify any remaining target gaps. The current public Portal version predates the new warning.
-2. At cutover check the packaged command against stale settings and repeat the archived and active ordering checks on v6.
+1. Match the packaged Gradle migration and CLI ordering evidence to the [released versions](TOOL-156-january-major-removals.md#release-evidence). Check rejection of stale settings even with explicit sort, archive renames and active field ordering.
+2. Record any target gaps and which removal and compatibility checks received independent review.
 
 ## Execution log
 
@@ -27,6 +27,7 @@ Check renames, active and archived cards, missing field values and warnings acro
 - Compared [5.30.0](https://github.com/robertfmurdock/ze-great-tools/releases/tag/5.30.0) JVM and JS CLI assets after checking both SHA-256 digests against GitHub. On this checkout `list --status=archived` with `--completion=git` and `--sort=entered` gave identical output for 316 cards on both, with deprecation warnings only for completion. Used `--warnings-as-errors=false` for this comparison. This sample does not show the rename difference. Public Gradle and Linux packages were not exercised here.
 - [Shared scenarios](../../tools-tests/work-cards-test/src/commonMain/kotlin/com/zegreatrob/tools/workcards/ListWorkCardFieldsTestSpec.kt) show B archived January 10, A January 12, B renamed January 13. Legacy newest-first orders B then A, entered orders A then B. Field sorting dates active cards too. Missing or invalid dates remain unknown regardless of display fallback.
 - Moved the shared Git runner unchanged into [CardHistory.kt](../../tools/work-cards-core/src/commonMain/kotlin/com/zegreatrob/tools/workcards/CardHistory.kt), leaving [ArchiveHistory.kt](https://github.com/robertfmurdock/ze-great-tools/blob/5.31.0/tools/work-cards-core/src/commonMain/kotlin/com/zegreatrob/tools/workcards/ArchiveHistory.kt) independently removable. Strengthened the existing warning example. It failed on “may remove” and passed after the shared emitter promised removal. Core field suites passed on JVM and Node in 2.97 s and 1.27 s. JVM emission took 18 ms. The isolated plugin emission took 16.94 s under heavy load against 281 ms in an earlier full suite, including different startup costs. No additional builds or cases in routine verification. Updated CLI and plugin migration examples, IDEA inspection clean, no external link changes.
+- 2027-01-01 — [TOOL-325](../work_completed/TOOL-325-verify-5x-delivery.md) confirmed the 5.31.0 migration pin.
 
 ## Cutover handoff
 

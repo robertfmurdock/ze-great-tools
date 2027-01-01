@@ -4,7 +4,7 @@
 
 ## Goal
 
-Give users one guide they can follow on 5.x before upgrading, ready for publication with v6. Leave activation to [TOOL-156](TOOL-156-january-major-removals.md).
+Give users one guide they can follow on 5.x before upgrading, ready for publication with v6. See [TOOL-156](TOOL-156-january-major-removals.md) for activation.
 
 ## Flow
 
@@ -16,13 +16,10 @@ Trace each example to consumer evidence and the owning card. Cover publisher acc
 
 ## Plan
 
-1. Update the [upgrade guide](../../docs/upgrading-to-v6.md) when [TOOL-325](TOOL-325-verify-5x-delivery.md) confirms public Gradle pins. Replace availability notes with confirmed versions per plugin.
-2. Finish examples and review links before cutover. Record unverified paths and defer unsupported claims. Leave only release publication and confirmation against actual v6 defaults.
-3. Have another contributor follow the guide against the recorded outcomes and flag any step requiring unpublished artifacts.
+1. Compare the [published guide](../../docs/upgrading-to-v6.md) with the [6.0.0 release evidence](TOOL-156-january-major-removals.md#release-evidence) and the tool cards. Check the eight defaults, three retirements and retained overrides. Flag any example that depends on an unverified package or behavior.
+2. Reconcile the final guide with the independent readings below, including changes after those reviews. Record remaining gaps before closeout.
 
 ## Execution log
-
-- 2027-01-01 — Promoted the [upgrade guide](../../docs/upgrading-to-v6.md) with the public plugin and BOM versions from [TOOL-325](TOOL-325-verify-5x-delivery.md). Updated the README and relative links. The 5.x advice applies before migrating compiled callers.
 
 - 2026-12-30 — Existing incubation notes below preserve evidence leads. Historical rehearsal suggestions require a separate maintainer request under [testing guidance](../context/TESTING.md#tests-and-temporary-experiments).
 - 2026-12-30 — Drafted the four approved defaults with explicit 5.x alternatives and opt-outs. Checked the preview against Tagger's actual message, the Digger report paths against the shared tag lookup, and the standard, cleared and custom Maven cases against the Fingerprint guide. Only npm pins are public. Selective publication, recovery and agent skills remain separate opt-ins. None is a prerequisite for the ordinary upgrade.
@@ -30,6 +27,7 @@ Trace each example to consumer evidence and the owning card. Cover publisher acc
 - Independent review (~23 seconds, tokens unavailable) caught stale file risk with text-mode Digger, prerequisites for Tagger previews, and root versus subproject coverage. Verified against the implementation and corrected all three. No installations or registry writes.
 
 - 2026-12-30 — Expanded to all eight approved defaults, explicit opt-outs, three API retirements and retained Tagger core. A second reader reviewed the guide with Certifier (30 s total, tokens unavailable). Clarified conflict warnings, provenance and compact Digger coverage. IDEA inspection and formatting applied.
+- 2027-01-01 — Promoted the [upgrade guide](../../docs/upgrading-to-v6.md) with the public plugin and BOM versions from [TOOL-325](../work_completed/TOOL-325-verify-5x-delivery.md). Updated the README and relative links. The 5.x advice applies before migrating compiled callers.
 
 ## Prior evidence and decision history
 

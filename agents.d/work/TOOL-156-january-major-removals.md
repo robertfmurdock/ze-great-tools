@@ -32,11 +32,15 @@ When deleting the temporary Gradle warning markers, remove the [TOOL-332 early-r
 
 ## Compatible additions
 
-[TOOL-331](TOOL-331-prepare-v6-upgrade-guide.md) owns the [compatibility inventory](TOOL-331-prepare-v6-upgrade-guide.md#prior-evidence-and-decision-history) and finished upgrade guide. [TOOL-325](TOOL-325-verify-5x-delivery.md) tracks public 5.x migration versions.
+[TOOL-331](TOOL-331-prepare-v6-upgrade-guide.md) owns the [compatibility inventory](TOOL-331-prepare-v6-upgrade-guide.md#prior-evidence-and-decision-history) and finished upgrade guide. [TOOL-325](../work_completed/TOOL-325-verify-5x-delivery.md) confirms the 5.31.0 migration pins.
+
+## Release evidence
+
+The [6.0.0 release](https://github.com/robertfmurdock/ze-great-tools/releases/tag/6.0.0) at `d1a3fa93` selected all three CLIs, the Tools BOM and the five migration plugins at 6.0.0. Central, all five Portal statuses and npm reported success. Public reads on 2027-01-01 confirmed the BOM constraints, Portal marker dependencies, Central implementation POMs and JAR descriptors, and npm records for all three commands. These checks establish distribution. Use the tool handoffs below to check behavior.
 
 ## Possible default changes
 
-Use the [Tagger evidence](TOOL-326-prepare-tagger-defaults.md#prior-evidence-and-decision-history) for push scope, provenance, conflict handling and Action behavior. Other proposals remain with their owners in the register.
+Use the [Tagger evidence](TOOL-326-prepare-tagger-defaults.md#prior-evidence-and-decision-history) for push scope, provenance, conflict handling and Action behavior. The register links each approved change to its original cutover instructions.
 
 ### Fingerprint Maven inclusion
 
@@ -48,17 +52,14 @@ Use the [Tagger evidence](TOOL-326-prepare-tagger-defaults.md#prior-evidence-and
 
 ## Constraints and acceptance evidence
 
-The January quota pause ending does not activate v6. Require a prepared, approved disposition for each change that ships. Compare actual omitted behavior to the previously verified opt-in across affected adapters. Confirm preserved overrides, deferred paths and unrelated safeguards still work. Check the resulting diff for leftover warnings, stale defaults and accidental API removals. Keep shared coverage.
+Use the approved register to check the released changes. Compare actual omitted behavior to the previously verified opt-in across affected adapters. Confirm preserved overrides, deferred paths and unrelated safeguards still work. Check the resulting diff for leftover warnings, stale defaults and accidental API removals. Keep shared coverage.
 
 ## Plan
 
-1. Await the prepared edits, migration evidence and RoB's cutover decision. Defer incomplete items explicitly. No default changes during preparation.
-2. Flip the approved selections in one release change. Update omitted-setting expectations, then remove the listed orphans. Run affected checks and `./gradlew check -q --console=plain`. Compare results with the guide.
-3. Have an independent reviewer match the diff to the approved list and verify retained callers before the major release. Include the prepared guide with the release.
+1. Reconcile the five tool handoffs in the register with the released 6.0.0 defaults and removals. Use the existing release checks and record any uncovered adapter or explicit override. The cutover and publication are complete.
+2. Compare the [upgrade guide](../../docs/upgrading-to-v6.md) with the released behavior. Account for the follow-up edits after independent review below and record any remaining review gaps before closeout.
 
 ## Execution log
-
-- 2027-01-01 — RoB authorized the v6 cutover and main push. The 5.31.1 tag and both main refs matched the candidate base, so the rebase preserved both signed commits. The migration pins now appear in the [upgrade guide](../../docs/upgrading-to-v6.md). Verify the selected versions and public availability after distribution.
 
 - 2026-12-21 — The register separates removal candidates from possible default changes. RoB approved the TOOL-195 default switch for the next major. Delivery evidence is pending.
 - 2026-12-21 — After reviewing TOOL-190, RoB approved enabling Digger release tag verification by default in the January 2027 major. Public Gradle and major candidate checks remain pending.
@@ -69,11 +70,6 @@ The January quota pause ending does not activate v6. Require a prepared, approve
 - 2026-12-30 — RoB approved all four additional defaults in the register with explicit opt-outs, the three listed retirements including Kotlin completion, and retaining Tagger core until it has a complete migration. These decisions authorize preparation. Activation awaits the major cutover.
 - 2026-12-31 — RoB requested the candidate on `tool-156-v6` from `66219a9d`. Keep the patch on `main` for the first post-pause release. No v6 publication requested. The candidate switches all eight choices in the [guide](../../docs/upgrading-to-v6.md) and removes the three retired surfaces, their transition warnings and dedicated tests. The Gradle providers retain explicit values and the Maven producer follows the manifest convention.
 - Focused tests caught the old all-tag push, local-only Digger reports, missing Maven inventory, inherited Maven subset, stale resource upload, unverified certificate bundle and ignored completion setting. Preserve explicit opt-outs, synthetic warning escalation, shared history cases and Digger JSON compatibility. Schema and skill checks cover the generated copies.
+- 2027-01-01 — RoB authorized the v6 cutover and main push. The 5.31.1 tag and both main refs matched the candidate base, so the rebase preserved both signed commits. The migration pins now appear in the [upgrade guide](../../docs/upgrading-to-v6.md). See [release evidence](#release-evidence) for distribution checks.
 
-**Independent review** — The Work Cards agent reviewed Fingerprint and Certifier (32 s) and Tagger and Digger (74 s). The Digger agent reviewed Work Cards (33 s). Token counts unavailable. The reviews prompted consolidation of two legacy Certifier cases and corrections to JSON responses, plugin setup versions and push diagnostics. The coordinator reviewed those follow-up edits and the combined diff. Public release evidence remains open.
-
-## After 5.x delivery
-
-1. Confirm the stable Build run and registry resolution through [TOOL-325](TOOL-325-verify-5x-delivery.md). Resolve any partial delivery before moving the candidate. Update the verified migration pins through [TOOL-331](TOOL-331-prepare-v6-upgrade-guide.md).
-2. Fetch the released tag and main branch. Check that the released commit is on main. Rebase the candidate onto the updated main if it advanced, preserving Codex signing and attribution. A release tag on the unchanged base needs no rewrite.
-3. Recheck the guide, run the full check on the integrated tree and confirm the release plan selects rebuilt adapters, including the CLI used by the Action. Keep merging and publishing separate from branch preparation.
+**Independent review** — The Work Cards agent reviewed Fingerprint and Certifier (32 s) and Tagger and Digger (74 s). The Digger agent reviewed Work Cards (33 s). Token counts unavailable. The reviews prompted consolidation of two legacy Certifier cases and corrections to JSON responses, plugin setup versions and push diagnostics. The coordinator reviewed those follow-up edits and the combined diff. The later registry checks have not had a second review.

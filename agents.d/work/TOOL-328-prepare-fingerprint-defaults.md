@@ -9,10 +9,12 @@ Let Gradle users preview the v6 digest, project coverage and strict selective in
 ## Flow
 
 1. In 5.x [FingerprintPlugin](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/FingerprintPlugin.kt) defaults Maven selection to the production provider. [Generation](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/PublicationFingerprintsTask.kt) resolves local indexes and merges included manifests. Audit and comparison already consume the generator through its output provider.
-2. The aggregate currently omits the manifest and its producer. [Opt in to the standard manifest](../../tools/fingerprint-plugin/README.md#include-maven-files-in-the-aggregate-digest) and [select all Maven projects](../../tools/fingerprint-plugin/README.md#cover-a-bom-outside-the-production-list) to preview v6. Apply Fingerprint to every selected subproject under isolation. A changed BOM outside production then changes the digest without widening production diagnostics.
+2. On 5.x the aggregate omits the manifest and its producer. [Opt in to the standard manifest](../../tools/fingerprint-plugin/README.md#include-maven-files-in-the-aggregate-digest) and [select all Maven projects](../../tools/fingerprint-plugin/README.md#cover-a-bom-outside-the-production-list) to preview v6. Apply Fingerprint to every selected subproject under isolation. A changed BOM outside production then changes the digest without widening production diagnostics.
 3. For root selective publication, `planSelectivePublication` and staging use the same `-PstrictSelectiveInputs` mode. On 5.x omission still skips the extra input scan. The graph-ready warning can stop staging before included uploads. An explicit true or false suppresses that warning. Ordinary publication, listing tasks, restoration and Central-only recovery bypass it.
 
 ## Constraints and acceptance evidence
+
+Use the original cutover steps below to verify the released change.
 
 - **Two Maven edits in TOOL-156.** In `createExtension` use `extension.publicationProjects.convention(emptySet())`. In `registerRootTasks` replace `warnOnOmittedPublicationManifest(task, project)` with `task.publicationManifest.convention(publications.flatMap { it.manifest })`. Registration already has the typed producer. Do not add a task dependency. Clearing or replacing the input must still remove the implicit producer.
 - **Strict mode in TOOL-156.** In [RootSelectivePublication](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/RootSelectivePublication.kt), change the `StartParameter.strictSelectiveInputs()` fallback from `?: false` to `?: true` for both requests. Delete the omission-only graph callback and its warning. In [RootSelectivePublicationFunctionalTest](../../tools/fingerprint-plugin/src/functionalTest/kotlin/com/zegreatrob/tools/fingerprint/RootSelectivePublicationFunctionalTest.kt) remove only the warning checks. Preserve the listing/staging sequence. Exercise a retained resource and generator template edit with omission and explicit true. Keep explicit false, same-mode checks, source guard and no-upload assertions. Callers freezing additional inputs can pass `-PstrictSelectiveInputs=false` consistently. Replan after changing mode.
@@ -23,9 +25,8 @@ Let Gradle users preview the v6 digest, project coverage and strict selective in
 
 ## Plan
 
-1. Confirm public opt-ins and the [upgrade guide](TOOL-331-prepare-v6-upgrade-guide.md) entry for all three changes. Keep explicit production-only, subset and non-strict choices.
-2. Use [TOOL-325](TOOL-325-verify-5x-delivery.md) for public pins. Distinguish prior archived JAR checks from registry resolution. Historical rehearsal suggestions below need an explicit maintainer request under [testing guidance](../context/TESTING.md#tests-and-temporary-experiments).
-3. Verify the prepared choices on the v6 candidate when TOOL-156 activates them.
+1. Compare the [released defaults](TOOL-156-january-major-removals.md#release-evidence) with the 5.31.0 opt-ins. Check the isolated BOM case, cleared manifest, explicit subset and non-strict selective mode against the guide. Use existing evidence under [testing guidance](../context/TESTING.md#tests-and-temporary-experiments).
+2. Record any missing baseline or stale-input evidence and the scope of independent review.
 
 ## Execution log
 
@@ -38,6 +39,7 @@ Let Gradle users preview the v6 digest, project coverage and strict selective in
 - 2026-12-30 — RoB approved strict selective inputs by default for v6 with an opt-out. Strict mode checks main resources, direct Copy sources for the JAR and producer-declared files at graph readiness. It catches stale retained inputs but adds file reads, can reject unreadable inputs and still needs owner declarations for other generators. Preserve explicit opt-out, receipt checks and ordinary publication. See [root selective tests](../../tools/fingerprint-plugin/src/functionalTest/kotlin/com/zegreatrob/tools/fingerprint/RootSelectivePublicationFunctionalTest.kt).
 
 - 2026-12-30 — Planning with omission failed the warning assertion (expected one, got zero). Added the single root warning via FingerprintWarnings. A temporary assertion in the existing fixture set warningsAsErrors after registration and staged with parallel execution and continue. Escalation prevented all selective upload tasks and left repository bytes unchanged. The same plan then staged successfully with warnings allowed. Removed the temporary assertion. Permanent checks reuse the plan, listing, stage and explicit mode calls. Five targeted selective cases passed in 25.0 s including startup. No extra TestKit requests added. The documented selective workflow uses `--no-configuration-cache`. No new cache compatibility claim.
+- 2027-01-01 — [TOOL-325](../work_completed/TOOL-325-verify-5x-delivery.md) confirmed the 5.31.0 migration pin.
 
 ## Prior evidence and decision history
 

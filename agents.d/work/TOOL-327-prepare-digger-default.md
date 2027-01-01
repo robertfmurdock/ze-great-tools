@@ -16,14 +16,15 @@ Compare missing, restored and unreachable publisher cases below on both reports.
 
 ## Plan
 
-1. Use [TOOL-325](TOOL-325-verify-5x-delivery.md) to verify the first publicly available plugin supporting fresh tags after the pause. Record consumer evidence for the migrated getter and verification settings. The 5.30.0 archive alone cannot establish Portal availability.
-2. Hand off the verified versions and any remaining evidence gaps to TOOL-156. Compare omission on actual v6 candidates with the required outcomes below, including compact release selection.
+1. Compare 5.31.0 with 6.0.0 for the three publisher cases below. Check current, all and compact queries, explicit local mode and migration from the Kotlin getter without changing JSON.
+2. Match the consumer evidence to the [released versions](TOOL-156-january-major-removals.md#release-evidence) and record which cases the independent review covered.
 
 ## Execution log
 
 - 2026-12-30 — RoB approved retiring the Kotlin `Contribution.storyId` getter at v6. Keep the JSON contract and explicit local mode.
 - Pinned local mode in twelve regex examples, both shallow recovery examples and the CLI synthetic warning fixture. Forcing verification in the current major-regex example produced “Choose a configured publisher” on JVM CLI and TestKit. The CLI warning fixture failed for the same reason, and both shallow reports stopped on “missing locally: v1”. Dedicated default and publisher examples retain their own setup.
 - Scoped JVM and Node CLI and Gradle TestKit checks passed, including the compact named query. No new invocations per check. The 12 regex cases previously summed to 2.53 s JVM, 2.01 s Node and 7.31 s TestKit. A focused run took 3.20 s, 1.84 s and 13.32 s respectively, including 8.21 s in the first TestKit case. Concurrent builds and startup make these unsuitable as a speedup estimate. Another agent reviewed the fixture changes alongside TOOL-328 in 56 s, no findings, token count unavailable.
+- 2027-01-01 — [TOOL-325](../work_completed/TOOL-325-verify-5x-delivery.md) confirmed the 5.31.0 migration pin.
 
 ## Cutover handoff
 

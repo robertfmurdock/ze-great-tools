@@ -27,13 +27,16 @@ Recommend to RoB whether to keep, narrow, replace or retire the rehearsal. RoB o
 
 ## Plan
 
-1. RoB to decide whether to commission the three ordinary functional tests below and drop the adopter prerequisite. No implementation, rehearsal or removal authorized by this retrospective.
-2. If approved, compare the replacements against the remaining observations below and measure their ordinary verification cost. Have an independent reviewer account for each unique assertion before RoB decides on removal. Preserve shared helpers, public recovery behavior and hosted acceptance checks.
+1. Start with [Tagger draft recovery](TOOL-334-tagger-draft-recovery.md). [Fingerprint recovery](TOOL-335-portal-resume.md) and the [retained plugin consumer](TOOL-336-retained-processor.md) can proceed independently.
+2. Compare measured verification cost and remaining fixtures. Account for ambiguity, paused approval, delayed visibility, changed unsigned markers and the handoff from recovered bytes to the next checkout’s snapshot.
+3. Have an independent reviewer match each original assertion to routine coverage or a stated gap. Bring remaining risks to RoB for a separate retirement decision. Keep the task, shared helpers, public recovery APIs and hosted acceptance checks intact meanwhile.
 
 ## Execution log
 
 - 2026-12-23 — After TOOL-283 restored explicit selection, RoB questioned whether maintaining the rehearsal delivers real consumer value and requested this retrospective. No disposition has been chosen.
 - 2026-12-23 — RoB said the decision to maintain the rehearsal may have slipped past him and that he strongly doubts he would have chosen it. He asked to investigate how that commitment arose. Whether he approved it remains open.
+
+- 2027-01-01 — RoB chose option B. Removed the [adopter prerequisite](../selective-publication-ideas.md#hosted-acceptance-at-adoption) because the fixture cannot verify an adopter’s release. Commissioned three ordinary functional tests. Deletion requires a later decision. No rehearsal or hosted trial requested.
 
 ### 2026-12-25 — Who chose the task?
 
@@ -58,7 +61,7 @@ Source review at `105665ad`. Fingerprint `check` includes `test` and `functional
 - **Interrupted draft.** [Tagger functionalTest](../../tools-tests/tagger-plugin-test/src/functionalTest/kotlin/com/zegreatrob/tools/tagger/AdditionalTasksFunctionalTest.kt) rejects changed notes, wrong published text and missing digests without writes. The composite checks retrying only transfer four, one notes-bearing edit despite a lost reply, four published reads and no registry writes on each tag. A missing notes argument on successful promotion can escape refusal tests.
 - **Mixed successor.** [PublicationPlanTest](../../tools/fingerprint-plugin/src/test/kotlin/com/zegreatrob/tools/PublicationPlanTest.kt) catches wrong transitive selection. Ordinary functional tests also resolve a retained BOM. Neither exercises the [consumer](../../tools/fingerprint-plugin/src/functionalTest/resources/composite/consumer.gradle) applying Action 1.0.1 after only library and umbrella advance to 1.0.2. A stale processor request could compile against the old processor despite correct assignments. Isolated builds require new processor output with first the old and then the new library, plus Logs 1.0.0 output. The final clone requires previous 1.0.2, a match and 1.0.3-SNAPSHOT. Plugin versions are pinned by the consumers, not discovered from a release listing.
 
-### Advice for RoB
+### Original advice before the replacement decision
 
 Narrow to a developer integration test for explicitly requested changes to those handoffs. Drop the adopter prerequisite. Keep the signed sequence available while the missing-tag wiring, advice, successful retry and mixed consumer observations lack equivalent coverage. That retains the fixture and its upkeep but removes an owner step that cannot validate the owner's release. Keeping today's prerequisite buys a scheduled reminder before adoption. It still misses unrelated changes between runs.
 
@@ -68,13 +71,13 @@ If equivalent routine coverage emerges or nobody will request the integration te
 
 - 2026-12-26 — RoB questioned the premise of simulating a whole duplicate release and favors strategic targeted end-to-end tests. Pursue replacement rather than promoting the rehearsal into routine verification. No blanket approval to discard its unique assertions. No rehearsal requested.
 
-### 2026-12-26 — Proposed replacements in ordinary verification
+### Approved replacements in ordinary verification
 
-Source review at `82724c21`. Start with the verified draft. It has a known escaped defect and needs neither registry. These are test designs, with no new execution evidence.
+Source review at `82724c21`. The verified draft has a known escaped defect and needs neither registry. The delivery cards own the scenarios.
 
-1. **Tagger publishes the agreed notes exactly once.** Add a sibling to `conflictingDraftOrIncompletePublicationStopsWithoutWrites` in AdditionalTasksFunctionalTest. Reuse its verified release settings and local GitHub responses. `failedEditConfirmedPublished` exercises the ordinary edit path and skips upload. Interrupt the last of two uploads, then run `githubReleasePublish` in a fresh project with only the saved attempt, identical assets, SHA and notes, with resume enabled. Have the fake apply the actual PATCH body and lose the reply. Expect the first file transferred once, the second attempted twice, no early publication, one PATCH with the agreed notes, and successful readback of the published body and both assets. A fake returning the expected notes unconditionally would hide the original defect.
-2. **Fingerprint gives a usable recovery command and refuses a local-only tag.** Keep one protected processor advance from CompositeRecoveryTest. Set `portal.reject = false` from the start and lose the second Central start reply with Portal configured. Require advice naming `resumeSelectivePortal` and no proof. In a fresh clone run `restoreSelectiveAttempt` successfully. Keep the local candidate tag, delete only the remote ref and run the advised task. Require `Missing remote tag` naming the candidate, unchanged registry writes and no proof. Push that same tag back and repeat the task with no other changes. Require `delivery.tsv` covering the candidate's Central and Portal advances without repeating completed uploads. This positive control rules out a broken restore. The cheaper selected Action test uses `capturePortalRelease` with a file baseline and no protected storage. It skips [the resume decision](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/RootSelectivePublication.kt) entirely. Keep its Portal rejection and retry assertions there.
-3. **A retained Action still selects the advanced processor.** Reuse the composite [generated request](../../tools/fingerprint-plugin/src/functionalTest/resources/composite/plugin.gradle.kts) and isolated consumer with local staging. Advance the processor, then plan from the resulting release record and change only the library. Check that only library and umbrella advance on the second step. Apply the same Action marker in clean consumers against each umbrella. Require new processor output both times and library output changing from original to new. Keep Logs at its original version and execute its task. The existing independent build injects a retained BOM from an advanced plugin. It cannot expose a stale generated processor request in a retained plugin.
+1. [Verify draft notes survive an interrupted publication](TOOL-334-tagger-draft-recovery.md)
+2. [Verify Portal recovery requires a pushed tag](TOOL-335-portal-resume.md)
+3. [Verify a retained plugin uses the advanced processor](TOOL-336-retained-processor.md)
 
 **Advice on retirement.** Replace incrementally and defer deletion. [CentralGroupTest](../../tools/fingerprint-plugin/src/test/kotlin/com/zegreatrob/tools/CentralGroupTest.kt) already refuses two matching repositories before upload. Avoid repeating that search test. Still account for withholding proof through ambiguity, paused approval, delayed Portal visibility and unsigned changed markers on resume. The proposed split also loses the actual link from recovered registry bytes through four published assets to the next clone's comparison and snapshot. A staged consumer can pass while a released marker fails. Keep these gaps explicit until covered or accepted.
 

@@ -18,8 +18,9 @@ The [Build workflow](../../.github/workflows/main.yml) resolves the previous ver
 
 ## Plan
 
-1. Inspect the first previousVersion build in an accessible profile. The quiet job logs below cannot separate configuration, resolution and task time. For later planning, compare the current two invocations against [TOOL-207's four-command baseline](../context/GITHUB_ACTIONS_PLAYBOOK.md#cost-of-stable-preparation). Linux added 56 file rows and an incompatible header. Revisit that boundary only if a change addresses the inventory mismatch.
+1. Obtain a phase breakdown of the first `previousVersion` invocation from an accessible Build profile. The three scans below require activation. The quiet job logs below cannot separate configuration, resolution and task time. For later planning, compare the current two invocations against [TOOL-207's four-command baseline](../context/GITHUB_ACTIONS_PLAYBOOK.md#cost-of-stable-preparation). Linux added 56 file rows and an incompatible header. Revisit that boundary only if a change addresses the inventory mismatch.
 2. Remove the largest demonstrated repeat cost at its owner. If configuration inputs require separate invocations, preserve those boundaries and target the measured startup or resolution cost instead. Verify the candidate handoff and compare elapsed time.
+3. Record who checked that the timing comparison covers the same work and the resulting release plans agree.
 
 ## Execution log
 
