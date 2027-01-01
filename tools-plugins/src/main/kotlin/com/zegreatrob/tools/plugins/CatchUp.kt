@@ -61,7 +61,7 @@ abstract class PreviewCatchUp : DefaultTask() {
                 val action = when (state) {
                     "success" -> "skip"
                     "cleared" -> "retry authorized"
-                    "deferred" -> "due after quota pause"
+                    "deferred" -> "due on the next eligible stable release if still selected"
                     else -> "inspect before retry"
                 }
                 logger.quiet("$channel $name ${item.origin} ${state ?: "unknown"} — $action")

@@ -4,6 +4,8 @@ Follow the [agent tool dogfooding guidance](context/WORK_CHECKLIST.md#agent-tool
 
 ## January major readiness
 
+**2026-12-31** — The repository skill's whole-card command `explainWorkCard --card=TOOL-325` put the single-publisher constraint and the dated 5.30.0 example together. Checking the latest GitHub release before running the preview caught a change to all five migration pins.
+
 **2026-12-30** — The project skill’s incoming reference report for TOOL-298 surfaced two distinct links from TOOL-277 and the recovery step in TOOL-325. Repeating `findWorkCardReferences --card=TOOL-298` after the move confirmed all four paths including this log’s earlier entry. Reading the linked paragraphs also exposed stale instructions that a path replacement would leave intact.
 
 **2026-12-30** — For [TOOL-332](work_completed/TOOL-332-finalized-migration-warnings.md), the repository skill's move instructions led me to combine `findWorkCardReferences` and `explainWorkCard` in one Gradle invocation. The incoming report found the cutover link even though it already pointed at the future archive path. The outgoing list identified five sibling links that needed the active directory after the move. A search for the old path alone would have missed both.

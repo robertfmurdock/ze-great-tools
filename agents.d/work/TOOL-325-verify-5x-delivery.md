@@ -23,5 +23,7 @@ Run `./gradlew :tools:previewCatchUp --release=5.30.0` with the current 5.x tag 
 
 ## Execution log
 
+- 2027-01-01 UTC — Before the first stable push after the pause, `:tools:previewCatchUp --release=5.31.0` reported all 53 Central entries and seven Portal plugins deferred. The BOM and all five migration plugins select 5.31.0. GitHub Checks retains 5.26.0 and npm Package retains 5.29.0. The preview now identifies the stable release trigger. Recheck the resulting record and public resolution after Build runs.
+
 - 2026-12-30 — December 30 preview of [5.30.0](https://github.com/robertfmurdock/ze-great-tools/releases/tag/5.30.0) showed 53 Central and seven Portal entries deferred. Tagger, Digger and Work Cards select 5.30.0, Fingerprint retains 5.29.0 and Certifier retains 5.25.1.
 - 2026-12-30 — Public GETs returned 404 for the seven recorded Portal marker POMs and corresponding Central implementation POMs, including GitHub Checks 5.26.0 and npm Package 5.29.0, and the 5.30.0 Tools BOM. For the five migration plugins the Portal metadata still lists 5.11.1 and those marker POMs point to their 5.11.1 implementations. Central metadata lists 5.11.0 for the five implementations and BOM. npm returned the 5.30.0 package records for all three CLIs. No registry writes or consumer rehearsal.

@@ -55,6 +55,8 @@ Follow-up — [TOOL-315](work_completed/TOOL-315-digger-release-query.md) — An
 
 ## Release boundary verification
 
+- **2026-12-31** — Preparing the first post-pause push at `81eb3268`, `currentContributionData` refused SSH access and left an older JSON file in place. A command-scoped Git URL rewrite to HTTPS let the same task verify origin and report three commits since 5.31.0 with semver None.
+
 - **2026-12-28** — [TOOL-322](work_completed/TOOL-322-digger-release-boundary.md). Local Gradle current and all reports measured 352 and 245,914 bytes respectively. Adding compact `previousTagName` and `previousTagCommit` members would add about 90 bytes to current and 58,755 bytes across 656 rows (23.9%). Estimate uses the 655 reported tag names and 40-character IDs once each, omitting fields for the oldest row. This models serialized size only. It does not recover actual boundaries from adjacent rows or measure token cost.
 
 - **2026-12-22** — [TOOL-271](work_completed/TOOL-271-dogfood-major-defaults.md), local Gradle at 9f4003f1. Both reports refused an unavailable SSH publisher, then identified missing 5.23.0 over HTTPS. The earlier current.json still named 8ef186e3. After fetching just that tag, both reports and JVM CLI current agreed on one pending commit for TOOL-270.
