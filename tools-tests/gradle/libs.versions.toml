@@ -1,7 +1,7 @@
 [versions]
 kotlin = "2.5.0"
 kotlinx-coroutines = "1.11.0"
-testmints = "12.8.0"
+testmints = "12.9.3"
 
 [libraries]
 okio = "com.squareup.okio:okio:3.19.0"
