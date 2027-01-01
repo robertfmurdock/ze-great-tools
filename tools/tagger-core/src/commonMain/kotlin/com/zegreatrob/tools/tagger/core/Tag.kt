@@ -20,8 +20,8 @@ fun TaggerCore.tag(
     failOnTagConflict: Boolean = TaggerCore.Defaults.FAIL_ON_TAG_CONFLICT,
 ): TagResult {
     val requestedOnly = when (pushScope) {
-        null, "all" -> false
-        "requested" -> true
+        "all" -> false
+        null, "requested" -> true
         else -> return TagResult.Failure("Invalid push scope '$pushScope'. Use all or requested.")
     }
     if (version.isSnapshot()) return TagResult.Warning(TagErrors.wrapper(TagErrors.BEING_SNAPSHOT))

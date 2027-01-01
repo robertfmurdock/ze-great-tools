@@ -36,7 +36,7 @@ abstract class ContributionCommand internal constructor(
     private val tagRegex by option()
     private val annotatedTagsOnly by option(help = "Use only annotated release tags.")
         .switch("--annotated-tags-only" to true, "--no-annotated-tags-only" to false)
-    private val requireFreshTags by option(help = "Verify release tags against the publisher before reporting.")
+    private val requireFreshTags by option(help = "Verify release tags against the publisher by default. Use --no-require-fresh-tags for local reports.")
         .switch("--require-fresh-tags" to true, "--no-require-fresh-tags" to false)
     private val tagRemote by option(help = "Configured Git remote to verify when fresh tags are required.")
     private val includeCommitIds by option(help = "Include full commit IDs in each contribution, newest first.")

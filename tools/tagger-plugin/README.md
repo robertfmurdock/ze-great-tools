@@ -9,10 +9,11 @@ This plugin is available on the Gradle Plugin Portal and on Maven Central.
 ## Setup
 
 Apply Tagger in your root `build.gradle.kts` and set the branch you release from.
+For the defaults described here, replace `<version>` with a published 6.x version of Tagger.
 
 ```kotlin
 plugins {
-    id("com.zegreatrob.tools.tagger") version "5.11.0"
+    id("com.zegreatrob.tools.tagger") version "<version>"
 }
 
 tagger {
@@ -123,13 +124,7 @@ tagger {
 
 ### Strict Mode (warningsAsErrors)
 
-On a 5.x plugin supporting all three settings, choose the release policies explicitly before enabling strict mode.
-Omitting provenance warns during calculation and tagging. Omitting push scope or conflict checking warns during
-tagging. Set `provenance` and `failOnTagConflict` before any build logic reads or finalizes them.
-A later override leaves the warning in place. Prefer the plugin's existing task bindings. If you wire
-one task directly to the extension while the other inherits the same default, Tagger may only report
-the inherited read. Strict mode turns each warning into a build failure.
-This example opts into the v6 defaults.
+This example makes the v6 release defaults explicit and turns warnings into build failures.
 
 ```kotlin
 tagger {
@@ -162,27 +157,24 @@ With GitHub actions, this can be fixed by configuration of `checkout` action:
 
 ### Release
 
-After a successful build, `release` creates an annotated tag and pushes **all local tags** by default.
-The setup example uses 5.11.0, which lacks `pushScope`. On versions that support it, use
-`tagger { pushScope.set("requested") }` to push only the new tag. The extension inherits `pushScope`
-from `.tagger` when unset. Use `all` to override a narrower setting. Git’s push configuration selects the
-destination, which can differ from the tracking remote. A matching local tag skips the push, so confirm
-delivery on the receiver.
+By default in v6, `release` creates an annotated tag and pushes only that tag.
+To push every local tag, set `tagger { pushScope.set("all") }`. The extension
+inherits `pushScope` from `.tagger` when unset. Git’s push configuration selects the destination, which
+can differ from the tracking remote. A matching local tag skips the push, so confirm delivery on the receiver.
 
-On a plugin version supporting conflict checks, use `tagger { failOnTagConflict.set(true) }` to fail
-`tag` if HEAD has another tag and lacks the requested release tag. The failure names both tags, even
-when warnings are allowed or the branch is wrong. A wrong branch alone still follows `warningsAsErrors`.
-Snapshot builds still skip the task. Use `false` to override `"failOnTagConflict": true` in `.tagger`
-or a shared settings file. The default is off.
+By default, `tag` fails if HEAD has another tag and lacks the requested release tag. The failure names
+both tags, even when warnings are allowed or the branch is wrong. A wrong branch alone still follows
+`warningsAsErrors`. Snapshot builds still skip the task. Use `tagger { failOnTagConflict.set(false) }`
+to restore the earlier warning behavior.
 
-With required provenance, keep the calculation record with the build. Restore it on the tagging runner at
-`tagger.provenanceFile` and use the tested commit. For independently supplied versions set
-`tagger.provenance.set("disabled")` explicitly.
+Run the `calculateVersion` task before tagging. Keep the calculation record with the build and restore
+it on the tagging runner at `tagger.provenanceFile`. The `tagger.calculateVersion()` query remains
+read-only. For independently supplied versions set `tagger.provenance.set("disabled")` explicitly.
 
-Migrate eager `tag` and `release` task `version` assignments before v6. Set
+Version 6 removes eager `tag` and `release` task `version` assignments. Set
 `tagger { releaseVersion.set(providers.gradleProperty("candidate")) }` for both tasks or set
-`versionProperty` on an individual task. The values must agree when Gradle builds the release graph.
-Publication coordinates still follow your build configuration.
+`versionProperty` on an individual task. Recompile callers after migrating. The values must agree when
+Gradle builds the release graph. Publication coordinates still follow your build configuration.
 
 Pass the calculated stable version to the build. When scheduled together, `tag` runs after `check`.
 `release` depends on both `assemble` and `tag`. That alone does not order assembly before tagging.

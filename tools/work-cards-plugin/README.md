@@ -203,11 +203,11 @@ CPL-5 — estimate missing. Estimate the work before starting. (agents.d/work/CP
 
 Choose a response independently for each rule.
 
-| `onMissing` | Effect |
-|-------------|--------|
-| `report` | Print the finding. It stays informational even with `warningsAsErrors`. |
-| `warn` | Emit a warning. The check fails if `warningsAsErrors` is enabled. |
-| `fail` | Fail the check after reporting all findings. |
+| `onMissing` | Effect                                                                  |
+|-------------|-------------------------------------------------------------------------|
+| `report`    | Print the finding. It stays informational even with `warningsAsErrors`. |
+| `warn`      | Emit a warning. The check fails if `warningsAsErrors` is enabled.       |
+| `fail`      | Fail the check after reporting all findings.                            |
 
 Choose `active`, `archived` or `all` for `status`. Each rule needs a field name, a status,
 a response and a reason. The selected directories must exist. An absent, empty or
@@ -410,8 +410,8 @@ your project records a date in a configured `done` field.
 
 ### Order by completion
 
-Version 6 will remove `--completion` and the `listWorkCards` task's `completion` property.
-On 5.x, replace `--completion=git` with `--sort=entered` and
+Version 6 removes `--completion` and the `listWorkCards` task's `completion` property.
+When upgrading from 5.x, replace `--completion=git` with `--sort=entered` and
 `--completion=field:done` with `--sort=field:done`. In task configuration, replace
 `completion.set("git")` with `sort.set("entered")` or use `sort.set("field:done")`.
 Both sorts also date active cards. Use `--card-status=archived` to exclude them.
@@ -430,23 +430,7 @@ you can list the earliest dates first.
 ./gradlew listWorkCards --card-status=archived --sort=field:done --direction=oldest -q --console=plain
 ```
 
-Without either selector, cards keep their numeric ID order. With either source, the
-default direction is `newest`. Filtering runs before ordering. Ties keep numeric ID,
-full ID and status order, then path.
-
-- **Field** reads the extracted value from frontmatter or a section pattern without
-  consulting Git. Use exactly `YYYY-MM-DD` (midnight UTC) or `YYYY-MM-DDTHH:mm:ssZ`
-  (UTC, 24-hour clock), for example `2026-12-16T17:03:00Z`. Missing values, invalid
-  dates and display placeholders supply no date. An uncommitted card can have a valid date.
-- **Legacy Git ordering** (`--completion=git` in 5.x) uses the committer time of the latest addition of the current
-  archive path
-  along HEAD's first-parent chain. A merge counts when the path enters that chain.
-  Moving a card into the archive, re-archiving it or renaming it within the archive
-  adds a path. Editing it in place keeps the previous time. This is a proxy for completion.
-  Rewriting history can change the result. Git reads local history only and ignores
-  uncommitted changes. New paths and paths deleted at HEAD have no time. Shallow
-  repositories, failed reads and Git versions without `--no-lazy-fetch` yield no times.
-
-Cards without a time always come last. The legacy `--completion` selector marks every active card
-as `completion unknown` in `active` and `all`.
-Neither source falls back to the other.
+To migrate Kotlin callers of the old `listWorkCards` overload or the `completion`
+argument of `sortedWorkCards`, use `sortedWorkCards(selection, "entered", fields, filter, direction, warn = warn)`.
+For a recorded date, replace `"entered"` with `"field:done"`. Recompile against v6.
+The ordinary `listWorkCards(selection, fields, filter)` still lists cards in numeric ID order.

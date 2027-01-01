@@ -249,7 +249,7 @@ skips the producer’s build directory. Keep generated outputs reproducible and 
 inputs, including environment values and files read by custom tasks. Keep files stable during each
 request. If verification fails, restore access, rerun `planSelectivePublication` and review the new plan.
 
-Tools 5 skips the extra checks when you omit the flag. Tools 6 will enable them by default.
+Tools 5 skips the extra checks when you omit the flag. Tools 6 enables them by default.
 If you freeze custom inputs yourself, pass `-PstrictSelectiveInputs=false` on both requests.
 The original receipt checks still apply. You cannot disable strict checking for an existing strict plan.
 

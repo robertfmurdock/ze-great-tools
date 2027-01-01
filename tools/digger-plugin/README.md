@@ -7,11 +7,11 @@ A plugin for extracting 'contribution data' from git repositories into JSON file
 
 ## Setup
 
-Adding the digger plugin to your Gradle project:
+For the defaults described here, replace `<version>` with a published 6.x version of Digger.
 
 ```kotlin
 plugins {
-    id("com.zegreatrob.tools.digger") version "1.1.1"
+    id("com.zegreatrob.tools.digger") version "<version>"
 }
 
 ```
@@ -21,12 +21,12 @@ Use `digger { annotatedTagsOnly.set(true) }` to count only annotated releases.
 Setting the property to `false` includes lightweight tags even when the target repository's `.digger`
 sets `annotatedTagsOnly` to `true`.
 
-Both contribution tasks and extension methods use local tags by default. To verify them, set
-`digger { requireFreshTags.set(true) }` and configure noninteractive credentials. With multiple Git remotes,
-select the trusted publisher with `tagRemote.set("origin")` in the same block.
+Contribution tasks, extension methods and `diggerRelease` verify release tags against the publisher by default.
+Configure noninteractive credentials. With multiple Git remotes, select the trusted publisher with
+`digger { tagRemote.set("origin") }`.
 The publisher query times out after 30 seconds. A failed check stops the report before output or export.
-To keep using local tags, set `requireFreshTags.set(false)`. On 5.x plugins with migration warnings,
-choose either value before build logic reads or finalizes the property. A later override still warns.
+For a local report, set `digger { requireFreshTags.set(false) }`. Set it to `true` to override a local-only file
+setting.
 
 To make any warning fail the report, set `digger { warningsAsErrors.set(true) }` or `"warningsAsErrors": true` in
 `.digger`. The extension overrides the file. Each warning is still logged, then the task fails before writing or
@@ -59,7 +59,9 @@ fun keepTaggedContributions(fileContents: String): String =
 
 Pass the contents of a Gradle output file directly. For CLI output with `--format=json`, extract the
 [`data` payload](../../docs/cli-json-schemas.md#digger-cli) first. Use `storyIds` for ordered IDs.
-The parser also reads older files containing only `storyId`.
+The parser also reads older files containing only `storyId`. Kotlin callers upgrading to v6 must replace
+`Contribution.storyId` with `storyIds` and recompile. Use `storyIds.ifEmpty { null }?.joinToString(", ")`
+to reproduce the previous display value.
 
 The Gradle extension returns the same model from `currentContributionData()` and `allContributionData()`.
 Configuration codecs, Git traversal and commit parsing are implementation details.

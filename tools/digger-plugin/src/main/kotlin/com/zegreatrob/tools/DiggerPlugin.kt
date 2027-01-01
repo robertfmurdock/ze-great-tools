@@ -21,13 +21,10 @@ class DiggerPlugin : Plugin<Project> {
         val digger = createDiggerExtension(project)
         val exportToGithub = project.findProperty("exportToGithub")
         val diggerBuildDirectory: Provider<Directory> = project.layout.buildDirectory.dir("digger")
-        project.tasks.withType(CurrentContributionData::class.java).configureEach { it.configurationWarnings.addAll(digger.configurationWarnings) }
-        project.tasks.withType(AllContributionData::class.java).configureEach { it.configurationWarnings.addAll(digger.configurationWarnings) }
         project.tasks.register("diggerRelease", DiggerRelease::class.java) { task ->
             task.group = "analysis"
             task.description = "Print one release summary, its authors or its story IDs as JSON. Use --tag for an earlier release."
             task.diggerExtension = digger
-            task.configurationWarnings.addAll(digger.configurationWarnings)
             task.tag.convention(digger.fileConfig.map { it.releaseTag })
             task.only.convention(digger.fileConfig.map { it.releaseOnly })
         }
@@ -41,7 +38,6 @@ class DiggerPlugin : Plugin<Project> {
         val digger = project.extensions.create("digger", DiggerExtension::class.java)
         digger.label.convention(digger.fileConfig.map { it.label ?: project.name })
         digger.workingDirectory.convention(project.rootDir)
-        digger.configurationWarnings.convention(project.providers.provider { digger.decideConfigurationWarnings() })
         return digger
     }
 

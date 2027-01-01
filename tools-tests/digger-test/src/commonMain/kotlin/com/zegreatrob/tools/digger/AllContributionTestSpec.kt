@@ -97,9 +97,13 @@ interface AllContributionTestSpec : SetupWithOverrides {
         publishReleasesAndRemoveLocalV1(origin, projectDir)
     } exercise {
         val failure = runAllContributionDataExpectingFailure()
+        setupWithOverrides(requireFreshTags = true)
+        val explicitFailure = runAllContributionDataExpectingFailure()
+        setupWithDefaults()
         restoreV1(projectDir)
-        failure to runAllContributionData()
-    } verifyAnd { (failure, restored) ->
+        Triple(failure, explicitFailure, runAllContributionData())
+    } verifyAnd { (failure, explicitFailure, restored) ->
+        explicitFailure.contains("missing locally: v1").assertIsEqualTo(true, explicitFailure)
         failure.contains("missing locally: v1").assertIsEqualTo(true, failure)
         parseContributions(restored.data)
             .map { Triple(it.tagName, it.authors, it.storyIds) }
@@ -113,43 +117,12 @@ interface AllContributionTestSpec : SetupWithOverrides {
         removeDirectory(origin)
     }
 
-    @Test
-    fun omittedFreshTagsSettingWarnsOnceThatVerificationWillBecomeTheDefault() = longAsyncSetup(object {}) {
-        setupWithDefaults()
-        initializeGitRepo(directory = projectDir, addFileNames = addFileNames, commits = listOf("first"))
-    } exercise {
-        runAllContributionData()
-    } verify { result ->
-        result.output.freshTagsDefaultChangeWarnings().assertIsEqualTo(1, result.output)
-    }
-
     private fun initializeLocalHistory(vararg commits: String) = initializeGitRepo(
         directory = projectDir,
         remoteUrl = null,
         addFileNames = addFileNames,
         commits = commits.toList(),
     )
-
-    @Test
-    fun freshTagsSetInTheSettingsFileDoesNotWarnOfTheDefaultChange() = longAsyncSetup(object {}) {
-        setupWithDefaults()
-        """{"requireFreshTags":false}""".writeToFile("$projectDir/.digger")
-        initializeLocalHistory("first")
-    } exercise {
-        runAllContributionData()
-    } verify { result ->
-        result.output.freshTagsDefaultChangeWarnings().assertIsEqualTo(0, result.output)
-    }
-
-    @Test
-    fun freshTagsSetInTheAdapterDoesNotWarnOfTheDefaultChange() = longAsyncSetup(object {}) {
-        setupWithOverrides(requireFreshTags = false)
-        initializeLocalHistory("first")
-    } exercise {
-        runAllContributionData()
-    } verify { result ->
-        result.output.freshTagsDefaultChangeWarnings().assertIsEqualTo(0, result.output)
-    }
 
     @Test
     fun shallowReleaseWarnsOnceUntilFetchingHistoryRestoresStoryAndCredit() = longAsyncSetup(object {
@@ -951,7 +924,7 @@ interface AllContributionTestSpec : SetupWithOverrides {
     }
 
     @Test
-    fun linearHistoryUsesOneTagListingOneDepthProbeAndOneLog() = longAsyncSetup(object {}) {
+    fun linearHistoryUsesOneLocalTagListingOnePublisherQueryOneDepthProbeAndOneLog() = longAsyncSetup(object {}) {
         setupWithOverrides(showCommands = true)
         val git = initializeGitRepo(commits = listOf("first", "second"))
         git.config("user.name", "Test")
@@ -961,7 +934,7 @@ interface AllContributionTestSpec : SetupWithOverrides {
     } exercise {
         runAllContributionData()
     } verify { result ->
-        result.output.contains("ls-remote").assertIsEqualTo(false)
+        result.output.lines().count { "git ls-remote" in it }.assertIsEqualTo(1, result.output)
         parseAll(result.data).map { it.tagName to it.commitCount }
             .assertIsEqualTo(listOf(null to 1, "release" to 2))
         Regex("""git (?:--no-pager )?(tag|rev-parse --is-shallow-repository|log)\b""").findAll(result.output)

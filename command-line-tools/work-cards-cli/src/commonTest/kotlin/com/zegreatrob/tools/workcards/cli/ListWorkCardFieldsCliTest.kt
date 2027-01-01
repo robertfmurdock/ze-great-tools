@@ -1,6 +1,5 @@
 package com.zegreatrob.tools.workcards.cli
 
-import com.github.ajalt.clikt.testing.test
 import com.zegreatrob.minassert.assertIsEqualTo
 import com.zegreatrob.testmints.setup
 import com.zegreatrob.tools.workcards.ListWorkCardFieldsTestSpec
@@ -30,17 +29,6 @@ class ListWorkCardFieldsCliTest : ListWorkCardFieldsTestSpec {
         *listOfNotNull(direction?.let { "--direction=$it" }).toTypedArray(),
     ).listing()
 
-    override fun orderedListing(status: String, completion: String, direction: String?): Listing = runPackagedCli(
-        workspace,
-        "list",
-        *fieldOptions.toTypedArray(),
-        "--status",
-        status,
-        "--completion",
-        completion,
-        *listOfNotNull(direction?.let { "--direction=$it" }).toTypedArray(),
-    ).listing()
-
     override fun list(): String = runPackagedCli(workspace, "list", *fieldOptions.toTypedArray()).successfulReport()
 
     override fun listFiltered(field: String, value: String, operator: String?): String = filtered(field, value, operator).successfulReport()
@@ -63,17 +51,17 @@ class ListWorkCardFieldsCliTest : ListWorkCardFieldsTestSpec {
         workspace.writeSettingsFile("completion" to "\"git\"")
         writeCard("agents.d/work/CPL-1-a.md", "# Active")
     } exercise {
-        ListWorkCards(acceptCompletionSetting = false).test(listOf("--workspace=${workspace.path}", "--sort=id"))
+        runPackagedCli(workspace, "list", "--sort=id")
     } verify { run ->
-        run.statusCode.assertIsEqualTo(1, run.stderr)
+        run.exitCode.assertIsEqualTo(1, run.stderr)
         run.stdout.assertIsEqualTo("")
         run.stderr.contains("Replace completion in .work-cards with sort").assertIsEqualTo(true, run.stderr)
         run.stderr.contains("entered").assertIsEqualTo(true, run.stderr)
     }
 
     @Test
-    fun explicitSortOverridesInheritedCompletion() = setup(object {}) {
-        workspace.writeSettingsFile("completion" to "\"git\"", "direction" to "\"newest\"")
+    fun explicitIdSortIgnoresInheritedDateDirection() = setup(object {}) {
+        workspace.writeSettingsFile("sort" to "\"entered\"", "direction" to "\"newest\"")
         writeCard("agents.d/work/CPL-1-a.md", "# Active")
     } exercise {
         runPackagedCli(workspace, "list", "--sort=id")
@@ -92,10 +80,10 @@ class ListWorkCardFieldsCliTest : ListWorkCardFieldsTestSpec {
     }
 
     @Test
-    fun explicitDateSortReplacesBothConfiguredSelectorsButKeepsDirection() = setup(object {
+    fun explicitDateSortOverridesConfiguredSortButKeepsDirection() = setup(object {
         val date = Field("done", "?", frontmatterKey = "done")
     }) {
-        workspace.writeSettingsFile("sort" to "\"id\"", "completion" to "\"git\"", "direction" to "\"oldest\"")
+        workspace.writeSettingsFile("sort" to "\"id\"", "direction" to "\"oldest\"")
         writeCard("agents.d/work/CPL-1-a.md", "---\ndone: 2026-02-01\n---\n# Later")
         writeCard("agents.d/work/CPL-2-b.md", "---\ndone: 2026-01-01\n---\n# Earlier")
     } exercise {
@@ -106,28 +94,7 @@ class ListWorkCardFieldsCliTest : ListWorkCardFieldsTestSpec {
     }
 
     @Test
-    fun conflictingSettingsFailWhenNoSelectorOverridesThem() = setup(object {}) {
-        workspace.writeSettingsFile("sort" to "\"id\"", "completion" to "\"git\"")
-        workspace.resolve("agents.d/work").mkdirs()
-    } exercise {
-        runPackagedCli(workspace, "list")
-    } verify { run ->
-        run.exitCode.assertIsEqualTo(1)
-        run.stderr.contains("Choose either --sort or deprecated --completion").assertIsEqualTo(true, run.stderr)
-    }
-
-    @Test
-    fun conflictingFlagsNameBothSelectors() = setup(object {}) {
-        workspace.resolve("agents.d/work").mkdirs()
-    } exercise {
-        runPackagedCli(workspace, "list", "--sort=id", "--completion=git")
-    } verify { run ->
-        run.exitCode.assertIsEqualTo(1)
-        run.stderr.contains("Choose either --sort or deprecated --completion").assertIsEqualTo(true, run.stderr)
-    }
-
-    @Test
-    fun completionFlagsOverrideSettingsAndSortOnlyMatchingCards() = setup(object {
+    fun sortFlagsOverrideSettingsAndSortOnlyMatchingCards() = setup(object {
         val date = Field("date", "?", section = "Done", pattern = "On (.*)")
         val owner = Field("owner", "?", frontmatterKey = "owner")
     }) {
@@ -141,7 +108,7 @@ class ListWorkCardFieldsCliTest : ListWorkCardFieldsTestSpec {
         writeCard("agents.d/work_completed/CPL-3-c.md", "# Other")
     } exercise {
         runPackagedCli(
-            workspace, "list", "--status", "archived", "--completion", "field:date", "--direction", "oldest",
+            workspace, "list", "--status", "archived", "--sort", "field:date", "--direction", "oldest",
             "--filter-field", "owner", "--filter-value", "a",
         )
     } verify { run ->
@@ -151,24 +118,13 @@ class ListWorkCardFieldsCliTest : ListWorkCardFieldsTestSpec {
     }
 
     @Test
-    fun activeOnlyHasNoCompletionEvenWithADate() = setup(object {
-        val date = Field("done", "?", frontmatterKey = "done")
-    }) {
-        writeCard("agents.d/work/CPL-1-a.md", "---\ndone: 2026-01-01\n---\n# Active")
-    } exercise {
-        runPackagedCli(workspace, "list", "--field", date.toJson(), "--completion", "field:done")
-    } verify { run ->
-        run.successfulReport().lines().last().substringBefore(" · [").assertIsEqualTo("- Active · 2026-01-01 · completion unknown")
-    }
-
-    @Test
-    fun unknownCompletionFieldNamesTheMissingConfiguration() = setup(object {}) {
+    fun unknownSortFieldNamesTheMissingConfiguration() = setup(object {}) {
         workspace.resolve("agents.d/work").mkdirs()
     } exercise {
-        runPackagedCli(workspace, "list", "--completion", "field:done")
+        runPackagedCli(workspace, "list", "--sort", "field:done")
     } verify { run ->
         run.exitCode.assertIsEqualTo(1)
-        run.stderr.contains("Unknown completion field 'done'").assertIsEqualTo(true, run.stderr)
+        run.stderr.contains("Unknown sort field 'done'").assertIsEqualTo(true, run.stderr)
     }
 
     @Test

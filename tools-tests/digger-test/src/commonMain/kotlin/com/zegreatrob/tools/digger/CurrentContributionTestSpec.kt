@@ -113,7 +113,7 @@ interface CurrentContributionTestSpec : SetupWithOverrides {
         runProcess(listOf("git", "tag", "-d", "v2"), projectDir)
         runProcess(listOf("git", "tag", "z-head"), projectDir)
         runProcess(listOf("git", "tag", "z-other"), projectDir)
-        setupWithDefaults()
+        setupWithOverrides(requireFreshTags = false)
     } exercise {
         runCurrentContributionData()
     } verifyAnd { result ->
@@ -157,9 +157,13 @@ interface CurrentContributionTestSpec : SetupWithOverrides {
         publishReleasesAndRemoveLocalV1(origin, projectDir)
     } exercise {
         val failure = runCurrentContributionDataExpectingFailure()
+        setupWithOverrides(requireFreshTags = true)
+        val explicitFailure = runCurrentContributionDataExpectingFailure()
+        setupWithDefaults()
         restoreV1(projectDir)
-        failure to runCurrentContributionData()
-    } verifyAnd { (failure, restored) ->
+        Triple(failure, explicitFailure, runCurrentContributionData())
+    } verifyAnd { (failure, explicitFailure, restored) ->
+        explicitFailure.contains("missing locally: v1").assertIsEqualTo(true, explicitFailure)
         failure.contains("missing locally: v1").assertIsEqualTo(true, failure)
         val current = parseContribution(restored.data)
         current?.tagName.assertIsEqualTo("v2")
@@ -169,43 +173,12 @@ interface CurrentContributionTestSpec : SetupWithOverrides {
         removeDirectory(origin)
     }
 
-    @Test
-    fun omittedFreshTagsSettingWarnsOnceThatVerificationWillBecomeTheDefault() = longAsyncSetup(object {}) {
-        setupWithDefaults()
-        initializeGitRepo(directory = projectDir, addFileNames = addFileNames, commits = listOf("first"))
-    } exercise {
-        runCurrentContributionData()
-    } verify { result ->
-        result.output.freshTagsDefaultChangeWarnings().assertIsEqualTo(1, result.output)
-    }
-
     private fun initializeLocalHistory(vararg commits: String) = initializeGitRepo(
         directory = projectDir,
         remoteUrl = null,
         addFileNames = addFileNames,
         commits = commits.toList(),
     )
-
-    @Test
-    fun freshTagsSetInTheSettingsFileDoesNotWarnOfTheDefaultChange() = longAsyncSetup(object {}) {
-        setupWithDefaults()
-        """{"requireFreshTags":false}""".writeToFile("$projectDir/.digger")
-        initializeLocalHistory("first")
-    } exercise {
-        runCurrentContributionData()
-    } verify { result ->
-        result.output.freshTagsDefaultChangeWarnings().assertIsEqualTo(0, result.output)
-    }
-
-    @Test
-    fun freshTagsSetInTheAdapterDoesNotWarnOfTheDefaultChange() = longAsyncSetup(object {}) {
-        setupWithOverrides(requireFreshTags = false)
-        initializeLocalHistory("first")
-    } exercise {
-        runCurrentContributionData()
-    } verify { result ->
-        result.output.freshTagsDefaultChangeWarnings().assertIsEqualTo(0, result.output)
-    }
 
     @Test
     fun shallowReleaseWarnsOnceUntilFetchingHistoryRestoresStoryAndCredit() = longAsyncSetup(object {
@@ -1117,13 +1090,13 @@ interface CurrentContributionTestSpec : SetupWithOverrides {
     )
 
     @Test
-    fun tracingCurrentReportShowsOneDepthProbeAndReturnsTheCommit() = longAsyncSetup(object {}) {
+    fun currentReportQueriesPublisherOnceAndProbesDepthOnceByDefault() = longAsyncSetup(object {}) {
         setupWithOverrides(showCommands = true)
         initializeGitRepo(commits = listOf("commit 1"))
     } exercise {
         runCurrentContributionData()
     } verify { result ->
-        result.output.contains("ls-remote").assertIsEqualTo(false)
+        result.output.lines().count { "git ls-remote" in it }.assertIsEqualTo(1, result.output)
         result.output.lines().count { it == "git rev-parse --is-shallow-repository" }
             .assertIsEqualTo(1, result.output)
         parseContribution(result.data)?.commitCount.assertIsEqualTo(1)

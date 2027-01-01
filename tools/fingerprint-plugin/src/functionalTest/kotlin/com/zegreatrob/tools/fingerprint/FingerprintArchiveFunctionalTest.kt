@@ -35,7 +35,10 @@ class FingerprintArchiveFunctionalTest : FingerprintFunctionalTestBase() {
             plugins { base; id("com.zegreatrob.tools.fingerprint") }
             tasks.generatePublicationFingerprints { doFirst { error("Root publications were not selected") } }
             val evidence = files(tasks.aggregateFingerprints, includedPublicationManifest("lib"))
-            tasks.aggregateFingerprints { outputFile.set(layout.buildDirectory.file("moved/digest.txt")) }
+            tasks.aggregateFingerprints {
+                publicationManifest.unsetConvention()
+                outputFile.set(layout.buildDirectory.file("moved/digest.txt"))
+            }
             tasks.register<Zip>("archiveFingerprints") {
                 from(evidence)
                 destinationDirectory.set(layout.buildDirectory)

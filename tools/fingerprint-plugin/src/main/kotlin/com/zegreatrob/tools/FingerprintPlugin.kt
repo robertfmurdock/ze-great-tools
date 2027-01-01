@@ -3,10 +3,8 @@ package com.zegreatrob.tools
 import com.zegreatrob.tools.fingerprint.AggregateFingerprintsTask
 import com.zegreatrob.tools.fingerprint.CompareAggregateFingerprintsTask
 import com.zegreatrob.tools.fingerprint.CompareProjectFingerprintsTask
-import com.zegreatrob.tools.fingerprint.ConventionUse
 import com.zegreatrob.tools.fingerprint.FingerprintExtension
 import com.zegreatrob.tools.fingerprint.FingerprintTask
-import com.zegreatrob.tools.fingerprint.OMITTED_PUBLICATION_MANIFEST
 import org.gradle.api.DefaultTask
 import org.gradle.api.Plugin
 import org.gradle.api.Project
@@ -34,8 +32,7 @@ import javax.inject.Inject
  */
 class FingerprintPlugin @Inject constructor(private val features: BuildFeatures) : Plugin<Project> {
     override fun apply(project: Project) {
-        val publicationProjectsUse = ConventionUse()
-        val extension = createExtension(project, publicationProjectsUse)
+        val extension = createExtension(project)
         if (!project.isRoot()) {
             project.pluginManager.apply(FingerprintInputsPlugin::class.java)
         } else if (!features.isolatedProjects.active.get()) {
@@ -47,22 +44,22 @@ class FingerprintPlugin @Inject constructor(private val features: BuildFeatures)
         project.escalateWarnings(extension)
         val version = resolvePluginVersion(project)
         registerGenerateFingerprintTask(project, version, extension)
-        registerRootTasksIfNeeded(project, extension, publicationProjectsUse)
+        registerRootTasksIfNeeded(project, extension)
     }
 
-    private fun registerRootTasksIfNeeded(project: Project, extension: FingerprintExtension, publicationProjectsUse: ConventionUse) {
+    private fun registerRootTasksIfNeeded(project: Project, extension: FingerprintExtension) {
         if (project.isRoot()) {
-            registerRootTasks(project, extension, publicationProjectsUse)
+            registerRootTasks(project, extension)
         }
     }
 
     private fun resolvePluginVersion(project: Project) = project.providers.systemProperty("test.plugin.version")
         .orElse(project.provider { this.javaClass.`package`.implementationVersion ?: "development" })
 
-    private fun createExtension(project: Project, publicationProjectsUse: ConventionUse): FingerprintExtension {
+    private fun createExtension(project: Project): FingerprintExtension {
         val extension = project.extensions.create("fingerprintConfig", FingerprintExtension::class.java)
         extension.includedProjects.convention(emptySet())
-        extension.publicationProjects.convention(publicationProjectsUse.markingRestrictedProjects(extension.includedProjects))
+        extension.publicationProjects.convention(emptySet())
         extension.warningsAsErrors.convention(project.provider { project.rootWarningsAsErrors() })
         extension.includedBuilds.convention(emptySet())
         extension.compareToFile.convention(project.layout.file(project.providers.gradleProperty("fingerprintCompareToFile").map { project.file(it) }))
@@ -126,8 +123,8 @@ class FingerprintPlugin @Inject constructor(private val features: BuildFeatures)
         task.publishedArtifacts.from(entries.map { it[InputKind.ARTIFACT.name].orEmpty() })
     }
 
-    private fun registerRootTasks(project: Project, extension: FingerprintExtension, publicationProjectsUse: ConventionUse) {
-        val publications = project.registerPublicationFingerprints(extension, publicationProjectsUse)
+    private fun registerRootTasks(project: Project, extension: FingerprintExtension) {
+        val publications = project.registerPublicationFingerprints(extension)
         project.tasks.register("preparePublicationAudit", PreparePublicationAudit::class.java) { task ->
             task.group = "verification"
             task.description = "Generates the Maven inventory and dry-run publication audit script"
@@ -143,7 +140,7 @@ class FingerprintPlugin @Inject constructor(private val features: BuildFeatures)
         }
         project.tasks.register("aggregateFingerprints", AggregateFingerprintsTask::class.java) { task ->
             configureAggregateFingerprintsTask(task, project, extension)
-            warnOnOmittedPublicationManifest(task, project)
+            task.publicationManifest.convention(publications.flatMap { it.manifest })
         }
         project.registerReleaseComparison()
         project.participateInStaging()
@@ -160,17 +157,6 @@ class FingerprintPlugin @Inject constructor(private val features: BuildFeatures)
         setLocalTaskDependencies(task, localTask)
         addIncludedBuilds(task, project, extension)
         setAggregateOutputPaths(task, project)
-    }
-
-    private fun warnOnOmittedPublicationManifest(task: AggregateFingerprintsTask, project: Project) {
-        val manifestUse = ConventionUse()
-        task.publicationManifest.convention(manifestUse.absent(project.providers))
-        task.configurationWarnings.set(
-            project.provider {
-                val usedDefault = manifestUse.wasUsedAfterResolving { task.publicationManifest.isPresent }
-                listOfNotNull(OMITTED_PUBLICATION_MANIFEST.takeIf { usedDefault })
-            },
-        )
     }
 
     private fun setLocalTaskDependencies(task: AggregateFingerprintsTask, localTask: org.gradle.api.tasks.TaskProvider<FingerprintTask>) {

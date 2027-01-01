@@ -240,13 +240,14 @@ a complete remote and repeat the listing, or use `--sort=field:done` if
 your project records a date in a configured `done` field.
 
 Save defaults in `.work-cards` with `{"status":"archived","sort":"entered","direction":"newest"}`.
-An explicit `--sort` or `--completion` overrides either selector in settings.
-Use only one selector at a time.
+An explicit `--sort` overrides the configured sort. Date sorts inherit the configured
+direction unless you pass `--direction`. Use `--sort=id` to ignore both settings.
 
 ### Order by completion
 
-Version 6 will remove `--completion` and the `completion` key in `.work-cards`.
-On 5.x, replace `--completion=git` with `--sort=entered` and
+Version 6 removes `--completion`. A `completion` key in `.work-cards` stops the
+listing with migration advice even if you pass `--sort` explicitly.
+When upgrading from 5.x, replace `--completion=git` with `--sort=entered` and
 `--completion=field:done` with `--sort=field:done`. In settings, replace
 `"completion":"git"` with `"sort":"entered"` or move `"field:done"` to the `sort` key.
 Both sorts also date active cards. Use `--status=archived` to exclude them.
@@ -257,7 +258,7 @@ work-cards list --status archived --sort entered
 work-cards list --status archived --field '{"name":"done","frontmatterKey":"done","missing":"?"}' --sort field:done --direction oldest
 ```
 
-Omit both selectors for numeric ID order. Choose `entered` for the latest move into the archive
+Omit the sort setting and flag for numeric ID order. Choose `entered` for the latest move into the archive
 or `field:NAME` for a UTC date such as `2026-12-16` or `2026-12-16T17:03:00Z`.
 Both default to newest first and place unknown dates last.
 See [completion ordering](../../tools/work-cards-plugin/README.md#order-by-completion)

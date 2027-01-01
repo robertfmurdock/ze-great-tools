@@ -13,8 +13,13 @@ Use the same release version and target selection for both runs.
 ```
 
 In this repository, use the release asset `project-fingerprints.tsv` and omit `-PnativeCli` to match
-publication. Other builds that switch targets can set `tasks.aggregateFingerprints { targetSelection.set("jvm") }`
-to a label that reflects their selected targets. The default label is `default`.
+publication. If you switch targets, use the same label for the aggregate and the Maven inventory.
+Both tasks use `default` unless you set a label.
+
+```kotlin
+tasks.aggregateFingerprints { targetSelection.set("jvm") }
+tasks.generatePublicationFingerprints { targetSelection.set("jvm") }
+```
 
 Each line names a build and a full Gradle project path. Included builds use their Gradle build path.
 The root project is `:`. Inputs added directly to the fingerprint task appear under `@build`.
@@ -230,8 +235,8 @@ the POM look unchanged. Verify the reports' origin before using them to explain 
 
 ### Verify a composite Java release
 
-Try the [5.x Maven opt-in](#include-maven-files-in-the-aggregate-digest) before the planned
-January 2027 default change. This rehearsal uses Fingerprint 5.20.0 and Gradle 9.9.4. Only the included
+Try the [Tools 6 Maven default](#include-maven-files-in-the-aggregate-digest) on 5.x. This rehearsal uses Fingerprint
+5.20.0 and Gradle 9.9.4. Only the included
 build publishes. Run everything from the composite root in a disposable checkout.
 
 #### Configure the two builds
@@ -388,12 +393,9 @@ its warnings. Changing the setting reruns the tasks it covers.
 
 ## Include Maven files in the aggregate digest
 
-On Fingerprint 5.x, omitting `publicationManifest` keeps the aggregate production-only.
-The following choices were verified with Fingerprint 5.20.0 and Gradle 9.9.4.
-Choose one in the root `build.gradle.kts`. The January 2027 major release is planned to
-include the selected Maven inventory by default.
-On 5.x plugins with migration warnings, configure `publicationManifest` and, if you restrict production
-projects, `publicationProjects` before build logic reads or finalizes them. A later override still warns.
+Fingerprint 6 includes the selected Maven inventory by default. On 5.x the aggregate covers
+production inputs only unless you configure `publicationManifest`. The following choices work
+in the root `build.gradle.kts` and were verified with Fingerprint 5.20.0 and Gradle 9.9.4.
 
 **Include Maven files.** Use the standard producer even if only an included build publishes.
 Select builds with `fingerprintConfig.includedBuilds`. The production report includes them even
@@ -467,7 +469,7 @@ This includes future publishers automatically. A nonpublishing project adds no f
 If another project publishes internally and stays out of this release, replace the
 `publicationProjects` line with `publicationProjects.set(setOf("api", "bom"))`.
 
-The January 2027 major release will select all subprojects in each selected build by
+Fingerprint 6 selects all subprojects in each selected build by
 default. To keep Maven selection tied to production across the upgrade, set
 `publicationProjects.set(includedProjects)` now. Explicit project lists still apply.
 If only some publications ship from a selected project, also
@@ -522,9 +524,9 @@ Run `./gradlew generatePublicationFingerprints -Pversion=5.11.1` to generate pub
 write `build/publication-fingerprints.tsv`. The task needs no baseline, destination or publishing
 credentials. It runs artifact and descriptor producers without uploading files.
 
-The root participates automatically. On 5.x, the inventory follows `fingerprintConfig.includedProjects`
-(all subprojects unless restricted). Set `publicationProjects` by name to replace that selection for
-publications only. An empty set selects all subprojects, even when you track fewer production inputs.
+The root participates automatically. Fingerprint 6 selects all subprojects independently of
+`fingerprintConfig.includedProjects`. Set `publicationProjects` by name to narrow Maven coverage. An empty set selects
+all subprojects, even when you track fewer production inputs.
 
 ```kotlin
 fingerprintConfig {

@@ -25,16 +25,6 @@ class ListWorkCardFieldsSettingsFileCliTest : ListWorkCardFieldsTestSpec {
         return runPackagedCli(workspace, "list").listing()
     }
 
-    override fun orderedListing(status: String, completion: String, direction: String?): Listing {
-        workspace.writeSettingsFile(
-            "fields" to configuredFields,
-            "status" to "\"$status\"",
-            "completion" to "\"$completion\"",
-            *listOfNotNull(direction?.let { "direction" to "\"$it\"" }).toTypedArray(),
-        )
-        return runPackagedCli(workspace, "list").listing()
-    }
-
     override fun list(): String = runPackagedCli(workspace, "list").successfulReport()
 
     override fun listFiltered(field: String, value: String, operator: String?): String = filtered(field, value, operator).successfulReport()

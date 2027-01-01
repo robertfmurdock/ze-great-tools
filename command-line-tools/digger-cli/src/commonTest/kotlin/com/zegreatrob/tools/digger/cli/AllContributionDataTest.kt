@@ -110,6 +110,7 @@ class AllContributionDataTest : AllContributionTestSpec {
         val all = Json.parseToJsonElement(history.stdout).jsonObject.getValue("data").jsonArray
         selected.assertIsEqualTo(all.single { it.jsonObject["tagName"]?.jsonPrimitive?.content == "v2" }.jsonObject)
         selected["commitIds"]?.jsonArray?.map { it.jsonPrimitive.content }.assertIsEqualTo(listOf(second))
+        release.stderr.lines().count { "git ls-remote" in it }.assertIsEqualTo(1, release.stderr)
         val log = release.stderr.lines().single { "git --no-pager log " in it }
         log.endsWith("^$first $second").assertIsEqualTo(true, log)
     }
@@ -215,7 +216,7 @@ class AllContributionDataTest : AllContributionTestSpec {
     @Test
     fun unavailablePublisherFailsAsJsonWithoutCredits() = setup(object {}) {
         initializeGitRepo(listOf("first")).addRemote("offline", "$projectDir/unavailable")
-        """{"requireFreshTags":true,"tagRemote":"offline"}""".writeToFile("$projectDir/.digger")
+        """{"tagRemote":"offline"}""".writeToFile("$projectDir/.digger")
     } exercise {
         cli().test(listOf("all-contribution-data", projectDir, "--format=json"))
     } verify { result ->

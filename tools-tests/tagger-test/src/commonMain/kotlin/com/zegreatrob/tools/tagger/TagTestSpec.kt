@@ -7,7 +7,6 @@ import com.zegreatrob.tools.adapter.git.GitAdapter
 import com.zegreatrob.tools.adapter.git.runProcess
 import com.zegreatrob.tools.cli.writeToFile
 import com.zegreatrob.tools.tagger.core.TagErrors
-import com.zegreatrob.tools.tagger.core.TagWarnings
 import com.zegreatrob.tools.test.git.addCommitWithMessage
 import com.zegreatrob.tools.test.git.createTempDirectory
 import com.zegreatrob.tools.test.git.getEnvironmentVariable
@@ -161,31 +160,15 @@ interface TagTestSpec {
     }
 
     @Test
-    fun omittedReleaseSettingsWarnBeforePushingAllLocalTags() = setup(object {
-        val origin = createTempDirectory()
-    }) {
-        configureWithOverrides(releaseBranch = "master", userName = "Test", userEmail = "test@example.org", provenance = null, failOnTagConflict = null)
-        runProcess(listOf("git", "init", "--bare"), origin)
-        initializeGitRepo(listOf("init", "[patch] change"), "1.2.0", origin)
-    } exercise {
-        execute("1.2.1")
-    } verifyAnd { result ->
-        val message = result.assertIsOfType<TestResult.Success>().message
-        message.contains("WARNING: ${TagWarnings.OMITTED_PUSH_SCOPE}").assertIsEqualTo(true, message)
-        message.contains("WARNING: ${TagWarnings.OMITTED_PROVENANCE}").assertIsEqualTo(true, message)
-        message.contains("WARNING: ${TagWarnings.OMITTED_CONFLICT_CHECK}").assertIsEqualTo(true, message)
-        GitAdapter(origin).listAllTagNames().sorted().assertIsEqualTo(listOf("1.2.0", "1.2.1"))
-    } teardown {
-        removeDirectory(origin)
-    }
+    fun omittedScopeLeavesTheBaselineLocal() = checkScope(null, expectedRemoteTags = listOf("1.2.1"))
 
     @Test
-    fun explicitAllPushesTheUnpublishedBaselineWithoutAScopeWarning() = checkExplicitScope("all", expectedRemoteTags = listOf("1.2.0", "1.2.1"))
+    fun explicitAllPushesTheUnpublishedBaseline() = checkScope("all", expectedRemoteTags = listOf("1.2.0", "1.2.1"))
 
     @Test
-    fun explicitRequestedLeavesTheBaselineLocalWithoutAScopeWarning() = checkExplicitScope("requested", expectedRemoteTags = listOf("1.2.1"))
+    fun explicitRequestedLeavesTheBaselineLocal() = checkScope("requested", expectedRemoteTags = listOf("1.2.1"))
 
-    private fun checkExplicitScope(pushScope: String, expectedRemoteTags: List<String>) = setup(object {
+    private fun checkScope(pushScope: String?, expectedRemoteTags: List<String>) = setup(object {
         val origin = createTempDirectory()
         lateinit var git: GitAdapter
     }) {
@@ -208,7 +191,7 @@ interface TagTestSpec {
 
     fun trackingRelease(origin: String): GitAdapter {
         configureWithDefaults()
-        """{"releaseBranch":"master","provenance":"required","userName":"Test","userEmail":"test@example.org"}"""
+        """{"releaseBranch":"master","userName":"Test","userEmail":"test@example.org"}"""
             .writeToFile("$projectDir/.tagger")
         runProcess(listOf("git", "init", "--bare"), origin)
         return initializeGitRepo(
@@ -288,12 +271,12 @@ interface TagTestSpec {
     }
 
     @Test
-    fun requiredVerificationExplainsHowToTransferMissingRecordBeforeTagging() = setup(object {
+    fun omittedProvenanceExplainsHowToTransferMissingRecordBeforeTagging() = setup(object {
         val version = "1.0.0"
         lateinit var git: GitAdapter
     }) {
         configureWithDefaults()
-        """{"releaseBranch":"master","provenance":"required"}""".writeToFile("$projectDir/.tagger")
+        """{"releaseBranch":"master"}""".writeToFile("$projectDir/.tagger")
         git = initializeGitRepo(listOf("init", "[patch] change"))
     } exercise {
         execute(version)
@@ -575,7 +558,7 @@ interface TagTestSpec {
     }
 
     @Test
-    fun failOnTagConflictRejectsAnotherTagOnHeadEvenWhenWarningsAreAllowed() = setup(object {
+    fun defaultConflictCheckRejectsAnotherTagOnHeadEvenWhenWarningsAreAllowed() = setup(object {
         val origin = createTempDirectory()
         lateinit var git: GitAdapter
     }) {
@@ -585,7 +568,7 @@ interface TagTestSpec {
             userEmail = "test@example.org",
             warningsAsErrors = false,
             pushScope = "requested",
-            failOnTagConflict = true,
+            failOnTagConflict = null,
         )
         runProcess(listOf("git", "init", "--bare"), origin)
         git = initializeGitRepo(listOf("init"), initialTag = "1.0.3", remoteUrl = origin)
@@ -638,7 +621,7 @@ interface TagTestSpec {
     @Test
     fun tagWillFailWhenTagsCannotBePushedAndWarningsAreNotErrors() = setup(object {
         val version = "1.0.0"
-        val expectedError = "Command failed: git push --tags"
+        val expectedError = "Command failed: git push --no-follow-tags -- origin refs/tags/$version:refs/tags/$version"
         lateinit var gitAdapter: GitAdapter
         lateinit var originGitAdapter: GitAdapter
     }) {

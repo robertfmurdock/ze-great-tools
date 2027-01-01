@@ -74,41 +74,17 @@ fun WorkCardLayout.listWorkCards(
     filter: WorkCardFilter? = null,
 ): List<ListedWorkCard> = sortedWorkCards(selection, null, fields, filter)
 
-@Deprecated(
-    "Completion only dates archived paths. Use sortedWorkCards with entered or field:NAME. The next major release will remove this overload.",
-    ReplaceWith("sortedWorkCards(selection, if (completion == \"git\") \"entered\" else completion, fields, filter, direction)"),
-)
-fun WorkCardLayout.listWorkCards(
-    selection: WorkCardListStatus,
-    fields: List<WorkCardField> = emptyList(),
-    filter: WorkCardFilter? = null,
-    completion: String?,
-    direction: String? = null,
-    warn: (String) -> Unit = {},
-): List<ListedWorkCard> = sortedWorkCards(selection, null, fields, filter, direction, completion, warn)
-
 fun WorkCardLayout.sortedWorkCards(
     selection: WorkCardListStatus,
     sort: String?,
     fields: List<WorkCardField> = emptyList(),
     filter: WorkCardFilter? = null,
     direction: String? = null,
-    completion: String? = null,
     warn: (String) -> Unit = {},
 ): List<ListedWorkCard> {
-    val order = cardOrder(sort, completion, direction, fields)
-    completion?.let { warn(completionDeprecation(it)) }
+    val order = cardOrder(sort, direction, fields)
     val cards = readCards(selection, ListingFields(fields, filter))
     return orderCards(cards, order, warn).withDisplayValues(fields)
-}
-
-private fun completionDeprecation(completion: String): String {
-    val replacement = if (completion == "git") {
-        "--sort=entered, which also dates active cards and can date renamed cards differently"
-    } else {
-        "--sort=$completion, which also dates active cards"
-    }
-    return "--completion=$completion is deprecated. The next major release will remove it. To migrate now, use $replacement."
 }
 
 internal fun WorkCardLayout.readCards(selection: WorkCardListStatus, listing: ListingFields) = selectedLocations(selection).flatMap { (status, directory) -> cardsAt(status, directory, listing) }

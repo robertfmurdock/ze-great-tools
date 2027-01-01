@@ -9,9 +9,9 @@ import kotlinx.serialization.Serializable
 @Serializable
 @InternalToolsApi
 data class TaggerConfig(
-    @ConventionSetting("Push all local tags (all, default) or only the new tag (requested).")
+    @ConventionSetting("Push only the new tag (requested, default) or all local tags (all).")
     val pushScope: String? = null,
-    @ConventionSetting("Verify the calculated version and commit before tagging (disabled or required).")
+    @ConventionSetting("Verify the calculated version and commit before tagging (required by default, or disabled).")
     val provenance: String? = null,
     @ConventionSetting("Calculation record path relative to the target repository or absolute.")
     val provenanceFile: String? = null,
@@ -43,7 +43,7 @@ data class TaggerConfig(
     val revertRegex: String? = null,
     @ConventionSetting(CommitConventionDescriptions.VERSION_SCOPE)
     val versionRegexScope: String? = null,
-    @ConventionSetting("Fail tagging when HEAD has a different tag and lacks the requested tag.")
+    @ConventionSetting("Fail by default when HEAD has another tag and lacks the requested tag.")
     val failOnTagConflict: Boolean? = null,
 )
 

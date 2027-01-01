@@ -868,13 +868,12 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
     }
 
     @Test
-    fun `strict staging rejects a changed retained main resource before parallel uploads`() = staleInput("assets/a.txt")
+    fun `default staging rejects a changed retained main resource before parallel uploads`() = staleInput("assets/a.txt")
 
     @Test
-    fun `strict staging rejects a changed retained generator template before parallel uploads`() = staleInput("templates/g.txt")
+    fun `strict staging rejects a changed retained generator template before parallel uploads`() = staleInput("templates/g.txt", strict)
 
     private val strict = "-PstrictSelectiveInputs=true"
-    private val strictInputWarning = "WARNING: strictSelectiveInputs is omitted"
 
     private fun prepareRetainedPlugin() {
         writeProjectFile("plugins/plugin/assets/a.txt", "before")
@@ -893,7 +892,7 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
         )
     }
 
-    private fun staleInput(path: String) = setup(object {
+    private fun staleInput(path: String, vararg mode: String) = setup(object {
         val plugin = projectDir("plugins/plugin")
         val jar = plugin.resolve("build/libs/plugin-1.jar")
         val module = plugin.resolve("build/publications/pluginMaven/module.json")
@@ -906,7 +905,7 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
         fun repository() = projectDir("repo").walk().filter { it.isFile }.associateWith { it.readBytes().toList() }
     }) {
         prepareRetainedPlugin()
-        runRoot("planSelectivePublication", "--candidate=2", strict)
+        runRoot("planSelectivePublication", "--candidate=2", *mode)
         check(action() == "retain")
         check(plan.readLines().any { it.startsWith("sample:other\t2\tadvance\t") })
         check(content() == "before" && checksum() in module.readText())
@@ -914,9 +913,9 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
     } exercise {
         val original = checksum()
         val before = repository()
-        val rejected = runRoot("stageSelectivePublication", "--parallel", "--continue", strict, failure = true)
+        val rejected = runRoot("stageSelectivePublication", "--parallel", "--continue", *mode, failure = true)
         val after = repository()
-        runRoot("planSelectivePublication", "--candidate=2", strict)
+        runRoot("planSelectivePublication", "--candidate=2", *mode)
         object {
             val failure = rejected
             val untouched = before == after
@@ -985,7 +984,6 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
     } exercise {
         runRoot("stageSelectivePublication", strict, "--parallel")
     } verify { result ->
-        result.output.contains(strictInputWarning).assertIsEqualTo(false)
         result.tasks.map { it.path }.filter { it.startsWith(":plugins:plugin:") || it.startsWith(":libraries:bom:") }
             .assertIsEqualTo(emptyList())
         result.task(":libraries:other:publishMainPublicationToSelectiveRepository")?.outcome
@@ -1015,7 +1013,6 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
     } verify { result ->
         result.rejected.output.contains("same strictSelectiveInputs").assertIsEqualTo(true)
         result.sourceChange.output.contains("Stale selective publication plan").assertIsEqualTo(true)
-        result.replay.output.contains(strictInputWarning).assertIsEqualTo(false)
         result.replay.task(":libraries:other:publishMainPublicationToSelectiveRepository")?.outcome
             .assertIsEqualTo(TaskOutcome.SUCCESS)
     }
@@ -1070,22 +1067,14 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
     }
 
     @Test
-    fun `listing tasks between planning and staging preserves the plan without repeating the strict input warning`() = setup(object {}) {
+    fun `listing tasks between planning and staging preserves the plan`() = setup(object {}) {
         changePlatformAfterInventoryRelease("bom")
     } exercise {
-        val planned = runRoot("planSelectivePublication", "--candidate=2")
-        val listed = runRoot("tasks", "--all")
-        val staged = runRoot("stageSelectivePublication")
-        listOf(planned, listed, staged)
-    } verify { (planned, listed, staged) ->
+        runRoot("planSelectivePublication", "--candidate=2")
+        runRoot("tasks", "--all")
+        runRoot("stageSelectivePublication")
+    } verify { staged ->
         staged.task(":stageSelectivePublication")?.outcome.assertIsEqualTo(TaskOutcome.SUCCESS)
-        listed.output.contains(strictInputWarning).assertIsEqualTo(false)
-        listOf(planned, staged).forEach { result ->
-            val warnings = result.output.lines().filter { strictInputWarning in it }
-            warnings.size.assertIsEqualTo(1, result.output)
-            warnings.single().contains("-PstrictSelectiveInputs=false").assertIsEqualTo(true)
-            warnings.single().contains("-PstrictSelectiveInputs=true").assertIsEqualTo(true)
-        }
     }
 
     @Test

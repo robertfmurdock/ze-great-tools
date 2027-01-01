@@ -13,7 +13,6 @@ import com.zegreatrob.tools.digger.json.toConventionRegex
 import org.gradle.api.GradleException
 import org.gradle.api.logging.Logging
 import org.gradle.api.model.ObjectFactory
-import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.Optional
@@ -70,11 +69,9 @@ open class DiggerExtension(private val objectFactory: ObjectFactory) {
     val annotatedTagsOnly: Property<Boolean> = objectFactory.property(Boolean::class.java)
         .convention(fileConfig.map { it.annotatedTagsOnly ?: DiggerCore.Defaults.ANNOTATED_TAGS_ONLY })
 
-    private val freshTagsDefault = ConventionUse()
-
     @Input
     val requireFreshTags: Property<Boolean> = objectFactory.property(Boolean::class.java)
-        .convention(fileConfig.map { it.requireFreshTags ?: freshTagsDefault.default(DiggerCore.Defaults.REQUIRE_FRESH_TAGS) })
+        .convention(fileConfig.map { it.requireFreshTags ?: DiggerCore.Defaults.REQUIRE_FRESH_TAGS })
 
     @Input
     val includeCommitIds: Property<Boolean> = objectFactory.property(Boolean::class.java)
@@ -99,13 +96,6 @@ open class DiggerExtension(private val objectFactory: ObjectFactory) {
             workingDirectory = workingDirectory.get().absolutePath,
             commandLogger = if (showCommands.get()) logger else null,
         )
-
-    /** Warnings decided by configuration alone. A property, so the configuration cache stores the decision with this extension. */
-    internal val configurationWarnings: ListProperty<String> = objectFactory.listProperty(String::class.java)
-
-    internal fun decideConfigurationWarnings(): List<String> = listOfNotNull(
-        DiggerCore.FRESH_TAGS_DEFAULT_CHANGE.takeIf { freshTagsDefault.wasUsedAfterResolving { requireFreshTags.get() } },
-    )
 
     private fun core(warn: (String) -> Unit, collectIds: Boolean?) = DiggerCore(
         label = label.get().ifBlank { null },
@@ -139,9 +129,9 @@ open class DiggerExtension(private val objectFactory: ObjectFactory) {
         throw GradleException(exception.message ?: "", exception)
     }
 
-    fun allContributionData() = allContributionData(configurationWarnings.get())
+    fun allContributionData() = allContributionData(emptyList())
 
-    fun currentContributionData() = currentContributionData(configurationWarnings.get())
+    fun currentContributionData() = currentContributionData(emptyList())
 
     internal fun allContributionData(configurationWarnings: List<String>, collectIds: Boolean? = null) = reporting(configurationWarnings) { warn ->
         core(warn, collectIds).allContributionData()

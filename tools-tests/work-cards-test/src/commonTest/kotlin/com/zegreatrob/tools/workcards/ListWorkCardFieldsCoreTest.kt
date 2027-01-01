@@ -21,15 +21,6 @@ class ListWorkCardFieldsCoreTest : ListWorkCardFieldsTestSpec {
             .toText(selection).let { Listing(it, warnings) }
     }
 
-    @Suppress("DEPRECATION")
-    override fun orderedListing(status: String, completion: String, direction: String?): Listing {
-        val warnings = mutableListOf<String>()
-        val selection = WorkCardListStatus.valueOf(status.uppercase())
-        return WorkCardLayout(WorkspaceFile(workspace.path), "agents.d/work", "agents.d/work_completed")
-            .listWorkCards(selection, fields(), completion = completion, direction = direction, warn = warnings::add)
-            .toText(selection).let { Listing(it, warnings) }
-    }
-
     override fun list(): String = WorkCardLayout(
         WorkspaceFile(workspace.path),
         WorkCardLayout.DEFAULT_ACTIVE_DIRECTORY,

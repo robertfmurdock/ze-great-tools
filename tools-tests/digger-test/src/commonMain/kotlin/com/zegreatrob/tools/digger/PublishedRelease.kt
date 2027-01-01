@@ -11,7 +11,7 @@ internal fun publishReleasesAndRemoveLocalV1(origin: String, projectDir: String)
     publish(origin, projectDir, lightweight = false)
     runProcess(listOf("git", "tag", "-d", "v1"), projectDir)
     runProcess(listOf("git", "tag", "excluded"), projectDir)
-    """{"requireFreshTags":true,"tagRegex":"v[0-9]+"}""".writeToFile("$projectDir/.digger")
+    """{"tagRegex":"v[0-9]+"}""".writeToFile("$projectDir/.digger")
 }
 
 internal fun restoreV1(projectDir: String) {

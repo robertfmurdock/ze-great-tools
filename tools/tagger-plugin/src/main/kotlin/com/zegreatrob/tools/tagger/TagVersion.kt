@@ -71,13 +71,8 @@ abstract class TagVersion : DefaultTask() {
     @get:Input
     abstract val configurationWarnings: ListProperty<String>
 
-    /** Legacy eager assignment. Prefer versionProperty.set(provider) for lazy configuration. */
-    @get:Internal
-    lateinit var version: String
-
     @get:Input
     val versionProperty: Property<String> = project.objects.property(String::class.java)
-        .convention(project.provider { version })
 
     @TaskAction
     fun execute() {

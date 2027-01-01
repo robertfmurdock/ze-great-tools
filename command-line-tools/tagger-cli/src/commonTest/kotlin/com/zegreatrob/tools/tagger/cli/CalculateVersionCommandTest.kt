@@ -316,7 +316,7 @@ class CalculateVersionCommandTest : CalculateVersionConventionFileTestSpec {
     }
 
     @Test
-    fun jsonOutputGoesToStdout() = setup(object {
+    fun stableJsonResultAndStderrIdentifyTheSameCalculationRecord() = setup(object {
         val commits = listOf("init", "[patch] commit 1")
         val initialTag = "1.2.3"
     }) {
@@ -331,8 +331,11 @@ class CalculateVersionCommandTest : CalculateVersionConventionFileTestSpec {
         cli().test(baseArguments)
     } verify { result ->
         result.statusCode.assertIsEqualTo(0)
-        result.stdout.contains("\"status\"").assertIsEqualTo(true, "JSON should be in stdout")
-        result.stderr.isEmpty().assertIsEqualTo(true, "JSON mode should not write to stderr for success")
+        val json = Json.parseToJsonElement(result.stdout).jsonObject
+        json.getValue("status").jsonPrimitive.content.assertIsEqualTo("success")
+        val record = json.getValue("data").jsonObject.getValue("provenanceFile").jsonPrimitive.content
+        record.endsWith("/.git/tagger-calculation").assertIsEqualTo(true, record)
+        result.stderr.trim().assertIsEqualTo("Calculation record: $record")
     }
 
     @Test

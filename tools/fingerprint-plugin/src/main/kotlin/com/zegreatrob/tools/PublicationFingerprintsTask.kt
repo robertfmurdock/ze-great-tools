@@ -1,10 +1,8 @@
 package com.zegreatrob.tools
 
-import com.zegreatrob.tools.fingerprint.ConventionUse
 import com.zegreatrob.tools.fingerprint.FingerprintExtension
 import com.zegreatrob.tools.fingerprint.FingerprintWarnings
 import com.zegreatrob.tools.fingerprint.KlibWarnings
-import com.zegreatrob.tools.fingerprint.OMITTED_PUBLICATION_PROJECTS
 import com.zegreatrob.tools.fingerprint.klibWarnings
 import com.zegreatrob.tools.fingerprint.row
 import com.zegreatrob.tools.fingerprint.toHex
@@ -45,10 +43,7 @@ fun Project.includedPublicationManifest(buildName: String): FileCollection {
         .builtBy(build.task(":generatePublicationFingerprints"))
 }
 
-internal fun Project.registerPublicationFingerprints(
-    extension: FingerprintExtension,
-    publicationProjectsUse: ConventionUse,
-): TaskProvider<PublicationFingerprintsTask> {
+internal fun Project.registerPublicationFingerprints(extension: FingerprintExtension): TaskProvider<PublicationFingerprintsTask> {
     val local = publicationIndex()
     return tasks.register("generatePublicationFingerprints", PublicationFingerprintsTask::class.java) { task ->
         task.group = "verification"
@@ -67,12 +62,6 @@ internal fun Project.registerPublicationFingerprints(
             },
         )
         task.manifest.set(layout.buildDirectory.file("publication-fingerprints.tsv"))
-        task.configurationWarnings.set(
-            provider {
-                val usedDefault = publicationProjectsUse.wasUsedAfterResolving { extension.publicationProjects.get() }
-                listOfNotNull(OMITTED_PUBLICATION_PROJECTS.takeIf { usedDefault })
-            },
-        )
     }
 }
 

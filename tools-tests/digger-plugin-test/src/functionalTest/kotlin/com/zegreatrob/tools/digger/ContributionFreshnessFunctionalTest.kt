@@ -32,7 +32,12 @@ class ContributionFreshnessFunctionalTest {
     fun cleanup() = removeDirectory(projectDir)
 
     @Test
-    fun extensionRequiresPublisherBeforeEitherTaskExportsCredits() = setup(object {
+    fun unavailablePublisherBlocksBothExportsByDefault() = assertUnavailablePublisherBlocksExports("")
+
+    @Test
+    fun extensionRequiresPublisherBeforeEitherTaskExportsCredits() = assertUnavailablePublisherBlocksExports("requireFreshTags.set(true)")
+
+    private fun assertUnavailablePublisherBlocksExports(verification: String) = setup(object {
         val envFile = File(projectDir, "github-env")
     }) {
         git.addRemote("releases", "$projectDir/unavailable")
@@ -40,7 +45,7 @@ class ContributionFreshnessFunctionalTest {
             """
 
             digger {
-                requireFreshTags.set(true)
+                $verification
                 tagRemote.set("releases")
             }
             """.trimIndent(),

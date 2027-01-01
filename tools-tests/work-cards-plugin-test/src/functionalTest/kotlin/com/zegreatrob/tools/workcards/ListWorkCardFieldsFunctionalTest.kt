@@ -20,15 +20,6 @@ class ListWorkCardFieldsFunctionalTest : ListWorkCardFieldsTestSpec {
         *listOfNotNull(direction?.let { "--direction=$it" }).toTypedArray(),
     ).runCapturingStreams().listing()
 
-    override fun orderedListing(status: String, completion: String, direction: String?): Listing = workCardsRunner(
-        workspace,
-        "listWorkCards",
-        "-q",
-        "--card-status=$status",
-        "--completion=$completion",
-        *listOfNotNull(direction?.let { "--direction=$it" }).toTypedArray(),
-    ).runCapturingStreams().listing()
-
     private fun Streams.listing() = Listing(stdout.trimEnd(), stderr.lines().filter { it.isNotEmpty() }.map { it.removePrefix("WARNING: ") })
 
     override fun list(): String = workCardsRunner(workspace, "listWorkCards", "-q").build().output.trimEnd()

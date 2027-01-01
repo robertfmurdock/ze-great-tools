@@ -41,6 +41,7 @@ Returns version information including snapshot status and reasons.
   data: {
     version: string,           // Semantic version string (e.g., "1.2.3-SNAPSHOT")
     snapshot: boolean,         // true if this is a snapshot version
+    provenanceFile?: string,   // Record path for a stable calculation with provenance enabled
     snapshotReasons?: string[], // Omitted when empty
     warnings?: string[]         // Omitted when empty
   }
@@ -102,11 +103,11 @@ Creates a git tag and optionally pushes it to the remote.
 
 **Error Codes:**
 
-- `TAG_ERROR` covers Git failures and tagging policy errors. Git failures exit 1. By default a policy
-  skip returns this error with exit 0 when warnings are allowed and exit 1 when warnings are strict.
+Git failures and tagging policy errors return `TAG_ERROR` and exit 1. By default, a different tag
+on HEAD without the requested release tag is an error even in a dry run. With
+`--fail-on-tag-conflict=false`, policy skips return `TAG_ERROR` and exit 0 when warnings are allowed.
 
-With `--fail-on-tag-conflict=true`, a different tag on HEAD without the requested release tag produces
-`TAG_ERROR` and exit 1 even in a dry run. Other policy skips with warnings allowed exit 0 and return
+With the Tools 6 defaults, a policy skip such as being on a different branch exits 0 and returns
 
 ```json
 {
@@ -116,11 +117,13 @@ With `--fail-on-tag-conflict=true`, a different tag on HEAD without the requeste
 ```
 
 Strict warnings still turn skips into errors. Successful dry runs print a text preview even in JSON mode.
-For a real attempt, [gate publication on success](../command-line-tools/tagger-cli/README.md#stop-publication-on-a-conflicting-tag).
+For a real
+attempt, [gate publication on success](../command-line-tools/tagger-cli/README.md#stop-publication-on-a-conflicting-tag).
 
 ## Digger CLI
 
-All Digger reports exit unsuccessfully and return an error envelope without `data` when optional tag verification fails.
+Digger verifies tags against the publisher by default. Use `--no-require-fresh-tags` for a local report.
+When verification fails, all reports exit unsuccessfully and return an error envelope without `data`.
 The `code` distinguishes `TAG_MISMATCH`, `TAG_AUTHENTICATION_FAILED`, `TAG_HOST_KEY_FAILED`,
 `TAG_PUBLISHER_TIMEOUT`, and `TAG_PUBLISHER_UNAVAILABLE`. Other verification errors, including ambiguous
 remote selection, return `TAG_VERIFICATION_FAILED`.

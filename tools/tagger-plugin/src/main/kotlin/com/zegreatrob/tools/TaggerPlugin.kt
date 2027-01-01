@@ -118,9 +118,8 @@ class TaggerPlugin : Plugin<Project> {
             task.majorRegex.set(tagger.majorRegex)
             task.exportToGithubEnv.set(exportToGithub != null)
             task.warningsAsErrors.set(tagger.warningsAsErrors)
-            task.provenance.set(tagger.calculationProvenance)
+            task.provenance.set(tagger.provenance)
             task.provenanceFile.set(tagger.provenanceFile)
-            task.configurationWarnings.set(project.provider { tagger.calculationWarnings(task) })
             task.showCommands.set(tagger.showCommands)
         }
     }
@@ -136,14 +135,11 @@ class TaggerPlugin : Plugin<Project> {
         task.warningsAsErrors.set(tagger.warningsAsErrors)
         task.pushScope.set(tagger.pushScope)
         task.failOnTagConflict.set(tagger.failOnTagConflict)
-        task.configurationWarnings.set(project.provider { tagger.tagWarnings(task) })
-        task.provenance.set(tagger.tagProvenance)
+        task.provenance.set(tagger.provenance)
         task.provenanceFile.set(tagger.provenanceFile)
         tagger.allowDetachedHeadProperty.orNull?.let { task.allowDetachedHead.set(it) }
         task.showCommands.set(tagger.showCommands)
-        val initial = project.version.toString()
-        task.version = initial
-        task.versionProperty.convention(project.provider { if (task.version == initial) tagger.releaseVersion.get() else task.version })
+        task.versionProperty.convention(tagger.releaseVersion)
         task.skipSnapshots(tagger, task.versionProperty)
         task.mustRunAfter(project.tasks.named("check"))
         task.mustRunAfter(project.provider { project.getTasksByName("check", true).toList() })
@@ -295,9 +291,7 @@ class TaggerPlugin : Plugin<Project> {
         task.gitDirectory.set(tagger.gitDirectory)
         task.releaseBranch.set(tagger.releaseBranchProperty)
         task.showCommands.set(tagger.showCommands)
-        val initial = project.version.toString()
-        task.version = initial
-        task.versionProperty.convention(project.provider { if (task.version == initial) version.get() else task.version })
+        task.versionProperty.convention(version)
         task.skipSnapshots(tagger, task.versionProperty)
         task.dependsOn(project.tasks.named("assemble"))
         task.mustRunAfter(project.tasks.named("check"))

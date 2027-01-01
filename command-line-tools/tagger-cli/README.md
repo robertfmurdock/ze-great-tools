@@ -134,10 +134,14 @@ tagger calculate-version
 
 ### Tag
 
-After creating an annotated tag, `tag` pushes **all local tags** by default to Git’s configured push destination.
-Preview with `tagger tag --version 1.2.1 --push-scope=requested --dry-run=true`. Remove the dry-run flag to push
-only that tag. The Action accepts `push-scope: requested`. Both inherit `"pushScope": "requested"` from `.tagger`
-when omitted. A matching local tag returns success without pushing. Check the remote to confirm delivery.
+By default, `tag` verifies the version and commit against the record saved by `calculate-version` and
+pushes only the requested tag to Git’s configured destination. Transfer the record with the build
+across runners. Use `--provenance=disabled` for independently supplied versions.
+
+Preview with `tagger tag --version 1.2.1 --dry-run=true`. Remove the dry-run flag to push.
+Use `--push-scope=all` or the Action input `push-scope: all` to publish every local tag.
+Both inherit `pushScope` from `.tagger` when omitted. A matching local tag returns success without
+pushing. Check the remote to confirm delivery.
 
 We recommend this command only is run after the build is validated. Use discernment to decide if it should happen before
 publication of artifacts, or afterward.
@@ -371,13 +375,12 @@ tagger tag --version 1.2.3 --release-branch main --format=json
 
 ### Stop publication on a conflicting tag
 
-Use `--fail-on-tag-conflict=true` to fail a release when HEAD has a different tag and lacks the requested
+By default, a release fails when HEAD has a different tag and lacks the requested
 one. With `1.0.3` on HEAD, requesting `1.0.9` reports both names and exits 1, even in a dry run or on the
 wrong branch. With warnings allowed, a wrong branch alone returns `{"status":"skipped","reason":"..."}`
 and exits 0. Strict warnings make that skip an error.
 
 Fetch the tags before running this check. It only sees local refs. Snapshot versions still skip tagging.
-Strict configuration warnings can stop the command earlier, so specify the push scope explicitly.
 For a release job with Git identity and push access, set `VERSION` to the calculated release version.
 This Bash example uses `jq` and your project's `publish-artifacts` command.
 
@@ -393,9 +396,8 @@ fi
 A conflict stops the assignment. A skip bypasses publication. A matching local tag counts as success
 without another push. Verify the remote ref separately if your job needs proof of delivery.
 
-Upgrade JSON readers and any [Tagger Action](../../examples/github-actions-action/README.md) before setting
-`"failOnTagConflict": true` in `.tagger` or a shared convention file. Older Actions can reject `skipped`.
-Omitting the setting or overriding it with `--fail-on-tag-conflict=false` keeps the original behavior.
+Upgrade JSON readers and any [Tagger Action](../../examples/github-actions-action/README.md) before adopting v6.
+Older Actions can reject `skipped`. To keep the earlier behavior, set `--fail-on-tag-conflict=false`.
 With warnings allowed, even a conflict then returns `TAG_ERROR` with exit 0.
 
 ### Build Automation Examples
@@ -480,7 +482,7 @@ usually indicates a configuration issue.
 #### Policy Violation Warnings (tag command)
 
 By default, `tag` warns when policy prevents tagging. The [conflict option](#stop-publication-on-a-conflicting-tag)
-can make a different tag on HEAD fatal independently of strict mode.
+makes a different tag on HEAD fatal by default, even outside strict mode.
 
 ```
 skipping tag due to not on release branch main - branch was feature/xyz
@@ -494,9 +496,8 @@ workflow.
 
 ### Strict Mode (warningsAsErrors)
 
-Strict mode fails builds on warnings. In 5.x, choose provenance explicitly for both calculation and tagging.
-For tagging, also choose push scope and conflict checking. Omitting these settings warns about the v6 defaults.
-The examples below opt into those defaults. Keep the calculation record with the build and tag the tested commit.
+Strict mode fails builds on warnings. The examples below make the v6 defaults explicit.
+Keep the calculation record with the build and tag the tested commit.
 
 Strict mode only controls policy warnings. Git operation failures, such as an annotated tag that cannot be created or
 pushed, always exit with a nonzero status regardless of the `warningsAsErrors` setting.
@@ -578,7 +579,9 @@ Replace `<sha>` with the commit hash where the tag should point (often the same 
 
 ### Permission Errors When Pushing Tags
 
-**Error:** `Command failed: git push --tags (exit code 128)` or `exit code 403`
+A rejected push can report exit code 128 or HTTP 403. The default command for tag `1.2.3` on `origin`
+is `git push --no-follow-tags -- origin refs/tags/1.2.3:refs/tags/1.2.3`. With `--push-scope=all`
+the command is `git push --tags`.
 
 **Common causes:**
 

@@ -7,14 +7,14 @@
       "type": "object",
       "properties": {
         "pushScope": {
-          "description": "Push all local tags (all, default) or only the new tag (requested).",
+          "description": "Push only the new tag (requested, default) or all local tags (all).",
           "type": [
             "string",
             "null"
           ]
         },
         "provenance": {
-          "description": "Verify the calculated version and commit before tagging (disabled or required).",
+          "description": "Verify the calculated version and commit before tagging (required by default, or disabled).",
           "type": [
             "string",
             "null"
@@ -135,7 +135,7 @@
           ]
         },
         "failOnTagConflict": {
-          "description": "Fail tagging when HEAD has a different tag and lacks the requested tag.",
+          "description": "Fail by default when HEAD has another tag and lacks the requested tag.",
           "type": [
             "boolean",
             "null"

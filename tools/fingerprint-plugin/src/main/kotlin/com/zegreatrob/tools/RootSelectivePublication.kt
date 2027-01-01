@@ -1,8 +1,6 @@
 package com.zegreatrob.tools
 
 import com.zegreatrob.tools.fingerprint.FingerprintExtension
-import com.zegreatrob.tools.fingerprint.FingerprintWarnings
-import com.zegreatrob.tools.fingerprint.OMITTED_STRICT_SELECTIVE_INPUTS
 import com.zegreatrob.tools.fingerprint.toHex
 import org.gradle.StartParameter
 import org.gradle.api.Project
@@ -26,7 +24,7 @@ private fun List<String>.strictSection() = drop(4).dropWhile { it != STRICT_SECT
 
 private const val STRICT_INPUTS = "strictSelectiveInputs"
 
-private fun StartParameter.strictSelectiveInputs() = projectProperties[STRICT_INPUTS]?.toBooleanStrict() ?: false
+private fun StartParameter.strictSelectiveInputs() = projectProperties[STRICT_INPUTS]?.toBooleanStrict() ?: true
 
 private const val STAGE = "stageSelectivePublication"
 private const val PREPARE_DELIVERY = "prepareSelectiveDelivery"
@@ -128,12 +126,6 @@ private fun Project.configureSelectivePublication(
         return
     }
 
-    if (STRICT_INPUTS !in gradle.startParameter.projectProperties) {
-        // The root stage task runs after the included builds upload their publications.
-        gradle.taskGraph.whenReady {
-            FingerprintWarnings.reporting(fingerprint.warningsAsErrors.get(), logger) { it.report(OMITTED_STRICT_SELECTIVE_INPUTS) }
-        }
-    }
     if (staging) {
         require(receipt.isFile && records.resolve("plan.tsv").isFile) { "Missing selective publication plan. Run planSelectivePublication first." }
         val saved = receipt.readLines()

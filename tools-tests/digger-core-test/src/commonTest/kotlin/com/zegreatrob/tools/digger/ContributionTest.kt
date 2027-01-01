@@ -43,16 +43,6 @@ class ContributionTest {
         result.storyIds.assertIsEqualTo(listOf("TOOL-10", "TOOL-9", "TOOL-2"))
     }
 
-    @Test
-    @Suppress("DEPRECATION")
-    fun deprecatedStoryIdJoinsTheStoryIds() = setup(object {
-        val commits = listOf(commit(id = "only", message = "[TOOL-10] [TOOL-9] start"))
-    }) exercise {
-        MessageDigger().contribution(commits)
-    } verify { result ->
-        result.storyId.assertIsEqualTo("TOOL-10, TOOL-9")
-    }
-
     private fun commit(id: String, message: String) = CommitRef(
         id = id,
         authorEmail = "author@example.com",

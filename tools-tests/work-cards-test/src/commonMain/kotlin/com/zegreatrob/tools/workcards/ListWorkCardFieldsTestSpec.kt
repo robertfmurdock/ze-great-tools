@@ -14,9 +14,7 @@ interface ListWorkCardFieldsTestSpec {
     data class Listing(val report: String, val warnings: List<String>)
 
     fun sortedListing(status: String, sort: String, direction: String? = null): Listing
-    fun orderedListing(status: String, completion: String, direction: String? = null): Listing
     fun sorted(status: String, sort: String, direction: String? = null) = sortedListing(status, sort, direction).report
-    fun ordered(status: String, completion: String, direction: String? = null) = orderedListing(status, completion, direction).report
 
     fun listFiltered(field: String, value: String, operator: String? = null): String
     fun filterFailure(field: String, value: String, operator: String? = null): String
@@ -51,15 +49,15 @@ interface ListWorkCardFieldsTestSpec {
         commit(2)
         writeCard(".git/shallow", git("rev-parse", "HEAD"))
     } exercise {
-        val shallow = listOf(orderedListing("archived", "git"), sortedListing("archived", "created"), sortedListing("archived", "entered"))
+        val shallow = listOf(sortedListing("archived", "created"), sortedListing("archived", "entered"))
         workspace.resolve(".git/shallow").deleteRecursively()
         shallow to sortedListing("archived", "entered")
     } verify { (shallow, restored) ->
         shallow.map { it.report.rows() }.assertIsEqualTo(
-            listOf("completion", "created", "entered").map { listOf("- Older · $it unknown", "- Newer · $it unknown") },
+            listOf("created", "entered").map { listOf("- Older · $it unknown", "- Newer · $it unknown") },
         )
         shallow.map { it.shallowWarnings() }.assertIsEqualTo(
-            listOf("Archive completion", "Card creation", "Archive entry").map {
+            listOf("Card creation", "Archive entry").map {
                 listOf("This checkout is shallow. $it dates are unknown. Fetch full history and rerun, or sort by a recorded date field if your project has one.")
             },
         )
@@ -68,50 +66,6 @@ interface ListWorkCardFieldsTestSpec {
     }
 
     private fun Listing.shallowWarnings() = warnings.filter { it.startsWith("This checkout is shallow.") }
-
-    @Test
-    fun completionWarnsOfRemovalInTheNextMajorAndNamesItsSortReplacement() = setup(object {
-        val date = Field("done", "?", frontmatterKey = "done")
-    }) {
-        configure(listOf(date))
-        writeCard("agents.d/work_completed/CPL-1-a.md", "# Archived")
-    } exercise {
-        listOf(orderedListing("archived", "git"), orderedListing("archived", "field:done"), sortedListing("archived", "field:done"))
-    } verify { (byGit, byField, sorted) ->
-        val removal = "The next major release will remove it."
-        byGit.warnings.map { "--completion=git" in it && removal in it && "--sort=entered" in it }.assertIsEqualTo(listOf(true), "$byGit")
-        byField.warnings.map { "--completion=field:done" in it && removal in it && "--sort=field:done" in it }.assertIsEqualTo(listOf(true), "$byField")
-        sorted.warnings.assertIsEqualTo(emptyList())
-    }
-
-    @Test
-    fun oldestArchiveEntryUsesLatestMoveAndIgnoresLaterEdits() = setup(object {
-        val first = "agents.d/work_completed/CPL-1-first card.md"
-        val second = "agents.d/work_completed/CPL-2-second.md"
-        val active = "agents.d/work/CPL-1-first card.md"
-        val removed = "agents.d/work_completed/CPL-3-removed.md"
-    }) {
-        configure(emptyList())
-        git("init")
-        writeCard(first, "# First")
-        writeCard(removed, "# Removed")
-        commit(1)
-        workspace.resolve("agents.d/work").mkdirs()
-        git("mv", first, active)
-        git("rm", removed)
-        writeCard(second, "# Second")
-        commit(2)
-        git("mv", active, first)
-        commit(3)
-        writeCard(second, "# Edited")
-        commit(4)
-        writeCard(removed, "# Uncommitted")
-    } exercise {
-        ordered("archived", "git", "oldest")
-    } verify { report ->
-        report.lines().drop(2).map { it.substringBefore(" · [") }
-            .assertIsEqualTo(listOf("- Edited", "- First", "- Uncommitted · completion unknown"))
-    }
 
     private class January {
         val a = "agents.d/work/CPL-1-a.md"
@@ -156,11 +110,10 @@ interface ListWorkCardFieldsTestSpec {
         writeCard(renamed, "# Edited B")
         commit(14)
     } exercise {
-        listOf("created", "entered").map { sorted("archived", it) } + ordered("archived", "git")
-    } verify { reports ->
-        reports.map { it.rows() }.assertIsEqualTo(
-            listOf(listOf("- Edited B", "- A"), listOf("- A", "- Edited B"), listOf("- Edited B", "- A")),
-        )
+        sorted("archived", "created") to sorted("archived", "entered")
+    } verify { (created, entered) ->
+        created.rows().assertIsEqualTo(listOf("- Edited B", "- A"))
+        entered.rows().assertIsEqualTo(listOf("- A", "- Edited B"))
     }
 
     @Test
@@ -225,7 +178,7 @@ interface ListWorkCardFieldsTestSpec {
     }
 
     @Test
-    fun newestDatesFirstWithUnknownCompletionsLast() = setup(object {
+    fun fieldSortKeepsUnknownDatesLastInBothDirections() = setup(object {
         val date = Field("done", "2099-01-01", frontmatterKey = "done")
     }) {
         configure(listOf(date))
@@ -236,9 +189,9 @@ interface ListWorkCardFieldsTestSpec {
         writeCard("agents.d/work_completed/CPL-10-e.md", "---\ndone: 2024-02-29T00:00:00Z\n---\n# Ten")
         writeCard("agents.d/work_completed/CPL-12-f.md", "---\ndone: 2024-02-29T00:00:01Z\n---\n# Latest")
     } exercise {
-        sorted("all", "field:done", "oldest") to ordered("all", "field:done")
-    } verify { (sorted, report) ->
-        sorted.rows().assertIsEqualTo(
+        sorted("all", "field:done", "oldest") to sorted("all", "field:done")
+    } verify { (oldest, newest) ->
+        oldest.rows().assertIsEqualTo(
             listOf(
                 "- Four (archived) · 2024-02-29",
                 "- Ten (archived) · 2024-02-29T00:00:00Z",
@@ -248,14 +201,14 @@ interface ListWorkCardFieldsTestSpec {
                 "- Invalid (archived) · 2025-02-29 · field:done unknown",
             ),
         )
-        report.lines().drop(2).map { it.substringBefore(" · [") }.assertIsEqualTo(
+        newest.rows().assertIsEqualTo(
             listOf(
+                "- Active (active) · 2030-01-01",
                 "- Latest (archived) · 2024-02-29T00:00:01Z",
                 "- Four (archived) · 2024-02-29",
                 "- Ten (archived) · 2024-02-29T00:00:00Z",
-                "- Active (active) · 2030-01-01 · completion unknown",
-                "- Missing (archived) · 2099-01-01 · completion unknown",
-                "- Invalid (archived) · 2025-02-29 · completion unknown",
+                "- Missing (archived) · 2099-01-01 · field:done unknown",
+                "- Invalid (archived) · 2025-02-29 · field:done unknown",
             ),
         )
     }

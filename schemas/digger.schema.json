@@ -102,7 +102,7 @@
           ]
         },
         "requireFreshTags": {
-          "description": "Require matching local and advertised release tags before reporting.",
+          "description": "Require matching local and advertised release tags before reporting. Defaults to true.",
           "type": [
             "boolean",
             "null"

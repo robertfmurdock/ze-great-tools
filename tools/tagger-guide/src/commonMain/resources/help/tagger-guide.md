@@ -23,9 +23,8 @@ Display the Tagger fit assessment and workflow guide.
 
 ## Verify the commit before tagging
 
-Use CLI, Gradle plugin and Action builds supporting all three release settings. On 5.x, omitting provenance
-warns during calculation and tagging. Omitting push scope or conflict checking warns during tagging.
-To adopt the v6 defaults, commit this configuration in `.tagger` before calculating.
+By default, v6 requires the calculation record, pushes only the requested tag and fails on tag conflicts.
+To try these defaults on a compatible 5.x release, commit this configuration in `.tagger` before calculating.
 
 ```json
 {"releaseBranch":"main","provenance":"required","pushScope":"requested","failOnTagConflict":true}
@@ -70,12 +69,11 @@ Run `tagger tag --version 1.2.1 --push-scope=requested --dry-run=true` before pu
 the same local conditions and any required calculation record. It does not contact the receiver.
 Remove `--dry-run=true` to create and publish the annotated tag.
 
-- With no scope configured, Tagger runs `git push --tags`. This can publish **every local tag**, including
+- With `all`, Tagger runs `git push --tags`. This can publish **every local tag**, including
   unrelated or private tags. Verification covers only the requested version and commit.
-- `requested` pushes only `refs/tags/1.2.1` in this example, even with `push.followTags` enabled.
+- By default, `requested` pushes only `refs/tags/1.2.1` in this example, even with `push.followTags` enabled.
 - Set `"pushScope": "requested"` in `.tagger` to share the choice. The CLI flag, Action input
   `push-scope: requested` and Gradle `tagger { pushScope.set("requested") }` override the file.
-  Use `all` to select the current default explicitly.
 
 Both modes use Git’s push destination. Check the branch’s `pushRemote`, then `remote.pushDefault`,
 then the branch’s `remote` and Git’s fallback remote. Check the selected remote’s push URLs too.

@@ -56,11 +56,6 @@ abstract class ListWorkCardsTask : WorkCardsTask() {
 
     @get:Input
     @get:Optional
-    @get:Option(option = "completion", description = "Deprecated archive order. Use --sort=entered or --sort=field:NAME.")
-    abstract val completion: Property<String>
-
-    @get:Input
-    @get:Optional
     @get:Option(option = "direction", description = "Date order: newest (default) or oldest")
     abstract val direction: Property<String>
 
@@ -75,7 +70,6 @@ abstract class ListWorkCardsTask : WorkCardsTask() {
             fields.get().map(WorkCardFieldSpec::toField),
             filter,
             direction.orNull,
-            completion.orNull,
             warn = ::warn,
         )
         report(cards.toText(selection, limit = maximum))

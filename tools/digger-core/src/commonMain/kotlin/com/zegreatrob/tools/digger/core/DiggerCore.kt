@@ -20,7 +20,6 @@ class DiggerCore(
     @IntroducedAt("5.30.0") private val includeCommitIds: Boolean = false,
 ) {
     private fun matchingTags(): List<ReleaseTag> {
-        if (requireFreshTags == null) warn(FRESH_TAGS_DEFAULT_CHANGE)
         val verify = requireFreshTags ?: Defaults.REQUIRE_FRESH_TAGS
         return gitWrapper.matchingTags(tagRegex, annotatedTagsOnly, verify, tagRemote)
     }
@@ -69,18 +68,9 @@ class DiggerCore(
         commitIds = if (includeCommitIds) commits.map(CommitRef::id) else null,
     )
 
-    companion object {
-        const val FRESH_TAGS_DEFAULT_CHANGE = "The requireFreshTags default was used. It lets Digger report from local tags. " +
-            "The next major release will verify release tags against the publisher by default. " +
-            "In Gradle, set the value before its first read. " +
-            "To keep today's behavior, set requireFreshTags to false: --no-require-fresh-tags, " +
-            "\"requireFreshTags\": false in .digger, or digger { requireFreshTags.set(false) }. " +
-            "To adopt the new default now, set it to true, adding tagRemote when the repository has more than one remote."
-    }
-
     object Defaults {
         const val ANNOTATED_TAGS_ONLY = false
-        const val REQUIRE_FRESH_TAGS = false
+        const val REQUIRE_FRESH_TAGS = true
         val tagRegex: Regex = Regex(".*")
     }
 }

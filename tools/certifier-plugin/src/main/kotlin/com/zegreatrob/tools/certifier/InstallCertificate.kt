@@ -31,36 +31,17 @@ constructor(
     @Input
     val certificatePath = objectFactory.property(String::class.java)
 
-    @Volatile
-    private var usedDefault = false
-
     @Input
-    val verifyInstallation = objectFactory.property(Boolean::class.java).convention(
-        project.provider {
-            usedDefault = true
-            false
-        },
-    )
+    val verifyInstallation = objectFactory.property(Boolean::class.java).convention(true)
 
     @Input
     val warningsAsErrors = objectFactory.property(Boolean::class.java).convention(false)
 
     private val directory = project.layout.projectDirectory
 
-    /** Resolve with the inputs, before Gradle finalizes the choice and loses its source on uncached builds. */
     @InternalToolsApi
     @Input
     val configurationWarnings = objectFactory.listProperty(String::class.java).convention(emptyList())
-
-    init {
-        // Resolve the final input without forgetting a default read before finalization or an override.
-        configurationWarnings.addAll(
-            project.provider {
-                verifyInstallation.get()
-                if (usedDefault) listOf(VERIFICATION_WARNING) else emptyList()
-            },
-        )
-    }
 
     private val warnings = mutableListOf<String>()
 
@@ -125,8 +106,3 @@ constructor(
 
     private data class ExecutionOutput(val exitCode: Int, val text: String)
 }
-
-private const val VERIFICATION_WARNING = "The verifyInstallation default was used. It lets an existing alias keep a different certificate. " +
-    "The next major release will verify one certificate and read back the installed entry. " +
-    "Choose before the first read. " +
-    "To keep today's behavior, set verifyInstallation.set(false). To adopt the new default now, set verifyInstallation.set(true)."

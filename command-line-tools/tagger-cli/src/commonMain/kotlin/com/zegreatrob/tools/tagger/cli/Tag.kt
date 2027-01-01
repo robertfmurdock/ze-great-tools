@@ -14,7 +14,6 @@ import com.github.ajalt.clikt.parameters.types.enum
 import com.zegreatrob.tools.adapter.git.GitAdapter
 import com.zegreatrob.tools.cli.loadHelpResource
 import com.zegreatrob.tools.tagger.core.TagResult
-import com.zegreatrob.tools.tagger.core.TagWarnings
 import com.zegreatrob.tools.tagger.core.TaggerCore
 import com.zegreatrob.tools.tagger.core.tag
 import kotlinx.serialization.json.buildJsonObject
@@ -48,20 +47,19 @@ class Tag internal constructor(
     private val allowDetachedHead by option("--allow-detached-head").boolean().default(false)
     private val provenance by option("--provenance")
     private val provenanceFile by option("--provenance-file")
-    private val pushScope by option("--push-scope", help = "Push all local tags (all, default) or only the new tag (requested).")
+    private val pushScope by option("--push-scope", help = "Push only the new tag (requested, default) or all local tags (all).")
     private val dryRun by option("--dry-run").boolean().default(false)
-    private val conflictSetting by option(
+    private val failOnTagConflict by option(
         "--fail-on-tag-conflict",
         help = "Fail a release if HEAD has another tag but lacks the requested tag.",
-    ).boolean()
-    private val failOnTagConflict get() = conflictSetting ?: TaggerCore.Defaults.FAIL_ON_TAG_CONFLICT
+    ).boolean().default(TaggerCore.Defaults.FAIL_ON_TAG_CONFLICT)
     private val warningsAsErrors by option().boolean().default(false)
     private val format by option("--format", help = "Output format for result")
         .enum<OutputFormat> { it.name.lowercase() }
         .default(OutputFormat.TEXT, defaultForHelp = "text")
 
     override fun run() {
-        report(TagWarnings.forConfiguration(pushScope, provenance, conflictSetting) + additionalWarnings)
+        report(additionalWarnings)
         val gitAdapter = GitAdapter(workingDirectory, commandLogger = commandLogger())
         handle(tag(gitAdapter))
     }

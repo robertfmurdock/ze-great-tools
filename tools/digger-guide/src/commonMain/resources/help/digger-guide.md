@@ -15,7 +15,7 @@ Do not use Digger when:
 
 Prerequisites:
 
-- Git tags must mark version boundaries consistently. Optional tag verification needs publisher access.
+- Git tags must mark version boundaries consistently. The default verification needs publisher access.
 - Full git history required for all-contribution-data; at least back to last tag for current-contribution-data.
 - Automated build environments must not use shallow clones that truncate tag history.
 
@@ -64,10 +64,10 @@ work in the example above. Both flags and extension values override the file. Us
 or `annotatedTagsOnly.set(false)` to restore the default. Verification applies the same name and type filters
 independently on each side before comparing direct tag objects.
 
-A missing tag can move credit to a later release even in a full clone. Both reports use local tags by default.
-To verify release tags, run `digger current-contribution-data . --require-fresh-tags --tag-remote=origin` or use
-the same options with `all-contribution-data`. Confirm the publisher with `git remote -v`. Omit the name only
-when you trust the sole configured remote. A remote name alone does not enable verification.
+A missing tag can move credit to a later release even in a full clone. Digger verifies release tags against
+the publisher by default for current, all and named release reports. Confirm the publisher with `git remote -v`.
+With multiple remotes, run `digger current-contribution-data . --tag-remote=origin` or use the same option
+with `all-contribution-data` or `release`. Omit the name only when you trust the sole configured remote.
 
 Set `{"requireFreshTags":true,"tagRemote":"origin"}` in the target repository's `.digger` or use
 `digger { requireFreshTags.set(true) }` in Gradle. With multiple remotes, include `tagRemote.set("origin")`

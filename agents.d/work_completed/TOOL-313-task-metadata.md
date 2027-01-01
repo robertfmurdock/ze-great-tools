@@ -17,7 +17,7 @@ An agent searches npm or opens the root README. The package summary, relevant ke
 
 ## Outcome
 
-The [first-read table](../../README.md#choose-a-read-only-command) maps questions to scoped packages and safe queries. It also links the public skills. The package descriptions name the work without relying on the tool names.
+The [first-read table](../../README.md#choose-a-command) maps questions to scoped packages and safe queries. It also links the public skills. The package descriptions name the work without relying on the tool names.
 
 ## Component map and verification
 

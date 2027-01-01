@@ -1,6 +1,6 @@
 Calculate the next semantic version from Git history and commit annotations.
 
-Set `--provenance=required` on both commands to save a stable calculation record and verify it when tagging.
+By default, Tagger saves a stable calculation record and verifies it when tagging.
 Transfer the record with the build across runners. Use `--provenance=disabled` to keep the 5.x behavior explicitly.
 
 When `calculate-version` outputs a version ending in `-SNAPSHOT`, one or more conditions prevent a release version:

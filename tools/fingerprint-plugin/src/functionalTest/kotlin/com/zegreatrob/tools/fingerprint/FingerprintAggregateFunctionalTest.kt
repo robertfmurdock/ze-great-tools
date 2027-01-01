@@ -26,6 +26,7 @@ class FingerprintAggregateFunctionalTest : FingerprintFunctionalTestBase() {
             """
             plugins { id("com.zegreatrob.tools.fingerprint") }
             if (providers.gradleProperty("early").isPresent) tasks.aggregateFingerprints.get()
+            tasks.aggregateFingerprints { publicationManifest.unsetConvention() }
             fingerprintConfig { includedBuilds.add("lib") }
             """,
         )
@@ -102,6 +103,7 @@ class FingerprintAggregateFunctionalTest : FingerprintFunctionalTestBase() {
 
     private fun producer(name: String) = """
         plugins { id("com.zegreatrob.tools.fingerprint") }
+        tasks.aggregateFingerprints { publicationManifest.unsetConvention() }
         val marker = file("$name-marker.txt").apply { writeText("$name-content") }
         tasks.named<com.zegreatrob.tools.fingerprint.FingerprintTask>("generateFingerprint") {
             pluginVersion.set("$name")

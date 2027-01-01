@@ -1,7 +1,6 @@
 package com.zegreatrob.tools.tagger
 
 import com.zegreatrob.tools.adapter.git.GitAdapter
-import com.zegreatrob.tools.tagger.core.TagWarnings
 import com.zegreatrob.tools.tagger.core.TaggerCore
 import com.zegreatrob.tools.tagger.core.VersionRegex
 import com.zegreatrob.tools.tagger.core.calculateNextVersion
@@ -13,7 +12,6 @@ import com.zegreatrob.tools.tagger.json.loadConventionConfig
 import com.zegreatrob.tools.tagger.json.orElse
 import org.gradle.api.GradleException
 import org.gradle.api.model.ObjectFactory
-import org.gradle.api.provider.Provider
 import java.io.File
 
 open class TaggerExtension(
@@ -81,26 +79,11 @@ open class TaggerExtension(
     }
 
     val pushScope = objectFactory.property(String::class.java).convention(mergedConfig.map { it.pushScope })
-    private val conflictDefault = ConventionUse()
-    private val provenanceDefault = ConventionUse()
     val failOnTagConflict = objectFactory.property(Boolean::class.java)
-        .convention(mergedConfig.map { it.failOnTagConflict ?: conflictDefault.default(TaggerCore.Defaults.FAIL_ON_TAG_CONFLICT) })
+        .convention(mergedConfig.map { it.failOnTagConflict ?: TaggerCore.Defaults.FAIL_ON_TAG_CONFLICT })
     val provenance = objectFactory.property(String::class.java)
-        .convention(mergedConfig.map { it.provenance ?: provenanceDefault.default(TaggerCore.Defaults.RELEASE_PROVENANCE) })
+        .convention(mergedConfig.map { it.provenance ?: TaggerCore.Defaults.RELEASE_PROVENANCE })
     val provenanceFile = objectFactory.property(String::class.java).convention(mergedConfig.map { it.provenanceFile })
-
-    private val calculationInput = ProvenanceInput(provenance, provenanceDefault)
-    private val tagInput = ProvenanceInput(provenance, provenanceDefault)
-    internal val calculationProvenance = calculationInput.provider
-    internal val tagProvenance = tagInput.provider
-
-    internal fun calculationWarnings(task: CalculateVersion) = TagWarnings.forCalculation(calculationInput.valueForWarning(task.provenance, tagInput))
-
-    internal fun tagWarnings(task: TagVersion) = TagWarnings.forConfiguration(
-        task.pushScope.orNull,
-        tagInput.valueForWarning(task.provenance, calculationInput),
-        conflictDefault.valueForWarning(task.failOnTagConflict),
-    )
 
     val implicitPatch = objectFactory.property(Boolean::class.java).apply {
         convention(mergedConfig.map { it.implicitPatch ?: true })
@@ -206,31 +189,6 @@ open class TaggerExtension(
     } catch (exception: ConventionFileException) {
         throw GradleException(exception.message ?: "", exception)
     }
-}
-
-/** Both operations share the extension. A later override or finalization cannot undo an earlier default read. */
-private class ConventionUse {
-    @Volatile
-    var used = false
-        private set
-
-    fun <T : Any> default(value: T): T = value.also { used = true }
-
-    @Synchronized
-    fun <T : Any> valueForWarning(input: Provider<T>): T? = input.orNull.takeUnless { used }
-}
-
-private class ProvenanceInput(source: Provider<String>, private val convention: ConventionUse) {
-    @Volatile
-    private var inherited = false
-
-    val provider = source.map { value ->
-        if (convention.used) inherited = true
-        value
-    }
-
-    // Unattributed extension reads warn too. Custom wiring can bypass these per-task providers.
-    fun valueForWarning(input: Provider<String>, other: ProvenanceInput): String? = input.orNull.takeUnless { convention.used && (inherited || !other.inherited) }
 }
 
 internal fun Regex.validateVersionRegex() {

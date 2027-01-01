@@ -1,9 +1,9 @@
 # Prepare for Tools 6
 
-These changes are planned for 6.0. Use the settings below on a compatible 5.x release to try them one at a time.
+This guide covers the Tools 6.0 candidate. Use the settings below on a compatible 5.x release to try them one at a time.
 If you already set a value explicitly, check that it still matches your intent before removing it.
 
-| When you omit a setting             | Tools 5                                                     | Planned for Tools 6                               |
+| When you omit a setting             | Tools 5                                                     | Tools 6 candidate                                 |
 |-------------------------------------|-------------------------------------------------------------|---------------------------------------------------|
 | Tagger push scope                   | Push all local tags                                         | Push only the requested tag                       |
 | Digger release tag verification     | Read local tags                                             | Check them against the publisher                  |
@@ -27,7 +27,7 @@ that resolves plugins from the Portal. With `warningsAsErrors` enabled, a new mi
 
 ### Set Gradle properties before the first read
 
-If your build reads a changing default, the affected task can warn even after you set an explicit value.
+On 5.x, if your build reads a changing default, the affected task can warn even after you set an explicit value.
 The override still applies, but earlier build logic may have relied on the old value. With
 `warningsAsErrors`, even a read for logging can stop the task. Check your build scripts and convention
 plugins for early reads of Tagger’s `provenance` or `failOnTagConflict`,

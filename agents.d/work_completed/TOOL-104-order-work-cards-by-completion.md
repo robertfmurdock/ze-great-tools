@@ -9,7 +9,7 @@ Let callers list completed work in completion order using an efficient source ap
 ## Flow
 
 1. [listWorkCards](../../tools/work-cards-plugin/src/main/kotlin/com/zegreatrob/tools/workcards/ListWorkCardsTask.kt) and [work-cards list](../../command-line-tools/work-cards-cli/src/commonMain/kotlin/com/zegreatrob/tools/workcards/cli/ListWorkCards.kt) pass completion and direction to the same core overload. CLI flags override the existing settings source.
-2. [Listing](../../tools/work-cards-core/src/commonMain/kotlin/com/zegreatrob/tools/workcards/ListWorkCards.kt) selects and filters cards before [ordering](../../tools/work-cards-core/src/commonMain/kotlin/com/zegreatrob/tools/workcards/CompletionOrder.kt) reads extracted dates or [Git history](../../tools/work-cards-core/src/commonMain/kotlin/com/zegreatrob/tools/workcards/ArchiveHistory.kt). Display placeholders are applied afterward. The renderer labels unknown times. See [ordering semantics](../../tools/work-cards-plugin/README.md#order-by-completion).
+2. [Listing](../../tools/work-cards-core/src/commonMain/kotlin/com/zegreatrob/tools/workcards/ListWorkCards.kt) selects and filters cards before [ordering](../../tools/work-cards-core/src/commonMain/kotlin/com/zegreatrob/tools/workcards/CompletionOrder.kt) reads extracted dates or [Git history](https://github.com/robertfmurdock/ze-great-tools/blob/5.31.0/tools/work-cards-core/src/commonMain/kotlin/com/zegreatrob/tools/workcards/ArchiveHistory.kt). Display placeholders are applied afterward. The renderer labels unknown times. See [ordering semantics](../../tools/work-cards-plugin/README.md#order-by-completion).
 
 ## Constraints and acceptance evidence
 

@@ -81,7 +81,7 @@ class TagCommandTest : TagTestSpec {
     } verify { result ->
         result.output.contains("calculate-version").assertIsEqualTo(true, "Help should reference calculate-version")
         result.output.contains("two-step workflow").assertIsEqualTo(true, "Help should mention two-step workflow")
-        result.output.contains("manually override").assertIsEqualTo(true, "Help should mention manual override")
+        result.output.contains("--provenance=disabled").assertIsEqualTo(true, "Help should show how to supply an independent version")
     }
 
     @Test
@@ -263,7 +263,7 @@ class TagCommandTest : TagTestSpec {
         json["error"]
             ?.jsonPrimitive
             ?.content
-            ?.contains("Command failed: git push --tags")
+            ?.contains("Command failed: git push --no-follow-tags -- origin refs/tags/$version:refs/tags/$version")
             .assertIsEqualTo(true)
     }
 
@@ -337,10 +337,10 @@ class TagCommandTest : TagTestSpec {
     }
 
     @Test
-    fun wrongBranchWithConflictCheckingSkipsWhenWarningsAreAllowed() = setup(object {}) {
+    fun wrongBranchSkipsByDefaultWhenWarningsAreAllowed() = setup(object {}) {
         initializeGitRepo(commits = listOf("init"))
     } exercise {
-        cli().test(conflictArguments(branch = "main") + "--fail-on-tag-conflict=true")
+        cli().test(conflictArguments(branch = "main"))
     } verify { result ->
         val json = Json.parseToJsonElement(result.stdout).jsonObject
         result.statusCode.assertIsEqualTo(0, result.output)
@@ -407,15 +407,15 @@ class TagCommandTest : TagTestSpec {
     }
 
     @Test
-    fun dryRunAndRequestedPushWithConflictCheckingExcludeOtherTagsAtConfiguredDestination() = comparePublication(
-        options = listOf("--push-scope=requested", "--fail-on-tag-conflict=true"),
+    fun dryRunAndDefaultPushExcludeOtherTagsAtConfiguredDestination() = comparePublication(
+        options = listOf("--fail-on-tag-conflict=true"),
         policy = "only refs/tags/1.3.0",
         expectedTags = setOf("1.3.0"),
     )
 
     @Test
-    fun dryRunAndDefaultPushIncludeUnpublishedTagsAtConfiguredDestination() = comparePublication(
-        options = emptyList(),
+    fun dryRunAndExplicitAllPushIncludeUnpublishedTagsAtConfiguredDestination() = comparePublication(
+        options = listOf("--push-scope=all"),
         policy = "all local tags",
         expectedTags = setOf("1.2.0", "1.3.0", "private-note"),
     )

@@ -7,7 +7,7 @@ data class TaggerCore @InternalToolsApi constructor(val adapter: GitAdapter) {
     @InternalToolsApi
     object Defaults {
         // Release commands share this policy. A version query never writes a calculation record.
-        const val RELEASE_PROVENANCE = "disabled"
-        const val FAIL_ON_TAG_CONFLICT = false
+        const val RELEASE_PROVENANCE = "required"
+        const val FAIL_ON_TAG_CONFLICT = true
     }
 }

@@ -76,8 +76,8 @@ fun workCardsSkill(
         $recent
 
     Newest comes first by default. Check configured filters and direction.
-    If the command fails, check the launcher's options and configured sort or
-    completion settings before claiming recency. Leave settings unchanged.
+    If the command fails, check the launcher's options and configured sort
+    settings before claiming recency. Leave settings unchanged.
     Report unknown dates. Use the active list for open work or a trusted project
     date field for chronology. ID order cannot establish recency.
 

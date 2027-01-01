@@ -17,6 +17,7 @@ class ProjectFingerprintFunctionalTest : FingerprintFunctionalTestBase() {
             "app/build.gradle.kts",
             """
             plugins { id("com.zegreatrob.tools.fingerprint") }
+            tasks.aggregateFingerprints { publicationManifest.unsetConvention() }
             fingerprintConfig { includedBuilds.add("legacy") }
             """,
         )
@@ -70,7 +71,10 @@ class ProjectFingerprintFunctionalTest : FingerprintFunctionalTestBase() {
             "sample",
             """
             plugins { id("com.zegreatrob.tools.fingerprint") }
-            tasks.aggregateFingerprints { targetSelection.set(providers.gradleProperty("target").orElse("default")) }
+            tasks.aggregateFingerprints {
+                publicationManifest.unsetConvention()
+                targetSelection.set(providers.gradleProperty("target").orElse("default"))
+            }
             """,
         )
         gradle(testProjectDir, "aggregateFingerprints", "-Pversion=1")

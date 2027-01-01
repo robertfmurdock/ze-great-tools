@@ -19,25 +19,29 @@
 ![NPM Version](https://img.shields.io/npm/v/@continuous-excellence/digger?label=npm%20@continuous-excellence/digger)
 [![Socket Badge](https://badge.socket.dev/npm/package/@continuous-excellence/digger)](https://socket.dev/npm/package/@continuous-excellence/digger)
 
-## Choose a read-only command
+Upgrading from Tools 5? [Prepare for Tools 6](docs/drafts/upgrading-to-v6.md) covers the new defaults,
+explicit overrides and removed APIs.
+
+## Choose a command
 
 In a project that already uses these tools, run its local launcher from the repository root.
 Each package guide starts with a pinned npm alternative for Node.js 23+ and links to the
 Java 21 distribution. Git history queries need the relevant commits and release tags.
 
-| Question | npm package | First read |
-| --- | --- | --- |
-| What is the goal of a Markdown ticket? | [`@continuous-excellence/work-cards`](command-line-tools/work-cards-cli/README.md) | `work-cards explain ART-7 --section Goal` (use your ID and heading) |
-| Who contributed and which story IDs appear in this Git release? | [`@continuous-excellence/digger`](command-line-tools/digger-cli/README.md) | `digger current-contribution-data . --format=json` |
-| What is the next semantic version, and is it a snapshot? | [`@continuous-excellence/tagger`](command-line-tools/tagger-cli/README.md) | `tagger calculate-version --format=json` |
+| Question                                                        | npm package                                                                        | First read                                                          |
+|-----------------------------------------------------------------|------------------------------------------------------------------------------------|---------------------------------------------------------------------|
+| What is the goal of a Markdown ticket?                          | [`@continuous-excellence/work-cards`](command-line-tools/work-cards-cli/README.md) | `work-cards explain ART-7 --section Goal` (use your ID and heading) |
+| Who contributed and which story IDs appear in this Git release? | [`@continuous-excellence/digger`](command-line-tools/digger-cli/README.md)         | `digger current-contribution-data . --format=json`                  |
+| What is the next semantic version, and is it a snapshot?        | [`@continuous-excellence/tagger`](command-line-tools/tagger-cli/README.md)         | `tagger calculate-version --format=json`                            |
 
-Digger summarizes the release at HEAD or the work since the last matching tag. Tagger's
-calculation leaves tags unchanged.
+Digger verifies release tags against the publisher by default. Use `--no-require-fresh-tags` for a local report.
+Tagger leaves tags unchanged and saves a calculation record for stable versions.
 
 For agent guidance, see [Work Cards](skills/work-cards/SKILL.md), [Digger](skills/digger/SKILL.md)
 and [Tagger](skills/tagger/SKILL.md). When the installed launcher lists `skill` in its help,
 `work-cards skill`, `digger skill` or `tagger skill` prints instructions for that version.
-Teams can also [install the Work Cards skill](command-line-tools/work-cards-cli/README.md#give-agents-the-work-cards-skill).
+Teams can
+also [install the Work Cards skill](command-line-tools/work-cards-cli/README.md#give-agents-the-work-cards-skill).
 
 ## Install project skills with Gradle
 
@@ -146,9 +150,12 @@ See its [README](command-line-tools/digger-cli/README.md) for more.
 
 ## Security & Provenance
 
-NPM packages are published directly from CI with cryptographic build provenance (`--provenance`) signed by Sigstore via GitHub Actions OIDC.
+NPM packages are published directly from CI with cryptographic build provenance (`--provenance`) signed by Sigstore via
+GitHub Actions OIDC.
 
-Socket.dev flags shellAccess because these tools execute git commands — this is intentional, bounded (non-shell execution with structured argument lists), and documented in `socket.yml`. See [SECURITY.md](SECURITY.md) for full details on security boundaries and provenance verification.
+Socket.dev flags shellAccess because these tools execute git commands — this is intentional, bounded (non-shell
+execution with structured argument lists), and documented in `socket.yml`. See [SECURITY.md](SECURITY.md) for full
+details on security boundaries and provenance verification.
 
 ## License
 

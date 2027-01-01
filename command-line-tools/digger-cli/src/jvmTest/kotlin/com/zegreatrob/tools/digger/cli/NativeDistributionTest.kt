@@ -58,11 +58,20 @@ class NativeDistributionTest : NativeArchiveSpec("digger") {
     }
 
     @Test
-    fun outsideARepositoryTheErrorNamesTheFailedGitCommand() = setup(workspace) exercise {
+    fun outsideARepositoryTheDefaultExplainsHowToInspectLocalTags() = setup(workspace) exercise {
         runJvmAndNative("current-contribution-data", ".")
     } verify { runs ->
         runs.assertSameFailureStatusAndStdout()
-        runs.native.errors.contains("Command failed: git").assertIsEqualTo(true)
+        runs.native.errors.contains("Cannot inspect local release tags").assertIsEqualTo(true, runs.native.errors)
+        runs.native.errors.assertIsEqualTo(runs.jvm.errors)
+    }
+
+    @Test
+    fun outsideARepositoryLocalModeNamesTheFailedGitCommand() = setup(workspace) exercise {
+        runJvmAndNative("current-contribution-data", ".", "--no-require-fresh-tags")
+    } verify { runs ->
+        runs.assertSameFailureStatusAndStdout()
+        runs.native.errors.contains("Command failed: git").assertIsEqualTo(true, runs.native.errors)
     }
 
     @Test

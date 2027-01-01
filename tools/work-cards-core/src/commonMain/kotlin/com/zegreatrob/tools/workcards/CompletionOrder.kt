@@ -14,19 +14,14 @@ internal sealed interface CardOrder {
 internal sealed interface CardDate {
     val label: String
 
-    data object ArchivePath : CardDate {
-        override val label = "completion"
-    }
-
-    class Field(val name: String, val archivedOnly: Boolean) : CardDate {
-        override val label = if (archivedOnly) "completion" else "field:$name"
+    class Field(val name: String) : CardDate {
+        override val label = "field:$name"
     }
 }
 
-internal fun cardOrder(sort: String?, completion: String?, direction: String?, fields: List<WorkCardField>): CardOrder {
-    require(sort == null || completion == null) { "Choose either --sort or deprecated --completion, then remove the other." }
-    val selector = completion ?: sort ?: "id"
-    if (completion == null && selector == "id") {
+internal fun cardOrder(sort: String?, direction: String?, fields: List<WorkCardField>): CardOrder {
+    val selector = sort ?: "id"
+    if (selector == "id") {
         require(direction == null) { "Set --sort=created, entered or field:NAME before using --direction." }
         return CardOrder.Id
     }
@@ -35,11 +30,7 @@ internal fun cardOrder(sort: String?, completion: String?, direction: String?, f
         "oldest" -> true
         else -> throw IllegalArgumentException("Use --direction=newest or --direction=oldest.")
     }
-    val source = when {
-        completion == "git" -> CardDate.ArchivePath
-        completion != null -> fields.dateField(completion, archivedOnly = true)
-        else -> HistoryEvent.entries.find { it.label == selector } ?: fields.dateField(selector, archivedOnly = false)
-    }
+    val source = HistoryEvent.entries.find { it.label == selector } ?: fields.dateField(selector)
     return CardOrder.ByDate(source, oldestFirst)
 }
 
@@ -58,11 +49,7 @@ private fun WorkCardLayout.dates(
     warn: (String) -> Unit,
 ): Map<String, Long?> = when (source) {
     is HistoryEvent -> gitDates(cards, source.description(cards), warn) { historyTimes(it, source) }
-
-    CardDate.ArchivePath -> gitDates(cards.archived(), "Archive completion", warn) { archiveTimes(it) }
-
-    is CardDate.Field -> (if (source.archivedOnly) cards.archived() else cards)
-        .associate { it.path to it.fields[source.name]?.dateTime() }
+    is CardDate.Field -> cards.associate { it.path to it.fields[source.name]?.dateTime() }
 }
 
 private fun HistoryEvent.description(cards: List<ListedWorkCard>) = when {
@@ -91,8 +78,6 @@ private fun WorkCardLayout.gitDates(
     }
 }
 
-private fun List<ListedWorkCard>.archived() = filter { it.status == WorkCardStatus.ARCHIVED }
-
 private fun List<ListedWorkCard>.byDate(order: CardOrder.ByDate, times: Map<String, Long?>): List<ListedWorkCard> {
     val chronological = compareBy<ListedWorkCard> { times[it.path] }
     val byTime = if (order.oldestFirst) chronological else chronological.reversed()
@@ -107,12 +92,11 @@ private fun String.dateTime(): Long? {
     return runCatching { Instant.parse(if (length == 10) this + "T00:00:00Z" else this).epochSeconds }.getOrNull()
 }
 
-private fun List<WorkCardField>.dateField(selector: String, archivedOnly: Boolean): CardDate.Field {
+private fun List<WorkCardField>.dateField(selector: String): CardDate.Field {
     val field = selector.removePrefix("field:")
     require(selector.startsWith("field:") && field.isNotBlank()) {
-        if (archivedOnly) "Use --completion=git or --completion=field:NAME." else "Use --sort=id, created, entered or field:NAME."
+        "Use --sort=id, created, entered or field:NAME."
     }
-    val purpose = if (archivedOnly) "completion" else "sort"
-    require(any { it.name == field }) { "Unknown $purpose field '$field'. Configure that work card field first." }
-    return CardDate.Field(field, archivedOnly)
+    require(any { it.name == field }) { "Unknown sort field '$field'. Configure that work card field first." }
+    return CardDate.Field(field)
 }

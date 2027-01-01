@@ -21,10 +21,4 @@ data class Contribution(
     @IntroducedAt("5.30.0") val previousTagName: String? = null,
     @IntroducedAt("5.30.0") val previousTagCommit: String? = null,
     @IntroducedAt("5.30.0") val commitIds: List<String>? = null,
-) {
-    @Deprecated(
-        "A contribution can carry several story IDs. Use storyIds instead. May be removed in next major version",
-        ReplaceWith("storyIds.ifEmpty { null }?.joinToString(\", \")"),
-    )
-    val storyId: String? get() = storyIds.ifEmpty { null }?.joinToString(", ")
-}
+)

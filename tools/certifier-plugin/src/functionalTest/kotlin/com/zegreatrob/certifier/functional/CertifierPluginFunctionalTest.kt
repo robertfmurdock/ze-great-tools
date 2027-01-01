@@ -190,21 +190,16 @@ $installCertConfig
     }
 
     @Test
-    fun omittedVerificationWarnsButStillImportsFirstBundledCertificateAndAcceptsEnglishCollision() = setup(object {
-        val runner = isolatedRunner(verify = null).withEnvironment(System.getenv() + ("JAVA_TOOL_OPTIONS" to "-Duser.language=en"))
+    fun explicitLegacyModeImportsFirstBundledCertificateAndAcceptsEnglishCollisionWithWarningsAsErrors() = setup(object {
+        val runner = isolatedRunner(verify = false).withEnvironment(System.getenv() + ("JAVA_TOOL_OPTIONS" to "-Duser.language=en"))
     }) {
+        buildFile.appendText("\ntasks.installCert { warningsAsErrors.set(true) }\n")
         input.writeText(bundle)
     } exercise {
-        val imported = runner.build()
+        runner.build()
         input.writeBytes(replacement)
-        imported to runner.withArguments(runner.arguments + "--no-configuration-cache").build()
-    } verify { (imported, repeated) ->
-        listOf(imported, repeated).forEach { result ->
-            val warnings = result.output.lines().filter { it.startsWith("WARNING: ") && "verifyInstallation" in it }
-            warnings.size.assertIsEqualTo(1, result.output)
-            warnings.single().contains("verifyInstallation.set(false)").assertIsEqualTo(true)
-            warnings.single().contains("verifyInstallation.set(true)").assertIsEqualTo(true)
-        }
+        runner.withArguments(runner.arguments + "--no-configuration-cache").build()
+    } verify {
         entry().assertIsEqualTo(certificate(original))
     }
 
@@ -221,8 +216,8 @@ $installCertConfig
     }
 
     @Test
-    fun rejectsPemBundleWithoutImportingAnEntry() = setup(object {
-        val runner = isolatedRunner()
+    fun rejectsPemBundleByDefaultWithoutImportingAnEntry() = setup(object {
+        val runner = isolatedRunner(verify = null)
     }) {
         input.writeText(bundle)
     } exercise {
@@ -317,49 +312,6 @@ $installCertConfig
         result.output.contains("WARNING: Synthetic warning").assertIsEqualTo(true, result.output)
         result.output.contains("Warnings escalated to errors because warningsAsErrors is enabled: Synthetic warning").assertIsEqualTo(true, result.output)
         entry().assertIsEqualTo(null)
-    }
-
-    @Test
-    fun freezingTheDefaultFailsBeforeInstallationWithWarningsAsErrors() = assertStrictImportStops("verifyInstallation.finalizeValue()")
-
-    @Test
-    fun readingTheDefaultBeforePinningLegacyImportFailsBeforeInstallationWithWarningsAsErrors() = assertStrictImportStops(
-        """
-        verifyInstallation.get()
-        verifyInstallation.set(false)
-        """.trimIndent(),
-    )
-
-    private fun assertStrictImportStops(configuration: String) = setup(object {
-        val runner = isolatedRunner(verify = null)
-    }) {
-        buildFile.appendText(
-            """
-
-            tasks.installCert {
-                $configuration
-                warningsAsErrors.set(true)
-            }
-            """.trimIndent(),
-        )
-        input.writeText(bundle)
-    } exercise {
-        runner.buildAndFail()
-    } verify { result ->
-        result.output.contains("Warnings escalated to errors because warningsAsErrors is enabled:").assertIsEqualTo(true, result.output)
-        result.output.lines().count { it.startsWith("WARNING: ") && "verifyInstallation" in it }.assertIsEqualTo(1, result.output)
-        entry().assertIsEqualTo(null)
-    }
-
-    @Test
-    fun explicitLegacyImportAcceptsBundlesWithoutWarningEvenWhenWarningsAreErrors() = setup(object {
-        val runner = isolatedRunner(verify = false).apply { buildFile.appendText("\ntasks.installCert { warningsAsErrors.set(true) }\n") }
-    }) {
-        input.writeText(bundle)
-    } exercise {
-        runner.build()
-    } verify {
-        entry().assertIsEqualTo(certificate(original))
     }
 
     @Test

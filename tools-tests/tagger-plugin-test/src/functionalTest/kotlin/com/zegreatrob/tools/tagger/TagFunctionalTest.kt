@@ -5,7 +5,6 @@ import com.zegreatrob.testmints.setup
 import com.zegreatrob.tools.InternalToolsApi
 import com.zegreatrob.tools.adapter.git.GitAdapter
 import com.zegreatrob.tools.tagger.core.TagErrors
-import com.zegreatrob.tools.tagger.core.TagWarnings
 import org.gradle.testkit.runner.GradleRunner
 import org.gradle.testkit.runner.TaskOutcome
 import java.io.File
@@ -134,26 +133,6 @@ class TagFunctionalTest : TagTestSpec {
     }
 
     @Test
-    fun legacyVersionAssignmentsStillTagTheRequestedVersion() = setup(object {
-        lateinit var git: GitAdapter
-    }) {
-        configureWithOverrides(releaseBranch = "master", userName = "Test", userEmail = "test@example.org")
-        File(buildFile).appendText(
-            """
-
-            tasks.named<com.zegreatrob.tools.tagger.TagVersion>("tag") { version = "1.2.1" }
-            tasks.named<com.zegreatrob.tools.tagger.ReleaseVersion>("release") { version = "1.2.1" }
-            """.trimIndent(),
-        )
-        git = initializeGitRepo(listOf("init", "[patch] change"), "1.2.0")
-    } exercise {
-        releaseRunner("-Pversion=1.2.9", "-Porg.gradle.kotlin.dsl.allWarningsAsErrors=true", "--configuration-cache").build()
-    } verify { result ->
-        result.task(":release")?.outcome.assertIsEqualTo(TaskOutcome.SUCCESS)
-        git.listAllTagNames().sorted().assertIsEqualTo(listOf("1.2.0", "1.2.1"))
-    }
-
-    @Test
     fun lazySnapshotVersionSkipsTagAndReleaseWithoutPublishing() = setup(object {
         lateinit var git: GitAdapter
     }) {
@@ -193,97 +172,6 @@ class TagFunctionalTest : TagTestSpec {
     }
 
     @OptIn(InternalToolsApi::class)
-    @Test
-    fun omittedReleaseSettingsWarnWhenTheConfigurationCacheIsStoredAndReused() = setup(object {
-        val runner = tagRunner("1.2.1", "--configuration-cache")
-        val warnings = listOf(TagWarnings.OMITTED_PUSH_SCOPE, TagWarnings.OMITTED_PROVENANCE, TagWarnings.OMITTED_CONFLICT_CHECK)
-    }) {
-        configureWithOverrides(releaseBranch = "master", userName = "Test", userEmail = "test@example.org", provenance = null, failOnTagConflict = null)
-        initializeGitRepo(listOf("init", "[patch] change"), "1.2.0")
-    } exercise {
-        listOf(runner.build().output, runner.build().output)
-    } verify { (stored, reused) ->
-        reused.contains("Reusing configuration cache").assertIsEqualTo(true, reused)
-        listOf(stored, reused).forEach { output ->
-            output.lines().filter { it.startsWith("WARNING: ") }.assertIsEqualTo(warnings.map { "WARNING: $it" }, output)
-        }
-    }
-
-    @OptIn(InternalToolsApi::class)
-    @Test
-    fun explicitTagSettingsStayQuietWhenCalculationFreezesDefaultProvenance() = setup(object {
-        val runner = tagRunner("1.2.1", "calculateVersion", "--configuration-cache")
-    }) {
-        configureWithOverrides(releaseBranch = "master", userName = "Test", userEmail = "test@example.org", provenance = null, failOnTagConflict = null)
-        File(buildFile).appendText(
-            """
-
-            tasks.calculateVersion { provenance.finalizeValue() }
-            tasks.tag {
-                mustRunAfter(tasks.calculateVersion)
-                pushScope.set("all")
-                provenance.set("disabled")
-                failOnTagConflict.set(false)
-                warningsAsErrors.set(true)
-            }
-            """.trimIndent(),
-        )
-        initializeGitRepo(listOf("init", "[patch] change"), "1.2.0")
-    } exercise {
-        runner.build()
-    } verify { result ->
-        result.task(":tag")?.outcome.assertIsEqualTo(TaskOutcome.SUCCESS)
-        result.output.lines().filter { it.startsWith("WARNING: ") }.assertIsEqualTo(listOf("WARNING: ${TagWarnings.OMITTED_PROVENANCE}"), result.output)
-    }
-
-    @OptIn(InternalToolsApi::class)
-    @Test
-    fun wiringProvenanceDirectlyToTheExtensionStillWarnsWhenFrozen() = setup(object {
-        val runner = tagRunner("1.2.1")
-    }) {
-        configureWithOverrides(releaseBranch = "master", userName = "Test", userEmail = "test@example.org", pushScope = "all", provenance = null, failOnTagConflict = false)
-        File(buildFile).appendText(
-            """
-
-            tasks.tag {
-                provenance.set(project.tagger.provenance)
-                provenance.finalizeValue()
-            }
-            """.trimIndent(),
-        )
-        initializeGitRepo(listOf("init", "[patch] change"), "1.2.0")
-    } exercise {
-        runner.build()
-    } verify { result ->
-        result.output.lines().filter { it.startsWith("WARNING: ") }.assertIsEqualTo(listOf("WARNING: ${TagWarnings.OMITTED_PROVENANCE}"), result.output)
-    }
-
-    @OptIn(InternalToolsApi::class)
-    @Test
-    fun frozenProvenanceAndOverriddenConflictDefaultBothWarnAfterAnEarlyRead() = setup(object {
-        val runner = tagRunner("1.2.1")
-        val warnings = listOf(TagWarnings.OMITTED_PROVENANCE, TagWarnings.OMITTED_CONFLICT_CHECK)
-    }) {
-        configureWithOverrides(releaseBranch = "master", userName = "Test", userEmail = "test@example.org", provenance = null, failOnTagConflict = null)
-        File(buildFile).appendText(
-            """
-
-            tagger.provenance.finalizeValue()
-            tasks.tag {
-                pushScope.set("all")
-                failOnTagConflict.get()
-                failOnTagConflict.set(true)
-            }
-            """.trimIndent(),
-        )
-        initializeGitRepo(listOf("init"), "1.2.0")
-    } exercise {
-        runner.buildAndFail()
-    } verify { result ->
-        result.output.contains("Cannot create tag '1.2.1' because HEAD is already tagged '1.2.0'.").assertIsEqualTo(true, result.output)
-        result.output.lines().filter { it.startsWith("WARNING: ") }.assertIsEqualTo(warnings.map { "WARNING: $it" }, result.output)
-    }
-
     @Test
     fun escalatedWarningPreventsTheTagWhenTheConfigurationCacheIsStoredAndReused() = setup(object {
         val runner = tagRunner("1.2.1", "--configuration-cache")

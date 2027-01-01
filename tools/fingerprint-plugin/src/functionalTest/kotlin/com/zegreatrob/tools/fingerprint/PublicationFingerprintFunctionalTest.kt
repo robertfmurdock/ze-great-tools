@@ -10,7 +10,7 @@ import java.util.HexFormat
 
 class PublicationFingerprintFunctionalTest : FingerprintFunctionalTestBase() {
     @Test
-    fun `omitting or clearing Maven skips generation while an empty inventory changes the digest`() = setup(object {
+    fun `the default includes an empty Maven inventory and clearing it skips generation`() = setup(object {
         val args = arrayOf(":aggregateFingerprints", "-Pversion=1")
         val digest = aggregateFingerprintFile(testProjectDir)
     }) {
@@ -27,25 +27,25 @@ class PublicationFingerprintFunctionalTest : FingerprintFunctionalTestBase() {
             """,
         )
     } exercise {
-        val omitted = gradle(testProjectDir, *args)
-        val original = digest.readText()
+        val defaultRun = gradle(testProjectDir, *args)
+        val defaultDigest = digest.readText()
         val cleared = gradle(testProjectDir, *args, "-Pclear")
-        val pinned = digest.readText()
+        val clearedDigest = digest.readText()
         gradle(testProjectDir, *args, "-Pinclude")
         object {
-            val productionRuns = listOf(omitted, cleared)
-            val productionDigest = original
-            val clearedDigest = pinned
+            val included = defaultRun.task(":generatePublicationFingerprints")
+            val productionOnly = cleared
+            val original = defaultDigest
+            val withoutMaven = clearedDigest
         }
     } verify { result ->
-        result.productionRuns.forEach {
-            it.task(":indexPublicationFiles").assertIsEqualTo(null)
-            it.task(":generatePublicationFingerprints").assertIsEqualTo(null)
-        }
-        result.clearedDigest.assertIsEqualTo(result.productionDigest)
+        result.included.assertIsNotEqualTo(null)
+        result.productionOnly.task(":indexPublicationFiles").assertIsEqualTo(null)
+        result.productionOnly.task(":generatePublicationFingerprints").assertIsEqualTo(null)
+        result.withoutMaven.assertIsNotEqualTo(result.original)
         fileUnderProject("build/publication-fingerprints.tsv").readLines()
             .assertIsEqualTo(listOf("publication-fingerprints-v1\t1\tdefault\tcomplete"))
-        digest.readText().assertIsNotEqualTo(result.productionDigest)
+        digest.readText().assertIsEqualTo(result.original)
     }
 
     @Test
@@ -64,10 +64,6 @@ class PublicationFingerprintFunctionalTest : FingerprintFunctionalTestBase() {
             publishing.publications.create<MavenPublication>("other")
             fingerprintConfig {
                 includedProjects.set(setOf("api"))
-                publicationProjects.set(emptySet())
-            }
-            tasks.aggregateFingerprints {
-                publicationManifest.set(tasks.generatePublicationFingerprints.flatMap { it.manifest })
             }
             """,
         )
@@ -150,10 +146,15 @@ class PublicationFingerprintFunctionalTest : FingerprintFunctionalTestBase() {
             """
             plugins { id("com.zegreatrob.tools.fingerprint") }
             tasks.generatePublicationFingerprints.get()
+            tasks.aggregateFingerprints { publicationManifest.unsetConvention() }
             fingerprintConfig {
                 includedProjects.set(setOf("api"))
                 providers.gradleProperty("inventory").orNull?.let {
-                    publicationProjects.set(if (it == "all") emptySet() else setOf(it))
+                    when (it) {
+                        "all" -> publicationProjects.set(emptySet())
+                        "production" -> publicationProjects.set(includedProjects)
+                        else -> publicationProjects.set(setOf(it))
+                    }
                 }
             }
             """,
@@ -172,19 +173,21 @@ class PublicationFingerprintFunctionalTest : FingerprintFunctionalTestBase() {
         }
     } exercise {
         val default = inventory()
+        val production = inventory("-Pinventory=production")
         val other = inventory("-Pinventory=other")
         val all = inventory("-Pinventory=all")
         manifest.delete()
         val reused = inventory("-Pinventory=all")
-        listOf(default, other, all, reused)
-    } verify { (default, other, all, reused) ->
-        default.publishers.assertIsEqualTo(listOf(":api"))
+        listOf(default, production, other, all, reused)
+    } verify { (default, production, other, all, reused) ->
+        default.publishers.assertIsEqualTo(all.publishers)
+        production.publishers.assertIsEqualTo(listOf(":api"))
         other.publishers.assertIsEqualTo(listOf(":other"))
         all.publishers.assertIsEqualTo(listOf(":api", ":other"))
         reused.output.contains("Configuration cache entry reused").assertIsEqualTo(true, reused.output)
         reused.publishers.assertIsEqualTo(all.publishers)
         default.projects.filter { it.endsWith("\tproject") }.assertIsEqualTo(listOf("sample\t:\tproject", "sample\t:api\tproject"))
-        listOf(other, all, reused).forEach {
+        listOf(production, other, all, reused).forEach {
             it.aggregate.assertIsEqualTo(default.aggregate)
             it.projects.assertIsEqualTo(default.projects)
         }
@@ -270,7 +273,10 @@ class PublicationFingerprintFunctionalTest : FingerprintFunctionalTestBase() {
             """
             plugins { id("com.zegreatrob.tools.fingerprint") }
             tasks.all { }
-            fingerprintConfig { includedProjects.add("api") }
+            fingerprintConfig {
+                includedProjects.add("api")
+                publicationProjects.set(includedProjects)
+            }
             """,
         )
         val publisher = """

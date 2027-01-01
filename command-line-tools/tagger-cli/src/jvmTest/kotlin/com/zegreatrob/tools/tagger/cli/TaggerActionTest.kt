@@ -14,6 +14,7 @@ class TaggerActionTest512 : TaggerActionTest("5.12.0")
 class TaggerActionTest513 : TaggerActionTest("5.13.0")
 
 class LocalTaggerActionTest : TaggerActionTest("file:${System.getProperty("taggerPackage")}") {
+    override val stableCalculationOutputs get() = super.stableCalculationOutputs + ("provenance-file" to repo.resolve(".git/tagger-calculation").canonicalPath)
     override val explicitTagSettings = arrayOf("push-scope" to "all", "fail-on-tag-conflict" to "false", "provenance" to "disabled")
     override val independentVersionSettings = arrayOf("provenance" to "disabled")
 
@@ -57,21 +58,7 @@ class LocalTaggerActionTest : TaggerActionTest("file:${System.getProperty("tagge
     }
 
     @Test
-    fun omittedScopeReportsUpcomingDefaultWhileStillPushingAllTags() = setup(object {
-        init {
-            checkout()
-            repo.git("tag", "private-note", "HEAD~1")
-        }
-    }) exercise {
-        tag()
-    } verify { result ->
-        result.exit.assertIsEqualTo(0, result.log)
-        result.outputs["outcome"].assertIsEqualTo("success", result.log)
-        result.log.contains("WARNING: Push scope is omitted").assertIsEqualTo(true, result.log)
-        result.log.contains("WARNING: The provenance default was used").assertIsEqualTo(true, result.log)
-        result.log.contains("WARNING: The failOnTagConflict default was used").assertIsEqualTo(true, result.log)
-        origin.git("tag").assertIsEqualTo("1.0.0\n1.0.1\nprivate-note")
-    }
+    fun defaultScopePushesOnlyNewTag() = expectOnlyNewTag(setting = null)
 
     @Test
     fun omittedScopeInheritsRequestedFromSettings() = expectOnlyNewTag(setting = "requested")
@@ -79,10 +66,10 @@ class LocalTaggerActionTest : TaggerActionTest("file:${System.getProperty("tagge
     @Test
     fun requestedInputOverridesAllTagsSetting() = expectOnlyNewTag("all", "push-scope" to "requested")
 
-    private fun expectOnlyNewTag(setting: String, vararg inputs: Pair<String, String>) = setup(object {
+    private fun expectOnlyNewTag(setting: String?, vararg inputs: Pair<String, String>) = setup(object {
         val head = checkout()
     }) {
-        repo.resolve(".tagger").writeText("""{"releaseBranch":"master","pushScope":"$setting"}""")
+        if (setting != null) repo.resolve(".tagger").writeText("""{"releaseBranch":"master","pushScope":"$setting"}""")
         repo.git("tag", "private-note", "HEAD~1")
     } exercise {
         tag("provenance" to "disabled", *inputs)
@@ -158,6 +145,8 @@ abstract class TaggerActionTest(private val version: String) {
     protected val root = createTempDirectory().toFile()
     protected val repo = root.resolve("checkout").apply { mkdir() }
     protected val origin = root.resolve("origin").apply { mkdir() }
+
+    protected open val stableCalculationOutputs = mapOf("version" to "1.0.1", "snapshot" to "false", "outcome" to "calculated")
 
     // Older CLI versions do not recognize the new inputs.
     protected open val explicitTagSettings = emptyArray<Pair<String, String>>()
@@ -281,7 +270,7 @@ abstract class TaggerActionTest(private val version: String) {
         action(*inputs)
     } verify { result ->
         result.exit.assertIsEqualTo(0, result.log)
-        result.outputs.assertIsEqualTo(mapOf("version" to "1.0.1", "snapshot" to "false", "outcome" to "calculated"))
+        result.outputs.assertIsEqualTo(stableCalculationOutputs)
     }
 
     protected fun checkout(forceSnapshot: Boolean = false): String {

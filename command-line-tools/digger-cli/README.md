@@ -121,8 +121,9 @@ Both reports now divide credit at matching lightweight and annotated tags by def
 releases, use `--annotated-tags-only` or set `"annotatedTagsOnly": true` in the target repository's `.digger`.
 Either flag overrides the file. Use `--no-annotated-tags-only` to include lightweight tags again.
 
-Both contribution commands use local tags by default. Add `--require-fresh-tags` to verify release tags against
-the sole configured Git remote. With multiple remotes, choose the publisher with `--tag-remote=origin`.
+Both contribution commands and `release` verify release tags against the sole configured Git remote by default.
+With multiple remotes, choose the publisher with `--tag-remote=origin`. Use `--no-require-fresh-tags` for a local
+report or `--require-fresh-tags` to override a local-only file setting.
 Verification needs noninteractive access and times out after 30 seconds.
 
 To make any warning fail the report, add `--warnings-as-errors=true` or set `"warningsAsErrors": true` in `.digger`.
@@ -235,7 +236,8 @@ The flag works with all subcommands and doesn't affect stdout (normal output rem
 
 ## Structured Output
 
-All three commands support structured output via the `--format` flag. Use `--format=json` for advanced build automation that
+All three commands support structured output via the `--format` flag. Use `--format=json` for advanced build automation
+that
 needs explicit status envelopes and error handling.
 
 ### Format Options

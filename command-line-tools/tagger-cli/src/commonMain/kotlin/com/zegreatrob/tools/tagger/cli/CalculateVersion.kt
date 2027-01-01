@@ -14,7 +14,6 @@ import com.github.ajalt.clikt.parameters.types.enum
 import com.zegreatrob.tools.adapter.git.GitAdapter
 import com.zegreatrob.tools.cli.loadHelpResource
 import com.zegreatrob.tools.tagger.core.SnapshotReason
-import com.zegreatrob.tools.tagger.core.TagWarnings
 import com.zegreatrob.tools.tagger.core.TaggerCore
 import com.zegreatrob.tools.tagger.core.VersionRegex
 import com.zegreatrob.tools.tagger.core.VersionResult
@@ -64,7 +63,6 @@ class CalculateVersion internal constructor(
     ).enum<OutputFormat> { it.name.lowercase() }
         .default(OutputFormat.TEXT, defaultForHelp = "text")
     private val provenance by option("--provenance")
-    private val configurationWarnings get() = TagWarnings.forCalculation(provenance) + additionalWarnings
     private val provenanceFile by option("--provenance-file")
     private val warningsAsErrors by option().boolean().default(false)
     private val majorRegex by option().default(VersionRegex.Defaults.major.pattern)
@@ -79,8 +77,8 @@ class CalculateVersion internal constructor(
     )
 
     override fun run() {
-        if (warningsAsErrors) printWarnings(configurationWarnings)
-        failIfEscalated(configurationWarnings, warningsAsErrors, format)
+        if (warningsAsErrors) printWarnings(additionalWarnings)
+        failIfEscalated(additionalWarnings, warningsAsErrors, format)
         val taggerContext = currentContext.findObject<TaggerContext>()
         val commandLogger = if (taggerContext?.showCommands == true) {
             { command: String -> echo(command, err = true) }
@@ -120,7 +118,7 @@ class CalculateVersion internal constructor(
 
     private fun handleSuccessJson(result: VersionResult.Success, saved: String?) {
         failIfEscalated(result.warnings, warningsAsErrors, format)
-        outputJson(saved, version = result.version, snapshotReasons = result.snapshotReasons, warnings = configurationWarnings + result.warnings)
+        outputJson(saved, version = result.version, snapshotReasons = result.snapshotReasons, warnings = additionalWarnings + result.warnings)
     }
 
     private fun handleSuccessText(result: VersionResult.Success) {
@@ -151,7 +149,7 @@ class CalculateVersion internal constructor(
         if (errorMessage.isNotEmpty()) {
             errorMessage.forEach { echo(formatSnapshotReason(it), err = true) }
         }
-        printWarnings(configurationWarnings)
+        printWarnings(additionalWarnings)
         warnings.forEach { echo(it, err = true) }
     }
 

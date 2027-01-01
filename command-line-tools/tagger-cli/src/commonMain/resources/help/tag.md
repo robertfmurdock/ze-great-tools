@@ -7,7 +7,6 @@ Tagger uses a two-step workflow to separate version calculation from tagging:
 
 The `--version` flag is **required**. Typically, you pass the version from calculate-version output.
 
-Use `--provenance=required` for both calculation and tagging to check the version and commit against the saved record.
-To manually override the calculated version, set `--provenance=disabled`. To try the other v6 defaults, use
-`--push-scope=requested`
-and `--fail-on-tag-conflict=true`. To keep the 5.x policies, set `--push-scope=all` and `--fail-on-tag-conflict=false`.
+By default, Tagger verifies the calculated version and commit, pushes only the new tag and fails if HEAD
+has another tag but lacks the requested tag. For independently supplied versions use `--provenance=disabled`.
+To publish every local tag, use `--push-scope=all`. To restore conflict warnings, use `--fail-on-tag-conflict=false`.
