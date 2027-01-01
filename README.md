@@ -19,7 +19,7 @@
 ![NPM Version](https://img.shields.io/npm/v/@continuous-excellence/digger?label=npm%20@continuous-excellence/digger)
 [![Socket Badge](https://badge.socket.dev/npm/package/@continuous-excellence/digger)](https://socket.dev/npm/package/@continuous-excellence/digger)
 
-Upgrading from Tools 5? [Prepare for Tools 6](docs/drafts/upgrading-to-v6.md) covers the new defaults,
+Upgrading from Tools 5? [Upgrade to Tools 6](docs/upgrading-to-v6.md) covers the new defaults,
 explicit overrides and removed APIs.
 
 ## Choose a command

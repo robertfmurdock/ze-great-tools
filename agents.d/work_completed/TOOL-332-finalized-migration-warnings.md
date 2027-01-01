@@ -24,7 +24,7 @@ Let 5.x Gradle consumers find settings affected by [the v6 cutover](../work/TOOL
 - 2026-12-30 — The passing preparation check exercised ordinary omission. Adding only early `finalizeValue()` to the existing TestKit examples exposed five failures in 20s. Including calculation and the frozen explicit controls gave six failures in 13 examples in 20s. These probes used existing tests.
 - Before the fix the plugins observed whether the convention runs during the warning decision. A frozen property returns the stored value and bypasses that convention. Gradle 9.9.4's public property API exposes the value, without a record of its source. Remembering any earlier convention read would also flag a consumer that read the default and explicitly set that same value before freezing. That could fail a deliberate 5.x choice under `warningsAsErrors`.
 
-- 2026-12-30 — RoB chose to warn whenever the build consumed a changing default, including before an explicit override. An earlier decision might already depend on the old value. This supersedes the initial assumption that every explicit override must suppress the warning. The [upgrade guide](../../docs/drafts/upgrading-to-v6.md#set-gradle-properties-before-the-first-read) and plugin guides explain how to avoid a strict failure.
+- 2026-12-30 — RoB chose to warn whenever the build consumed a changing default, including before an explicit override. An earlier decision might already depend on the old value. This supersedes the initial assumption that every explicit override must suppress the warning. The [upgrade guide](../../docs/upgrading-to-v6.md#set-gradle-properties-before-the-first-read) and plugin guides explain how to avoid a strict failure.
 
 ## Evidence before the fix
 

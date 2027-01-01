@@ -16,11 +16,13 @@ Trace each example to consumer evidence and the owning card. Cover publisher acc
 
 ## Plan
 
-1. Update the [draft guide](../../docs/drafts/upgrading-to-v6.md) when [TOOL-325](TOOL-325-verify-5x-delivery.md) confirms public Gradle pins. Replace availability notes with confirmed versions per plugin.
+1. Update the [upgrade guide](../../docs/upgrading-to-v6.md) when [TOOL-325](TOOL-325-verify-5x-delivery.md) confirms public Gradle pins. Replace availability notes with confirmed versions per plugin.
 2. Finish examples and review links before cutover. Record unverified paths and defer unsupported claims. Leave only release publication and confirmation against actual v6 defaults.
 3. Have another contributor follow the guide against the recorded outcomes and flag any step requiring unpublished artifacts.
 
 ## Execution log
+
+- 2027-01-01 — Promoted the [upgrade guide](../../docs/upgrading-to-v6.md) with the public plugin and BOM versions from [TOOL-325](TOOL-325-verify-5x-delivery.md). Updated the README and relative links. The 5.x advice applies before migrating compiled callers.
 
 - 2026-12-30 — Existing incubation notes below preserve evidence leads. Historical rehearsal suggestions require a separate maintainer request under [testing guidance](../context/TESTING.md#tests-and-temporary-experiments).
 - 2026-12-30 — Drafted the four approved defaults with explicit 5.x alternatives and opt-outs. Checked the preview against Tagger's actual message, the Digger report paths against the shared tag lookup, and the standard, cleared and custom Maven cases against the Fingerprint guide. Only npm pins are public. Selective publication, recovery and agent skills remain separate opt-ins. None is a prerequisite for the ordinary upgrade.

@@ -58,6 +58,8 @@ The January quota pause ending does not activate v6. Require a prepared, approve
 
 ## Execution log
 
+- 2027-01-01 — RoB authorized the v6 cutover and main push. The 5.31.1 tag and both main refs matched the candidate base, so the rebase preserved both signed commits. The migration pins now appear in the [upgrade guide](../../docs/upgrading-to-v6.md). Verify the selected versions and public availability after distribution.
+
 - 2026-12-21 — The register separates removal candidates from possible default changes. RoB approved the TOOL-195 default switch for the next major. Delivery evidence is pending.
 - 2026-12-21 — After reviewing TOOL-190, RoB approved enabling Digger release tag verification by default in the January 2027 major. Public Gradle and major candidate checks remain pending.
 - 2026-12-21 — RoB assigned major transition checks and cleanup here so compatible incubation cards can close independently.
@@ -65,7 +67,7 @@ The January quota pause ending does not activate v6. Require a prepared, approve
 - 2026-12-22 — After reviewing TOOL-237, RoB approved selecting all subprojects for Maven by default in the January 2027 major. Explicit selections and production scope remain unchanged.
 - 2026-12-30 — RoB narrowed this card to flipping the prepared defaults and deleting orphaned code. TOOL-325 through TOOL-331 own preparation. Earlier evidence and open decisions moved with their respective tools.
 - 2026-12-30 — RoB approved all four additional defaults in the register with explicit opt-outs, the three listed retirements including Kotlin completion, and retaining Tagger core until it has a complete migration. These decisions authorize preparation. Activation awaits the major cutover.
-- 2026-12-31 — RoB requested the candidate on `tool-156-v6` from `66219a9d`. Keep the patch on `main` for the first post-pause release. No v6 publication requested. The candidate switches all eight choices in the [guide](../../docs/drafts/upgrading-to-v6.md) and removes the three retired surfaces, their transition warnings and dedicated tests. The Gradle providers retain explicit values and the Maven producer follows the manifest convention.
+- 2026-12-31 — RoB requested the candidate on `tool-156-v6` from `66219a9d`. Keep the patch on `main` for the first post-pause release. No v6 publication requested. The candidate switches all eight choices in the [guide](../../docs/upgrading-to-v6.md) and removes the three retired surfaces, their transition warnings and dedicated tests. The Gradle providers retain explicit values and the Maven producer follows the manifest convention.
 - Focused tests caught the old all-tag push, local-only Digger reports, missing Maven inventory, inherited Maven subset, stale resource upload, unverified certificate bundle and ignored completion setting. Preserve explicit opt-outs, synthetic warning escalation, shared history cases and Digger JSON compatibility. Schema and skill checks cover the generated copies.
 
 **Independent review** — The Work Cards agent reviewed Fingerprint and Certifier (32 s) and Tagger and Digger (74 s). The Digger agent reviewed Work Cards (33 s). Token counts unavailable. The reviews prompted consolidation of two legacy Certifier cases and corrections to JSON responses, plugin setup versions and push diagnostics. The coordinator reviewed those follow-up edits and the combined diff. Public release evidence remains open.

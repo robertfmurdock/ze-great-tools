@@ -16,7 +16,7 @@ Compare single certificates, bundles, alias collisions, repeat imports and rotat
 
 ## Plan
 
-1. Verify the public pin with [TOOL-325](TOOL-325-verify-5x-delivery.md) and the [guide](../../docs/drafts/upgrading-to-v6.md) once delivery resumes. Confirm the distributed version contains the opt-in and identify whether it includes the new warning.
+1. Verify the public pin with [TOOL-325](TOOL-325-verify-5x-delivery.md) and the [guide](../../docs/upgrading-to-v6.md) once delivery resumes. Confirm the distributed version contains the opt-in and identify whether it includes the new warning.
 2. Use the handoff below at the major boundary. Compare actual omission with strict import while keeping explicit false.
 
 ## Execution log

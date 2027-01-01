@@ -1,9 +1,9 @@
-# Prepare for Tools 6
+# Upgrade to Tools 6
 
-This guide covers the Tools 6.0 candidate. Use the settings below on a compatible 5.x release to try them one at a time.
+Use the settings below on a compatible 5.x release to try them one at a time.
 If you already set a value explicitly, check that it still matches your intent before removing it.
 
-| When you omit a setting             | Tools 5                                                     | Tools 6 candidate                                 |
+| When you omit a setting             | Tools 5                                                     | Tools 6                                           |
 |-------------------------------------|-------------------------------------------------------------|---------------------------------------------------|
 | Tagger push scope                   | Push all local tags                                         | Push only the requested tag                       |
 | Digger release tag verification     | Read local tags                                             | Check them against the publisher                  |
@@ -20,9 +20,11 @@ The CLI examples target `@continuous-excellence/tagger@5.30.0` and `@continuous-
 If you use the Tagger Action, check both the wrapper's supported inputs and the npm version selected by
 `tagger-version`. Pin the package if your workflow must stay on 5.x.
 
-Gradle plugin versions can differ from the GitHub release and from each other. Before adding a migration
-setting, check whether the 5.x plugin your build resolves supports it. With
-`warningsAsErrors` enabled, a new migration warning can stop a 5.x build. Set each choice explicitly
+For Gradle, use `5.31.0` for the Tagger, Digger, Fingerprint, Certifier and Work Cards plugins
+to try these settings before upgrading. The Tools BOM is `com.zegreatrob.tools:tools-bom:5.31.0`.
+Use these coordinates even if you downloaded the 5.31.1 GitHub release.
+
+With `warningsAsErrors` enabled, a new migration warning can stop a 5.x build. Set each choice explicitly
 to migrate one setting at a time.
 
 ### Set Gradle properties before the first read
@@ -77,7 +79,7 @@ publishing and confirm the remote tag after a push failure.
 Suppose your checkout has an unpublished tag for a local experiment. Preview a new release on an eligible
 untagged commit with a configured Git push destination. Substitute the version you intend to release.
 If you require provenance, keep the
-matching [calculation record](../../tools/tagger-guide/src/commonMain/resources/help/tagger-guide.md#verify-the-commit-before-tagging)
+matching [calculation record](../tools/tagger-guide/src/commonMain/resources/help/tagger-guide.md#verify-the-commit-before-tagging)
 with the checkout even for a preview.
 
 ```shell
@@ -124,7 +126,7 @@ For Gradle alone, use `digger { requireFreshTags.set(true); tagRemote.set("origi
 `./gradlew currentContributionData allContributionData`. The compact `diggerRelease` task uses the same policy.
 For deliberately offline reports, use
 `--no-require-fresh-tags`, set the file value to `false`, or use `digger { requireFreshTags.set(false) }`.
-See the [Digger guide](../../tools/digger-guide/src/commonMain/resources/help/digger-guide.md) for recovery.
+See the [Digger guide](../tools/digger-guide/src/commonMain/resources/help/digger-guide.md) for recovery.
 
 ## Fingerprint — check what your release actually ships
 
@@ -155,7 +157,7 @@ tasks.aggregateFingerprints {
 ```
 
 1. Run `./gradlew aggregateFingerprints -Pversion=1.2.3` using your comparison version and consistent target settings.
-2. [Audit publication coverage](../../tools/fingerprint-plugin/README.md#audit-maven-publication-coverage).
+2. [Audit publication coverage](../tools/fingerprint-plugin/README.md#audit-maven-publication-coverage).
    Confirm the BOM appears in the Maven inventory and stays outside the production list.
 3. Change only a published BOM constraint and repeat at the same version. The aggregate digest should change.
    Undo the trial edit before releasing.
@@ -167,7 +169,7 @@ precedence over the convention. Keep its producer wiring and check that the audi
 Even an empty Maven inventory changes a production-only digest. Changing plugin versions can also change the
 digest. Keep `-PtaggerForceSnapshot=false` while establishing a fresh trusted stable baseline. Only let a match
 force a snapshot after checking coverage and comparing like inputs. See the
-[composite build example](../../tools/fingerprint-plugin/README.md#cover-a-bom-outside-the-production-list).
+[composite build example](../tools/fingerprint-plugin/README.md#cover-a-bom-outside-the-production-list).
 
 ### If you use selective publication
 
@@ -175,19 +177,19 @@ Pass `-PstrictSelectiveInputs=true` to both planning and staging. Changes to cov
 after planning stop staging before upload. Replan after an edit or a mode change. Declare custom files Gradle
 cannot discover with `extra["selectivePublicationInputs"] = files("schema.json")` on the producer.
 If you control these inputs separately, pass `-PstrictSelectiveInputs=false` consistently.
-The [selective publication guide](../fingerprint-plugin-bom.md#6-plan-and-stage-a-selective-update-locally)
+The [selective publication guide](fingerprint-plugin-bom.md#6-plan-and-stage-a-selective-update-locally)
 describes coverage limits. Ordinary publication does not enable selective staging.
 
 ## Certifier — verify the installed certificate
 
 Use one approved PEM or DER certificate or a supported single-certificate PKCS#7 container.
-Follow the [Certifier installation instructions](../../tools/certifier-plugin/README.md) to check the
+Follow the [Certifier installation instructions](../tools/certifier-plugin/README.md) to check the
 target JDK and alias before enabling `tasks.installCert { verifyInstallation.set(true) }`.
 An identical repeat succeeds. A different certificate at the alias fails and leaves the existing entry
 in place. Resolve the conflict with the store owner. To keep legacy import behavior, set
 `verifyInstallation.set(false)` explicitly.
 
-## Replace APIs scheduled for removal
+## Replace APIs removed in Tools 6
 
 Rebuild compiled clients against v6 after migrating their source.
 
@@ -195,7 +197,7 @@ Rebuild compiled clients against v6 after migrating their source.
 
 Replace `--completion=git` with `--sort=entered` and `--completion=field:done` with `--sort=field:done`.
 In `.work-cards`, replace `"completion": "git"` with `"sort": "entered"`. Remove the old key even when
-passing `--sort` on the command line. In v6 the list command will stop and explain the migration if it
+passing `--sort` on the command line. In v6 the list command stops and explains the migration if it
 finds the old key. In Gradle, replace
 `completion.set("git")` with `sort.set("entered")`. In Kotlin, use `layout.sortedWorkCards(selection, "entered")`
 instead of passing `completion` to either listing function.
