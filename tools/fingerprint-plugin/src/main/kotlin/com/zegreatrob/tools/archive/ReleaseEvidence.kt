@@ -22,7 +22,8 @@ class ArchiveEvidence private constructor(
     internal val absence: String?,
     internal val manifest: String?,
     internal val versions: PublicationVersions?,
-    history: List<ArchiveDelivery>,
+    private val history: List<ArchiveDelivery>,
+    identities: List<String> = emptyList(),
 ) {
     internal val deliveries = history.groupBy { Triple(it.origin, it.channel, it.name) }
 
@@ -42,8 +43,11 @@ class ArchiveEvidence private constructor(
             include(it.name)
             include(it.state.toString())
         }
+        identities.forEach(::include)
         digest().toHexString()
     }
+
+    internal fun boundTo(repository: String, releases: List<String>) = ArchiveEvidence(version, absence, manifest, versions, history, listOf(repository) + releases)
 
     companion object {
         fun firstRelease() = ArchiveEvidence("0.0.0", "first-release", null, null, emptyList())

@@ -9,6 +9,8 @@ import com.zegreatrob.tools.archive.internal.markerId
 import com.zegreatrob.tools.compareManifests
 import com.zegreatrob.tools.parseManifest
 import java.io.File
+import java.io.OutputStream
+import java.security.DigestInputStream
 import java.security.MessageDigest
 
 class ArchivePublication(
@@ -93,7 +95,11 @@ private fun publicationPlan(
     return PublicationPlan(next, version, digest, baseline.evidence, baseline.reason, selected, full, decisions)
 }
 
-internal fun File.digest() = MessageDigest.getInstance("SHA-256").digest(readBytes()).toHexString()
+internal fun File.digest(): String {
+    val digest = MessageDigest.getInstance("SHA-256")
+    DigestInputStream(inputStream(), digest).use { it.transferTo(OutputStream.nullOutputStream()) }
+    return digest.digest().toHexString()
+}
 
 internal val stable = Regex("""(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)""")
 

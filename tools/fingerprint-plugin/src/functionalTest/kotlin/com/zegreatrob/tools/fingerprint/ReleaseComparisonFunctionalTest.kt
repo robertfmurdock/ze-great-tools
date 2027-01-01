@@ -166,6 +166,51 @@ class ReleaseComparisonFunctionalTest : FingerprintFunctionalTestBase() {
         result.output.contains("No publications").assertIsEqualTo(true, result.output)
     }
 
+    @Test
+    fun interruptedAssetPaginationCannotLeaveAnApprovedPlan() = setup(object {
+        val bin = projectDir("bin")
+        val env = fileUnderProject("env")
+        val receipt = writeProjectFile("build/planned/preview.sha256", "previous approval")
+        val sha = "a".repeat(40)
+    }) {
+        writeProject(
+            "consumer",
+            """
+            import com.zegreatrob.tools.archive.*
+            plugins { id("com.zegreatrob.tools.fingerprint") }
+            archivePublication(
+                ArchivePublication("libraries", "example"), files("settings.gradle.kts"),
+                github = GitHubComparison("owner/repo", "1.0.0", "$sha", file("stage")),
+            )
+            """,
+        )
+        settingsFile.appendText("\nincludeBuild(\"libraries\")")
+        writeSettings(projectDir("libraries"), "libraries")
+        writeProjectFile("libraries/build.gradle.kts", """tasks.register("generatePublicationFingerprints")""")
+        writeProjectFile(
+            "bin/gh",
+            """
+            #!/bin/sh
+            case "$4" in
+              repos/owner/repo/git/ref/tags/1.0.0) echo '{"object":{"type":"commit","sha":"$sha"}}' ;;
+              repos/owner/repo/releases/tags/1.0.0) echo '{"id":1,"tag_name":"1.0.0","draft":false}' ;;
+              repos/owner/repo/releases/1/assets*)
+                [ "$5 $6" = "--paginate --slurp" ] || exit 2
+                echo '[[]]'
+                echo first-page > "$env"
+                exit 1 ;;
+              *) exit 3 ;;
+            esac
+            """,
+        ).setExecutable(true)
+    } exercise {
+        githubRunner(bin, env).withArguments("planPublication", "-Pversion=2.0.0", "--no-configuration-cache").buildAndFail()
+    } verify { result ->
+        env.readText().trim().assertIsEqualTo("first-page")
+        result.output.contains("Incomplete GitHub response for repos/owner/repo/releases/1/assets").assertIsEqualTo(true, result.output)
+        receipt.exists().assertIsEqualTo(false)
+    }
+
     private fun githubRunner(bin: File, env: File) = GradleRunner.create().withProjectDir(testProjectDir).withPluginClasspath()
         .withEnvironment(System.getenv() + mapOf("GH_TOKEN" to "secret-canary", "PATH" to "$bin:${System.getenv("PATH")}", "GITHUB_ENV" to env.path))
 }

@@ -75,7 +75,7 @@ internal fun File.markerMismatch(staged: File, label: String): String {
     }
 }
 
-private fun File.markerTarget(): String? = runCatching {
+internal fun File.markerTarget(): String? = runCatching {
     buildList {
         pomReferences { group, artifact, version, constraint ->
             require(!constraint && version != null)
