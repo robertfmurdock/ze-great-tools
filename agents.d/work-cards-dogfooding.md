@@ -2,6 +2,10 @@
 
 Follow the [agent tool dogfooding guidance](context/WORK_CHECKLIST.md#agent-tool-dogfooding). A useful observation might explain how the skill led you straight to a card section or why you needed extra reads after following its advice.
 
+## CLI release selection
+
+**2027-01-01** — For TOOL-333 the repository skill’s whole-card report put the planner and both earlier reuse cards alongside the acceptance cases. TOOL-204 supplied prior shared-packaging evidence that the current planner tests alone could not show.
+
 ## January major readiness
 
 **2026-12-31** — The repository skill's whole-card command `explainWorkCard --card=TOOL-325` put the single-publisher constraint and the dated 5.30.0 example together. Checking the latest GitHub release before running the preview caught a change to all five migration pins.

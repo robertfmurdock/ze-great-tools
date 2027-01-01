@@ -2,6 +2,7 @@ import com.zegreatrob.tools.fingerprint.FingerprintTask
 import com.zegreatrob.tools.plugins.CLI_INPUT_SCHEMA
 import com.zegreatrob.tools.plugins.cliCommand
 import com.zegreatrob.tools.plugins.cliPackage
+import com.zegreatrob.tools.plugins.cliYarnInputs
 import com.zegreatrob.tools.plugins.configureCliVerification
 import com.zegreatrob.tools.plugins.configureNativeVerification
 import com.zegreatrob.tools.plugins.configureRelativeKlibPaths
@@ -11,6 +12,7 @@ import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
 import org.jetbrains.kotlin.gradle.plugin.mpp.NativeBuildType
+import org.jetbrains.kotlin.gradle.targets.js.npm.tasks.KotlinPackageJsonTask
 
 plugins {
     id("com.zegreatrob.tools.dashboard-test-summary")
@@ -145,12 +147,13 @@ if (providers.gradleProperty("nativeCli").orNull == "linuxX64") {
     val javaVersion = providers.systemProperty("java.runtime.version")
     val shared = fileTree(repo) {
         include("LICENSE", "gradle/wrapper/gradle-wrapper.properties")
-        include("command-line-tools/kotlin-js-store/yarn.lock")
+        include("tools-plugins/src/main/**/plugins/CliYarn.kt")
         include("command-line-tools/build.gradle.kts", "command-line-tools/gradle.properties", "command-line-tools/LICENSE")
         include("tools-plugins/src/main/**/plugins/NpmCliPlugin.kt")
         include("tools-plugins/src/main/**/plugins/NativeCli.kt", "tools-plugins/src/main/**/plugins/KlibPaths.kt")
         include("tools-plugins/src/main/**/plugins/mp.gradle.kts")
     }
+    val yarnLock = providers.fileContents(layout.projectDirectory.file("kotlin-js-store/yarn.lock")).asText
     val commands = subprojects.associate { module ->
         val command = module.cliCommand
         val suffix = module.name.split("-").joinToString("") { it.replaceFirstChar(Char::uppercase) }
@@ -160,6 +163,8 @@ if (providers.gradleProperty("nativeCli").orNull == "linuxX64") {
             pluginVersion.set(CLI_INPUT_SCHEMA)
             baseDir.set(repo)
             sources.from(shared, module.mainInputs(), module.file("README.md"))
+            val packageJson = module.tasks.named<KotlinPackageJsonTask>("jsPackageJson").flatMap { it.packageJson }
+            namedValues.put("yarn", packageJson.zip(yarnLock) { file, lock -> cliYarnInputs(file.readText(), lock) })
             namedValues.put("gradle", gradleVersion)
             namedValues.put("kotlin", kotlinVersion)
             namedValues.put("java", javaVersion)
