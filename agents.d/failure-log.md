@@ -12,6 +12,14 @@ Date the entry and link relevant evidence. Explain the original intent, what the
 
 Keep the full account here. If a lesson applies beyond the incident, add the smallest useful reminder to the [owning guidance](context/index.md#maintaining-guidance) and link back to the entry.
 
+## TOOL-333
+
+**2027-01-01 — I built a Yarn lockfile parser before establishing why CLI publication needed the lockfile.** [TOOL-333](work_completed/TOOL-333-reuse-unaffected-clis.md) asked me to identify which dependencies could affect shipped commands. I saw that the [npm packager](../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/NpmCliPlugin.kt) ships compiled JavaScript and a manifest without the lockfile or installed modules. I still treated the card’s transitive dependency example as proof that a change in Yarn resolution should trigger publication. I committed the parser in `b4129c93` and archived the card. That added maintenance and could still cause unnecessary releases.
+
+The tests showed which changes altered fingerprints. The archive comparison covered a Mocha update. Neither showed a shipped file that would change if a runtime dependency resolved differently under the same manifest. Independent review improved the parser, and my own refactor review dismissed removing it without identifying what that would lose. RoB had to ask whether we needed the lockfile at all.
+
+I withdrew that justification. Before choosing a filter, I should have traced whether any build step uses a Yarn-resolved package to generate shipped files, separately from what consumers install. On reopening TOOL-333, I checked the task graphs and package contents. All three commands produce their manifests and compiled JavaScript without Yarn installation. The tar task waits for installation but copies no installed dependencies. I removed the parser and the lockfile input from CLI publication fingerprints. Build verification still uses Yarn.
+
 ## TOOL-303 and TOOL-304
 
 **2026-12-27 — I reported linked commands working while another build was rewriting them.** A fresh npm link had worked. On a repeated link, Digger and Work Cards initially failed with permission denied. I retried during snapshot assembly and accepted the transient success as evidence for [TOOL-303](work_completed/TOOL-303-assemble-cli-archives.md). After the [TOOL-304](work_completed/TOOL-304-cli-identity-and-guides.md) build stopped, the same two commands failed again. Their source launchers had mode 0644 and npm could leave existing links untouched. Tar permissions only protected installed archives. I added a non-executable launcher to the resource fixture and checked link targets after builds stopped. Verify the final filesystem state with no concurrent writer before reporting a repeated link as successful.
