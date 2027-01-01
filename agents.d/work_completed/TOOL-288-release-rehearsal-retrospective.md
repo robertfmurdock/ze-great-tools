@@ -25,11 +25,15 @@ Recommend to RoB whether to keep, narrow, replace or retire the rehearsal. RoB o
 - Compare alternatives on the same outcomes, likelihood of catching defects before delivery, ongoing fixture and documentation upkeep, and cost to contributors and consumers. Account for the [ordinary functional suite](../work_completed/TOOL-286-fingerprint-functional-feedback.md) and any work that would move into check. Separate shared infrastructure from code removable with the task.
 - Use existing records and source. Follow [rehearsal guidance](../context/TESTING.md#tests-and-temporary-experiments). This retrospective authorizes no rehearsal, hosted writes or implementation changes.
 
-## Plan
+## Outcome
 
-1. Start with [Tagger draft recovery](TOOL-334-tagger-draft-recovery.md). [Fingerprint recovery](TOOL-335-portal-resume.md) and the [retained plugin consumer](TOOL-336-retained-processor.md) can proceed independently.
-2. Compare measured verification cost and remaining fixtures. Account for ambiguity, paused approval, delayed visibility, changed unsigned markers and the handoff from recovered bytes to the next checkout’s snapshot.
-3. Have an independent reviewer match each original assertion to routine coverage or a stated gap. Bring remaining risks to RoB for a separate retirement decision. Keep the task, shared helpers, public recovery APIs and hosted acceptance checks intact meanwhile.
+2027-01-01 — RoB accepted the measured cost of [draft recovery](TOOL-334-tagger-draft-recovery.md), [protected Portal recovery](TOOL-335-portal-resume.md) and [retained processor selection](TOOL-336-retained-processor.md) in ordinary verification. Separately he chose to keep [the optional rehearsal](../../docs/fingerprint-plugin-bom.md#rehearse-composite-recovery-with-both-registries) for explicit developer use. No run was requested. The earlier decision history below explains why this is no longer an adoption prerequisite. Original authorization for making the task permanent remains unverified.
+
+### Feedback time
+
+Forced both functional suites alongside check before and after the combined change. Wall times were 85.13 s and 118.80 s. Tagger suite XML totals were 76.07 → 95.23 s and Fingerprint 75.38 → 107.70 s. AdditionalTasks took 16.92 → 22.45 s and RootSelectivePublication 34.63 → 46.60 s. Concurrent work and startup affected unchanged cases too. A repeat with a fresh daemon took 107.91 s. The three new cases took 1.36 / 10.79 / 5.78 s and 1.36 / 10.89 / 4.90 s respectively. Their sums are about a third of the historical 51–60 s rehearsal. Neither sum estimates incremental CI wall time.
+
+**Independent review** — A fresh reviewer mapped the optional assertions to ordinary checks and compared the shared fixture to its predecessor (~2 min, tokens unavailable). Added the identified Central signature-read ordering assertion to TOOL-335. The coordinator reviewed the final change and reran both suites. The optional path was inspected only.
 
 ## Execution log
 
@@ -82,3 +86,15 @@ Source review at `82724c21`. The verified draft has a known escaped defect and n
 **Advice on retirement.** Replace incrementally and defer deletion. [CentralGroupTest](../../tools/fingerprint-plugin/src/test/kotlin/com/zegreatrob/tools/CentralGroupTest.kt) already refuses two matching repositories before upload. Avoid repeating that search test. Still account for withholding proof through ambiguity, paused approval, delayed Portal visibility and unsigned changed markers on resume. The proposed split also loses the actual link from recovered registry bytes through four published assets to the next clone's comparison and snapshot. A staged consumer can pass while a released marker fails. Keep these gaps explicit until covered or accepted.
 
 Existing local functional XML dated 2026-12-26 reports 1.64 s for the draft refusals, 6.63 s for selected Action and 1.68 s for the independent BOM consumer. These are different cases, not replacement estimates. Deleting the optional task alone saves no ordinary check time. Compare matched functional suite and check times before and after each replacement. Count remaining fixtures too. Retaining protected recovery and generated requests still requires producer templates and local services. Repeating draft promotion for every version and routing Tagger through Fingerprint are the first costs to avoid.
+
+### 2027-01-01 — What retirement would remove after option B
+
+| Optional observation | Ordinary evidence | Remaining difference |
+| --- | --- | --- |
+| Three promotions including the fourth transfer, exact draft and published reads, notes, no early promotion or registry writes | TOOL-334 checks the second transfer and actual notes after a lost edit reply. Existing refusal cases cover corrupt or conflicting drafts. | No ordinary check carries both aggregate files, record and proof through each retry or counts the retry task graph and registry writes together. |
+| Paused approval, lost second start, missing pushed tag, two matching repositories, then verified Central before Portal | TOOL-335 checks the advice, restore, remote-only refusal and exact transfer sequence. The fresh signature-reply and approval cases cover paused writes. CentralGroupTest checks “found 2” and no upload. | No protected Portal resume through ambiguous Central state or assertion that the combined paused attempt leaves no proof. |
+| Rejection, one authorized retry, delayed visibility, changed unsigned marker and eventual acceptance | Selected Action checks exact publish/publish/activate order and unchanged Central uploads. PortalDeliveryTest blocks resubmission on 404 after acceptance. Marker capture checks both errors and clears prior proof. | No fresh protected retry spanning all these states or withholding proof on every failed resume. |
+| Signed Action and processor advance, then library and umbrella only, exact uploads, two clean consumers | TOOL-336 compiles and executes both staged consumers, including Logs. TOOL-335 matches delivered files to proof on the first recovery. | No consumer uses the actual recovered bytes or proves the second signed upload set. |
+| Next checkout discovers 1.0.2, matches and calculates 1.0.3-SNAPSHOT | Comparison and Tagger calculation have separate examples. | No ordinary test connects promotion to discovery and snapshot calculation on the next checkout. |
+
+**Recommendation** — Keep the explicit developer task for changes to protected handoffs because the combined evidence is still useful. There is no routine time saving from deleting it. Removal would drop the dedicated task and Tagger classpath, CompositeRecoveryTest and the draft-writing portion of the local gh command, plus the corresponding guide section. Keep the shared producer, consumer, local registry services, recovery and GitHub download fixtures. No reason to restore an adopter prerequisite.

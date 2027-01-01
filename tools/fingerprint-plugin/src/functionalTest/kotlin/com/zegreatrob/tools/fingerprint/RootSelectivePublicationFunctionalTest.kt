@@ -250,6 +250,68 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
         portal.stop()
     }
 
+    @Test
+    fun `the advised Portal resume after a lost Central reply requires the restored tag on origin`() = setup(PortalRecovery()) {
+        portal.reject = false
+        prepareUniformRelease()
+        edit("processor", "new processor")
+        stage(processor)
+        central.loseReply = 2 to "start"
+    } exercise {
+        val interruption = stoppedDelivery("release", processor)
+        val before = writes()
+        val transitions = central.transitions.toList()
+        clone("retry")
+        delivery("restoreSelectiveAttempt", processor)
+        git("push", "origin", ":refs/tags/1.0.1")
+        val missing = stoppedDelivery("resumeSelectivePortal", processor)
+        val after = writes()
+        git("push", "origin", "refs/tags/1.0.1")
+        delivery("resumeSelectivePortal", processor)
+        object {
+            val interrupted = interruption
+            val initialTransitions = transitions
+            val writesBeforeRestore = before
+            val localOnly = missing
+            val writesAfterRefusal = after
+        }
+    } verifyAnd { result ->
+        result.interrupted.assertStop("before resumeSelectivePortal")
+        result.initialTransitions.assertIsEqualTo(listOf("start", "close", "promote", "start"))
+        result.localOnly.assertStop("Missing remote tag 1.0.1")
+        result.writesAfterRefusal.assertIsEqualTo(result.writesBeforeRestore)
+        central.transitions.assertIsEqualTo(List(2) { listOf("start", "close", "promote") }.flatten())
+        portal.centralVerifiedAtFirstRequest.assertIsEqualTo(true)
+        portal.requests.assertIsEqualTo(listOf("publish sample.action:1.0.1", "activate sample.action:1.0.1"))
+        val proof = checkout.resolve("build/selective/delivery.tsv").readLines()
+        fun advances(destination: String) = proof.filter { it.startsWith("$destination\t") && "/1.0.1/" in it }.map { it.split('\t')[1] }
+        val maven = advances("central")
+        val plugins = advances("@portal")
+        val action = setOf("sample/action", "sample/action/sample.action.gradle.plugin")
+        maven.map { it.substringBefore("/1.0.1/") }.toSet().assertIsEqualTo(action + "sample/processor")
+        plugins.map { it.substringBefore("/1.0.1/") }.toSet().assertIsEqualTo(action)
+        central.uploads.sorted().assertIsEqualTo(maven.distinct().flatMap { listOf(it, "$it.asc", "$it.md5", "$it.sha1") }.sorted())
+        portal.downloads.sorted().assertIsEqualTo(plugins.distinct().flatMap { listOf(it, "$it.asc") }.sorted())
+    } teardown {
+        central.stop()
+        portal.stop()
+    }
+
+    private inner class PortalRecovery : CompositeRelease(testProjectDir, listOf(File(System.getProperty("fingerprint.jar")))) {
+        val processor = Candidate("1.0.0", "1.0.1", match = false)
+        fun writes() = central.transitions + central.uploads + portal.requests
+
+        fun prepareUniformRelease() {
+            checkout.writeComposite(compositeRoot + """tasks.register("release")""")
+            checkout.resolve("libraries/settings.gradle.kts").writeText("""include("processor")""")
+            checkout.resolve("plugins/settings.gradle.kts").writeText("""include("action")""")
+            bootstrap(::signingKey, ":libraries:processor:publish", ":plugins:action:publish")
+            val published = store.resolve("releases/1.0.0")
+            checkout.resolve("build/uniform.record").copyTo(published.resolve("release.record"))
+            checkout.resolve("build/delivery.tsv").copyTo(published.resolve("delivery.tsv"))
+        }
+    }
+
     private inner class SignedRelease(verifyDelivery: Boolean = true) {
         lateinit var portal: LocalPortal
         val options get() = centralOptions + trust + "-PselectivePortalTestPort=${portal.port}"

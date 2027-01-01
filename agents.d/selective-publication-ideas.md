@@ -1458,7 +1458,7 @@ Using the [portable processor case](#portable-testmints-replay), verify uniform 
 
 #### Hosted acceptance at adoption
 
-TestMints targets the Tools release model on Tools v6 or later. The [local composite rehearsal](../docs/fingerprint-plugin-bom.md#rehearse-composite-recovery-with-both-registries) exercises the Tools fixture. Adopters can proceed without running it under [RoB’s decision](work/TOOL-288-release-rehearsal-retrospective.md#execution-log). Hosted selective delivery remains on hold pending separate approval. Ordinary TestMints releases can continue.
+TestMints targets the Tools release model on Tools v6 or later. The [local composite rehearsal](../docs/fingerprint-plugin-bom.md#rehearse-composite-recovery-with-both-registries) exercises the Tools fixture. Adopters can proceed without running it under [RoB’s decision](work_completed/TOOL-288-release-rehearsal-retrospective.md#execution-log). Hosted selective delivery remains on hold pending separate approval. Ordinary TestMints releases can continue.
 
 1. **Before a live trial**, the TestMints release owner brings RoB the proposed release sequence, remaining service assumptions and proposed versions. Obtain separate authorization for scope, credentials, quota, pause, bounded visibility window and who can stop the trial. Resolve marker trust before submitting anything incompatible. Never induce a production failure to test recovery.
 2. **At an authorized uniform bootstrap**, verify signed staging against independently retrieved destination files, both ID mappings and the umbrella. Before publishing the draft verify the aggregate pair, record and proof. Re-read all four after publication. Start the next plan on a clean runner using only documented storage and the published tag.

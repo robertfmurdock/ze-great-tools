@@ -12,7 +12,7 @@ Start at TestMints cc80370e. Trace the Action processor constraint through copyT
 
 ## Constraints and acceptance evidence
 
-Use [the common migration model](../work_completed/TOOL-277-fingerprint-github-delivery-adapter.md) and the [retained processor case](TOOL-336-retained-processor.md). Include the first trusted archive, existing protected attempts, npm promotion dependency and quota policy. Show caller diffs and ongoing responsibilities, including any public contracts required. A GitHub reader alone cannot assign two producers.
+Use [the common migration model](../work_completed/TOOL-277-fingerprint-github-delivery-adapter.md) and the [retained processor case](../work_completed/TOOL-336-retained-processor.md). Include the first trusted archive, existing protected attempts, npm promotion dependency and quota policy. Show caller diffs and ongoing responsibilities, including any public contracts required. A GitHub reader alone cannot assign two producers.
 
 ## Plan
 

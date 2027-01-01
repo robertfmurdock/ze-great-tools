@@ -42,7 +42,7 @@ The [TOOL-291](../work_completed/TOOL-291-warnings-as-errors.md) change passed e
 
 ## Outcome
 
-Contributors can use [plain check](../context/GRADLE_PLAYBOOK.md#let-gradle-schedule-the-work) without a target flag. Use a separate invocation for publication. The ordinary suite excludes the intentionally manual [release rehearsal](../work/TOOL-288-release-rehearsal-retrospective.md). No other flag-gated ordinary suite surfaced in review.
+Contributors can use [plain check](../context/GRADLE_PLAYBOOK.md#let-gradle-schedule-the-work) without a target flag. Use a separate invocation for publication. The ordinary suite excludes the intentionally manual [release rehearsal](TOOL-288-release-rehearsal-retrospective.md). No other flag-gated ordinary suite surfaced in review.
 
 ### Component map and test walkthrough
 

@@ -10,6 +10,7 @@ import com.zegreatrob.tools.test.git.initializeGitRepo
 import com.zegreatrob.tools.test.git.removeDirectory
 import org.gradle.testkit.runner.BuildResult
 import org.gradle.testkit.runner.GradleRunner
+import org.gradle.testkit.runner.TaskOutcome
 import java.io.File
 import kotlin.test.Test
 
@@ -114,20 +115,7 @@ class AdditionalTasksFunctionalTest {
             )
             setExecutable(true)
         }
-        File(projectDir, "build.gradle.kts").writeText(
-            """
-            plugins { id("com.zegreatrob.tools.tagger") }
-            tagger {
-                githubReleaseEnabled.set(true)
-                githubReleaseDraft.set(true)
-                githubReleaseAssets.from("report")
-                verifyGithubRelease("$sha", file("attempt"))
-                requireGithubAssetDigests.set(true)
-                verifiedGithubReleaseNotes.set(providers.fileContents(layout.projectDirectory.file("notes")).asText)
-            }
-            tasks.withType<Exec>().configureEach { environment("PATH", "$projectDir:" + System.getenv("PATH")) }
-            """.trimIndent(),
-        )
+        writeVerifiedDraftBuild(File(projectDir), sha, "report")
     } exercise {
         val runner = pluginRunner(projectDir)
             .withArguments("githubReleasePublish", "-x", "githubRelease", "-Pversion=1.2.3", "--configuration-cache", "--no-watch-fs")
@@ -179,6 +167,118 @@ class AdditionalTasksFunctionalTest {
         result.changedInput.contains("GitHub release attempt changed").assertIsEqualTo(true, result.changedInput)
         result.wrongHost.contains("Expected a github.com repository").assertIsEqualTo(true, result.wrongHost)
         writes.exists().assertIsEqualTo(false)
+    }
+
+    @Test
+    fun interruptedDraftResumesOnlyMissingUploadAndConfirmsPublishedNotesAfterLostReply() = setup(object : TemporaryProject() {
+        val first = File(projectDir, "first")
+        val fresh = File(projectDir, "fresh")
+        val notes = "Download both files"
+        val writes = File(projectDir, "writes")
+        val publishedReads = File(projectDir, "published-reads")
+    }) {
+        val sha = "a".repeat(40)
+        for (project in listOf(first, fresh)) {
+            project.mkdirs()
+            interruptSecondUploadAndLoseEditReply(project, sha)
+            project.resolve("settings.gradle").writeText("")
+            project.resolve("report").writeText("summary")
+            project.resolve("archive").writeText("contents")
+            project.resolve("notes").writeText(notes)
+            writeVerifiedDraftBuild(project, sha, "report", "archive", resume = project == fresh)
+        }
+    } exercise {
+        val args = listOf("githubReleasePublish", "-Pversion=1.2.3", "--configuration-cache", "--no-watch-fs")
+        val interrupted = pluginRunner(first.path).withArguments(args + listOf("-x", "githubRelease")).buildAndFail()
+        val beforeRetry = writes.readLines()
+        first.resolve("attempt").copyTo(fresh.resolve("attempt"))
+        val resumed = pluginRunner(fresh.path).withArguments(args).build()
+        object {
+            val failure = interrupted
+            val interruptedWrites = beforeRetry
+            val retry = resumed
+        }
+    } verify { result ->
+        result.failure.task(":githubReleaseUpload")?.outcome.assertIsEqualTo(TaskOutcome.FAILED)
+        result.interruptedWrites.assertIsEqualTo(listOf("upload report", "upload archive"))
+        result.retry.task(":githubReleasePublish")?.outcome.assertIsEqualTo(TaskOutcome.SUCCESS)
+        writes.readLines().assertIsEqualTo(listOf("upload report", "upload archive", "upload archive", "publish $notes"))
+        publishedReads.readLines().sorted().assertIsEqualTo(listOf("archive", "notes $notes", "report"))
+    }
+
+    private fun writeVerifiedDraftBuild(project: File, sha: String, vararg assets: String, resume: Boolean = false) {
+        val resumeOption = if (resume) ", resume = true" else ""
+        File(project, "build.gradle.kts").writeText(
+            """
+            plugins { id("com.zegreatrob.tools.tagger") }
+            tagger {
+                githubReleaseEnabled.set(true)
+                githubReleaseDraft.set(true)
+                githubReleaseAssets.from(${assets.joinToString { "\"$it\"" }})
+                verifyGithubRelease("$sha", file("attempt")$resumeOption)
+                requireGithubAssetDigests.set(true)
+                verifiedGithubReleaseNotes.set(providers.fileContents(layout.projectDirectory.file("notes")).asText)
+            }
+            tasks.withType<Exec>().configureEach { environment("PATH", "${'$'}projectDir:" + System.getenv("PATH")) }
+            """.trimIndent(),
+        )
+    }
+
+    private fun interruptSecondUploadAndLoseEditReply(directory: File, sha: String) {
+        directory.resolve("gh").apply {
+            writeText(
+                $$"""
+                #!/bin/sh
+                set -eu
+                cd ..
+                case "$1 $2" in
+                  "repo view") echo https://github.com/sample/project ;;
+                  "api repos/sample/project/git/ref/tags/1.2.3") echo '{"object":{"type":"commit","sha":"$$sha"}}' ;;
+                  "release view")
+                    draft=true
+                    body=placeholder
+                    if test -f published; then
+                      draft=false
+                      body=$(cat published)
+                      echo "notes $body" >> published-reads
+                    fi
+                    printf '{"databaseId":9,"tagName":"1.2.3","isDraft":%s,"body":"%s"}' "$draft" "$body" ;;
+                  "api https://uploads.github.com/repos/sample/project/releases/9/assets?name="*)
+                    test "$5 $7 $8" = "--input -X POST"
+                    name=${2##*=}
+                    case "$name" in report|archive) ;; *) exit 2 ;; esac
+                    echo "upload $name" >> writes
+                    if test "$name" = archive && ! test -f interrupted; then touch interrupted; exit 1; fi
+                    cp "$6" "$name" ;;
+                  "api repos/sample/project/releases/9/assets")
+                    printf '[[]'
+                    for name in report archive; do
+                      test -f "$name" || continue
+                      if test "$name" = report; then id=3; else id=4; fi
+                      printf ',[{"id":%s,"name":"%s","state":"uploaded","size":%s,"digest":"sha256:%s"}]' \
+                        "$id" "$name" "$(wc -c < "$name")" "$(shasum -a 256 "$name" | cut -d' ' -f1)"
+                    done
+                    echo ']' ;;
+                  "api repos/sample/project/releases/assets/"*)
+                    case "${2##*/}" in 3) name=report ;; 4) name=archive ;; *) exit 2 ;; esac
+                    if test -f published; then echo "$name" >> published-reads; fi
+                    cat "$name" ;;
+                  "api repos/sample/project/releases/9")
+                    test "$3 $4 $5 $6" = '-X PATCH -F draft=false'
+                    case "$7 $8" in
+                      "-f body="*) body=${8#body=} ;;
+                      "--hostname github.com") body=placeholder ;;
+                      *) exit 2 ;;
+                    esac
+                    echo "publish $body" >> writes
+                    echo "$body" > published
+                    exit 1 ;;
+                  *) echo "Unexpected gh $*" >&2; exit 2 ;;
+                esac
+                """.trimIndent(),
+            )
+            setExecutable(true)
+        }
     }
 
     @Test

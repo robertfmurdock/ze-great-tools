@@ -4,7 +4,7 @@ import java.security.MessageDigest
 
 plugins {
     base
-    id("com.zegreatrob.tools.tagger")
+    // Optional release plugin
     id("com.zegreatrob.tools.fingerprint")
 }
 
@@ -40,10 +40,4 @@ tasks.named("exportSelectiveComparison") {
         val hashes = saved.map { MessageDigest.getInstance("SHA-256").digest(it.readBytes()).toHexString() }
         File(environment.get()).appendText("VERIFIED_AGGREGATE=" + (listOf(candidate) + hashes).joinToString(":") + "\n")
     }
-}
-tagger {
-    releaseBranch = "main"
-    githubReleaseEnabled.set(true)
-    githubReleaseDraft.set(true)
-    githubReleaseAssets.from(saved, "build/selective/release.record", "build/selective/delivery.tsv")
 }
