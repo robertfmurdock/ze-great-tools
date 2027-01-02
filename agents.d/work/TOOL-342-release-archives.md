@@ -24,9 +24,13 @@ If Tools cannot use part of the API, document the concrete mismatch, show equiva
 ## Plan
 
 1. Compare a self-contained archive and references to original bytes on storage, clean recovery, missing history and caller mistakes. Show the smallest safe writer and reader calls. Choose one supported creation path where possible. Keep migration reads separate from creation.
-2. Deliver round-trip recovery with local evidence, then exercise the contract in Tools release preparation. Measure removed caller code and remaining trust decisions. Use [TOOL-338](TOOL-338-testmints-archive-producer.md) for layout constraints without requiring a layout switch.
+2. Deliver round-trip recovery with local evidence, then exercise the contract in Tools release preparation. Measure removed caller code and remaining trust decisions. Use [TOOL-338](../work_completed/TOOL-338-testmints-archive-producer.md) for layout constraints without requiring a layout switch.
 3. Seek independent review of bootstrap, partial delivery and tampering before recommending adoption.
 
 ## Execution log
 
 - 2027-01-01 — Tools and TestMints use different ZIP inventories. Neither existing format is a requirement for new writes.
+
+- 2027-01-01 — [TestMints seal](https://github.com/robertfmurdock/testmints/blob/2b0539e2/gradle/publication_release.py#L40-L81) stores every selected payload and signature, even when nothing advances. One download recovers the bytes. Its bootstrap pins both the reviewed report and reconstructed record. [Tools staging](../../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/MavenAssets.kt) only has newly signed files. References avoid copying every retained file on every tag but require each distinct original archive to remain available. TestMints 12.9.2 has no such archive. A reference-only writer cannot recover that history without first importing trusted bytes. Keep approval of the whole inventory independent of Gradle build count. In both formats verify the approved assignments before exposing files, including retained coordinates outside a traversal from the BOM.
+
+- 2027-01-01 — Checked downloaded assets against published SHA-256 digests. TestMints publications.zip was 2,639,971 bytes at 12.9.3 and 2,639,918 at 12.9.4. Both list 474 payloads and the concatenated repository entries have the same SHA-256. The 12.9.4 index groups into 104 coordinates from 12.9.2 and three from 12.9.3. Tools 6.1.1 has no central.zip and its publication-versions.tsv points 53 Central rows to six origins. A self-contained copy trades repeated storage for recovery without six older downloads. These checks establish inventory shape, not signer trust or registry acceptance.

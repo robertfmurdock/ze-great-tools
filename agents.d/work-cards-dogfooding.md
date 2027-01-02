@@ -4,6 +4,8 @@ Follow the [agent tool dogfooding guidance](context/WORK_CHECKLIST.md#agent-tool
 
 ## Build and release review
 
+**2027-01-01** — For TOOL-338 and TOOL-341 through TOOL-345 the repository skill pointed to the whole-card report. Gradle could not lock the project cache on the first attempt, so I read the six named files directly. Running `./gradlew explainWorkCard --card=TOOL-342 -q --console=plain` with cache access then gave me the handoff points in MavenRecovery and the GitHub evidence card together. Its local reference list does not include the issue discussion, which supplied the pre-archive bootstrap case.
+
 **2027-01-01** — During GitHub issue triage the project skill pointed to `listWorkCards --limit=all`. Gradle could not open its file hash lock. The installed JVM CLI accepted `work-cards list --limit=all` and returned the same six active paths as GitHub main. The skill supplied the limit option but I had to locate the fallback separately.
 
 **2027-01-01** — The repository skill's `listWorkCards --limit=all` surfaced active work on retained Linux links and release preparation alongside the next ID and example in one Gradle invocation. Reading those plans narrowed [TOOL-339](work_completed/TOOL-339-publish-update-snapshots-once.md) to duplicate snapshot delivery and gave its follow-up existing owners to consult.

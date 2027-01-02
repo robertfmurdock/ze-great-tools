@@ -48,5 +48,5 @@ The two-origin fixture uses two ref reads, two release lookups, two paginated as
 
 ## Execution log
 
-- 2027-01-01 — RoB selected reader incubation with writes retained by the caller. The [producer topology](../work/TOOL-338-testmints-archive-producer.md) is a separate migration question.
+- 2027-01-01 — RoB selected reader incubation with writes retained by the caller. The [producer topology](TOOL-338-testmints-archive-producer.md) is a separate migration question.
 - 2027-01-01 — RoB selected the GitHubComparison overload over exposing a reader and its file inputs separately. Integrated check passed in 5m29s with Kotlin/Native cache warnings. The 19 unit cases took 0.826 s combined. The one new TestKit case took 0.558 s in the 2.332 s ReleaseComparisonFunctionalTest suite (2.695 s in isolation with startup). It buys actual Gradle overload resolution, gh pagination and invalidation of a previous receipt. The cheaper reader tests cannot see those handoffs. The main maintenance cost is compatibility with Central-v1 and the status vocabulary. No rehearsal, release or hosted adoption.

@@ -12,7 +12,7 @@ Bind the repository and baseline to the whole plan. Resolve verified archive his
 
 ## Constraints and acceptance evidence
 
-- Preserve the mixed assignments, BOM, markers and generated requests in [TOOL-338](TOOL-338-testmints-archive-producer.md). A caller cannot accidentally plan each half of the same dependency graph independently through the recommended path.
+- Preserve the mixed assignments, BOM, markers and generated requests in [TOOL-338](../work_completed/TOOL-338-testmints-archive-producer.md). A caller cannot accidentally plan each half of the same dependency graph independently through the recommended path.
 - Reject a moved tag, incomplete history, mismatched repository, partial status pagination and drift after planning. Distinguish proven deferral from an uncertain pending upload across both callers. Unknown descriptions cannot authorize retry. No remote writes during comparison.
 
 ### Tools dogfooding
@@ -30,3 +30,5 @@ If Tools cannot use part of the API, document the concrete mismatch, show equiva
 ## Execution log
 
 - 2027-01-01 — The deployed two-build plan demonstrates a consumer outcome. Its topology and status strings remain design inputs.
+
+- 2027-01-01 — [GitHubComparison](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/archive/GitHubComparison.kt) already binds the repository and sorted origin listings to evidence, verifies staged files and caches downloads by asset ID. [Preview verification](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/archive/ArchiveRelease.kt) reads evidence again. Tools' callback instead rereads local history. Let the reader own release.json for stable planning, retain the CLI record and origin checks in [CliPlan](../../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/CliPlan.kt), and check preview-only callers before retiring history staging. TestMints records `Awaiting first submission` where Tools uses `Deferred by Tools quota pause`. Scope recognition to the producer's contract. A generic pending state cannot prove deferral.

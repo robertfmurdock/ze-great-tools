@@ -26,7 +26,7 @@ Recommend to RoB whether to offer a combined GitHub opt-in, separate capabilitie
 
 ## Plan
 
-RoB selected [reader incubation](TOOL-337-read-github-archives.md) with caller-owned writes on 2027-01-01 after reviewing the caller sketch, recurring checks and source estimates. The public spelling and [producer layout](../work/TOOL-338-testmints-archive-producer.md) remain open. This completes the recommendation. The December advice applied to an unchanged TestMints workflow.
+RoB selected [reader incubation](TOOL-337-read-github-archives.md) with caller-owned writes on 2027-01-01 after reviewing the caller sketch, recurring checks and source estimates. The public spelling and [producer layout](TOOL-338-testmints-archive-producer.md) remain open. This completes the recommendation. The December advice applied to an unchanged TestMints workflow.
 
 **Independent review** — The coordinator checked the research agent’s examples against TestMints root, workflow, plugin convention, Action templates and BOM, and Tools archive, Tagger, approval and status code. Corrected the Central reference count and made the producer and snapshot assumptions explicit. Token use unavailable. No second migration implementation or timing. See the evidence limits below.
 
