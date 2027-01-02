@@ -4,7 +4,7 @@
 
 ## Goal
 
-Let a release workflow decide whether to release after a Fingerprint upgrade without parsing manifest diffs. [#437](https://github.com/robertfmurdock/ze-great-tools/issues/437) reports an unnecessary stable release. Preserve existing 6.x consumers and incubate the safer decision through a compatible entry point. Hand any default change to [TOOL-345](TOOL-345-release-upgrades.md).
+Let a release workflow decide whether to release after a Fingerprint upgrade without parsing manifest diffs. [#437](https://github.com/robertfmurdock/ze-great-tools/issues/437) reports an unnecessary stable release. Preserve existing 6.x consumers and incubate the safer decision through a compatible entry point. Hand any default change to [TOOL-345](../work/TOOL-345-release-upgrades.md).
 
 ## Flow
 
@@ -21,10 +21,11 @@ Adopt the public comparison result in [Tools’ Build workflow](../../.github/wo
 
 If Tools cannot use part of the API, document the concrete mismatch, show equivalent evidence from another consumer and assess whether changing Tools or simplifying the public API would remove the mismatch safely.
 
-## Plan
+## Outcome
 
-1. Retain the opt-in while gathering consumer evidence. Before supporting another historical producer, establish compatibility with the same aggregate and ownership checks.
-2. Before widening compatibility, audit selection, byte encoding and publication contribution together. Keep default changes in TOOL-345.
+Tools' [Build workflow](../../.github/workflows/main.yml) uses the [opt-in comparison gate](../../tools/fingerprint-plugin/README.md#gate-a-release-in-github-actions). The old export remains available. Audit input selection, encoding and publication contributions before adding producer aliases. No new default is required.
+
+**Component map and test walkthrough** — [ReleaseDecisionWorkflowTest](../../tools-plugins/src/test/kotlin/com/zegreatrob/tools/plugins/ReleaseDecisionWorkflowTest.kt) runs the workflow shell in `onlyAnExplicitDecisionFromASuccessfulComparisonReachesVersionSelection`. A unique successful output selects the snapshot or change path. Failed resolution, failed comparison, missing, unknown and duplicate outputs leave no invocation, even with a stale export. Inside [compareRelease](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/ReleaseComparison.kt), [compatibleUpgradeSkipsReleaseUntilOnlyTheJavascriptManifestChanges](../../tools/fingerprint-plugin/src/functionalTest/kotlin/com/zegreatrob/tools/fingerprint/ReleaseComparisonFunctionalTest.kt) exercises replay across version labels and a real JS change on cache reuse. In the same suite, `movingTheSameManifestToAnotherProducerCannotSuppressARelease` rejects a matching aggregate with changed ownership. The integrated repository check passed with all twelve comparison cases and the workflow test executed.
 
 ## Execution log
 

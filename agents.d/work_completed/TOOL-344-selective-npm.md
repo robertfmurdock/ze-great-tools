@@ -4,7 +4,7 @@
 
 ## Goal
 
-Let a Gradle caller publish only a changed package at the shared release version and recover an interrupted upload [#431](https://github.com/robertfmurdock/ze-great-tools/issues/431). Preserve the [local comparator](../work_completed/TOOL-301-compare-npm-packages.md) on 6.x. Coordinate future changes with [TOOL-345](TOOL-345-release-upgrades.md).
+Let a Gradle caller publish only a changed package at the shared release version and recover an interrupted upload [#431](https://github.com/robertfmurdock/ze-great-tools/issues/431). Preserve the [local comparator](TOOL-301-compare-npm-packages.md) on 6.x. Coordinate future changes with [TOOL-345](../work/TOOL-345-release-upgrades.md).
 
 ## Flow
 
@@ -21,14 +21,15 @@ Use the public delivery path for Tools’ CLI tarballs. Trace [CliPlan](../../to
 
 If Tools cannot use part of the API, document the concrete mismatch, show equivalent evidence from another consumer and assess whether changing Tools or simplifying the public API would remove the mismatch safely.
 
-## Plan
+## Outcome
 
-1. Verify the integrated Tools build and review the remaining evidence limits. No live publication or hosted rehearsal is authorized.
-2. Recheck the reviewed retry boundary and document the integrated outcome before closing.
+The [npm guide](../../tools/npm-package-plugin/README.md#deliver-a-checked-package) covers checked delivery and recovery. Tools retains cross-platform selection and supplies exact targets to the same verifier. A new draft promotion or named clearance authorizes submission. Retrying without either verifies only.
+
+**Component map and test walkthrough** — [DistributionTest](../../tools-plugins/src/test/kotlin/com/zegreatrob/tools/plugins/DistributionTest.kt) exercises the Tools handoff. `githubUploadsCannotAuthorizeReuseUntilFailedNpmDeliveryIsRecovered` checks the retained version before saving a CLI plan. `retryUsesOnlyVerifiedSelectedTarballsEvenIfAStalePackageRemains` checks selected filenames, package identities, hashes and promotion identity. In [NpmRegistryTest](../../tools/npm-package-plugin/src/test/kotlin/com/zegreatrob/tools/npm/NpmRegistryTest.kt), `retryFindsTheApprovedDiggerBytesAfterLostAcknowledgementEvenWhenLatestMoved` checks the exact submitted bytes, one submission and the recovered 1.3.0 after latest moves to 1.4.0. `conflictingOrUncertainSecondTargetStopsTheEntireBatch` covers preflight. The integrated check passed with 23 npm tests, 16 distribution tests and 23 Tagger task cases. The two sides run separately for the JVM compatibility reason below.
 
 ## Execution log
 
-- 2027-01-01 — [TOOL-301](../work_completed/TOOL-301-compare-npm-packages.md) covers local comparison. A GitHub release cannot prove npm delivery.
+- 2027-01-01 — [TOOL-301](TOOL-301-compare-npm-packages.md) covers local comparison. A GitHub release cannot prove npm delivery.
 
 - Read-only comparison — Coupling resolves latest, packs the exact baseline and compares before its optional publish. TestMints JS fetches the package listing, packs the selected version, ignores devDependencies and passes a boolean to delivery. [comparePublishedNpmPackage](../../tools/npm-package-plugin/README.md#compare-with-the-npm-registry) reuses the local candidate and exclusions, checks both package identities and compares against a verified exact tarball. [NpmRegistryTest](../../tools/npm-package-plugin/src/test/kotlin/com/zegreatrob/tools/npm/NpmRegistryTest.kt) observes the scoped GETs, retained version and stale-report removal. Removing integrity enforcement let a substituted tarball suppress release. Ignoring the executable change selected 1.2.3 instead of 1.10.0. Both faults were restored and the suite passed.
 - Tools already selects CLI origins in CliPlan across npm, JVM and native. A second comparison against latest could contradict that approval. The delivery slice must use the approved archive's digest and exact target, preserve preflight across all selected packages and check retained origins without uploading them. This comparison slice makes no registry writes and verifies no live delivery.

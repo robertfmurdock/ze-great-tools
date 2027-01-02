@@ -721,6 +721,76 @@ checks the complete assignment, metadata references, files and signature bytes b
 modules for `PublishedDelivery.central`. A missing origin stops recovery. Verify signer trust and
 check live delivery state separately before authorizing a retry.
 
+### Plan with GitHub evidence
+
+Use one plan for every Maven producer that can affect the same BOM, plugin markers or
+generated requests. Choose the entry point by the assets in your existing releases.
+Both need read access through `gh` to repository contents and commit statuses. Pin the
+previous stable tag and its peeled commit independently. Keep the same checkout and
+private working directory through approval. A moved tag, incomplete status history or
+changed asset stops approval. Restore the original evidence or plan again.
+
+For a Central-v1 release, stage `publication-versions.tsv` with
+`compareRelease --github --directory="$assets" --reports=all --stage-asset=publication-versions.tsv`.
+Replace the callback that downloads origins and interprets delivery statuses with
+the staged directory (`$assets`) and the pin.
+
+```kotlin
+import com.zegreatrob.tools.archive.ArchivePublication
+import com.zegreatrob.tools.archive.GitHubComparison
+import com.zegreatrob.tools.archive.archivePublication
+
+archivePublication(
+    policy = ArchivePublication(build = "libraries", group = "example"),
+    sources = releaseSources,
+    github = GitHubComparison(repository, previousTag, previousCommit, stagedDirectory),
+)
+```
+
+Run `planPublication` for the candidate and make approval depend on
+`verifyArchivePublication`. Keep independent non-Maven decisions in the caller. Tools still checks CLI and Dashboard
+assets and includes their decisions in the approval. Only use a deferral policy if you can
+recover the deferred originals. A pending upload or retry clearance cannot prove delivery.
+
+For a self-contained `publications.zip`, first [restore the baseline](#recover-a-coordinated-release)
+into a fresh directory. Replace the local `previous` and `repository` arguments to
+`selectivePublication` with the complete set of Maven builds and one GitHub comparison.
+Builds that contribute only JavaScript can still participate in fingerprinting.
+
+```kotlin
+import com.zegreatrob.tools.archive.GitHubComparison
+import com.zegreatrob.tools.selectivePublication
+
+selectivePublication(
+    producers = setOf("libraries", "plugins"),
+    github = providers.provider {
+        GitHubComparison(repository, previousTag, previousCommit, baselineDirectory)
+    },
+)
+```
+
+For retained modules predating the first ZIP, also pass `uniformManifestSha256` with the
+reviewed SHA-256 of the original `publication-fingerprints.tsv`. This pins the original
+owners and payloads. Independently verify delivery and signer trust. Never use the
+uniform report to replace a missing comparison archive.
+
+Run planning and staging separately at the comparison version recorded by the baseline.
+For example, to compare at 1.0.0 and prepare 2.0.0, use the following commands.
+
+```sh
+./gradlew --no-configuration-cache -Pversion=1.0.0 planSelectivePublication --candidate=2.0.0
+./gradlew --no-configuration-cache -Pversion=1.0.0 -PselectiveKeyring="$ring" stageSelectivePublication
+```
+
+Set `ring` to the absolute path of your trusted public keyring. Review the assignments in
+`build/selective/plan.tsv` and the digest of the sealed `build/publications.zip`. This path
+already writes the archive. Keep the restored repository and staging outputs until
+Tagger verifies the same candidate and checkout. Run the release at the candidate version
+with the configuration cache disabled. After Tagger runs, the GitHub tag must resolve to
+the approved commit. If it is missing, check tag visibility before retrying. If it points
+elsewhere, stop and investigate. The release owner checks the branch, latest stable
+release, approved digest and registry state and authorizes publication.
+
 ### Recover a coordinated release
 
 For multiple builds using one selective plan, keep a self-contained `publications.zip`.

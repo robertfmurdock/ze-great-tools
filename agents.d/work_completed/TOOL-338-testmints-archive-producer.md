@@ -20,7 +20,7 @@ Use [Tools’ root build](../../build.gradle.kts) as a second caller. Trace arch
 
 ## Outcome
 
-RoB chose coordinated builds with one complete plan for API design. No migration authorized. Before adoption, require a clean consumer and recovery check against the selected layout. Keep [archive recovery](../work/TOOL-342-release-archives.md) and [GitHub evidence](../work/TOOL-343-github-evidence.md) independent of producer count.
+RoB chose coordinated builds with one complete plan for API design. No migration authorized. Before adoption, require a clean consumer and recovery check against the selected layout. Keep [archive recovery](TOOL-342-release-archives.md) and [GitHub evidence](TOOL-343-github-evidence.md) independent of producer count.
 
 ## Findings
 

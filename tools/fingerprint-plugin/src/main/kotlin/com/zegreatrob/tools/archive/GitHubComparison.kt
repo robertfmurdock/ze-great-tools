@@ -131,22 +131,26 @@ private fun GitHubComparison.publishedEvidence(
 private fun Release.centralArchive(directory: File, download: (String, File) -> Unit): File {
     val asset = assets.getValue("central.zip")
     val zip = directory.resolve("central-$version-${asset.id}.zip")
+    return asset.download(zip, download)
+}
+
+internal fun Asset.download(zip: File, download: (String, File) -> Unit): File {
     if (!zip.exists()) {
-        val part = Files.createTempFile(directory.toPath(), "central-", ".part").toFile()
+        val part = Files.createTempFile(zip.parentFile.toPath(), "download-", ".part").toFile()
         try {
-            download("releases/assets/${asset.id}", part)
-            asset.verify(part)
+            download("releases/assets/$id", part)
+            verify(part)
             Files.move(part.toPath(), zip.toPath())
         } finally {
             part.delete()
         }
     } else {
-        asset.verify(zip)
+        verify(zip)
     }
     return zip
 }
 
-private fun resolveCommit(version: String, get: (String) -> String): String {
+internal fun resolveCommit(version: String, get: (String) -> String): String {
     fun target(path: String) = (JsonSlurper().parseText(get(path)) as Map<*, *>)["object"] as Map<*, *>
     var ref = target("git/ref/tags/$version")
     val visited = mutableSetOf<String>()
@@ -161,13 +165,13 @@ private fun resolveCommit(version: String, get: (String) -> String): String {
     }
 }
 
-private class Asset(val name: String, val id: Long, val size: Long, val digest: String?) {
+internal class Asset(val name: String, val id: Long, val size: Long, val digest: String?) {
     fun verify(file: File) {
         require(file.isFile && file.length() == size && digest == "sha256:${file.digest()}") { "Incomplete or corrupt $name" }
     }
 }
 
-private class Release(val version: String, val sha: String, val id: Long, val assets: Map<String, Asset>) {
+internal class Release(val version: String, val sha: String, val id: Long, val assets: Map<String, Asset>, val immutableStable: Boolean) {
     fun json(): String = JsonOutput.toJson(
         mapOf(
             "tag_name" to version,
@@ -193,7 +197,7 @@ private class Release(val version: String, val sha: String, val id: Long, val as
     }
 }
 
-private fun publishedRelease(version: String, sha: String, get: (String) -> String): Release {
+internal fun publishedRelease(version: String, sha: String, get: (String) -> String): Release {
     val release = JsonSlurper().parseText(get("releases/tags/$version")) as Map<*, *>
     require(release["tag_name"] == version && release["draft"] == false) { "Expected published release $version" }
     val id = release.id()
@@ -206,12 +210,13 @@ private fun publishedRelease(version: String, sha: String, get: (String) -> Stri
     }
     val byName = assets.associateBy { it.name }.toSortedMap()
     require(byName.size == assets.size && assets.map { it.id }.distinct().size == assets.size) { "Duplicate assets at $version" }
-    return Release(version, sha, id, byName)
+    val immutableStable = release["immutable"] == true && release["prerelease"] == false && !(release["published_at"] as? String).isNullOrBlank()
+    return Release(version, sha, id, byName, immutableStable)
 }
 
 private fun Map<*, *>.id() = get("id").toString().toLong().also { require(it > 0) }
 
-private fun githubGet(path: String, target: File?): String {
+internal fun githubGet(path: String, target: File?): String {
     val gh = System.getenv("PATH").orEmpty().split(File.pathSeparator)
         .map { File(it, "gh") }.firstOrNull { it.isAbsolute && it.canExecute() } ?: error("Install gh to read GitHub releases")
     val command = ProcessBuilder(gh.path, "api", "--hostname", "github.com", path).redirectError(ProcessBuilder.Redirect.INHERIT)

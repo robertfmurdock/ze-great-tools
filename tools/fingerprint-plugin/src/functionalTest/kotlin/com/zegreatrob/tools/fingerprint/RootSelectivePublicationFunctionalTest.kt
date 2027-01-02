@@ -11,8 +11,129 @@ import java.io.File
 import java.nio.file.Files
 import java.nio.file.attribute.PosixFilePermissions
 import java.security.MessageDigest
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
+    @Test
+    fun `a successful tag task cannot authorize release until GitHub resolves the tag to the approved revision`() = setup(GitHubProject()) {
+        prepareCoordinated()
+        coordinated("planSelectivePublication", "--candidate=2.0.0").build()
+        coordinated("stageSelectivePublication").build()
+    } exercise {
+        fun release() = coordinated("release", "-Pversion=2.0.0")
+        val approved = candidateTag.readText()
+        candidateTag.writeText("""{"object":{"type":"commit","sha":"${"b".repeat(40)}"}}""")
+        val conflict = release().buildAndFail()
+        candidateTag.delete()
+        val missing = release().buildAndFail()
+        candidateTag.writeText(approved)
+        Triple(conflict, missing, release().build())
+    } verify { (conflict, missing, recovered) ->
+        conflict.output.contains("GitHub tag 2.0.0 differs from the approved revision").assertIsEqualTo(true, conflict.output)
+        missing.output.contains("Incomplete GitHub response").assertIsEqualTo(true, missing.output)
+        listOf(conflict, missing).forEach { blocked ->
+            blocked.task(":tag")?.outcome.assertIsEqualTo(TaskOutcome.FAILED)
+            blocked.task(":release").assertIsEqualTo(null)
+            blocked.output.lines().contains("published").assertIsEqualTo(false)
+        }
+        recovered.task(":release")?.outcome.assertIsEqualTo(TaskOutcome.SUCCESS)
+        recovered.output.lines().contains("published").assertIsEqualTo(true, recovered.output)
+    }
+
+    @Test
+    fun `a coordinated plan cannot authorize tagging until every advancing producer has staged`() = setup(GitHubProject()) {
+        prepareCoordinated()
+        coordinated("planSelectivePublication", "--candidate=2.0.0").build()
+    } exercise {
+        val partial = coordinated("stageSelectivePublication", "-x", ":libraries:stageSelectivePublication").buildAndFail()
+        val earlyApproval = assets.resolveSibling("build/selective/github-stage").exists()
+        coordinated("stageSelectivePublication").build()
+        val approved = coordinated("tag", "-Pversion=2.0.0").build()
+        fun denied(vararg options: String) = coordinated("tag", "-Pversion=2.0.0", *options).buildAndFail().output
+        val differentTag = denied("-PtagVersion=2.0.1", "-Pversion=2.0.0-SNAPSHOT")
+        val differentCheckout = denied("-Pcheckout=plugins")
+        val portal = statuses.readText()
+        statuses.writeText("""[[{"context":"distribution/1.0.0/Central","state":"success"}]]""")
+        val noPortal = denied()
+        statuses.writeText(portal)
+        val signature = assets.resolve("repository/sample/other/2.0.0/other-2.0.0.pom.asc")
+        val bytes = signature.readBytes()
+        signature.delete()
+        val unsigned = denied()
+        signature.writeBytes(bytes)
+        val source = fileUnderProject("libraries/other/build.gradle.kts")
+        val original = source.readText()
+        source.appendText("\ndependencies { constraints { api(\"sample:new:1\") } }")
+        val stale = denied()
+        source.writeText(original)
+        newRevision()
+        val changedRevision = denied()
+        object {
+            val partialOutput = partial.output
+            val premature = earlyApproval
+            val accepted = approved.output
+            val denied = listOf(
+                differentTag to "Tagger version 2.0.1 differs from project version 2.0.0-SNAPSHOT",
+                differentCheckout to "Coordinated publication requires Tagger in the planned working directory",
+                noPortal to "Missing Portal delivery of sample.example:sample.example.gradle.plugin:1.0.0",
+                unsigned to "Missing or unsafe file sample/other/2.0.0/other-2.0.0.pom.asc",
+                stale to "Stale selective publication plan",
+                changedRevision to "Stale selective publication plan",
+            )
+        }
+    } verify { result ->
+        result.partialOutput.contains("Coordinated planning and staging require all producer tasks").assertIsEqualTo(true, result.partialOutput)
+        result.premature.assertIsEqualTo(false)
+        result.accepted.contains("tagging").assertIsEqualTo(true, result.accepted)
+        result.denied.forEach { (output, reason) ->
+            output.contains(reason).assertIsEqualTo(true, output)
+            output.lines().contains("tagging").assertIsEqualTo(false)
+        }
+        fileUnderProject("build/publications.zip").isFile.assertIsEqualTo(true)
+        assets.resolve("repository/sample/other/2.0.0/other-2.0.0.pom").isFile.assertIsEqualTo(true)
+        plan.readLines().drop(1).associate { it.substringBefore('\t') to it.split('\t')[1] }.assertIsEqualTo(
+            mapOf("sample:bom" to "1.0.0", "sample:other" to "2.0.0", "sample:plugin" to "1.0.0", "sample.example:sample.example.gradle.plugin" to "1.0.0"),
+        )
+    }
+
+    @Test
+    fun `excluding tag cannot bypass coordinated approval when comparison properties are missing`() = setup(object {
+        val released = fileUnderProject("released")
+        val finalized = fileUnderProject("finalized")
+    }) {
+        writeProject(
+            "composite",
+            """
+            import com.zegreatrob.tools.selectivePublication
+            import com.zegreatrob.tools.archive.GitHubComparison
+            plugins { id("com.zegreatrob.tools.fingerprint") }
+            version = "4.0.0"
+            fingerprintConfig { includedBuilds.set(setOf("plugins", "libraries")) }
+            val github = providers.gradleProperty("previous").map { GitHubComparison("owner/repo", it, "a".repeat(40), file("previous")) }
+            selectivePublication(setOf("plugins", "libraries"), github)
+            tasks.register("tag")
+            val cleanup = tasks.register("finish") {
+                val file = file("finalized")
+                doLast { file.writeText("finalized") }
+            }
+            tasks.register("release") {
+                dependsOn("tag")
+                finalizedBy(cleanup)
+                val output = file("released")
+                doLast { output.writeText("released") }
+            }
+        """,
+        )
+        runRoot("help")
+    } exercise {
+        runRoot("release", "-x", "tag", failure = true)
+    } verify { result ->
+        result.output.contains("Coordinated release requires a verified tag").assertIsEqualTo(true, result.output)
+        released.exists().assertIsEqualTo(false)
+        finalized.exists().assertIsEqualTo(false)
+    }
+
     @Test
     fun `a fresh runner resumes the second build after a lost signature reply and withholds proof until Central is readable`() = setup(SignedRelease()) {
         prepareCentral("bom")
@@ -629,6 +750,117 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
             .withEnvironment(System.getenv() + exports + mapOf("GITHUB_ENV" to environment.path, "GH_TOKEN" to "test", "PATH" to "$bin:${System.getenv("PATH")}"))
         fun planFrom(tag: String, task: String = "planSelectivePublication") = runner()
             .withArguments(task, "--candidate=4", "-Pprevious=$tag")
+
+        val statuses = assets.resolve("statuses")
+        val candidateTag = assets.resolve("candidate-tag")
+
+        fun coordinated(vararg args: String) = runner().withArguments(
+            "-Pversion=1.0.0",
+            "-PselectiveKeyring=${fileUnderProject("keys/trusted.gpg")}",
+            *args,
+            "--no-watch-fs",
+            "--no-configuration-cache",
+        )
+
+        fun prepareCoordinated() {
+            git("init")
+            newRevision()
+            candidateTag.writeText("""{"object":{"type":"commit","sha":"${git("rev-parse", "HEAD")}"}}""")
+            markerProjects()
+            SignedRelease().prepareKeys()
+            signPublications()
+            for (build in listOf("plugins", "libraries")) {
+                val script = fileUnderProject("$build/build.gradle.kts")
+                script.writeText(script.readText().replace("version = \"1\"", "version = \"1.0.0\""))
+            }
+            optIn("""selectivePublication(file("previous.record"), file("repo"))""")
+            publishUniformRelease("captureUniformRelease", "--uniform-version=1.0.0", ":plugins:plugin:publish")
+            fileUnderProject("build/uniform.record").copyTo(fileUnderProject("previous.record"))
+            deliveredUniformRelease(assets)
+            replaceRecordAndDeliveryProof { it.replace("\tretain\tuniform release\t", "\tadvance\tchanged\t") }
+            val archive = signedArchive()
+            changePlatform("other")
+            val sha = "a".repeat(40)
+            statuses.writeText(
+                """[[{"context":"distribution/1.0.0/Central","state":"success"},{"context":"distribution/1.0.0/Portal/sample.example","state":"success"}]]""",
+            )
+            writeProjectFile(
+                "bin/gh",
+                """
+                #!/bin/sh
+                case "$4" in
+                  repos/owner/repo/git/ref/tags/1.0.0) echo '{"object":{"type":"commit","sha":"$sha"}}' ;;
+                  repos/owner/repo/git/ref/tags/2.0.0) echo '{"object":{"type":"tag","sha":"${"c".repeat(40)}"}}' ;;
+                  repos/owner/repo/git/tags/${"c".repeat(40)}) cat "$candidateTag" ;;
+                  repos/owner/repo/releases/tags/1.0.0) echo '{"tag_name":"1.0.0","draft":false,"immutable":true,"prerelease":false,"published_at":"2026-01-01","id":1}' ;;
+                  repos/owner/repo/releases/1/assets*) echo '[[{"name":"publications.zip","state":"uploaded","size":${archive.length()},"digest":"sha256:${archive.sha256()}","id":2}]]' ;;
+                  repos/owner/repo/commits/$sha/statuses*) cat "$statuses" ;;
+                  *) exit 1 ;;
+                esac
+                """,
+            ).setExecutable(true)
+            optIn(
+                """
+                val baseline = file("assets")
+                selectivePublication(setOf("libraries", "plugins"), providers.provider {
+                    com.zegreatrob.tools.archive.GitHubComparison("owner/repo", "1.0.0", "$sha", baseline)
+                })
+                """,
+            )
+            localReleaseTasks()
+            buildFile.appendText(
+                """
+                tasks.named("tag") {
+                    val directory = objects.directoryProperty().fileValue(file(findProperty("checkout") ?: "."))
+                    extensions.extraProperties["workingDirectory"] = directory
+                    extensions.extraProperties["versionProperty"] = objects.property(String::class.java)
+                        .value(providers.gradleProperty("tagVersion").orElse(project.version.toString()))
+                }
+                val publish = tasks.register("githubRelease") {
+                    dependsOn("tag")
+                    doLast { println("published") }
+                }
+                tasks.named("release") {
+                    finalizedBy(publish)
+                    doLast { println("released") }
+                }
+                """,
+            )
+        }
+
+        private fun git(vararg args: String): String {
+            val command = ProcessBuilder("git", "-c", "user.name=Test", "-c", "user.email=test@example.org", *args)
+                .directory(testProjectDir).redirectErrorStream(true).start()
+            val output = command.inputStream.bufferedReader().use { it.readText() }
+            check(command.waitFor() == 0) { output }
+            return output.trim()
+        }
+
+        fun newRevision() = git("commit", "--allow-empty", "--no-gpg-sign", "-m", "new revision")
+
+        private fun signedArchive(): File {
+            val record = assets.resolve("release.record")
+            val paths = assets.resolve("delivery.tsv").readLines().drop(1).map { it.split('\t')[1] }.sorted()
+            val files = paths.associateWith { fileUnderProject("repo/$it").copyTo(assets.resolve("repository/$it")) }
+            fun id(path: String) = path.split('/').dropLast(3).joinToString(".") + ":" + path.split('/').takeLast(3).first()
+            val output = assets.resolve("publications.zip")
+            ZipOutputStream(output.outputStream()).use { zip ->
+                fun entry(name: String, bytes: ByteArray) {
+                    zip.putNextEntry(ZipEntry(name))
+                    zip.write(bytes)
+                }
+                entry("release.record", record.readBytes())
+                entry("origins.tsv", paths.map(::id).distinct().joinToString("") { "1.0.0\t$it\n" }.toByteArray())
+                entry("files.tsv", paths.joinToString("") { "1.0.0\t${id(it)}\t$it\n" }.toByteArray())
+                entry("staged.sha256", files.entries.joinToString("", prefix = "${record.sha256()}  release.record\n") { (path, file) -> "${file.sha256()}  $path\n" }.toByteArray())
+                files.forEach { (path, file) ->
+                    entry("repository/$path", file.readBytes())
+                    val signature = fileUnderProject("repo/$path.asc").copyTo(File("$file.asc"))
+                    entry("repository/$path.asc", signature.readBytes())
+                }
+            }
+            return output
+        }
 
         fun prepare() {
             changePlatformAfterPortableRelease("bom")

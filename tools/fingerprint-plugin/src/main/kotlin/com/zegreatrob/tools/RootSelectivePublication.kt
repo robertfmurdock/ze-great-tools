@@ -1,10 +1,15 @@
 package com.zegreatrob.tools
 
+import com.zegreatrob.tools.archive.CoordinatedApproval
+import com.zegreatrob.tools.archive.GitHubComparison
 import com.zegreatrob.tools.fingerprint.FingerprintExtension
 import com.zegreatrob.tools.fingerprint.toHex
 import org.gradle.StartParameter
+import org.gradle.api.Incubating
 import org.gradle.api.Project
 import org.gradle.api.Task
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.provider.Property
 import org.gradle.api.provider.Provider
 import org.gradle.api.publish.maven.tasks.PublishToMavenRepository
 import java.io.File
@@ -38,6 +43,85 @@ private fun StartParameter.stageBeforeTag() = (taskNames.requests("release") || 
     (projectProperties["stageBeforeTag"] == "true" || deliveryPolicy() != null) &&
     "SNAPSHOT" !in projectProperties["version"].orEmpty()
 
+/**
+ * Plan and stage all Maven producers against one immutable publications.zip. Supply the
+ * same comparison through Tagger approval, with release.record and the signed repository
+ * verified against live registries in its directory. A reviewed uniform report digest
+ * applies only to coordinates retained from that exact pre-archive release.
+ */
+@Incubating
+fun Project.selectivePublication(producers: Set<String>, github: Provider<GitHubComparison>, uniformManifestSha256: String? = null) {
+    val requested = gradle.startParameter.taskNames
+    val records = layout.buildDirectory.dir("selective").get().asFile
+    if (requested.requests(PLAN) || requested.requests(STAGE)) {
+        Files.deleteIfExists(records.resolve("github-stage").toPath())
+        if (requested.requests(PLAN)) Files.deleteIfExists(records.resolve("staging.txt").toPath())
+        require(requested.size == 1 || (requested.size == 2 && requested.requests(PLAN) && requested.last().startsWith("--candidate="))) {
+            "Run $PLAN and $STAGE separately"
+        }
+        require(gradle.startParameter.excludedTaskNames.isEmpty()) { "Coordinated planning and staging require all producer tasks" }
+        val comparison = github.get()
+        val previous = comparison.directory.resolve("release.record")
+        val approval = CoordinatedApproval(comparison, producers, uniformManifestSha256, records)
+        configureSelectivePublication(previous, comparison.directory.resolve("repository"), null, null, null, producers = producers, approval = approval)
+    } else {
+        listOf(PLAN, STAGE).forEach { name ->
+            tasks.register(name) { task ->
+                task.group = "publishing"
+                task.doFirst { error("Run $name explicitly and separately") }
+            }
+        }
+    }
+    guardCoordinatedTag(producers, github, uniformManifestSha256, records)
+}
+
+private fun Project.guardCoordinatedTag(producers: Set<String>, github: Provider<GitHubComparison>, uniformManifestSha256: String?, records: File) {
+    val consumers = setOf("release", "githubRelease", "githubReleaseUpload", "githubReleasePublish")
+    gradle.taskGraph.whenReady { graph ->
+        val tasks = graph.allTasks.filter { it.project == this && it.enabled }
+        val tag = tasks.singleOrNull { it.name == "tag" }
+        val releases = tasks.filter { it.name in consumers }
+        if (tag == null) {
+            require(releases.isEmpty()) { "Coordinated release requires a verified tag" }
+            return@whenReady
+        }
+        fun binding(name: String) = tag.takeIf { it.hasProperty(name) }?.property(name)
+        val working = binding("workingDirectory") as? DirectoryProperty
+        val tagVersion = binding("versionProperty") as? Property<*>
+        working?.finalizeValue()
+        tagVersion?.finalizeValue()
+        val candidate = tagVersion?.orNull
+        require(candidate is String && working?.orNull?.asFile?.canonicalFile == rootDir.canonicalFile) {
+            "Coordinated publication requires Tagger in the planned working directory"
+        }
+        require(candidate == version.toString()) { "Tagger version $candidate differs from project version $version" }
+        if ("SNAPSHOT" in candidate) return@whenReady
+        val comparison = github.get()
+        val roots = producers.sorted().associateWith { gradle.includedBuild(it).projectDir }
+        val inputs = StagingInputs(rootDir, roots, comparison.directory.resolve("release.record"), comparison.directory.resolve("repository"), coordinated = true)
+        val receipt = records.resolve("staging.txt")
+        require(receipt.isFile) { "Run $PLAN and $STAGE before tagging $candidate" }
+        val saved = receipt.readLines()
+        val extra = saved.strictSection()
+        fun verifyPlan() {
+            if (extra.isNotEmpty()) verifySelectiveInputs(extra.drop(1), selectiveInputs(producers))
+            require(saved.size >= 4 && saved == inputs.receipt(records, saved[2], candidate, extra)) {
+                "Stale selective publication plan. Run planSelectivePublication again."
+            }
+        }
+        verifyPlan()
+        val approval = CoordinatedApproval(comparison, producers, uniformManifestSha256, records)
+        tag.doFirst {
+            verifyPlan()
+            approval.approve(candidate)
+        }
+        tag.doLast { approval.verifyTag(candidate, requireNotNull(inputs.revision)) }
+        releases.forEach { release ->
+            release.doFirst { check(tag.completedRelease()) { "Coordinated release requires a verified tag" } }
+        }
+    }
+}
+
 fun Project.selectivePublication(previous: File, repository: File, uniformVersion: String? = null) = configureSelectivePublication(previous, repository, uniformVersion, null, null)
 
 fun Project.selectivePublication(previous: File, repository: File, destinations: Map<String, File>) = configureSelectivePublication(previous, repository, null, destinations, null)
@@ -53,9 +137,11 @@ private fun Project.configureSelectivePublication(
     destinations: Map<String, File>?,
     githubTag: String?,
     storage: File? = null,
+    producers: Set<String>? = null,
+    approval: CoordinatedApproval? = null,
 ) {
     val fingerprint = extensions.getByType(FingerprintExtension::class.java)
-    val builds = fingerprint.includedBuilds.get()
+    val builds = producers ?: fingerprint.includedBuilds.get()
     registerPublicationPlan(builds.toList(), previous, repository, uniformVersion, destinations, githubTag)
     val stage = tasks.register(STAGE) { task ->
         task.group = "publishing"
@@ -108,7 +194,7 @@ private fun Project.configureSelectivePublication(
             listOf(gradle.gradleVersion, System.getProperty("java.runtime.version"), System.getProperty("java.vendor"), File(FingerprintExtension::class.java.protectionDomain.codeSource.location.toURI()).fileDigest()).joinToString(),
         )
     }
-    val inputs = StagingInputs(rootDir, roots, previous, repository, uniformVersion, destinations, githubTag, attempt, central)
+    val inputs = StagingInputs(rootDir, roots, previous, repository, uniformVersion, destinations, githubTag, attempt, central, approval != null)
     val strict = gradle.startParameter.strictSelectiveInputs()
     val expected = providers.environmentVariable("VERIFIED_AGGREGATE")
     val requestedVersion = providers.gradleProperty("version").orNull.orEmpty()
@@ -134,6 +220,19 @@ private fun Project.configureSelectivePublication(
         val extra = saved.strictSection()
         require(strict == extra.isNotEmpty()) { "Use the same strictSelectiveInputs setting or run planSelectivePublication again." }
         fun verifyPlan() = require(saved == inputs.receipt(records, comparison, candidate, extra)) { "Stale selective publication plan. Run planSelectivePublication again." }
+        if (approval != null) {
+            stage.configure { task ->
+                if (records.resolve("plan.tsv").decisions().values.any { it.action == PublicationAction.ADVANCE }) {
+                    require(gradle.startParameter.projectProperties["selectiveKeyring"]?.let { File(it).isFile } == true) {
+                        "Provide selectiveKeyring to verify advancing signatures"
+                    }
+                }
+                task.doLast {
+                    verifyPlan()
+                    approval.stage(candidate)
+                }
+            }
+        }
         if (strict) {
             gradle.taskGraph.whenReady {
                 // Diagnose overlapping resources before the broader source and script check.
@@ -209,6 +308,7 @@ private fun Project.configureSelectivePublication(
         val extra = objects.listProperty(String::class.java)
         if (strict) gradle.taskGraph.whenReady { extra.set(listOf(STRICT_SECTION) + selectiveInputs(builds)) }
         tasks.named(PLAN, PlanSelectivePublication::class.java).configure { task ->
+            if (approval != null) task.doFirst { approval.plan(task.candidate.get()) }
             task.doLast {
                 attempt?.verifyAggregate(task.candidate.get(), expected.orNull)
                 records.resolve("destinations.tsv").writeText(destinations.orEmpty().entries.joinToString("\n") { "${it.key}\t${it.value.absolutePath}" })
@@ -229,7 +329,12 @@ private fun Task.requireDeliveryPreparation(prepare: Provider<Task>) {
 internal fun Project.participateInStaging() {
     val parent = gradle.parent ?: return
     val staging = parent.startParameter.taskNames.requests(STAGE) || parent.startParameter.stageBeforeTag()
-    if ((staging || parent.startParameter.taskNames.requests(PLAN)) && parent.startParameter.strictSelectiveInputs()) exposeSelectiveInputs(parent)
+    val requests = parent.startParameter.taskNames
+    if ((staging || requests.requests(PLAN) || requests.requests("release") || requests.requests("tag")) &&
+        parent.startParameter.strictSelectiveInputs()
+    ) {
+        exposeSelectiveInputs(parent)
+    }
     if (!staging) return
     val records = parent.startParameter.currentDir.resolve("build/selective")
     val location = records.resolve("staging.txt")
@@ -278,18 +383,33 @@ private class StagingInputs(
     val builds: Map<String, File>,
     val previous: File,
     val repository: File,
-    val uniform: String?,
-    val destinations: Map<String, File>?,
-    val githubTag: String?,
-    val attempt: SelectiveAttempt?,
-    val central: CentralDelivery?,
+    val uniform: String? = null,
+    val destinations: Map<String, File>? = null,
+    val githubTag: String? = null,
+    val attempt: SelectiveAttempt? = null,
+    val central: CentralDelivery? = null,
+    val coordinated: Boolean,
 ) {
+    val revision = if (coordinated) root.gitRevision() else null
+
+    private fun File.gitRevision(): String {
+        val git = ProcessBuilder("git", "rev-parse", "--verify", "HEAD^{commit}").directory(this).start()
+        val head = git.inputStream.bufferedReader().use { it.readText().trim() }
+        require(git.waitFor() == 0 && head.isNotBlank()) { "Missing Git revision for coordinated publication" }
+        return head
+    }
+
     fun receipt(records: File, comparison: String, candidate: String, extra: List<String>): List<String> {
         val digest = MessageDigest.getInstance("SHA-256")
         fun path(file: File) = if (attempt != null && file.startsWith(root)) "./" + file.relativeTo(root).path else file.absolutePath
         val context = listOf(builds.mapValues { path(it.value) }, path(previous), repository, uniform, comparison, candidate, destinations?.toSortedMap(), githubTag)
         extra.forEach { digest.update((it + "\n").toByteArray()) }
         central?.let { digest.update(it.toString().toByteArray()) }
+        if (revision != null) {
+            digest.update(records.resolve("github-plan").fileDigest().toByteArray())
+            require(root.gitRevision() == revision) { "Git revision changed during coordinated publication" }
+            digest.update(revision.toByteArray())
+        }
         digest.update(context.toString().toByteArray())
         attempt?.let {
             digest.update(it.identity().toString().toByteArray())

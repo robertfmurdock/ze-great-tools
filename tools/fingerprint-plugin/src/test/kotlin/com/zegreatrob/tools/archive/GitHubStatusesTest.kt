@@ -7,6 +7,25 @@ import org.junit.jupiter.api.Test
 
 class GitHubStatusesTest {
     @Test
+    fun `only a deferral belonging to the verified archive format distinguishes an unattempted submission`() = setup(object {
+        val pages = """
+            [[
+              {"context":"distribution/1.0.1/Portal/a","state":"pending","description":"Awaiting first submission"},
+              {"context":"distribution/1.0.1/Portal/b","state":"pending","description":"Deferred by Tools quota pause"},
+              {"context":"distribution/1.0.1/Portal/c","state":"pending","description":"Awaiting first submission again"}
+            ]]
+        """.trimIndent()
+    }) exercise {
+        githubStatuses("1.0.1", pages) to selectiveStatuses("1.0.1", pages)
+    } verify { (centralArchive, selectiveArchive) ->
+        val plugins = listOf("a", "b", "c")
+        plugins.map { centralArchive.getValue(Channel.Portal)[it] }
+            .assertIsEqualTo(listOf(DeliveryState.PENDING, DeliveryState.DEFERRED, DeliveryState.PENDING))
+        plugins.map { selectiveArchive["Portal/$it"] }
+            .assertIsEqualTo(listOf(DeliveryState.DEFERRED, DeliveryState.PENDING, DeliveryState.PENDING))
+    }
+
+    @Test
     fun `a newer attempt consumes only its own clearance across status pages at a shared commit`() = setup(object {
         val pages = """
             [

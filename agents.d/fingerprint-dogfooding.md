@@ -4,6 +4,8 @@ Follow the [agent tool dogfooding guidance](context/WORK_CHECKLIST.md#agent-tool
 
 ## Covering the release graph
 
+- **2027-01-01** — TOOL-343, Tools 6.1.1 with a local 6.1.2 candidate. The GitHub reader and staged history agreed on all 61 choices and reasons, both with unchanged Maven inputs and after a Fingerprint edit. Only the GitHub reader caught a substituted commit pin. Rechecking the valid pin took 15.9 s. Cache verified archives but keep checking the mutable refs and delivery histories.
+
 Follow-up — [TOOL-321](work_completed/TOOL-321-fingerprint-cache-guidance.md) — Explain why a cached Fingerprint comparison can hide checkout paths.
 
 - **2026-12-22** — [TOOL-275](work_completed/TOOL-275-tools-selective-publication.md), local 9.9.8 against staged 5.23.0. `compareRelease` preserved the previous-version inventory across Linux CLI preparation. `planPublication` selected 898074 of 2527472 bytes, exactly matching the prior planner with that inventory. The version record alone missed changed delivery evidence. The new preview gate stopped a deferred marker changed to failure.

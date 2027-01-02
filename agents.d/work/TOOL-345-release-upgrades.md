@@ -12,7 +12,7 @@ Start with an unchanged 6.x caller, apply the documented migration on 6.x and ru
 
 ## Constraints and acceptance evidence
 
-Use migration examples from [comparison](TOOL-341-fingerprint-comparability.md), [archives](TOOL-342-release-archives.md), [GitHub evidence](TOOL-343-github-evidence.md) and [npm](TOOL-344-selective-npm.md) only where a transition is needed. Check published availability, older compiled consumers and recovery from existing evidence. An upgrade must never silently authorize an unsafe release.
+Use migration examples from [comparison](../work_completed/TOOL-341-fingerprint-comparability.md), [archives](../work_completed/TOOL-342-release-archives.md), [GitHub evidence](../work_completed/TOOL-343-github-evidence.md) and [npm](../work_completed/TOOL-344-selective-npm.md) only where a transition is needed. Check published availability, older compiled consumers and recovery from existing evidence. An upgrade must never silently authorize an unsafe release.
 
 ### Tools dogfooding
 
@@ -29,3 +29,4 @@ If Tools cannot use a transition, document the concrete mismatch, show equivalen
 ## Execution log
 
 - 2027-01-01 — Reserved for migration decisions under [major release guidance](../context/TOOL_DESIGN.md#designing-for-a-major-release).
+- 2027-01-01 — Comparison replay and coordinated archive planning are opt-in. The existing comparator, explicit local plan and callback entry points remain available. Tools opted into the new decisions, including explicit clearance for an unconfirmed npm retry. RoB did not authorize a breaking default, removal or TestMints migration. No major transition is currently needed.

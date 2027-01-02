@@ -4,7 +4,7 @@
 
 ## Goal
 
-Give release owners a supported way to recover the exact approved Maven inventory from a clean checkout [#438](https://github.com/robertfmurdock/ze-great-tools/issues/438). Preserve existing archives and incubate compatible 6.x use. Coordinate any retirement with [TOOL-345](TOOL-345-release-upgrades.md).
+Give release owners a supported way to recover the exact approved Maven inventory from a clean checkout [#438](https://github.com/robertfmurdock/ze-great-tools/issues/438). Preserve existing archives and incubate compatible 6.x use. Coordinate any retirement with [TOOL-345](../work/TOOL-345-release-upgrades.md).
 
 ## Flow
 
@@ -26,6 +26,8 @@ If Tools cannot use part of the API, document the concrete mismatch, show equiva
 Tools now hands the verified generation to [prepareMavenArchive](../../tools/build.gradle.kts). The [recovery path](../../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/MavenRecovery.kt) supplies authenticated origin files instead of extracting archives and reconstructing dependencies. Use the [coordinated reader](../../tools/fingerprint-plugin/README.md#recover-a-coordinated-release) when every release carries all assigned bytes. The owner authenticates release digests and signers and reconciles registry acceptance before retry.
 
 **Independent review** — The npm agent challenged producer and checksum binding, bootstrap reads and marker ownership, then reran the historical recovery checks. The layout agent reproduced a parent POM masking the project. The lead reviewed the generation handoff and requested parity for comparison after that run. Permanent comparison tests cover the final shared validation. No live signing or delivery was attempted.
+
+**Component map and test walkthrough** — [MavenRecoveryTest](../../tools-plugins/src/test/kotlin/com/zegreatrob/tools/plugins/MavenRecoveryTest.kt) follows `newlySignedArchiveAndOriginalRetainedBytesRecoverTheApprovedPlan` through the [generation writer and origin resolver](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/archive/MavenArchive.kt). `swappedRetainedOriginOutsideTheBomStopsBeforePreparingDelivery` catches an inconsistent release even beyond the BOM graph. `interruptedReleaseRestoresOnlyMissingCurrentAndRetainedModulesOnce` checks reconciliation after interruption. For the self-contained format, [SelectiveArchiveTest](../../tools/fingerprint-plugin/src/test/kotlin/com/zegreatrob/tools/archive/SelectiveArchiveTest.kt) covers `allRetainedReleaseRecoversBothProducerOriginsWithoutOlderArchives` and `missingRetainedOriginInAnApprovedArchiveCannotTriggerBootstrap`. The [writer](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/archive/SelectiveArchiveWriter.kt) checks producer receipts and retained originals and verifies the resulting ZIP before exposing it.
 
 ## Execution log
 
