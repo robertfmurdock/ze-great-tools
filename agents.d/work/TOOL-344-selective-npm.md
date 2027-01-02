@@ -23,10 +23,13 @@ If Tools cannot use part of the API, document the concrete mismatch, show equiva
 
 ## Plan
 
-1. Compare Tools, Coupling and TestMints JS caller steps. Identify which decisions can be removed by binding comparison and delivery to the same verified package. Keep construction and consumer checks with the project.
-2. Deliver read-only registry comparison and retained-version reporting. Then exercise authorized publication and interrupted recovery against a controlled registry with no public writes.
+1. Bind approval to the checked tarball and prove exact-version recovery after a lost acknowledgement against a controlled registry. Keep construction and consumer checks with the project.
+2. Use the approved CLI origin in Tools and preflight the whole selection before publishing any package.
 3. Obtain independent review of the retry path and the boundary between local comparison and publication.
 
 ## Execution log
 
 - 2027-01-01 — [TOOL-301](../work_completed/TOOL-301-compare-npm-packages.md) covers local comparison. A GitHub release cannot prove npm delivery.
+
+- Read-only comparison — Coupling resolves latest, packs the exact baseline and compares before its optional publish. TestMints JS fetches the package listing, packs the selected version, ignores devDependencies and passes a boolean to delivery. [comparePublishedNpmPackage](../../tools/npm-package-plugin/README.md#compare-with-the-npm-registry) reuses the local candidate and exclusions, checks both package identities and compares against a verified exact tarball. [NpmRegistryTest](../../tools/npm-package-plugin/src/test/kotlin/com/zegreatrob/tools/npm/NpmRegistryTest.kt) observes the scoped GETs, retained version and stale-report removal. Removing integrity enforcement let a substituted tarball suppress release. Ignoring the executable change selected 1.2.3 instead of 1.10.0. Both faults were restored and the suite passed.
+- Tools already selects CLI origins in CliPlan across npm, JVM and native. A second comparison against latest could contradict that approval. The delivery slice must use the approved archive's digest and exact target, preserve preflight across all selected packages and check retained origins without uploading them. This comparison slice makes no registry writes and verifies no live delivery.

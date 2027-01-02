@@ -18,11 +18,21 @@ import org.gradle.api.tasks.TaskAction
 class NpmPackagePlugin : Plugin<Project> {
     override fun apply(project: Project) {
         val output = project.layout.buildDirectory.dir("npm")
-        project.tasks.register("compareNpmPackages", CompareNpmPackages::class.java) { task ->
+        val local = project.tasks.register("compareNpmPackages", CompareNpmPackages::class.java) { task ->
             task.group = "verification"
             task.description = "Generate a local npm package manifest and optionally compare it with a baseline"
             task.manifest.convention(output.map { it.file("manifest.json") })
             task.changes.convention(output.map { it.file("changes.json") })
+        }
+        project.tasks.register("comparePublishedNpmPackage", ComparePublishedNpmPackage::class.java) { task ->
+            task.group = "verification"
+            task.description = "Compare a checked npm package with the exact version behind latest without publishing"
+            task.candidate.set(local.get().candidate)
+            task.excludedFields.set(local.get().excludedFields)
+            task.releaseVersion.convention(project.version.toString())
+            task.registry.convention("https://registry.npmjs.org")
+            task.comparison.convention(output.map { it.file("comparison.json") })
+            task.outputs.upToDateWhen { false }
         }
     }
 }
@@ -53,12 +63,12 @@ abstract class CompareNpmPackages : DefaultTask() {
         val ignored = excludedFields.get() + "version"
         val current = candidate.get().asFile.packageManifest(ignored)
         val previous = baseline.orNull?.asFile?.packageManifest(ignored)
-        val paths = previous?.let {
-            (it.keys + current.keys).filter { path -> current[path] != it[path] }.sorted()
-        }
+        val paths = previous?.let { changedPaths(it, current) }
         val json = ObjectMapper()
         json.writeValue(manifest.get().asFile, current)
         json.writeValue(changes.get().asFile, paths)
         if (paths != null) logger.lifecycle("Changed npm paths: ${json.writeValueAsString(paths)}")
     }
 }
+
+internal fun changedPaths(previous: Map<String, PackageFile>, current: Map<String, PackageFile>) = (previous.keys + current.keys).filter { path -> current[path] != previous[path] }.sorted()

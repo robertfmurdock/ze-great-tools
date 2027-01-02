@@ -15,10 +15,15 @@ import java.util.zip.GZIPInputStream
 
 internal data class PackageFile(val executable: Boolean, val sha256: String)
 
-internal fun File.packageManifest(ignored: Set<String>): Map<String, PackageFile> {
+internal data class PackageContents(val name: String?, val version: String?, val files: Map<String, PackageFile>)
+
+internal fun File.packageManifest(ignored: Set<String>) = inputStream().packageContents(ignored, name).files
+
+internal fun InputStream.packageContents(ignored: Set<String>, name: String): PackageContents {
+    var metadata: Map<*, *>? = null
     val files = sortedMapOf<String, PackageFile>()
     val directories = mutableSetOf<String>()
-    GZIPInputStream(inputStream().buffered()).buffered().use { gzip ->
+    GZIPInputStream(buffered()).buffered().use { gzip ->
         val archive = TarArchiveInputStream(gzip, TarConstants.DEFAULT_RCDSIZE)
         generateSequence { archive.nextEntry }.forEach { entry ->
             val path = entry.packagePath()
@@ -26,7 +31,13 @@ internal fun File.packageManifest(ignored: Set<String>): Map<String, PackageFile
             path.indices.filter { path[it] == '/' }.forEach { directories.add(path.substring(0, it)) }
             if (!entry.isDirectory) {
                 require(path !in files) { "Duplicate npm path: $path" }
-                val digest = if (path == "package.json") archive.metadataDigest(ignored) else archive.digest()
+                val digest = if (path == "package.json") {
+                    val fields = metadataMapper.readValue(archive, Map::class.java)
+                    metadata = fields
+                    metadataMapper.writeValueAsBytes(fields.filterKeys { it !in ignored }).inputStream().digest()
+                } else {
+                    archive.digest()
+                }
                 files[path] = PackageFile(entry.mode and 0b001001001 != 0, digest)
             }
         }
@@ -38,7 +49,7 @@ internal fun File.packageManifest(ignored: Set<String>): Map<String, PackageFile
     }
     directories.forEach { require(it !in files) { "Conflicting npm path: $it" } }
     require("package.json" in files) { "Missing package/package.json in $name" }
-    return files
+    return PackageContents(metadata?.get("name") as? String, metadata?.get("version") as? String, files)
 }
 
 private fun TarArchiveEntry.packagePath(): String {
@@ -62,13 +73,9 @@ private fun InputStream.digest(): String {
     return HexFormat.of().formatHex(hash.digest())
 }
 
-private fun InputStream.metadataDigest(ignored: Set<String>): String {
-    val mapper = ObjectMapper()
-        .enable(JsonParser.Feature.STRICT_DUPLICATE_DETECTION)
-        .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
-        .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
-        .disable(JsonParser.Feature.AUTO_CLOSE_SOURCE)
-        .enable(com.fasterxml.jackson.databind.SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS)
-    val fields = mapper.readValue(this, Map::class.java)
-    return mapper.writeValueAsBytes(fields.filterKeys { it !in ignored }).inputStream().digest()
-}
+private val metadataMapper = ObjectMapper()
+    .enable(JsonParser.Feature.STRICT_DUPLICATE_DETECTION)
+    .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+    .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
+    .disable(JsonParser.Feature.AUTO_CLOSE_SOURCE)
+    .enable(com.fasterxml.jackson.databind.SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS)
