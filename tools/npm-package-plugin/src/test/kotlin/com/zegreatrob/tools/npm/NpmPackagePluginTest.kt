@@ -1,5 +1,6 @@
 package com.zegreatrob.tools.npm
 
+import com.fasterxml.jackson.databind.ObjectMapper
 import com.zegreatrob.minassert.assertIsEqualTo
 import com.zegreatrob.testmints.setup
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry
@@ -39,17 +40,29 @@ class NpmPackagePluginTest {
     }
 
     @Test
-    fun reportsContentAndPermissionChangesButIgnoresTheReleaseVersion() = setup(object {
+    fun reportsContentAndEachExecuteBitChangeButIgnoresReadWriteAndReleaseVersion() = setup(object {
         val report = dir.resolve("build/npm/changes.json")
         val build = consumer()
         init {
             dir.resolve("previous.tgz").pack(
                 Entry("package.json", """{"name":"example","version":"1.0.0"}"""),
                 Entry("README.md", "draft"),
-                Entry("bin/run", "run"),
+                Entry("bin/run", "run", "0755"),
+                Entry("owner-only", "run", "0755"),
+                Entry("no-group", "run", "0755"),
+                Entry("no-other", "run", "0755"),
+                Entry("no-owner", "run", "0755"),
+                Entry("read-only", "run", "0644"),
+                Entry("unchanged", "run", "0755"),
             )
             dir.resolve("candidate.tgz").pack(
-                Entry("bin/run", "run", executable = true),
+                Entry("bin/run", "run", "0644"),
+                Entry("owner-only", "run", "0744"),
+                Entry("no-group", "run", "0745"),
+                Entry("no-other", "run", "0754"),
+                Entry("no-owner", "run", "0655"),
+                Entry("read-only", "run", "0444"),
+                Entry("unchanged", "run", "0755"),
                 Entry("package.json", """{"version":"2.0.0","name":"example"}"""),
                 Entry("README.md", "ready"),
             )
@@ -57,7 +70,12 @@ class NpmPackagePluginTest {
     }) exercise {
         build.build()
     } verify {
-        report.readText().trim().assertIsEqualTo("""["README.md","bin/run"]""")
+        val manifest = ObjectMapper().readTree(dir.resolve("build/npm/manifest.json"))
+        val runDigest = "acba25512100f80b56fc3ccd14c65be55d94800cda77585c5f41a887e398f9be"
+        manifest["unchanged"].toString().assertIsEqualTo("""{"executable":true,"sha256":"$runDigest"}""")
+        manifest["bin/run"].toString().assertIsEqualTo("""{"executable":false,"sha256":"$runDigest"}""")
+        manifest["owner-only"].toString().assertIsEqualTo("""{"executable":true,"sha256":"$runDigest","partialExecuteBits":64}""")
+        report.readText().trim().assertIsEqualTo("""["README.md","bin/run","no-group","no-other","no-owner","owner-only"]""")
     }
 
     @Test
@@ -72,7 +90,7 @@ class NpmPackagePluginTest {
     }) exercise {
         build.build()
         val original = manifest.readText()
-        archive.pack(readme, Entry("package.json", """{ "scripts": {"b":"b","a":"a"}, "version":"2" }"""))
+        archive.pack(readme.copy(owner = 42, modified = 123000L), Entry("package.json", """{ "scripts": {"b":"b","a":"a"}, "version":"2" }"""))
         original to build.build()
     } verify { (original, result) ->
         result.output.contains("Reusing configuration cache").assertIsEqualTo(true)
@@ -209,8 +227,10 @@ class NpmPackagePluginTest {
 internal data class Entry(
     val name: String,
     val text: String,
-    val executable: Boolean = false,
+    val mode: String = "0644",
     val type: Byte = TarConstants.LF_NORMAL,
+    val owner: Int = 0,
+    val modified: Long = 0,
 )
 
 internal fun File.pack(vararg files: Entry) {
@@ -219,7 +239,9 @@ internal fun File.pack(vararg files: Entry) {
             val bytes = file.text.toByteArray()
             val entry = TarArchiveEntry("package/${file.name}", file.type).apply {
                 size = bytes.size.toLong()
-                mode = if (file.executable) 493 else 420
+                mode = file.mode.toInt(8)
+                setUserId(file.owner.toLong())
+                setModTime(file.modified)
             }
             tar.putArchiveEntry(entry)
             tar.write(bytes)

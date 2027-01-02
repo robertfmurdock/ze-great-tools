@@ -3,13 +3,17 @@ package com.zegreatrob.tools.npm
 import com.sun.net.httpserver.HttpServer
 import com.zegreatrob.minassert.assertIsEqualTo
 import com.zegreatrob.testmints.setup
+import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.gradle.testkit.runner.GradleRunner
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.net.InetSocketAddress
+import java.nio.file.Files
+import java.nio.file.attribute.PosixFilePermissions
 import java.security.MessageDigest
 import java.util.Base64
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.zip.GZIPInputStream
 import kotlin.test.Test
 
 class NpmRegistryTest {
@@ -68,7 +72,7 @@ class NpmRegistryTest {
         val candidate = dir.resolve("current.tgz").apply {
             pack(
                 Entry("package.json", """{"name":"@tools/cli","version":"1.10.0","devDependencies":{"typescript":"5"}}"""),
-                Entry("cli", "run", executable = true),
+                Entry("cli", "run", "0755"),
             )
         }.readBytes()
     }) exercise {
@@ -117,9 +121,47 @@ class NpmRegistryTest {
     }
 
     @Test
+    fun losingGroupAndOtherExecuteOnThePackedRuntimeSelectsAndDeliversOnlyTheApprovedArchive() = setup(object {
+        init {
+            npmPack(runtimePackage("1.2.3", "rwxr-xr-x"), runtimePackage("1.3.0", "rwxr--r--"))
+        }
+        val baseline = dir.resolve("tools-cli-1.2.3.tgz")
+        val candidate = dir.resolve("tools-cli-1.3.0.tgz")
+        val bytes = candidate.readBytes()
+        val approved = ApprovedNpmPackage("@tools/cli", "1.3.0", candidate, bytes.sha256())
+        val published = Registry(baseline.readBytes())
+        val registry = NpmRegistry(published.registry)
+        val submissions = mutableListOf<List<String>>()
+    }) exercise {
+        val comparison = registry.compare("@tools/cli", "1.3.0", bytes, emptySet())
+        val reads = published.requests.toList()
+        published.requests.clear()
+        val delivered = registry.deliver(approved, NpmOperation.CHANGES, emptySet()) {
+            submissions.add(published.requests.toList())
+            published.accepted = it
+        }
+        Triple(comparison, reads, delivered)
+    } verifyAnd { (comparison, reads, delivered) ->
+        baseline.packedModes().assertIsEqualTo(mapOf("package/runtime.js" to "755", "package/cli.js" to "755"))
+        candidate.packedModes().assertIsEqualTo(mapOf("package/runtime.js" to "744", "package/cli.js" to "755"))
+        comparison.assertIsEqualTo(NpmComparison("@tools/cli", "1.2.3", "1.3.0", listOf("runtime.js")))
+        val lookup = listOf("GET /@tools%2Fcli/latest", "GET /@tools%2Fcli/1.2.3", "GET /cli.tgz")
+        reads.assertIsEqualTo(lookup)
+        delivered.assertIsEqualTo("1.3.0")
+        val target = "GET /@tools%2Fcli/1.3.0"
+        val preflight = listOf(target) + lookup
+        submissions.assertIsEqualTo(listOf(preflight))
+        published.requests.toList().assertIsEqualTo(preflight + target)
+        published.accepted?.contentEquals(bytes).assertIsEqualTo(true)
+    } teardown {
+        published.close()
+    }
+
+    @Test
     fun unchangedApprovedPackageRetainsTheActualNpmVersion() = setup(object {
-        val published = Registry(archive("1.2.3"))
-        val candidate = archive("1.3.0")
+        val runtime = Entry("runtime.js", "run", "0744")
+        val published = Registry(archive("1.2.3", runtime))
+        val candidate = archive("1.3.0", runtime)
         val digest = candidate.sha256()
         val approved = ApprovedNpmPackage("@tools/cli", "1.3.0", dir.resolve("1.3.0.tgz"), digest)
         var submissions = 0
@@ -204,7 +246,7 @@ class NpmRegistryTest {
         val selected = dir.resolve("digger-cli-js.tgz").apply {
             pack(
                 Entry("package.json", """{"name":"@continuous-excellence/digger","version":"1.3.0","package-name":"@continuous-excellence/digger","bin":{"digger":"kotlin/bin/digger"},"main":"kotlin/command-line-tools-digger-cli.js"}"""),
-                Entry("kotlin/bin/digger", "#!/usr/bin/env node", executable = true),
+                Entry("kotlin/bin/digger", "#!/usr/bin/env node", "0755"),
                 Entry("kotlin/command-line-tools-digger-cli.js", "console.log('digger')"),
             )
         }
@@ -316,6 +358,26 @@ class NpmRegistryTest {
         )
         args.takeLast(2).map { it.substringBefore('=') }.assertIsEqualTo(listOf("--userconfig", "--globalconfig"))
         File(args[1]).exists().assertIsEqualTo(false)
+    }
+
+    private fun runtimePackage(version: String, runtimePermissions: String): File {
+        val source = dir.resolve(version).apply { mkdir() }
+        source.resolve("package.json").writeText("""{"name":"@tools/cli","version":"$version","bin":{"cli":"cli.js"}}""")
+        source.resolve("cli.js").writeText("#!/usr/bin/env node")
+        val runtime = source.resolve("runtime.js").apply { writeText("run") }
+        Files.setPosixFilePermissions(runtime.toPath(), PosixFilePermissions.fromString(runtimePermissions))
+        return source
+    }
+
+    private fun npmPack(baseline: File, candidate: File) {
+        val pack = ProcessBuilder("npm", "pack", "--offline", "--ignore-scripts", baseline.path, candidate.path)
+            .directory(dir).redirectErrorStream(true).start()
+        val output = pack.inputStream.bufferedReader().readText()
+        check(pack.waitFor() == 0) { output }
+    }
+
+    private fun File.packedModes() = TarArchiveInputStream(GZIPInputStream(inputStream())).use { tar ->
+        generateSequence { tar.nextEntry }.filter { it.name.endsWith(".js") }.associate { it.name to it.mode.toString(8) }
     }
 
     private fun ByteArray.sha256() = java.util.HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(this))

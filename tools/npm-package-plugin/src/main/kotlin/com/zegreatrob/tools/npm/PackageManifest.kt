@@ -1,5 +1,7 @@
 package com.zegreatrob.tools.npm
 
+import com.fasterxml.jackson.annotation.JsonInclude
+import com.fasterxml.jackson.annotation.JsonPropertyOrder
 import com.fasterxml.jackson.core.JsonParser
 import com.fasterxml.jackson.databind.DeserializationFeature
 import com.fasterxml.jackson.databind.ObjectMapper
@@ -13,7 +15,16 @@ import java.security.MessageDigest
 import java.util.HexFormat
 import java.util.zip.GZIPInputStream
 
-internal data class PackageFile(val executable: Boolean, val sha256: String)
+private const val EXECUTE_BITS = 0b001_001_001
+
+@JsonPropertyOrder("executable", "sha256", "partialExecuteBits")
+internal data class PackageFile(private val executeBits: Int, val sha256: String) {
+    val executable get() = executeBits != 0
+
+    // Keep existing fingerprints for files with all or no execute bits.
+    @get:JsonInclude(JsonInclude.Include.NON_NULL)
+    val partialExecuteBits get() = executeBits.takeUnless { it == 0 || it == EXECUTE_BITS }
+}
 
 internal data class PackageContents(val name: String?, val version: String?, val files: Map<String, PackageFile>, val publishable: Boolean)
 
@@ -38,7 +49,7 @@ internal fun InputStream.packageContents(ignored: Set<String>, name: String): Pa
                 } else {
                     archive.digest()
                 }
-                files[path] = PackageFile(entry.mode and 0b001001001 != 0, digest)
+                files[path] = PackageFile(entry.mode and EXECUTE_BITS, digest)
             }
         }
         while (true) {

@@ -29,8 +29,10 @@ directories. Links, duplicate files and conflicting paths fail the comparison.
 
 ## Choose what counts
 
-The manifest records each file's path, executable status and SHA-256 digest. Archive order, timestamps and ownership
-have no effect. The root package.json is hashed as structured JSON with sorted object keys. Array order and nested
+The manifest records each file's path, execute permissions and SHA-256 digest. Changing any owner, group or other
+execute bit in the tarball counts, even when the owner can still run the file. Read and write permissions, archive
+order, timestamps and ownership have no effect. The root package.json is hashed as structured JSON with sorted object
+keys. Array order and nested
 versions count. The task always ignores the top-level version. To also ignore development dependencies, add the
 following setting.
 
