@@ -8,6 +8,7 @@ import org.gradle.api.DefaultTask
 import org.gradle.api.Project
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.provider.ValueSource
 import org.gradle.api.provider.ValueSourceParameters
@@ -21,19 +22,13 @@ import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
 import org.gradle.api.tasks.TaskProvider
+import org.gradle.api.tasks.options.Option
 import org.gradle.jvm.tasks.Jar
 import org.gradle.plugin.devel.GradlePluginDevelopmentExtension
 import org.gradle.work.DisableCachingByDefault
 import java.io.File
-import java.net.URI
-import java.net.http.HttpClient
-import java.net.http.HttpRequest
-import java.net.http.HttpResponse
-import java.security.MessageDigest
-import java.time.Duration
 import java.time.LocalDate
 import java.time.ZoneOffset
-import java.util.Base64
 
 // Re-evaluate the quota pause when Gradle reuses the configuration cache.
 abstract class MavenReleasesPaused : ValueSource<Boolean, ValueSourceParameters.None> {
@@ -154,11 +149,11 @@ internal class StagedRelease(private val directory: File, val version: String) {
         return file
     }
 
-    fun missingNpm(published: (String, String, File) -> Boolean): List<File> {
+    fun approvedNpm(): StagedNpm {
         val cli = if (listing.hasCliPlan()) readCliPlan(version, file(CLI_RECORD).readText()) else null
-        return cli.packages().mapValues { file(it.value) }
-            .filterNot { (name, archive) -> published(name, version, archive) }
-            .values.toList()
+        val packages = cli.packages().map { (command, name) -> cliNpmPackage(command, version, file(name), listing) }
+        val id = (JsonSlurper().parseText(listing) as Map<*, *>)["id"] as? Number
+        return StagedNpm(id?.toString()?.toLongOrNull(), packages)
     }
 
     fun required(temp: File): List<RequiredPublication> {
@@ -325,35 +320,23 @@ abstract class DistributeNpm : DefaultTask() {
     @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val staged: DirectoryProperty
 
-    @TaskAction
-    fun distribute() {
-        val version = candidate.get()
-        val release = StagedRelease(staged.get().asFile, version)
-        val missing = release.missingNpm(::npmPublished)
-        missing.forEach { file ->
-            val command = ProcessBuilder("npm", "publish", file.absolutePath, "--access", "public", "--provenance", "--registry=https://registry.npmjs.org")
-            check(command.inheritIO().startDistributionProcess().waitFor() == 0) { "npm publication failed for ${file.name}" }
-        }
-    }
+    @get:Option(option = "clear-npm-retry", description = "Clear a specific @scope/package@version after confirming no pending submission")
+    @get:Input
+    abstract val cleared: ListProperty<String>
 }
 
-internal fun npmPublished(command: String, version: String, file: File): Boolean {
-    val uri = URI("https://registry.npmjs.org/@continuous-excellence%2F$command/$version")
-    val request = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(60)).build()
-    val response = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString())
-    return npmPublished(command, version, file, response.statusCode(), response.body())
+data class CliNpmPackage(val name: String, val version: String, val archive: File, val sha256: String)
+
+internal fun cliNpmPackage(command: String, version: String, archive: File, listing: String): CliNpmPackage {
+    val sha256 = releaseAsset(listing, version, npmPackages.getValue(command)).digest.removePrefix("sha256:")
+    return CliNpmPackage("@continuous-excellence/$command", version, archive, sha256)
 }
 
-internal fun npmPublished(command: String, version: String, file: File, status: Int, body: String): Boolean {
-    if (status == 404) return false
-    require(status == 200) { "Uncertain npm status for $command@$version" }
-    val metadata = JsonSlurper().parseText(body) as Map<*, *>
-    require(metadata["name"] == "@continuous-excellence/$command" && metadata["version"] == version)
-    val dist = metadata["dist"] as Map<*, *>
-    val hash = MessageDigest.getInstance("SHA-512").digest(file.readBytes())
-    require(dist["integrity"] == "sha512-${Base64.getEncoder().encodeToString(hash)}") { "Conflicting npm package $command@$version" }
-    return true
+class StagedNpm internal constructor(private val releaseId: Long?, val packages: List<CliNpmPackage>) {
+    fun newlyPublished(promotedReleaseId: Long?) = promotedReleaseId != null && promotedReleaseId == releaseId
 }
+
+fun stagedNpmPackages(directory: File, version: String) = StagedRelease(directory, version).approvedNpm()
 
 private val publisherSecrets = setOf(
     "SONATYPE_USERNAME",

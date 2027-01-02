@@ -24,11 +24,10 @@ internal class NpmRegistry(registry: String) {
     }
 
     fun compare(name: String, version: String, candidate: ByteArray, excluded: Set<String>): NpmComparison {
-        require(packageName.matches(name) && stable.matches(version)) { "Expected a valid npm name and stable release version" }
+        checkCoordinate(name, version)
         val ignored = excluded + "version"
         val current = candidate.checkedManifest(name, version, ignored)
-        val baseline = metadata(name, "latest").requiredText("version")
-        require(stable.matches(baseline)) { "Invalid latest version for $name" }
+        val baseline = latest(name)
         val previous = download(name, baseline).checkedManifest(name, baseline, ignored)
         val paths = changedPaths(previous, current)
         require(paths.isEmpty() || version.newerThan(baseline)) { "Cannot select $name@$version after $baseline" }
@@ -39,13 +38,29 @@ internal class NpmRegistry(registry: String) {
         val dist = metadata(name, version).path("dist")
         val tarball = URI(dist.requiredText("tarball"))
         require(tarball.scheme == origin.scheme && tarball.rawAuthority == origin.rawAuthority) { "Unexpected tarball origin for $name@$version" }
-        val bytes = get(tarball)
+        val bytes = checkNotNull(get(tarball)) { "Missing tarball for $name@$version" }
         require(bytes.integrity() == dist.requiredText("integrity")) { "Conflicting npm package $name@$version" }
         return bytes
     }
 
-    private fun metadata(name: String, selector: String): JsonNode {
-        val bytes = get(origin.resolve("/${name.replace("/", "%2F")}/$selector"))
+    fun latest(name: String): String {
+        val version = metadata(name, "latest").requiredText("version")
+        require(stable.matches(version)) { "Invalid latest version for $name" }
+        return version
+    }
+
+    fun absent(name: String) = get(origin.resolve("/${name.replace("/", "%2F")}")) == null
+
+    fun accepted(candidate: ApprovedNpmPackage): Boolean {
+        val data = lookup(candidate.name, candidate.version) ?: return false
+        require(data.path("dist").requiredText("integrity") == candidate.bytes.integrity()) { "Conflicting npm package $candidate" }
+        return true
+    }
+
+    private fun metadata(name: String, selector: String) = checkNotNull(lookup(name, selector)) { "Missing npm $name@$selector" }
+
+    private fun lookup(name: String, selector: String): JsonNode? {
+        val bytes = get(origin.resolve("/${name.replace("/", "%2F")}/$selector")) ?: return null
         val data = json.readTree(bytes)
         require(data.requiredText("name") == name && (selector == "latest" || data.requiredText("version") == selector)) {
             "Unexpected npm metadata for $name@$selector"
@@ -53,9 +68,10 @@ internal class NpmRegistry(registry: String) {
         return data
     }
 
-    private fun get(uri: URI): ByteArray {
+    private fun get(uri: URI): ByteArray? {
         val request = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(60)).build()
         val response = client.send(request, HttpResponse.BodyHandlers.ofByteArray())
+        if (response.statusCode() == 404) return null
         check(response.statusCode() == 200) { "Cannot verify $uri (HTTP ${response.statusCode()})" }
         return response.body()
     }
@@ -69,7 +85,7 @@ private val stable = Regex("(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)"
 
 private fun JsonNode.requiredText(key: String) = requireNotNull(path(key).textValue()) { "Missing npm $key" }
 
-private fun ByteArray.checkedManifest(name: String, version: String, ignored: Set<String>): Map<String, PackageFile> {
+internal fun ByteArray.checkedManifest(name: String, version: String, ignored: Set<String>): Map<String, PackageFile> {
     val contents = inputStream().packageContents(ignored, "$name@$version")
     require(contents.name == name && contents.version == version) { "Expected npm archive for $name@$version" }
     return contents.files
@@ -77,6 +93,10 @@ private fun ByteArray.checkedManifest(name: String, version: String, ignored: Se
 
 internal fun ByteArray.integrity() = "sha512-" + Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-512").digest(this))
 
-private fun String.newerThan(previous: String) = split('.').zip(previous.split('.'))
+internal fun String.newerThan(previous: String) = split('.').zip(previous.split('.'))
     .firstOrNull { (a, b) -> a != b }
     ?.let { (a, b) -> a.toBigInteger() > b.toBigInteger() } == true
+
+internal fun checkCoordinate(name: String, version: String) {
+    require(packageName.matches(name) && stable.matches(version)) { "Expected a valid npm name and stable release version" }
+}

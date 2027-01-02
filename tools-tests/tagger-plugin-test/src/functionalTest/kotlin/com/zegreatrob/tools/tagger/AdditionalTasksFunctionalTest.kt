@@ -202,8 +202,32 @@ class AdditionalTasksFunctionalTest {
         result.failure.task(":githubReleaseUpload")?.outcome.assertIsEqualTo(TaskOutcome.FAILED)
         result.interruptedWrites.assertIsEqualTo(listOf("upload report", "upload archive"))
         result.retry.task(":githubReleasePublish")?.outcome.assertIsEqualTo(TaskOutcome.SUCCESS)
+        result.retry.output.lines().filter { it.startsWith("npm: ") }.assertIsEqualTo(listOf("npm: recovery"))
         writes.readLines().assertIsEqualTo(listOf("upload report", "upload archive", "upload archive", "publish $notes"))
         publishedReads.readLines().sorted().assertIsEqualTo(listOf("archive", "notes $notes", "report"))
+    }
+
+    @Test
+    fun repeatingCombinedDeliveryCannotAuthorizeAnotherUploadFromAnAlreadyPublishedRelease() = setup(object : TemporaryProject() {
+        val project = File(projectDir, "fresh")
+        val notes = "Download both files"
+        val writes = File(projectDir, "writes")
+    }) {
+        val sha = "a".repeat(40)
+        project.mkdirs()
+        interruptSecondUploadAndLoseEditReply(project, sha)
+        project.resolve("settings.gradle").writeText("")
+        project.resolve("report").writeText("summary")
+        File(projectDir, "allow-patch").writeText("")
+        project.resolve("notes").writeText(notes)
+        writeVerifiedDraftBuild(project, sha, "report")
+    } exercise {
+        val build = pluginRunner(project.path).withArguments("releaseAndDistribute", "--stacktrace", "-x", "githubRelease", "-Pversion=1.2.3", "--configuration-cache", "--no-watch-fs")
+        build.build() to build.build()
+    } verify { (first, replay) ->
+        writes.readLines().assertIsEqualTo(listOf("upload report", "publish $notes"))
+        first.output.lines().filter { it.startsWith("npm: ") }.assertIsEqualTo(listOf("npm: fresh"))
+        replay.output.lines().filter { it.startsWith("npm: ") }.assertIsEqualTo(listOf("npm: recovery"))
     }
 
     private fun writeVerifiedDraftBuild(project: File, sha: String, vararg assets: String, resume: Boolean = false) {
@@ -220,6 +244,14 @@ class AdditionalTasksFunctionalTest {
                 verifiedGithubReleaseNotes.set(providers.fileContents(layout.projectDirectory.file("notes")).asText)
             }
             tasks.withType<Exec>().configureEach { environment("PATH", "${'$'}projectDir:" + System.getenv("PATH")) }
+            tasks.named<com.zegreatrob.tools.tagger.GithubAssetsTask>("githubReleasePublish") {
+                val publication = promotedReleaseId
+                doLast {
+                    val promoted = publication.orNull
+                    println(if (promoted == 9L) "npm: fresh" else "npm: recovery")
+                }
+            }
+            tasks.register("releaseAndDistribute") { dependsOn("githubReleasePublish") }
             """.trimIndent(),
         )
     }
@@ -272,7 +304,8 @@ class AdditionalTasksFunctionalTest {
                     esac
                     echo "publish $body" >> writes
                     echo "$body" > published
-                    exit 1 ;;
+                    test ! -f allow-patch && exit 1
+                    exit 0 ;;
                   *) echo "Unexpected gh $*" >&2; exit 2 ;;
                 esac
                 """.trimIndent(),

@@ -6,6 +6,7 @@ import org.gradle.api.provider.Provider
 import org.gradle.api.tasks.Exec
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFiles
+import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.Optional
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
@@ -55,6 +56,13 @@ abstract class GithubAssetsTask : Exec() {
         }
     }
 
+    @get:Internal
+    internal abstract val promotion: Property<Long>
+
+    /** Set only after this execution successfully promotes and verifies a draft. Absent on replay or a lost reply. */
+    @get:Internal
+    val promotedReleaseId: Provider<Long> get() = promotion
+
     override fun exec() {
         val settings = verification.orNull ?: run {
             require(!notes.isPresent && !requireDigests.get()) { "Release notes and digest checks require verifyGithubRelease" }
@@ -62,7 +70,7 @@ abstract class GithubAssetsTask : Exec() {
         }
         require(inputs.properties["verifiedDraft"] == true) { "Verified GitHub releases require draft mode" }
         val release = VerifiedGithubRelease(releaseTag.get(), settings, verifiedAssets.files, notes.orNull, requireDigests.get(), ::gh)
-        if (publishDraft.get()) release.publish() else release.upload()
+        if (publishDraft.get()) promotion.set(release.publish()) else release.upload()
     }
 
     private fun gh(arguments: List<String>): ByteArray {

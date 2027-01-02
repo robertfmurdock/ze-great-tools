@@ -15,7 +15,7 @@ import java.util.zip.GZIPInputStream
 
 internal data class PackageFile(val executable: Boolean, val sha256: String)
 
-internal data class PackageContents(val name: String?, val version: String?, val files: Map<String, PackageFile>)
+internal data class PackageContents(val name: String?, val version: String?, val files: Map<String, PackageFile>, val publishable: Boolean)
 
 internal fun File.packageManifest(ignored: Set<String>) = inputStream().packageContents(ignored, name).files
 
@@ -49,7 +49,10 @@ internal fun InputStream.packageContents(ignored: Set<String>, name: String): Pa
     }
     directories.forEach { require(it !in files) { "Conflicting npm path: $it" } }
     require("package.json" in files) { "Missing package/package.json in $name" }
-    return PackageContents(metadata?.get("name") as? String, metadata?.get("version") as? String, files)
+    val fields = requireNotNull(metadata)
+    val publicAccess = "publishConfig" !in fields || fields["publishConfig"] == mapOf("access" to "public")
+    val publishable = publicAccess && ("private" !in fields || fields["private"] == false)
+    return PackageContents(fields["name"] as? String, fields["version"] as? String, files, publishable)
 }
 
 private fun TarArchiveEntry.packagePath(): String {

@@ -88,3 +88,48 @@ does not prove that npm accepted a package.
 
 The default is the public npm registry. To read from another HTTPS origin, set `registry` on
 `comparePublishedNpmPackage`. The task requires same-origin tarballs, sends no credentials and follows no redirects.
+
+## Deliver a checked package
+
+Use the public npm registry from trusted publishing CI with provenance enabled. Your verification step must record the
+SHA-256 of the exact tarball it checked. Keep that value with the approved release. Never recompute approval from an
+untrusted download.
+
+For a fresh release, use the configuration above and explicitly request publication of changes.
+
+```sh
+./gradlew deliverNpmPackage --approved-sha256="$APPROVED_SHA256" --operation=CHANGES
+```
+
+A matching exact target finishes without another submission, even when latest moved. Otherwise, identical contents at
+latest retain that version. A changed package must have a newer version. Use `--operation=FIRST` only to authorize a
+first publication. Both the package and the exact version must be absent before that upload.
+
+On success, read the actual retained or accepted version from `build/npm/delivered-version.txt`. A failed upload may
+have reached npm. Verify the exact target without authorizing another submission.
+
+```sh
+./gradlew deliverNpmPackage --approved-sha256="$APPROVED_SHA256"
+```
+
+If the registry still reports absence, investigate the original attempt before authorizing any further write. The task
+uses the npm CLI in an isolated directory with project, user and global npm configuration excluded. It disables package
+scripts and requires public access and provenance. Private packages are rejected. The only accepted publishConfig is an
+explicit public access declaration with no additional keys.
+
+### An existing release plan
+
+If a cross-platform plan already selected the versions to publish, pass its approved targets together from your Gradle
+task action. The API checks every target before it submits any files. It never substitutes latest for an approved
+origin.
+
+```kotlin
+val selected = listOf(ApprovedNpmPackage("@tools/cli", version, tarball, approvedSha256))
+val actual = deliverApprovedNpmPackages(selected)
+```
+
+Import these functions and `ApprovedNpmPackage` from `com.zegreatrob.tools.npm`. Use
+`recoverApprovedNpmPackages(selected)` to verify an interrupted batch or retained origins. Only after confirming the
+original attempt can safely be retried, pass the exact missing targets as the second argument, for example
+`setOf("@tools/cli@1.3.0")`. Missing targets without clearance block the entire batch. Both operations return a map of
+package names to verified versions. Use the single-package task for first publication.

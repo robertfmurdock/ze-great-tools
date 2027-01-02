@@ -19,9 +19,18 @@ class DistributionTest {
         val linux = "digger-2.0.0-linux-x64.zip"
         val sha = "f".repeat(64)
         val listing = """{"tag_name":"2.0.0","draft":false,"assets":[
+            {"name":"digger-cli-js.tgz","id":3,"state":"uploaded","digest":"sha256:$sha"},
             {"name":"$jvm","id":1,"state":"uploaded","digest":"sha256:$sha"},
             {"name":"$linux","id":2,"state":"uploaded","digest":"sha256:$sha"}]}"""
-        val registry = mutableSetOf<String>()
+        val registry = mutableMapOf<String, String>()
+        val plan = CliPlan(
+            "2.1.0",
+            mapOf(
+                "tagger" to CliVersion("2.1.0", "a".repeat(64)),
+                "digger" to digger,
+                "work-cards" to CliVersion("2.1.0", "c".repeat(64)),
+            ),
+        )
     }) {
         directory.resolve("cli-versions.tsv").writeText(
             "cli-versions-v3\t2.0.0\n" +
@@ -34,18 +43,17 @@ class DistributionTest {
         directory.resolve("digger-cli-js.tgz").writeText("original")
     } exercise {
         fun verifyOrigin() = runCatching {
-            verifyCliOrigin("digger", digger, listing, directory::resolve) { name, version, file ->
-                "$name@$version" in registry && file.readText() == "original"
-            }
+            val pkg = verifyCliOrigin("digger", digger, listing, directory::resolve)
+            PreparedCliPlan(plan, listOf(pkg), directory.resolve("planned"), directory).save(registry)
         }
         val before = verifyOrigin()
-        registry.add("digger@2.0.0")
+        registry["@continuous-excellence/digger"] = "2.0.0"
         val recovered = verifyOrigin()
         directory.resolve("$linux.sha256").writeText("0".repeat(64))
         Triple(before, recovered, verifyOrigin())
     } verify { (before, recovered, corrupt) ->
-        assertEquals("Recover npm delivery of digger@2.0.0 before reuse", before.exceptionOrNull()?.message)
-        assertEquals(Result.success(Unit), recovered)
+        assertEquals("Verify retained npm packages before reuse", before.exceptionOrNull()?.message)
+        assertEquals(Result.success(plan.downloads()), recovered)
         assertEquals("Wrong checksum for $linux", corrupt.exceptionOrNull()?.message)
     }
 
@@ -63,21 +71,23 @@ class DistributionTest {
         val digger = directory.resolve("digger-cli-js.tgz").apply { writeText("already published") }
         val cards = directory.resolve("work-cards-js.tgz").apply { writeText("retry") }
         val notes = directory.resolve("cli-downloads.md").apply { writeText("links") }
-        val requested = mutableListOf<String>()
     }) {
         directory.resolve("tagger-cli-js.tgz").writeText("stale")
         val assets = listOf(plan, versions, digger, cards, notes).mapIndexed { index, file ->
             """{"name":"${file.name}","state":"uploaded","id":$index,"digest":"sha256:${file.digest()}"}"""
         }
-        directory.resolve("release.json").writeText("""{"tag_name":"2.0.0","draft":false,"assets":$assets}""")
+        directory.resolve("release.json").writeText("""{"id":9,"tag_name":"2.0.0","draft":false,"assets":$assets}""")
     } exercise {
-        StagedRelease(directory, "2.0.0").missingNpm { name, version, _ ->
-            requested.add("$name@$version")
-            name == "digger"
-        }
-    } verify { missing ->
-        assertEquals(listOf("digger@2.0.0", "work-cards@2.0.0"), requested)
-        assertEquals(listOf(cards), missing)
+        stagedNpmPackages(directory, "2.0.0")
+    } verify { approved ->
+        assertEquals(listOf(true, false, false), listOf(9L, 10L, null).map(approved::newlyPublished))
+        assertEquals(
+            listOf(
+                CliNpmPackage("@continuous-excellence/digger", "2.0.0", digger, digger.digest()),
+                CliNpmPackage("@continuous-excellence/work-cards", "2.0.0", cards, cards.digest()),
+            ),
+            approved.packages,
+        )
     }
 
     @Test
@@ -87,18 +97,6 @@ class DistributionTest {
         runCatching { listing.hasCliPlan() }
     } verify { result ->
         assertEquals("Incomplete CLI release metadata", result.exceptionOrNull()?.message)
-    }
-
-    @Test
-    fun interruptedNpmDeliverySkipsMatchingBytesAndOnlyAcceptsDefiniteAbsence() = setup(object {
-        val file = directory.resolve("work-cards-js.tgz").apply { writeText("tarball") }
-        val hash = "WBQM9fuLkpBn60cFcU9GUnOBEyhwVxbOpyle0gD/abK/W01QtcFtEsDGj3RZYWrpP2UxasHjQ2plCE6FrzLYdg=="
-        val registry = """{"name":"@continuous-excellence/work-cards","version":"2.0.0","dist":{"integrity":"sha512-$hash"}}"""
-        val responses = listOf(200 to registry, 404 to "{}", 200 to registry.replace(hash, "different"), 503 to "{}")
-    }) exercise {
-        responses.map { (status, body) -> runCatching { npmPublished("work-cards", "2.0.0", file, status, body) }.getOrNull() }
-    } verify { published ->
-        assertEquals(listOf(true, false, null, null), published)
     }
 
     @Test
@@ -147,7 +145,7 @@ class DistributionTest {
         directory.resolve(assets.npm).writeText("original")
     } exercise {
         runCatching {
-            verifyCliOrigin("digger", origin.commands.getValue("digger"), listing, directory::resolve) { _, _, _ -> true }
+            verifyCliOrigin("digger", origin.commands.getValue("digger"), listing, directory::resolve)
         }
     } verify { result ->
         assertEquals("Invalid origin for digger", result.exceptionOrNull()?.message)

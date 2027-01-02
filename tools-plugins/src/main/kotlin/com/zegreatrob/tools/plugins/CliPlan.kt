@@ -79,7 +79,8 @@ internal fun String.hasCliPlan(): Boolean {
     return CLI_RECORD in names
 }
 
-internal fun prepareCliPlan(candidate: String, comparison: String, inputs: File, previous: File?, temp: File): CliPlan {
+fun prepareCliPlan(root: File, candidate: String, comparison: String, previous: File?, temp: File): PreparedCliPlan {
+    val inputs = root.resolve("command-line-tools/build/cli-inputs.tsv")
     val rows = inputs.readLines()
     require(rows.first() == "$CLI_INPUT_SCHEMA\t$candidate" && rows.size == npmPackages.size + 1)
     val hashes = rows.drop(1).associate { it.substringBefore('\t') to it.substringAfter('\t') }
@@ -96,20 +97,20 @@ internal fun prepareCliPlan(candidate: String, comparison: String, inputs: File,
         null
     }
     val plan = cliPlan(candidate, hashes, baseline)
-    plan.commands.filterKeys { it !in plan.selected }.forEach { (name, version) ->
+    val retained = plan.commands.filterKeys { it !in plan.selected }.map { (name, version) ->
         val origin = release(version.origin)
-        verifyCliOrigin(name, version, origin.listing, { asset -> origin.download(asset, temp.resolve(asset)) }, ::npmPublished)
+        verifyCliOrigin(name, version, origin.listing) { asset -> origin.download(asset, temp.resolve(asset)) }
     }
     plan.commands.forEach { (name, version) ->
         val reason = when {
             baseline == null -> "no previous CLI record"
             baseline.legacy -> "new CLI fingerprint format, establishing baseline"
             name in plan.selected -> "shipped inputs changed"
-            else -> "unchanged inputs, verified downloads and npm integrity"
+            else -> "unchanged inputs, verifying npm origin"
         }
         println("CLI $name ${version.origin} — $reason")
     }
-    return plan
+    return PreparedCliPlan(plan, retained, root.resolve("build/planned"), temp)
 }
 
 fun cliAssets(root: File, version: String, deployment: PlannedPublication?): List<CliAssets> {
@@ -122,8 +123,7 @@ internal fun verifyCliOrigin(
     version: CliVersion,
     listing: String,
     download: (String) -> File,
-    published: (String, String, File) -> Boolean,
-) {
+): CliNpmPackage {
     val record = download(CLI_RECORD)
     val origin = readCliPlan(version.origin, record.readText())
     require(!origin.legacy && origin.commands[name] == version) { "Invalid origin for $name" }
@@ -134,21 +134,29 @@ internal fun verifyCliOrigin(
         require(sidecar.matches(Regex("[a-f0-9]{64}")) && digest == "sha256:$sidecar") { "Wrong checksum for $zip" }
     }
     val tar = download(assets.npm)
-    require(published(name, version.origin, tar)) { "Recover npm delivery of $name@${version.origin} before reuse" }
+    return cliNpmPackage(name, version.origin, tar, listing)
 }
 
-fun saveCliPlan(root: File, candidate: String, comparison: String, previous: File?, temp: File): String {
-    val inputs = root.resolve("command-line-tools/build/cli-inputs.tsv")
-    val cli = prepareCliPlan(candidate, comparison, inputs, previous, temp)
-    val directory = root.resolve("build/planned")
-    val checksums = directory.resolve("cli-checksums")
-    check(checksums.deleteRecursively() && checksums.mkdirs()) { "Cannot replace CLI checksum evidence" }
-    cli.commands.filterKeys { it !in cli.selected }.forEach { (command, version) ->
-        val assets = CliAssets(command, version.origin)
-        listOf(assets.jvm, assets.linux).forEach { zip ->
-            temp.resolve("$zip.sha256").copyTo(checksums.resolve("$zip.sha256"))
+class PreparedCliPlan internal constructor(
+    private val cli: CliPlan,
+    val retained: List<CliNpmPackage>,
+    private val directory: File,
+    private val temp: File,
+) {
+    fun save(verified: Map<String, String>): String {
+        val expected = cli.commands.filterKeys { it !in cli.selected }
+            .map { (name, origin) -> "@continuous-excellence/$name" to origin.origin }
+            .toMap()
+        require(verified == expected) { "Verify retained npm packages before reuse" }
+        val checksums = directory.resolve("cli-checksums")
+        check(checksums.deleteRecursively() && checksums.mkdirs()) { "Cannot replace CLI checksum evidence" }
+        cli.commands.filterKeys { it !in cli.selected }.forEach { (command, version) ->
+            val assets = CliAssets(command, version.origin)
+            listOf(assets.jvm, assets.linux).forEach { zip ->
+                temp.resolve("$zip.sha256").copyTo(checksums.resolve("$zip.sha256"))
+            }
         }
+        directory.resolve(CLI_RECORD).writeText(cli.record())
+        return cli.downloads().also { directory.resolve("cli-downloads.md").writeText(it) }
     }
-    directory.resolve(CLI_RECORD).writeText(cli.record())
-    return cli.downloads().also { directory.resolve("cli-downloads.md").writeText(it) }
 }

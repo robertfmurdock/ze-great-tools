@@ -24,14 +24,27 @@ class NpmPackagePlugin : Plugin<Project> {
             task.manifest.convention(output.map { it.file("manifest.json") })
             task.changes.convention(output.map { it.file("changes.json") })
         }
-        project.tasks.register("comparePublishedNpmPackage", ComparePublishedNpmPackage::class.java) { task ->
+        val comparison = project.tasks.register("comparePublishedNpmPackage", ComparePublishedNpmPackage::class.java) { task ->
             task.group = "verification"
             task.description = "Compare a checked npm package with the exact version behind latest without publishing"
             task.candidate.set(local.get().candidate)
             task.excludedFields.set(local.get().excludedFields)
             task.releaseVersion.convention(project.version.toString())
-            task.registry.convention("https://registry.npmjs.org")
+            task.registry.convention(PUBLIC_NPM)
             task.comparison.convention(output.map { it.file("comparison.json") })
+            task.outputs.upToDateWhen { false }
+        }
+        project.tasks.register("deliverNpmPackage", DeliverNpmPackage::class.java) { task ->
+            val source = comparison.get()
+            task.group = "publishing"
+            task.description = "Verify npm delivery or publish an approved tarball with explicit authorization"
+            task.packageName.set(source.packageName)
+            task.releaseVersion.set(source.releaseVersion)
+            task.registry.set(source.registry)
+            task.candidate.set(source.candidate)
+            task.excludedFields.set(source.excludedFields)
+            task.operation.convention(NpmOperation.VERIFY)
+            task.deliveredVersion.convention(output.map { it.file("delivered-version.txt") })
             task.outputs.upToDateWhen { false }
         }
     }

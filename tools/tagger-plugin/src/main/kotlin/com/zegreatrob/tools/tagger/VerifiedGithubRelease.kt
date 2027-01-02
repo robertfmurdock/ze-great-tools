@@ -60,7 +60,7 @@ internal class VerifiedGithubRelease(
         }
     }
 
-    fun publish() {
+    fun publish(): Long? {
         val release = verifyComplete()
         if (release.isDraft) {
             val failure = try {
@@ -70,8 +70,12 @@ internal class VerifiedGithubRelease(
             } catch (failure: GradleException) {
                 failure
             }
-            if (verifyComplete().isDraft) throw GradleException("GitHub release $tag remains a draft", failure)
+            val published = verifyComplete()
+            check(published.databaseId == release.databaseId) { "GitHub release identity changed for $tag" }
+            if (published.isDraft) throw GradleException("GitHub release $tag remains a draft", failure)
+            if (failure == null) return release.databaseId
         }
+        return null
     }
 
     private fun verifyComplete(): Release {

@@ -92,26 +92,280 @@ class NpmRegistryTest {
         published.close()
     }
 
+    @Test
+    fun recoveryCannotSubmitAgainWhenTheRegistryStillReportsAbsence() = setup(object {
+        val published = Registry(archive("1.2.3"))
+        val candidate = archive("1.3.0", Entry("README", "new"))
+        val digest = candidate.sha256()
+        fun approved() = ApprovedNpmPackage("@tools/cli", "1.3.0", dir.resolve("1.3.0.tgz"), digest)
+        var submissions = 0
+    }) exercise {
+        val lost = runCatching {
+            NpmRegistry(published.registry).deliverApproved(listOf(approved())) {
+                submissions++
+                throw java.io.IOException("Acknowledgement lost")
+            }
+        }
+        lost to runCatching { NpmRegistry(published.registry).recover(listOf(approved())) }
+    } verifyAnd { (lost, recovery) ->
+        lost.exceptionOrNull()?.message.assertIsEqualTo("Acknowledgement lost")
+        recovery.exceptionOrNull()?.message.assertIsEqualTo("Unconfirmed submission for @tools/cli@1.3.0")
+        submissions.assertIsEqualTo(1)
+        published.requests.count { it == "GET /@tools%2Fcli/1.3.0" }.assertIsEqualTo(2)
+    } teardown {
+        published.close()
+    }
+
+    @Test
+    fun unchangedApprovedPackageRetainsTheActualNpmVersion() = setup(object {
+        val published = Registry(archive("1.2.3"))
+        val candidate = archive("1.3.0")
+        val digest = candidate.sha256()
+        val approved = ApprovedNpmPackage("@tools/cli", "1.3.0", dir.resolve("1.3.0.tgz"), digest)
+        var submissions = 0
+    }) exercise {
+        NpmRegistry(published.registry).deliver(approved, NpmOperation.CHANGES, emptySet()) { submissions++ }
+    } verifyAnd { actual ->
+        actual.assertIsEqualTo("1.2.3")
+        submissions.assertIsEqualTo(0)
+        published.requests.count { it.endsWith("/latest") }.assertIsEqualTo(1)
+    } teardown {
+        published.close()
+    }
+
+    @Test
+    fun aPackageCannotRedirectAnApprovedUploadUsingPublishConfig() = setup(object {
+        val file = dir.resolve("candidate.tgz").apply {
+            pack(Entry("package.json", """{"name":"@tools/cli","version":"1.3.0","publishConfig":{"registry":"https://elsewhere.invalid"}}"""))
+        }
+        val digest = file.readBytes().sha256()
+    }) exercise {
+        runCatching { ApprovedNpmPackage("@tools/cli", "1.3.0", file, digest) }
+    } verify { result ->
+        result.exceptionOrNull()?.message.assertIsEqualTo("Cannot publish @tools/cli@1.3.0 with private or publishConfig settings")
+    }
+
+    @Test
+    fun onlyClearanceForTheMissingTargetCanResumeAnUncertainDelivery() = setup(object {
+        val published = Registry(archive("1.2.3"))
+        val candidate = archive("1.3.0", Entry("README", "new"))
+        val digest = candidate.sha256()
+        val approved = ApprovedNpmPackage("@tools/cli", "1.3.0", dir.resolve("1.3.0.tgz"), digest)
+        val submissions = mutableListOf<String>()
+        fun retry(clearance: String) = NpmRegistry(published.registry).recover(listOf(approved), setOf(clearance)) {
+            submissions.add(clearance)
+            published.accepted = it
+        }
+    }) exercise {
+        val stale = runCatching { retry("@tools/cli@1.2.3") }
+        stale to retry("@tools/cli@1.3.0")
+    } verifyAnd { (stale, actual) ->
+        stale.exceptionOrNull()?.message.assertIsEqualTo("Unknown npm retry clearance")
+        actual.assertIsEqualTo(mapOf("@tools/cli" to "1.3.0"))
+        submissions.assertIsEqualTo(listOf("@tools/cli@1.3.0"))
+        published.accepted?.contentEquals(candidate).assertIsEqualTo(true)
+    } teardown {
+        published.close()
+    }
+
+    @Test
+    fun deliveryRejectsARepackedCandidateBeforeLookingUpTheTarget() = setup(object {
+        val published = Registry(archive("1.2.3"))
+        val candidate = archive("1.3.0")
+        val digest = candidate.sha256()
+        val build = GradleRunner.create().withProjectDir(dir).withPluginClasspath()
+            .withArguments("deliverNpmPackage", "--approved-sha256=$digest", "--configuration-cache")
+        init {
+            archive("1.3.0", Entry("README", "changed after approval"))
+            dir.resolve("settings.gradle").writeText("rootProject.name = 'consumer'")
+            dir.resolve("build.gradle").writeText(
+                """
+                plugins { id 'com.zegreatrob.tools.npm-package' }
+                version = '1.3.0'
+                compareNpmPackages.candidate.set(file('1.3.0.tgz'))
+                comparePublishedNpmPackage {
+                    packageName.set('@tools/cli')
+                    registry.set('${published.registry}')
+                }
+                """.trimIndent(),
+            )
+        }
+    }) exercise {
+        build.buildAndFail()
+    } verifyAnd { result ->
+        result.output.contains("Changed npm package @tools/cli@1.3.0").assertIsEqualTo(true)
+        published.requests.toList().assertIsEqualTo(emptyList())
+    } teardown {
+        published.close()
+    }
+
+    @Test
+    fun retryFindsTheApprovedDiggerBytesAfterLostAcknowledgementEvenWhenLatestMoved() = setup(object {
+        val selected = dir.resolve("digger-cli-js.tgz").apply {
+            pack(
+                Entry("package.json", """{"name":"@continuous-excellence/digger","version":"1.3.0","package-name":"@continuous-excellence/digger","bin":{"digger":"kotlin/bin/digger"},"main":"kotlin/command-line-tools-digger-cli.js"}"""),
+                Entry("kotlin/bin/digger", "#!/usr/bin/env node", executable = true),
+                Entry("kotlin/command-line-tools-digger-cli.js", "console.log('digger')"),
+            )
+        }
+        val published = Registry(archive("1.2.3"), name = "@continuous-excellence/digger")
+        var submissions = 0
+        val digest = selected.readBytes().sha256()
+        fun approved() = listOf(ApprovedNpmPackage("@continuous-excellence/digger", "1.3.0", selected, digest))
+    }) exercise {
+        val lost = runCatching {
+            NpmRegistry(published.registry).deliverApproved(approved()) {
+                submissions++
+                published.accepted = it
+                throw java.io.IOException("Acknowledgement lost")
+            }
+        }
+        published.latest = "1.4.0"
+        lost to NpmRegistry(published.registry).recover(approved())
+    } verifyAnd { (lost, result) ->
+        lost.exceptionOrNull()?.message.assertIsEqualTo("Acknowledgement lost")
+        result.assertIsEqualTo(mapOf("@continuous-excellence/digger" to "1.3.0"))
+        submissions.assertIsEqualTo(1)
+        published.accepted?.contentEquals(selected.readBytes()).assertIsEqualTo(true)
+        published.requests.toList().assertIsEqualTo(
+            listOf("GET /@continuous-excellence%2Fdigger/1.3.0", "GET /@continuous-excellence%2Fdigger/latest", "GET /@continuous-excellence%2Fdigger/1.3.0"),
+        )
+    } teardown {
+        published.close()
+    }
+
+    @Test
+    fun conflictingOrUncertainSecondTargetStopsTheEntireBatch() = setup(object {
+        val published = Registry(archive("1.2.3"))
+        val candidate = archive("1.3.0")
+        val second = dir.resolve("other.tgz").apply {
+            pack(Entry("package.json", """{"name":"@tools/other","version":"1.3.0"}"""))
+        }
+        val cli = ApprovedNpmPackage("@tools/cli", "1.3.0", dir.resolve("1.3.0.tgz"), candidate.sha256())
+        val other = ApprovedNpmPackage("@tools/other", "1.3.0", second, second.readBytes().sha256())
+        var submissions = 0
+    }) exercise {
+        fun attempt(vararg packages: ApprovedNpmPackage) = runCatching {
+            NpmRegistry(published.registry).deliverApproved(packages.toList()) { submissions++ }
+        }.exceptionOrNull()?.message
+        val duplicate = attempt(cli, cli)
+        val conflict = attempt(cli, other)
+        published.otherStatus = 503
+        Triple(duplicate, conflict, attempt(cli, other))
+    } verifyAnd { (duplicate, conflict, uncertain) ->
+        duplicate.assertIsEqualTo("Duplicate npm targets")
+        conflict.assertIsEqualTo("Conflicting npm package @tools/other@1.3.0")
+        uncertain.assertIsEqualTo("Cannot verify ${published.registry}/@tools%2Fother/1.3.0 (HTTP 503)")
+        submissions.assertIsEqualTo(0)
+    } teardown {
+        published.close()
+    }
+
+    @Test
+    fun testmintsJsNeedsExplicitFirstPublicationEvenWithPublicAccessInItsManifest() = setup(object {
+        val name = "@continuous-excellence/testmints-js"
+        val published = Registry(archive("1.2.3"), name = name).apply { missing = true }
+        val tar = dir.resolve("testmints-js.tgz").apply {
+            pack(Entry("package.json", """{"name":"@continuous-excellence/testmints-js","version":"1.3.0","publishConfig":{"access":"public"},"peerDependencies":{"@playwright/test":"^1.64.1"}}"""))
+        }
+        val submissions = mutableListOf<NpmOperation>()
+    }) exercise {
+        val pkg = ApprovedNpmPackage(name, "1.3.0", tar, tar.readBytes().sha256())
+        fun attempt(intent: NpmOperation) = NpmRegistry(published.registry).deliver(pkg, intent, emptySet()) {
+            submissions.add(intent)
+            published.accepted = it
+        }
+        val regular = runCatching { attempt(NpmOperation.CHANGES) }
+        published.missing = false
+        val existing = runCatching { attempt(NpmOperation.FIRST) }
+        published.missing = true
+        Triple(regular, existing, attempt(NpmOperation.FIRST))
+    } verifyAnd { (regular, existing, delivered) ->
+        regular.exceptionOrNull()?.message.assertIsEqualTo("Missing npm $name@latest")
+        existing.exceptionOrNull()?.message.assertIsEqualTo("Package already exists: $name")
+        delivered.assertIsEqualTo("1.3.0")
+        submissions.assertIsEqualTo(listOf(NpmOperation.FIRST))
+        published.requests.count { it == "GET /@continuous-excellence%2Ftestmints-js" }.assertIsEqualTo(2)
+    } teardown {
+        published.close()
+    }
+
+    @Test
+    fun publicSubmissionUsesTheExactBytesWithoutScriptsOrAmbientRegistrySettings() = setup(object {
+        val bytes = archive("1.3.0", Entry("README", "verified"))
+        val stub = dir.resolve("capture").apply {
+            writeText(
+                """
+                #!/bin/sh
+                set -eu
+                output=$(dirname "$0")
+                cp "$2" "${'$'}output/submitted.tgz"
+                printf '%s\n' "$@" > "${'$'}output/arguments"
+                """.trimIndent(),
+            )
+            setExecutable(true)
+        }
+    }) exercise {
+        publishUsing(stub.absolutePath, bytes)
+    } verify {
+        dir.resolve("submitted.tgz").readBytes().contentEquals(bytes).assertIsEqualTo(true)
+        val args = dir.resolve("arguments").readLines()
+        args.first().assertIsEqualTo("publish")
+        args.drop(2).take(6).assertIsEqualTo(
+            listOf("--access=public", "--provenance", "--ignore-scripts", "--tag=latest", "--fetch-retries=0", "--registry=https://registry.npmjs.org"),
+        )
+        args.takeLast(2).map { it.substringBefore('=') }.assertIsEqualTo(listOf("--userconfig", "--globalconfig"))
+        File(args[1]).exists().assertIsEqualTo(false)
+    }
+
+    private fun ByteArray.sha256() = java.util.HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(this))
+
     private fun archive(version: String, vararg entries: Entry) = dir.resolve("$version.tgz").apply {
         pack(Entry("package.json", """{"name":"@tools/cli","version":"$version"}"""), *entries)
     }.readBytes()
 
-    private class Registry(baseline: ByteArray, served: ByteArray = baseline) {
+    private class Registry(baseline: ByteArray, served: ByteArray = baseline, name: String = "@tools/cli") {
+        val path = "/" + name.replace("/", "%2F")
         val requests = CopyOnWriteArrayList<String>()
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         val registry = "http://127.0.0.1:${server.address.port}"
+
+        @Volatile var accepted: ByteArray? = null
+
+        @Volatile var missing = false
+
+        @Volatile var otherStatus = 200
+
+        @Volatile var latest = "1.2.3"
         val digest = Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-512").digest(baseline))
 
         init {
             server.createContext("/") { exchange ->
                 requests.add("${exchange.requestMethod} ${exchange.requestURI.rawPath}")
+                val acceptedBytes = accepted
                 val bytes = when (exchange.requestURI.rawPath) {
-                    "/@tools%2Fcli/latest" -> """{"name":"@tools/cli","version":"1.2.3"}""".toByteArray()
-                    "/@tools%2Fcli/1.2.3" -> """{"name":"@tools/cli","version":"1.2.3","dist":{"integrity":"sha512-$digest","tarball":"$registry/cli.tgz"}}""".toByteArray()
+                    path -> if (missing) null else served
+
+                    "$path/latest" -> if (missing) null else """{"name":"$name","version":"$latest"}""".toByteArray()
+
+                    "$path/1.3.0" -> acceptedBytes?.let {
+                        val sri = Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-512").digest(it))
+                        """{"name":"$name","version":"1.3.0","dist":{"integrity":"sha512-$sri"}}""".toByteArray()
+                    }
+
+                    "$path/1.2.3" -> """{"name":"$name","version":"1.2.3","dist":{"integrity":"sha512-$digest","tarball":"$registry/cli.tgz"}}""".toByteArray()
+
+                    "/@tools%2Fother/1.3.0" -> """{"name":"@tools/other","version":"1.3.0","dist":{"integrity":"sha512-wrong"}}""".toByteArray()
+
                     else -> served
                 }
-                exchange.sendResponseHeaders(200, bytes.size.toLong())
-                exchange.responseBody.use { it.write(bytes) }
+                if (bytes == null) {
+                    exchange.sendResponseHeaders(404, -1)
+                    exchange.close()
+                } else {
+                    exchange.sendResponseHeaders(if (exchange.requestURI.path.startsWith("/@tools/other/")) otherStatus else 200, bytes.size.toLong())
+                    exchange.responseBody.use { it.write(bytes) }
+                }
             }
             server.start()
         }

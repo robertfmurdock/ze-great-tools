@@ -1,6 +1,11 @@
 import com.zegreatrob.tools.plugins.toolsPublication
+import com.zegreatrob.tools.npm.ApprovedNpmPackage
+import com.zegreatrob.tools.npm.deliverApprovedNpmPackages
+import com.zegreatrob.tools.npm.recoverApprovedNpmPackages
+import com.zegreatrob.tools.plugins.stagedNpmPackages
 import com.zegreatrob.tools.plugins.prepareDashboard
-import com.zegreatrob.tools.plugins.saveCliPlan
+import com.zegreatrob.tools.plugins.prepareCliPlan
+import com.zegreatrob.tools.plugins.CliNpmPackage
 import com.zegreatrob.tools.includedPublicationManifest
 import com.zegreatrob.tools.plugins.CliAssets
 import com.zegreatrob.tools.plugins.Destination
@@ -21,6 +26,7 @@ plugins {
     id("com.zegreatrob.tools.plugins.markdown-links")
     id("com.zegreatrob.tools.fingerprint")
     id("com.zegreatrob.tools.work-cards")
+    id("com.zegreatrob.tools.npm-package") apply false
     base
 }
 
@@ -146,6 +152,8 @@ tasks.previewPublication {
     absence.convention(absenceReason)
 }
 
+fun List<CliNpmPackage>.approvedPackages() = map { ApprovedNpmPackage(it.name, it.version, it.archive, it.sha256) }
+
 val stableVersion = version.toString()
 val cliInputs = checkout.resolve("command-line-tools/build/cli-inputs.tsv")
 val cliRecord = plannedInputs.map { it.file("cli-versions.tsv") }
@@ -155,7 +163,8 @@ toolsPublication(
     releaseSources,
     accompanyingFiles = files(fileTree(candidateAssets), dashboardRecord, cliInputs, cliRecord, cliDownloadsFile, fileTree(cliChecksums)),
 ) { candidate, previous, temp ->
-    logger.quiet(saveCliPlan(checkout, candidate, previousVersion.getOrElse("0.0.0"), previousAssets.orNull?.asFile, temp))
+    val cli = prepareCliPlan(checkout, candidate, previousVersion.getOrElse("0.0.0"), previousAssets.orNull?.asFile, temp)
+    logger.quiet(cli.save(recoverApprovedNpmPackages(cli.retained.approvedPackages())))
     prepareDashboard(candidate, previous, dashboardRecord.get().asFile, temp)
 }.configure {
     inputs.files(saveCandidate, cliInputs).withPathSensitivity(PathSensitivity.RELATIVE)
@@ -177,13 +186,26 @@ tasks.register("stageCentral") {
 registerStage(Destination.Portal, stagedRelease)
 registerStage(Destination.Dashboard, stagedRelease)
 val stageNpm = registerStage(Destination.Npm, stagedRelease)
+val promotedRelease = objects.property<Long>()
 val distributeNpm = tasks.register<com.zegreatrob.tools.plugins.DistributeNpm>("distributeNpm") {
     group = "publishing"
     description = "Publish missing CLI packages from the staged GitHub release"
     candidate.set(stableVersion)
     staged.set(stageNpm.flatMap { it.destination })
     val githubOutput = providers.environmentVariable("GITHUB_OUTPUT")
+    val promotion = promotedRelease
+    val directory = staged
+    val releaseVersion = candidate
+    val clearance = cleared
     doLast {
+        val stagedRelease = stagedNpmPackages(directory.get().asFile, releaseVersion.get())
+        val packages = stagedRelease.packages.approvedPackages()
+        if (stagedRelease.newlyPublished(promotion.orNull)) {
+            require(clearance.get().isEmpty()) { "Retry clearance requires a standalone distribution" }
+            deliverApprovedNpmPackages(packages)
+        } else {
+            recoverApprovedNpmPackages(packages, clearance.get().toSet())
+        }
         githubOutput.orNull?.let { File(it).appendText("npm=success\n") }
     }
 }
@@ -210,9 +232,14 @@ tasks.register("releaseAndDistribute") {
 if (combinedRelease) {
     tasks.named("tag") { dependsOn("check", "assemble") }
     tasks.named("githubRelease") { dependsOn("release") }
-    tasks.named("githubReleasePublish") {
+    tasks.named<com.zegreatrob.tools.tagger.GithubAssetsTask>("githubReleasePublish") {
+        val promotion = promotedRelease
+        val publication = promotedReleaseId
         val output = providers.environmentVariable("GITHUB_OUTPUT")
-        doLast { output.orNull?.let { File(it).appendText("published=true\n") } }
+        doLast {
+            promotion.set(publication.orNull)
+            output.orNull?.let { File(it).appendText("published=true\n") }
+        }
     }
     // Export the verified record with its producer so each build can stage independently.
     val record = files(tasks.generatePublicationVersions.flatMap { it.record }).builtBy(tasks.named("githubReleasePublish"))
