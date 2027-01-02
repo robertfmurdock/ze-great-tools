@@ -13,6 +13,10 @@ A build can replace its versioning tool, its change detector, or both without ch
 destinations or recovery procedure. It can also use Fingerprint and Tagger together without writing conversion
 code. Neither tool needs to know Deliverer exists.
 
+A build can compose Deliverer’s tasks into its own Gradle workflow. Deliverer enforces the same verification
+and approval requirements whether CI requests a protected task directly or reaches it through a dependency.
+Ordinary builds collect no release-specific inputs and require no release credentials.
+
 Start with a build that gets a version from CI and publishes every module to a file repository. It supplies a
 candidate version, the publications to deliver and a destination. It needs no comparison report, previous tag,
 GitHub account or registry credentials. It can adopt selective publication later by supplying change evidence
@@ -29,6 +33,8 @@ and a previous version record. It can adopt hosted delivery independently.
 | Do the generated files agree with the assignments?                        | Deliverer using the publication adapter                       |
 | Which approved files are still due at each destination?                   | Deliverer using delivery history and destination observations |
 | Who can approve, sign, tag, promote or retry a release?                   | Release owner and its authorization system                    |
+| Which tasks make up the release workflow, and in what order?              | Consuming build, optionally using Deliverer conventions       |
+| Who checks the required evidence before each protected operation?         | Deliverer                                                     |
 
 Fingerprint can explain a dependency relationship without deciding whether it forces a new version. Deliverer
 owns that decision once. For example, a BOM constraint managed by the release follows an advancing library.
@@ -172,10 +178,15 @@ delivery before promoting the GitHub release. Neither order belongs in the plann
    the [existing delivery behavior](../../tools/deliverer-plugin/src/main/kotlin/com/zegreatrob/tools/PublishedDelivery.kt)
    against saved releases. Cover a deferred origin, a lost response and a previously accepted plugin.
    Compare proposed actions without running two uploaders. Demonstrate recovery across the upgrade.
-4. **Adopt in Tools.** Route the normal release through Deliverer with one writer. Keep CLI and Dashboard
+4. **Verify task composition.** After separate planning and staging, compare a direct `release` request
+   with a caller-defined `ship` task that depends on `release`. Each path must release an approved candidate
+   exactly once. If a strict producer input changes, Deliverer must name the file and stop the build before
+   tagging or publication. Missing approval must also block both actions. Verify that ordinary builds with
+   Gradle’s Isolated Projects enabled still run without release files or credentials.
+5. **Adopt in Tools.** Route the normal release through Deliverer with one writer. Keep CLI and Dashboard
    policy in Tools. Verify what build authors can delete from producer declarations, conventions and CI,
    and what they must still supply. Local rehearsals alone cannot establish hosted registry acceptance.
-5. **Retire compatibility paths deliberately.** Keep supported Fingerprint entry points working through the
+6. **Retire compatibility paths deliberately.** Keep supported Fingerprint entry points working through the
    current major, including compiled callers. Keep recovery readers for existing archives. Document migration
    and verify independent plugin upgrades before proposing removals at a major boundary.
 
