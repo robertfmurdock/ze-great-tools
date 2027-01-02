@@ -12,6 +12,12 @@ Date the entry and link relevant evidence. Explain the original intent, what the
 
 Keep the full account here. If a lesson applies beyond the incident, add the smallest useful reminder to the [owning guidance](context/index.md#maintaining-guidance) and link back to the entry.
 
+## TOOL-341
+
+2027-01-01 — I treated a fresh GitHub output file as exclusive to Fingerprint. The [first hosted Build](https://github.com/robertfmurdock/ze-great-tools/actions/runs/53228878848) reported a fingerprint difference and published a build scan, then stopped before version selection. The missing Dashboard report was secondary. The [pinned Gradle action](https://github.com/gradle/actions/blob/8da46b539cd8fe6ab27ca75128919a18d757604c/sources/src/resources/init-scripts/gradle-actions.build-result-capture.init.gradle#L113-L116) appends a scan URL to the same file. I tested stale and ambiguous decisions but simulated only one writer. The runner did not retain the file. Reproducing the action’s additional output rejected both valid decisions locally.
+
+The workflow and example now select exactly one decision from flat outputs. The [shell regression](../tools-plugins/src/test/kotlin/com/zegreatrob/tools/plugins/ReleaseDecisionWorkflowTest.kt) supplies both write orders, scan-only output and ambiguous or malformed records. Check how installed actions write step outputs before assuming a file is private. Hosted confirmation requires another Build.
+
 ## TOOL-333
 
 **2027-01-01 — I built a Yarn lockfile parser before establishing why CLI publication needed the lockfile.** [TOOL-333](work_completed/TOOL-333-reuse-unaffected-clis.md) asked me to identify which dependencies could affect shipped commands. I saw that the [npm packager](../tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/NpmCliPlugin.kt) ships compiled JavaScript and a manifest without the lockfile or installed modules. I still treated the card’s transitive dependency example as proof that a change in Yarn resolution should trigger publication. I committed the parser in `b4129c93` and archived the card. That added maintenance and could still cause unnecessary releases.

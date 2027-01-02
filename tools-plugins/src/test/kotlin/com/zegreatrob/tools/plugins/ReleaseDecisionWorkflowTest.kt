@@ -35,26 +35,23 @@ class ReleaseDecisionWorkflowTest {
         listOf(
             runStep(script, "decision=unchanged"),
             runStep(script, "decision=changed"),
+            runStep(script, "decision=changed\nbuild-scan-url=https://example.org/scan"),
+            runStep(script, "build-scan-url=https://example.org/scan\ndecision=unchanged"),
+            runStep(script, "build-scan-url=https://example.org/scan"),
             runStep(script, "decision=changed", resolution = 1),
             runStep(script, "decision=unchanged", comparison = 1),
             runStep(script, ""),
             runStep(script, "decision=unavailable"),
             runStep(script, "decision=unchanged\ndecision=changed"),
+            runStep(script, "decision=changed\nbuild-scan-url=https://example.org/scan\ndecision=changed"),
+            runStep(script, "decision=changed\nmalformed"),
+            runStep(script, "report<<END\ndecision=changed\nEND"),
         )
     } verify { outcomes ->
-        val stopped = false to null
-        assertEquals(
-            listOf(
-                true to "calculateVersion -PexportToGithub=true -PtaggerForceSnapshot=true --scan",
-                true to "calculateVersion -PexportToGithub=true -PtaggerForceSnapshot=false --scan",
-                stopped,
-                stopped,
-                stopped,
-                stopped,
-                stopped,
-            ),
-            outcomes,
-        )
+        val snapshot = true to "calculateVersion -PexportToGithub=true -PtaggerForceSnapshot=true --scan"
+        val changed = true to "calculateVersion -PexportToGithub=true -PtaggerForceSnapshot=false --scan"
+        assertEquals(listOf(snapshot, changed, changed, snapshot), outcomes.take(4))
+        outcomes.drop(4).forEach { assertEquals(false to null, it) }
     }
 
     private fun executable(name: String, script: String) = directory.resolve(name).apply {

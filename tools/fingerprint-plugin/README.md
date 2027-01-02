@@ -55,13 +55,18 @@ already wrote an output. Start each comparison with a fresh file.
     result=$(mktemp)
     GITHUB_OUTPUT="$result" ./gradlew -q -Pversion="${PREVIOUS_VERSION:?}" -PfingerprintReleaseDecision=true \
       :compareRelease --github --reports=all
-    case "$(cat "$result")" in
+    decision=$(awk '!/^[A-Za-z_][A-Za-z0-9_-]*=/ { exit 1 } /^decision=/ { print }' "$result")
+    case "$decision" in
       decision=unchanged) snapshot=true ;;
       decision=changed) snapshot=false ;;
       *) exit 1 ;;
     esac
     ./gradlew calculateVersion -PexportToGithub=true -PtaggerForceSnapshot="$snapshot"
 ```
+
+Gradle integrations can append other outputs such as `build-scan-url`. The example accepts
+single-line key-value outputs and requires exactly one decision. Keep the step's default
+exit-on-error behavior so a failed comparison or malformed output stops version selection.
 
 The build property enables replay in every participating build. Upgrade them together.
 Fingerprint verifies the aggregate digest, aggregate log, project and publication manifests

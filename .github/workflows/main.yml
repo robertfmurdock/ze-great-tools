@@ -70,10 +70,12 @@ jobs:
           result=$(mktemp "$RUNNER_TEMP/decision.XXXXXXXX")
           GITHUB_OUTPUT="$result" ./gradlew -q --continue -Pversion="$previous" -PfingerprintReleaseDecision=true \
             :compareRelease --github --directory="$assets" --reports=all --stage-asset=publication-versions.tsv
-          case "$(cat "$result")" in
+          # setup-gradle also exports build-scan-url. Accept only flat outputs and one decision.
+          decision=$(awk '!/^[A-Za-z_][A-Za-z0-9_-]*=/ { exit 1 } /^decision=/ { print }' "$result")
+          case "$decision" in
             decision=unchanged) snapshot=true ;;
             decision=changed) snapshot=false ;;
-            *) echo "Expected a successful Fingerprint decision" >&2; exit 1 ;;
+            *) echo "Expected exactly one changed or unchanged Fingerprint decision" >&2; exit 1 ;;
           esac
           ./gradlew calculateVersion -PexportToGithub=true -PtaggerForceSnapshot="$snapshot" --scan
       - name: Prepare planned Tools publication
