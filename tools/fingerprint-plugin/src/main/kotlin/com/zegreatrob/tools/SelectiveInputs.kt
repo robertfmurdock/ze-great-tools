@@ -13,12 +13,10 @@ import java.io.File
 import java.io.IOException
 import java.util.function.Supplier
 
-private fun key(build: String) = "fingerprint.selectiveInputs:$build"
-
 internal fun Project.exposeSelectiveInputs(parent: Gradle) {
     // Included builds can load their own copy of the plugin. Exchange only JDK types.
     parent.extensions.extraProperties.set(
-        key(buildTreePath),
+        selectiveInputKey(buildTreePath),
         Supplier {
             val selected = extensions.getByType(FingerprintExtension::class.java).publicationProjects.get()
             (listOf(this) + selectedPaths(selected).map { project(it) }).flatMap { it.authoredInputs() }
@@ -54,16 +52,4 @@ private fun Project.inputRow(file: File): String {
     } catch (failure: IOException) {
         throw GradleException("Cannot verify $input. Restore read access. Run planSelectivePublication again.", failure)
     }
-}
-
-internal fun Project.selectiveInputs(builds: Set<String>): List<String> = builds.sorted().flatMap { build ->
-    val inputs = gradle.extensions.extraProperties.get(key(":$build")) as Supplier<*>
-    (inputs.get() as List<*>).map { it as String }.sorted()
-}
-
-internal fun verifySelectiveInputs(saved: List<String>, current: List<String>) {
-    val planned = saved.toSet()
-    val actual = current.toSet()
-    val changed = planned.firstOrNull { it !in actual } ?: actual.firstOrNull { it !in planned } ?: return
-    error("Stale selective publication plan: ${changed.substringBefore('\t')}. Run planSelectivePublication again.")
 }

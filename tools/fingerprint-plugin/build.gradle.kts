@@ -26,6 +26,7 @@ kotlin.sourceSets {
 configurations["functionalTestImplementation"].extendsFrom(configurations["testImplementation"])
 
 dependencies {
+    api(project(":deliverer-plugin"))
     compileOnly(gradleApi())
     testImplementation(kotlin("test-junit5", embeddedKotlinVersion))
     testImplementation(libs.testmints.minassert)
@@ -121,9 +122,9 @@ testing.suites.named<JvmTestSuite>("functionalTest") {
     targets.all {
         testTask.configure {
             useJUnitPlatform { excludeTags("selective-rehearsal") }
-            val pluginJar = tasks.named<Jar>("jar").flatMap { it.archiveFile }
-            inputs.file(pluginJar)
-            systemProperty("fingerprint.jar", pluginJar.get().asFile)
+            val plugins = files(tasks.jar, configurations.runtimeClasspath)
+            inputs.files(plugins).withNormalizer(ClasspathNormalizer::class.java)
+            jvmArgumentProviders.add(CommandLineArgumentProvider { listOf("-Dfingerprint.plugins=${plugins.asPath}") })
         }
     }
 }
@@ -146,7 +147,7 @@ testing.suites.named<JvmTestSuite>("functionalTest") {
         // Dashboard schedules every XML producer, even outside check.
         reports.junitXml.required.set(false)
         useJUnitPlatform { includeTags("selective-rehearsal") }
-        val plugins = files(tasks.named("jar"), rehearsalPlugins)
+        val plugins = files(tasks.jar, configurations.runtimeClasspath, rehearsalPlugins)
         inputs.files(plugins).withNormalizer(ClasspathNormalizer::class.java)
         jvmArgumentProviders.add(CommandLineArgumentProvider { listOf("-Drehearsal.plugins=${plugins.asPath}") })
     }

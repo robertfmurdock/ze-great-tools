@@ -24,9 +24,9 @@ RoB approved opt-in [signature verification](TOOL-258-signed-delivery-evidence.m
 
 ## Component map and evidence walkthrough
 
-1. **Uniform baseline.** [Publication inventories](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/PublicationFingerprintsTask.kt) supply payload roles to [delivery verification](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/DeliveryEvidence.kt). Independent checks verified all 474 Central and 12 Portal pairs. Removing a signature still passed capture.
+1. **Uniform baseline.** [Publication inventories](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/PublicationFingerprintsTask.kt) supply payload roles to [delivery verification](../../tools/deliverer-plugin/src/main/kotlin/com/zegreatrob/tools/DeliveryEvidence.kt). Independent checks verified all 474 Central and 12 Portal pairs. Removing a signature still passed capture.
 2. **Processor change.** The [stable loop](../selective-publication-ideas.md#stable-release-loop) selected the same five advances as the unsigned control. Direct and resumed deliveries had identical proofs despite different signatures for all 18 new Central payloads.
-3. **Interruption and replay.** [Candidate reuse](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/StagedCandidate.kt) preserved the completed JVM upload with intact inputs. Re-signing unchanged payloads changed five signature hashes and prevented reuse. Unchanged replay made zero uploads. A missing or mismatched retained signature passed planning and delivery, while changing the JAR failed planning. [Local measurements](../selective-publication-ideas.md#what-the-checks-established) cover simulated destinations only.
+3. **Interruption and replay.** [Candidate reuse](../../tools/deliverer-plugin/src/main/kotlin/com/zegreatrob/tools/StagedCandidate.kt) preserved the completed JVM upload with intact inputs. Re-signing unchanged payloads changed five signature hashes and prevented reuse. Unchanged replay made zero uploads. A missing or mismatched retained signature passed planning and delivery, while changing the JAR failed planning. [Local measurements](../selective-publication-ideas.md#what-the-checks-established) cover simulated destinations only.
 
 ## Execution log
 

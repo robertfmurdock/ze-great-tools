@@ -837,8 +837,10 @@ evidence.
 
 ## Retry delivery from a published release
 
-For builds that publish an immutable release before registry delivery, the Fingerprint plugin supports
-[PublishedDelivery](src/main/kotlin/com/zegreatrob/tools/PublishedDelivery.kt) in Kotlin build logic.
+For builds that publish an immutable release before registry delivery, [Deliverer](../deliverer-plugin/README.md)
+supplies
+[PublishedDelivery](../deliverer-plugin/src/main/kotlin/com/zegreatrob/tools/PublishedDelivery.kt) in Kotlin build
+logic.
 Keep a single writer. Verify the published tag, archive digest and inventory before planning. Supply
 one `PublishedOrigin` per version with all coordinates deployed there, including superseded ones.
 Pass each required `PublishedModule` once with its origin and complete Maven paths, original bytes and

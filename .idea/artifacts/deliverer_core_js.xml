@@ -1,0 +1,8 @@
+<component name="ArtifactManager">
+  <artifact type="jar" name="deliverer-core-js">
+    <output-path>$PROJECT_DIR$/tools/deliverer-core/build/libs</output-path>
+    <root id="archive" name="deliverer-core-js.jar">
+      <element id="module-output" name="tools.deliverer-core.jsMain" />
+    </root>
+  </artifact>
+</component>

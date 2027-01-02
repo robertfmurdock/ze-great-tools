@@ -20,9 +20,9 @@ The [TestMints root build example](../../docs/fingerprint-plugin-bom.md#keep-the
 
 ## Component map and defect escape
 
-- Verification → [exportSelectiveComparison](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/SelectivePublication.kt). The example adds assemble and check prerequisites, consumes the aggregate task's two output providers and declares separate candidate outputs. It exports the candidate and both file hashes to the next steps. Export always runs because the environment belongs to this job.
+- Verification → [exportSelectiveComparison](../../tools/deliverer-plugin/src/main/kotlin/com/zegreatrob/tools/SelectivePublication.kt). The example adds assemble and check prerequisites, consumes the aggregate task's two output providers and declares separate candidate outputs. It exports the candidate and both file hashes to the next steps. Export always runs because the environment belongs to this job.
 - Plan → approved release. Check the pair against the requested candidate at planning, then the root version during release configuration. Use plain saved files across requests. A producer dependency here could recapture mixed bytes.
-- Draft → fresh checkout. [Selective delivery](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/SelectiveDelivery.kt) supplies proof after publish. Recheck the pair at Tagger validation and sync the same four assets locally. Comparing publication inventories alone missed changes in aggregate filenames and generated plugin requests. Compare the actual draft digest and manifest at the tag.
+- Draft → fresh checkout. [Selective delivery](../../tools/deliverer-plugin/src/main/kotlin/com/zegreatrob/tools/SelectiveDelivery.kt) supplies proof after publish. Recheck the pair at Tagger validation and sync the same four assets locally. Comparing publication inventories alone missed changes in aggregate filenames and generated plugin requests. Compare the actual draft digest and manifest at the tag.
 
 ## Test walkthrough
 

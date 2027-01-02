@@ -7,6 +7,7 @@ dependencies {
     constraints {
         api(project(":certifier-plugin"))
         api(project(":convention-config"))
+        api(project(":deliverer-plugin"))
         api(project(":digger-core"))
         api(project(":digger-json"))
         api(project(":digger-model"))

@@ -151,7 +151,7 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
             fileUnderProject(it).copyTo(resumed.resolve(it))
         }
         fun resume(failure: Boolean) = GradleRunner.create().withProjectDir(resumed)
-            .withPluginClasspath(listOf(File(System.getProperty("fingerprint.jar"))))
+            .withPluginClasspath(System.getProperty("fingerprint.plugins").split(File.pathSeparator).map(::File))
             .withArguments("resumeSelectiveCentral", "-Pversion=2", "-PselectiveDelivery=approved", "-PselectiveDeliveryKeyring=${resumed.resolve("keys/trusted.gpg")}", *centralOptions, "--no-watch-fs")
             .let { if (failure) it.buildAndFail() else it.build() }
         val deliveryFile = resumed.resolve("build/selective/delivery.tsv")
@@ -418,7 +418,7 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
         portal.stop()
     }
 
-    private inner class PortalRecovery : CompositeRelease(testProjectDir, listOf(File(System.getProperty("fingerprint.jar")))) {
+    private inner class PortalRecovery : CompositeRelease(testProjectDir, System.getProperty("fingerprint.plugins").split(File.pathSeparator).map(::File)) {
         val processor = Candidate("1.0.0", "1.0.1", match = false)
         fun writes() = central.transitions + central.uploads + portal.requests
 
@@ -438,7 +438,7 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
         val options get() = centralOptions + trust + "-PselectivePortalTestPort=${portal.port}"
 
         fun portalBuild(task: String, failure: Boolean = false) = GradleRunner.create().withProjectDir(testProjectDir)
-            .withPluginClasspath(listOf(File(System.getProperty("fingerprint.jar"))))
+            .withPluginClasspath(System.getProperty("fingerprint.plugins").split(File.pathSeparator).map(::File))
             .withEnvironment(System.getenv() + mapOf("GRADLE_PUBLISH_KEY" to "test", "GRADLE_PUBLISH_SECRET" to "test", "GRADLE_PORTAL_URL" to "http://127.0.0.1:${portal.port}"))
             .withArguments(task, "-Pversion=2", "-PselectiveDelivery=approved", *options, "--no-watch-fs")
             .let { if (failure) it.buildAndFail() else it.build() }
@@ -746,7 +746,7 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
         val plan = fileUnderProject("build/selective/plan.tsv")
         val assets = projectDir("assets")
         fun runner(exports: Map<String, String> = emptyMap()) = GradleRunner.create().withProjectDir(testProjectDir)
-            .withPluginClasspath(listOf(File(System.getProperty("fingerprint.jar"))))
+            .withPluginClasspath(System.getProperty("fingerprint.plugins").split(File.pathSeparator).map(::File))
             .withEnvironment(System.getenv() + exports + mapOf("GITHUB_ENV" to environment.path, "GH_TOKEN" to "test", "PATH" to "$bin:${System.getenv("PATH")}"))
         fun planFrom(tag: String, task: String = "planSelectivePublication") = runner()
             .withArguments(task, "--candidate=4", "-Pprevious=$tag")

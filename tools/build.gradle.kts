@@ -32,6 +32,8 @@ fingerprintConfig {
         "convention-config",
         "convention-schema",
         "dashboard-test-summary",
+        "deliverer-core",
+        "deliverer-plugin",
         "digger-core",
         "digger-json",
         "digger-model",

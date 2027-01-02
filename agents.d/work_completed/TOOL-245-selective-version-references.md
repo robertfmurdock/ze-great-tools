@@ -20,7 +20,7 @@ Delivered the opt-in lookup for both staging entry points. No TestMints migratio
 
 ## Component map
 
-- [FingerprintPlugin](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/FingerprintPlugin.kt) registers [root participation](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/RootSelectivePublication.kt). Both this path and the direct helper call [stagePublications](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/StageSelectivePublication.kt), which exposes the validated plan through the existing extension and preserves the direct return value.
+- [FingerprintPlugin](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/FingerprintPlugin.kt) registers [root participation](../../tools/deliverer-plugin/src/main/kotlin/com/zegreatrob/tools/RootSelectivePublication.kt). Both this path and the direct helper call [stagePublications](../../tools/deliverer-plugin/src/main/kotlin/com/zegreatrob/tools/StageSelectivePublication.kt), which exposes the validated plan through the existing extension and preserves the direct return value.
 - In the same file, `publicationDependency` returns one Gradle dependency string. Staging requires a nonempty local assignment set, so an empty map identifies ordinary configuration. Missing keys in a populated map fail with the coordinate.
 
 ## Test walkthrough

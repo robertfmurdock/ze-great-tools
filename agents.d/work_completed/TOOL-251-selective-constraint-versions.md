@@ -9,7 +9,7 @@ Help RoB decide whether producers that generate dependency requests from Gradle 
 ## Flow
 
 1. A producer declares four fixed `runtimeOnly` constraints at the plugin project's version. A template task reads their coordinates to generate the plugin's library and processor requests. The same constraints appear in published metadata.
-2. The release owner [plans a processor-only update](../../docs/fingerprint-plugin-bom.md#6-plan-and-stage-a-selective-update-locally) across library and plugin builds. [Fingerprint reads constraints](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/PublicationReferences.kt) to propagate changes. Today [staging](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/StageSelectivePublication.kt) assigns project versions and exposes dependency assignments via the helper. The plugin's own version cannot describe all four dependencies.
+2. The release owner [plans a processor-only update](../../docs/fingerprint-plugin-bom.md#6-plan-and-stage-a-selective-update-locally) across library and plugin builds. [Fingerprint reads constraints](../../tools/deliverer-plugin/src/main/kotlin/com/zegreatrob/tools/PublicationReferences.kt) to propagate changes. Today [staging](../../tools/deliverer-plugin/src/main/kotlin/com/zegreatrob/tools/StageSelectivePublication.kt) assigns project versions and exposes dependency assignments via the helper. The plugin's own version cannot describe all four dependencies.
 3. Can staging apply the plan to the declared constraints before both template generation and publication capture their values? Trace the resulting marker through published metadata and separately exercise the plugin from a consumer.
 
 ## Constraints and acceptance evidence

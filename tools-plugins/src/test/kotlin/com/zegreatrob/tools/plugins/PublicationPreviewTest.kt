@@ -27,10 +27,13 @@ class PublicationPreviewTest {
         directory.resolve("tools/build.gradle.kts").writeText("""tasks.register("generatePublicationFingerprints")""")
         directory.resolve("build.gradle.kts").writeText(
             """
-            import com.zegreatrob.tools.plugins.toolsPublication
+            import com.zegreatrob.tools.plugins.archive
+            import com.zegreatrob.tools.deliverer.DelivererExtension
+            import com.zegreatrob.tools.deliverer.DelivererPlugin
             plugins { id("com.zegreatrob.tools.plugins.publication-versions") }
             tasks.register("prepareReleaseComparison")
-            toolsPublication(files("settings.gradle.kts"), files()) { candidate, _, _ -> candidate }
+            apply<DelivererPlugin>()
+            extensions.getByType<DelivererExtension>().githubArchive(archive, "robertfmurdock/ze-great-tools", files("settings.gradle.kts"), files()) { candidate, _, _ -> candidate }
             """.trimIndent(),
         )
         bin.mkdirs()

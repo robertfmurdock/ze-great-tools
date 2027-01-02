@@ -37,11 +37,7 @@ import java.security.DigestOutputStream
 import java.security.MessageDigest
 
 /** Selects the default publication manifest and its producer from one included build. */
-fun Project.includedPublicationManifest(buildName: String): FileCollection {
-    val build = gradle.includedBuild(buildName)
-    return files(build.projectDir.resolve("build/publication-fingerprints.tsv"))
-        .builtBy(build.task(":generatePublicationFingerprints"))
-}
+fun Project.includedPublicationManifest(buildName: String): FileCollection = deliveryInventory(buildName)
 
 internal fun Project.registerPublicationFingerprints(extension: FingerprintExtension): TaskProvider<PublicationFingerprintsTask> {
     val local = publicationIndex()
@@ -178,7 +174,9 @@ internal abstract class IndexPublicationFiles : DefaultTask() {
 }
 
 @CacheableTask
-abstract class PublicationFingerprintsTask : DefaultTask() {
+abstract class PublicationFingerprintsTask :
+    DefaultTask(),
+    PublicationInventory {
     @get:Input
     abstract val buildVersion: Property<String>
 
@@ -194,7 +192,7 @@ abstract class PublicationFingerprintsTask : DefaultTask() {
     abstract val includedManifests: ConfigurableFileCollection
 
     @get:OutputFile
-    abstract val manifest: RegularFileProperty
+    abstract override val manifest: RegularFileProperty
 
     @get:Input
     internal abstract val warningsAsErrors: Property<Boolean>

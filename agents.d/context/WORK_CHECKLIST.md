@@ -65,7 +65,7 @@ Keep conventions in their [owning guidance](index.md#maintaining-guidance).
 
 ### Agent tool dogfooding
 
-When [Digger](../digger-dogfooding.md), [Fingerprint](../fingerprint-dogfooding.md), [Tagger](../tagger-dogfooding.md) or [Work Cards](../work-cards-dogfooding.md) makes a noticeable difference to an agent's task, record what happened in the relevant log. A report that answered the question in one read is as useful to know about as one that sent the agent searching elsewhere. If the tool fit but you chose another approach, explain why.
+When [Deliverer](../deliverer-dogfooding.md), [Digger](../digger-dogfooding.md), [Fingerprint](../fingerprint-dogfooding.md), [Tagger](../tagger-dogfooding.md) or [Work Cards](../work-cards-dogfooding.md) makes a noticeable difference to an agent's task, record what happened in the relevant log. A report that answered the question in one read is as useful to know about as one that sent the agent searching elsewhere. If the tool fit but you chose another approach, explain why.
 
 For skill feedback, say how you found the skill or where discovery failed. Identify the guidance you followed or needed and what changed as a result. A shortcut that saved a lookup, a misleading example or a missing step are all useful. Separate the skill's contribution from the command's behavior. A successful command alone doesn't show that the skill helped.
 

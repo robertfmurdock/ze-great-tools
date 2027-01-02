@@ -9,7 +9,7 @@ Compatible opt-in under [TOOL-156](TOOL-156-january-major-removals.md#compatible
 ## Flow
 
 1. Repeat the approved request with the plan, staging repository, local evidence and trusted signing configuration intact.
-2. At [candidate reuse](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/StagedCandidate.kt), validate the original staged files and unchanged producer payloads. Distinguish a newly valid signature from changed content or signer. Preserve the completed version.
+2. At [candidate reuse](../../tools/deliverer-plugin/src/main/kotlin/com/zegreatrob/tools/StagedCandidate.kt), validate the original staged files and unchanged producer payloads. Distinguish a newly valid signature from changed content or signer. Preserve the completed version.
 3. Deliver verified pairs, complete missing work and verify replay. Document the required surviving state and refusal cases. Coordinate signer policy with [TOOL-258](TOOL-258-signed-delivery-evidence.md).
 
 ## Constraints and acceptance evidence
@@ -18,8 +18,8 @@ Compatible opt-in under [TOOL-156](TOOL-156-january-major-removals.md#compatible
 
 ## Outcome and component map
 
-1. Follow [Retry after Gradle signs again](../../docs/fingerprint-plugin-bom.md#retry-after-gradle-signs-again). [Composite participation](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/RootSelectivePublication.kt) passes the explicit public keyring into [StagingPlan](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/StageSelectivePublication.kt).
-2. StagedCandidate keeps exact hashes for the plan, inventories, payloads and entire staged version. [StagingSignatures](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/StagingSignatures.kt) matches signed producer payloads to inventory roles by digest and count. Only verified producer signatures use keyring digest, signer fingerprint and payload digest in place of their file hash. Omitting the option preserves exact comparison.
+1. Follow [Retry after Gradle signs again](../../docs/fingerprint-plugin-bom.md#retry-after-gradle-signs-again). [Composite participation](../../tools/deliverer-plugin/src/main/kotlin/com/zegreatrob/tools/RootSelectivePublication.kt) passes the explicit public keyring into [StagingPlan](../../tools/deliverer-plugin/src/main/kotlin/com/zegreatrob/tools/StageSelectivePublication.kt).
+2. StagedCandidate keeps exact hashes for the plan, inventories, payloads and entire staged version. [StagingSignatures](../../tools/deliverer-plugin/src/main/kotlin/com/zegreatrob/tools/StagingSignatures.kt) matches signed producer payloads to inventory roles by digest and count. Only verified producer signatures use keyring digest, signer fingerprint and payload digest in place of their file hash. Omitting the option preserves exact comparison.
 3. Existing delivery runs with Gradle's current signing outputs. TOOL-258 still owns destination and retained signature policy. No hosted service was exercised.
 
 ## Test walkthrough

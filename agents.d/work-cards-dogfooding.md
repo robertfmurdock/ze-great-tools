@@ -4,6 +4,10 @@ Follow the [agent tool dogfooding guidance](context/WORK_CHECKLIST.md#agent-tool
 
 ## Build and release review
 
+**2027-01-02** — During TOOL-347 closeout, the repository skill’s distinction between the whole card and incoming references mattered. `findWorkCardReferences --card=TOOL-347` also found this log and the release transition card, both outside the migration follow-up.
+
+**2027-01-02** — For [Deliverer](work_completed/TOOL-347-deliverer-plugin.md), the repository skill suggested running `nextWorkCardId --prefix=TOOL` and `showWorkCardExample`. Combining them in one Gradle invocation accounted for archived TOOL-346 beyond the last active ID and supplied the protocol example. The reminder that IDs are not reserved helped leave the deprecation follow-up unnumbered until closeout.
+
 **2027-01-01** — For TOOL-338 and TOOL-341 through TOOL-345 the repository skill pointed to the whole-card report. Gradle could not lock the project cache on the first attempt, so I read the six named files directly. Running `./gradlew explainWorkCard --card=TOOL-342 -q --console=plain` with cache access then gave me the handoff points in MavenRecovery and the GitHub evidence card together. Its local reference list does not include the issue discussion, which supplied the pre-archive bootstrap case.
 
 **2027-01-01** — During GitHub issue triage the project skill pointed to `listWorkCards --limit=all`. Gradle could not open its file hash lock. The installed JVM CLI accepted `work-cards list --limit=all` and returned the same six active paths as GitHub main. The skill supplied the limit option but I had to locate the fallback separately.

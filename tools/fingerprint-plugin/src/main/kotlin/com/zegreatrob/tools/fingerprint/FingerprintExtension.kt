@@ -5,12 +5,12 @@ import org.gradle.api.provider.MapProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.provider.SetProperty
 
-interface FingerprintExtension {
-    val assignedVersions: MapProperty<String, String>
+interface FingerprintExtension : com.zegreatrob.tools.DeliveryInputs {
+    override val assignedVersions: MapProperty<String, String>
     val includedProjects: SetProperty<String>
     val publicationProjects: SetProperty<String>
     val publicationNames: SetProperty<String>
-    val includedBuilds: SetProperty<String>
+    override val includedBuilds: SetProperty<String>
     val compareToFile: RegularFileProperty
     val warningsAsErrors: Property<Boolean>
 }

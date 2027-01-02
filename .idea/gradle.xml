@@ -22,6 +22,8 @@
                   <project path="$PROJECT_DIR$/tools/cli-tools" />
                   <project path="$PROJECT_DIR$/tools/convention-config" />
                   <project path="$PROJECT_DIR$/tools/convention-schema" />
+                  <project path="$PROJECT_DIR$/tools/deliverer-core" />
+                  <project path="$PROJECT_DIR$/tools/deliverer-plugin" />
                   <project path="$PROJECT_DIR$/tools/dependency-bom" />
                   <project path="$PROJECT_DIR$/tools/digger-core" />
                   <project path="$PROJECT_DIR$/tools/digger-gradle" />
@@ -110,6 +112,8 @@
             <option value="$PROJECT_DIR$/tools/cli-tools" />
             <option value="$PROJECT_DIR$/tools/convention-config" />
             <option value="$PROJECT_DIR$/tools/convention-schema" />
+            <option value="$PROJECT_DIR$/tools/deliverer-core" />
+            <option value="$PROJECT_DIR$/tools/deliverer-plugin" />
             <option value="$PROJECT_DIR$/tools/dependency-bom" />
             <option value="$PROJECT_DIR$/tools/digger-core" />
             <option value="$PROJECT_DIR$/tools/digger-gradle" />

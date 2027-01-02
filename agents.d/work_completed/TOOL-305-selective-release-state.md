@@ -8,7 +8,7 @@ Fingerprint users can inspect a selective release graph without disturbing their
 
 ## Flow
 
-The consuming build calls [selectivePublication](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/RootSelectivePublication.kt). Gradle selects release tasks and validates inputs. Execution must invalidate stale delivery evidence before it could be reused and leave valid recovery paths intact.
+The consuming build calls [selectivePublication](../../tools/deliverer-plugin/src/main/kotlin/com/zegreatrob/tools/RootSelectivePublication.kt). Gradle selects release tasks and validates inputs. Execution must invalidate stale delivery evidence before it could be reused and leave valid recovery paths intact.
 
 ## Constraints and acceptance evidence
 
@@ -16,7 +16,7 @@ Seed prior evidence and show that graph inspection preserves its bytes. Exercise
 
 ## Outcome
 
-[Root release wiring](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/RootSelectivePublication.kt) schedules preparation for policy-controlled delivery. The task removes prior proof and validates the previous delivery before staging writes, tagging or resuming Portal delivery. [Draft publication](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/SelectiveDelivery.kt) requires successful publication in this invocation as well as a proof file. No new caller step is required.
+[Root release wiring](../../tools/deliverer-plugin/src/main/kotlin/com/zegreatrob/tools/RootSelectivePublication.kt) schedules preparation for policy-controlled delivery. The task removes prior proof and validates the previous delivery before staging writes, tagging or resuming Portal delivery. [Draft publication](../../tools/deliverer-plugin/src/main/kotlin/com/zegreatrob/tools/SelectiveDelivery.kt) requires successful publication in this invocation as well as a proof file. No new caller step is required.
 
 **Independent review** — A read-only reviewer independently identified the risk of excluding staging in about 30 seconds, token usage unavailable. The direct preparation dependency on release and tag protects that route. The exclusion cases and publication guard were subsequently reviewed by the coordinator.
 

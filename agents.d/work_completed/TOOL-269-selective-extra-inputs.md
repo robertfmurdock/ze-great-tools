@@ -27,7 +27,7 @@ The [local recipe](../../docs/fingerprint-plugin-bom.md#6-plan-and-stage-a-selec
 ### Component map
 
 1. [Producer declarations](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/SelectiveInputs.kt) reuse publication project and Maven selection. The included root supplies a lazy reader for Java main resources and direct Copy dependencies of jar outside the producer build directory. Producers can add a Gradle FileCollection through `extra["selectivePublicationInputs"]`. Reading only main sources would miss the template. Reading JAR outputs would require retained work.
-2. [Root planning](../../tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/RootSelectivePublication.kt) reads those declarations when the graph is ready, before execution, and binds sorted producer paths and file digests to staging.txt after successful planning.
+2. [Root planning](../../tools/deliverer-plugin/src/main/kotlin/com/zegreatrob/tools/RootSelectivePublication.kt) reads those declarations when the graph is ready, before execution, and binds sorted producer paths and file digests to staging.txt after successful planning.
 3. Root staging checks mode, then compares the current files at graph readiness before the general receipt check and any upload. This uses the existing two requests without scheduling retained work. The caller still freezes other inputs and keeps files stable during execution.
 
 ### Test walkthrough

@@ -28,5 +28,7 @@ If Tools cannot use a transition, document the concrete mismatch, show equivalen
 
 ## Execution log
 
+- [TOOL-347](../work_completed/TOOL-347-deliverer-plugin.md) supplies the [Fingerprint migration map](TOOL-348-deprecate-fingerprint-delivery.md). No removal is approved by the extraction.
+
 - 2027-01-01 — Reserved for migration decisions under [major release guidance](../context/TOOL_DESIGN.md#designing-for-a-major-release).
 - 2027-01-01 — Comparison replay and coordinated archive planning are opt-in. The existing comparator, explicit local plan and callback entry points remain available. Tools opted into the new decisions, including explicit clearance for an unconfirmed npm retry. RoB did not authorize a breaking default, removal or TestMints migration. No major transition is currently needed.

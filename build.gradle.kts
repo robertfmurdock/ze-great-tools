@@ -1,4 +1,4 @@
-import com.zegreatrob.tools.plugins.toolsPublication
+import com.zegreatrob.tools.plugins.archive
 import com.zegreatrob.tools.npm.ApprovedNpmPackage
 import com.zegreatrob.tools.npm.deliverApprovedNpmPackages
 import com.zegreatrob.tools.npm.recoverApprovedNpmPackages
@@ -25,6 +25,7 @@ plugins {
     id("com.zegreatrob.tools.plugins.publication-versions")
     id("com.zegreatrob.tools.plugins.markdown-links")
     id("com.zegreatrob.tools.fingerprint")
+    id("com.zegreatrob.tools.deliverer")
     id("com.zegreatrob.tools.work-cards")
     id("com.zegreatrob.tools.npm-package") apply false
     base
@@ -159,7 +160,8 @@ val cliInputs = checkout.resolve("command-line-tools/build/cli-inputs.tsv")
 val cliRecord = plannedInputs.map { it.file("cli-versions.tsv") }
 val cliChecksums = plannedInputs.map { it.dir("cli-checksums") }
 val cliDownloadsFile = plannedInputs.map { it.file("cli-downloads.md") }
-toolsPublication(
+deliverer.githubArchive(
+    archive, "robertfmurdock/ze-great-tools",
     releaseSources,
     accompanyingFiles = files(fileTree(candidateAssets), dashboardRecord, cliInputs, cliRecord, cliDownloadsFile, fileTree(cliChecksums)),
 ) { candidate, previous, temp ->
