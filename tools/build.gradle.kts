@@ -192,9 +192,11 @@ if (releaseCandidate.matches(Regex("""\d+\.\d+\.\d+"""))) {
     tasks.register<com.zegreatrob.tools.plugins.PrepareMavenArchive>("prepareMavenArchive") {
         group = "publishing"
         description = "Package signed candidate publications in a local recovery archive"
-        candidate.set(releaseCandidate)
+        if (verifyDeployment != null) {
+            dependsOn(verifyDeployment)
+            generation.set(verifyDeployment.map { it.generation })
+        }
         revision.set(sourceRevision)
-        inventory.set(tasks.generatePublicationFingerprints.flatMap { it.manifest })
         repository.set(mirror)
         archive.set(layout.buildDirectory.file("recovery/central.zip"))
         dependsOn(provider {

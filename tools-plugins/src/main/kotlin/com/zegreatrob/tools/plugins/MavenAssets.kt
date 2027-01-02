@@ -1,5 +1,7 @@
 package com.zegreatrob.tools.plugins
 
+import com.zegreatrob.tools.archive.VerifiedMavenGeneration
+import com.zegreatrob.tools.archive.writeMavenArchive
 import groovy.json.JsonSlurper
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.DirectoryProperty
@@ -7,7 +9,7 @@ import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputDirectory
-import org.gradle.api.tasks.InputFile
+import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.OutputFile
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
@@ -18,13 +20,13 @@ import java.util.zip.ZipFile
 
 @DisableCachingByDefault(because = "Packages signed release files for this deployment")
 abstract class PrepareMavenArchive : DefaultTask() {
-    @get:Input abstract val candidate: Property<String>
+    @get:Internal abstract val generation: Property<VerifiedMavenGeneration>
+
+    init {
+        outputs.upToDateWhen { false }
+    }
 
     @get:Input abstract val revision: Property<String>
-
-    @get:InputFile
-    @get:PathSensitive(PathSensitivity.NONE)
-    abstract val inventory: RegularFileProperty
 
     @get:InputDirectory
     @get:PathSensitive(PathSensitivity.RELATIVE)
@@ -34,26 +36,9 @@ abstract class PrepareMavenArchive : DefaultTask() {
 
     @TaskAction
     fun prepare() {
-        val version = candidate.get()
-        val manifest = inventory.get().asFile
-        val rows = manifest.readLines().drop(1).map { PublicationFile(it, "tools") }
-        val versions = rows.associate { it.coordinate to it.version }
-        publicationFiles(manifest, version, versions::get)
-        val root = repository.get().asFile
-        val files = rows.filter { it.version == version }.flatMap { row ->
-            val path = row.mavenPath()
-            listOf(path, "$path.asc").flatMap { file ->
-                listOf(file) + checksums.map { file + it }.filter { root.resolve(it).isFile }
-            }
-        }.associateWith(root::resolve)
-        require(files.isNotEmpty())
-        val staged = root.walk().filter { it.isFile && it.parentFile.name == version }.map { it.relativeTo(root).path }.toSet()
-        require(staged == files.keys) { "Staged files differ from recovery inventory: ${staged - files.keys}, ${files.keys - staged}" }
         val target = archive.get().asFile
-        writeArchive(target, version, revision.get(), rows, files)
-        val saved = readArchive(version, target, temporaryDir)
-        saved.versions.filterValues { it == version }.keys.forEach(saved::references)
-        logger.lifecycle("Verified ${files.size} signed publication files and sidecars in ${target.length()} bytes")
+        generation.get().writeMavenArchive(repository.get().asFile, revision.get(), target)
+        logger.lifecycle("Verified signed Maven archive (${target.length()} bytes)")
     }
 }
 
@@ -94,7 +79,7 @@ internal fun verifyDownload(version: String, target: File, digest: String, sha: 
     require(digest == "sha256:${target.digest()}") { "Check GitHub digest for central.zip at $version" }
     ZipFile(target).use { zip ->
         val header = zip.getInputStream(zip.getEntry("inventory.tsv")).bufferedReader().use { it.readLine() }
-        require(header == "$FORMAT\t$version\t$sha") { "Wrong source revision for $version" }
+        require(header == "Central-v1\t$version\t$sha") { "Wrong source revision for $version" }
     }
     return target
 }

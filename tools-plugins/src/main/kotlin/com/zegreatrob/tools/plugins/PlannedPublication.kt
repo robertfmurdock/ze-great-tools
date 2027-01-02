@@ -1,6 +1,6 @@
 package com.zegreatrob.tools.plugins
 
-import com.zegreatrob.tools.archive.applyArchivePublication
+import com.zegreatrob.tools.archive.applyVerifiedArchivePublication
 import com.zegreatrob.tools.archive.archiveAssignment
 import com.zegreatrob.tools.archive.internal.releaseVersions
 import org.gradle.api.Project
@@ -16,7 +16,7 @@ class PlannedPublication internal constructor(
     val selectsDashboard = versions.dashboardVersion() == candidate
     val hasAdditions = versions.hasCentral()
 
-    fun assign(tools: Project) = tools.applyArchivePublication(assignment)
+    fun assign(tools: Project) = tools.applyVerifiedArchivePublication(assignment)
 }
 
 fun Project.plannedPublication(root: File): PlannedPublication? {

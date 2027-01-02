@@ -159,14 +159,13 @@ internal class StagedRelease(private val directory: File, val version: String) {
     fun required(temp: File): List<RequiredPublication> {
         if (versions.entries.filterKeys { it != dashboard }.values.all { it == null }) return emptyList()
         return requiredPublications(versions) { origin ->
-            val directory = temp.resolve(origin)
-            if (origin == version) requireNotNull(central(directory)) else readArchive(origin, downloadArchive(origin, temp), directory)
+            if (origin == version) file(ARCHIVE) else downloadArchive(origin, temp)
         }
     }
 
-    fun central(temp: File): MavenArchive? {
+    fun central(): MavenArchive? {
         if (!versions.hasCentral()) return null
-        val archive = readArchive(version, file(ARCHIVE), temp)
+        val archive = readArchive(version, file(ARCHIVE))
         val central = versions.entries.filterKeys { it.channel == Channel.Central }.mapKeys { it.key.name }
         require(archive.versions == central.mapValues { it.value?.number }) { "Archive differs from published version record" }
         return archive
@@ -268,7 +267,7 @@ private fun Project.configurePortalPublishers(
             val requested = subset ?: published
             require(published.containsAll(requested))
             if (paused.get()) {
-                if (fresh && published.isNotEmpty()) writeStatus(requireNotNull(release.central(temporaryDir)), Channel.Portal, null, DeliveryState.DEFERRED)
+                if (fresh && published.isNotEmpty()) writeStatus(requireNotNull(release.central()), Channel.Portal, null, DeliveryState.DEFERRED)
             } else {
                 require(!offline) { "Portal distribution requires online Gradle publishers" }
                 if (subset == null) release.catchUpPortal(temporaryDir, root)
@@ -298,9 +297,8 @@ private fun Project.configurePortalPublishers(
             inputs.dir(staged).withPathSensitivity(PathSensitivity.RELATIVE)
             doFirst {
                 val release = StagedRelease(staged.get(), candidate)
-                val archive = requireNotNull(release.central(temporaryDir))
-                val binary = archive.rows.single { it.project == owner && it.extension == "jar" && it.role.last().isEmpty() }
-                require(binary.version == release.version && binary.digest == jar.get().asFile.digest()) { "Portal binary differs from release for $owner" }
+                val archive = requireNotNull(release.central())
+                archive.verifyPluginJar(owner, jar.get().asFile)
                 session.get().plan.begin(id) { plugin, state ->
                     writeStatus(archive, Channel.Portal, plugin, state)
                 }

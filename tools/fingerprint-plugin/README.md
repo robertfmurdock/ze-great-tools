@@ -684,6 +684,82 @@ has one four-field row. Otherwise each differing file adds three fields to its o
 fields. They are extension, classifier (empty for unclassified files) and file status (`added`,
 `removed` or `changed`). Added and removed publications list every file.
 
+## Archive an assigned Maven release
+
+The preview approves versions and file roles. The final inventory captures bytes after version
+assignment. Keep the verified generation from the producer, then package the matching signed
+repository when at least one publication advances.
+
+```kotlin
+import com.zegreatrob.tools.archive.verifyMavenGeneration
+import com.zegreatrob.tools.archive.writeMavenArchive
+
+val generation = assignment.verifyMavenGeneration(finalInventory, producerDirectory)
+generation.writeMavenArchive(repository, revision, output)
+```
+
+When wiring Gradle tasks, `applyVerifiedArchivePublication(assignment)` applies versions and
+returns the verification task. Make packaging depend on it and consume its `generation` property.
+Use the source commit SHA for `revision`. Keep the resulting `central.zip` with the tag and
+publish the approved `publication-versions.tsv` even on an all-retained release. Central-v1
+stores advances with their signatures and references retained modules by original version.
+Keep those original archives available.
+
+On a clean checkout, use the same `ArchivePublication` policy. Supply the approved version
+record as text and fetch the authenticated archive for each requested origin.
+
+```kotlin
+import com.zegreatrob.tools.archive.recoverMavenRelease
+
+val required = policy.recoverMavenRelease(version, approvedRecord) { origin ->
+    downloadVerifiedArchive(origin)
+}
+```
+
+Your downloader checks the release tag, source commit and trusted asset digest. Fingerprint
+checks the complete assignment, metadata references, files and signature bytes before returning
+modules for `PublishedDelivery.central`. A missing origin stops recovery. Verify signer trust and
+check live delivery state separately before authorizing a retry.
+
+### Recover a coordinated release
+
+For multiple builds using one selective plan, keep a self-contained `publications.zip`.
+Authenticate the version and SHA-256 together. Recover to a new directory under an existing
+parent, then check the signatures against your trusted keyring before any delivery.
+
+```kotlin
+import com.zegreatrob.tools.archive.recoverSelectiveArchive
+import com.zegreatrob.tools.archive.requiredPublications
+import com.zegreatrob.tools.archive.writeSelectiveArchive
+
+val previous = recoverSelectiveArchive(archive, tag, approvedSha256, directory)
+val repository = directory.resolve("repository")
+val required = previous.requiredPublications(repository)
+```
+
+Use `required` with `PublishedDelivery.central`. Verify live delivery state and resolve any
+pending attempt before a retry. Keep the approved digest outside the ZIP. A matching digest
+binds the inventory and signatures together. It cannot identify a trusted signer.
+
+When preparing a newer release, plan with the restored `release.record` and stage signed
+publications into that repository. After `stageSelectivePublication` succeeds, package
+the completed stage and review the returned SHA-256 before approving it.
+
+```kotlin
+val digest = previous.writeSelectiveArchive(file("build/selective"), repository, output)
+```
+
+The writer checks the staging receipts of new versions and carries forward the original
+retained payloads and signatures, including an all-retained release. The ZIP contains all
+assigned files, so recovery needs no older downloads.
+
+For a one-time migration from a uniform release that predates these archives, use
+`com.zegreatrob.tools.archive.bootstrapSelectiveArchive(uniformRecord, approvedRecordSha256)`
+as `previous` when writing the first archive. Supply an independently reviewed uniform capture
+and a repository populated with its authenticated originals. Verify the original signatures.
+If a later archive or origin is missing, stop and obtain it. Never bootstrap to bypass missing
+evidence.
+
 ## Retry delivery from a published release
 
 For builds that publish an immutable release before registry delivery, the Fingerprint plugin supports

@@ -120,3 +120,19 @@ internal fun File.fileDigest(): String {
     inputStream().use { it.copyTo(DigestOutputStream(OutputStream.nullOutputStream(), digest)) }
     return digest.digest().toHex()
 }
+
+/** The candidate receipt starts with plan inputs and ends with the exact staged directory. */
+internal fun StagingPlan.verifyStagedOutputs(id: Coordinate, version: String, repository: File) {
+    val directory = repository.mavenDirectory(id, version)
+    val proof = records.resolve("local").mavenDirectory(id, version).resolve("candidate")
+    val lines = proof.readLines()
+    val staged = requireNotNull(directory.listFiles()).sorted()
+    fun exact(file: File): String {
+        require(file.isFile && !Files.isSymbolicLink(file.toPath()))
+        return "${file.name}\t${file.fileDigest()}"
+    }
+    require(
+        staged.isNotEmpty() && lines.size >= inputs.size + staged.size &&
+            lines.take(inputs.size) == inputs.map(::exact) && lines.takeLast(staged.size) == staged.map(::exact),
+    ) { "Candidate evidence mismatch for $id:$version" }
+}

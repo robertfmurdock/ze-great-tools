@@ -2,79 +2,14 @@ package com.zegreatrob.tools.plugins
 
 import com.zegreatrob.tools.CentralAvailability
 import com.zegreatrob.tools.PublishedDelivery
-import com.zegreatrob.tools.PublishedFile
-import com.zegreatrob.tools.PublishedOrigin
+import com.zegreatrob.tools.archive.readMavenArchive
 import java.io.File
-import java.security.MessageDigest
-import java.util.zip.ZipEntry
-import java.util.zip.ZipFile
-import java.util.zip.ZipOutputStream
 
 private const val BOM = "com.zegreatrob.tools:tools-bom"
-internal const val FORMAT = "Central-v1"
-private val revision = Regex("[0-9a-f]{40}")
-internal val checksums = listOf(".md5", ".sha1", ".sha256", ".sha512")
 
-internal fun writeArchive(target: File, version: String, sha: String, rows: List<PublicationFile>, files: Map<String, File>) {
-    require(stable.matches(version) && revision.matches(sha))
-    ZipOutputStream(target.outputStream().buffered()).use { zip ->
-        zip.putNextEntry(ZipEntry("inventory.tsv"))
-        zip.write(("$FORMAT\t$version\t$sha\n" + rows.joinToString("\n") { it.line }).toByteArray())
-        zip.putNextEntry(ZipEntry("files.tsv"))
-        zip.write(files.entries.joinToString("\n") { (path, file) -> "$path\t${file.digest()}" }.toByteArray())
-        files.forEach { (path, file) ->
-            zip.putNextEntry(ZipEntry(path))
-            file.inputStream().use { it.copyTo(zip) }
-        }
-    }
-    require(target.length() < 2L * 1024 * 1024 * 1024) { "GitHub release asset exceeds size limit" }
-}
+internal typealias MavenArchive = com.zegreatrob.tools.archive.MavenArchive
 
-internal class ArchivedFile(val file: File, override val bytes: ByteArray, override val digest: String) : PublishedFile
-
-internal class MavenArchive(override val version: String, val sha: String, val rows: List<PublicationFile>, val files: Map<String, ArchivedFile>) : PublishedOrigin {
-    val versions = rows.groupBy { it.coordinate }.mapValues { (_, group) -> group.map { it.version }.distinct().single() }
-
-    override val deployed = versions.filterValues { it == version }.keys
-
-    fun publication(name: String): Map<String, ArchivedFile> {
-        require(versions[name] == version) { "$name not deployed by $version" }
-        val prefix = rows.first { it.coordinate == name }.mavenPath().substringBeforeLast('/') + "/"
-        return files.filterKeys { it.startsWith(prefix) }
-    }
-
-    fun references(name: String): Set<String> {
-        val payload = publication(name)
-        val pom = payload.filterKeys { it.endsWith(".pom") }.values.single()
-        val module = payload.filterKeys { it.endsWith(".module") }.values.singleOrNull()
-        return pomReferences(pom.file, name, version, versions::get) + module?.let { moduleReferences(it.file, versions::get) }.orEmpty()
-    }
-}
-
-internal fun readArchive(version: String, asset: File, directory: File): MavenArchive = ZipFile(asset).use { zip ->
-    fun lines(name: String) = zip.getInputStream(zip.getEntry(name)).bufferedReader().readLines()
-    val inventory = lines("inventory.tsv")
-    val header = inventory.first().split('\t')
-    require(header.take(2) == listOf(FORMAT, version) && revision.matches(header[2]))
-    val rows = inventory.drop(1).map { PublicationFile(it, "tools") }
-    require(rows.all { stable.matches(it.version) && ".." !in it.coordinate })
-    val paths = rows.filter { it.version == version }.associateBy { it.mavenPath() }
-    val required = paths.keys + paths.keys.map { "$it.asc" }
-    val allowed = required + required.flatMap { path -> checksums.map { path + it } }
-    val records = lines("files.tsv")
-    val files = records.associate { line ->
-        val (path, digest) = line.split('\t')
-        require(path in allowed) { "Unexpected Maven file $path" }
-        val file = directory.resolve(path)
-        file.parentFile.mkdirs()
-        val bytes = zip.getInputStream(zip.getEntry(path)).use { it.readBytes() }
-        file.writeBytes(bytes)
-        require(MessageDigest.getInstance("SHA-256").digest(bytes).toHexString() == digest && (paths[path]?.digest ?: digest) == digest) { "Corrupt Maven file $path" }
-        path to ArchivedFile(file, bytes, digest)
-    }
-    require(files.size == records.size && files.keys.containsAll(required)) { "Incomplete signed Maven archive for $version" }
-    MavenArchive(version, header[2], rows, files)
-}
+internal fun readArchive(version: String, asset: File) = archive.readMavenArchive(version, asset)
 
 internal typealias Availability = CentralAvailability
 
@@ -88,10 +23,10 @@ internal class MavenRecovery(val states: Map<String, Availability>, private val 
     }
 }
 
-internal fun recovery(version: String, asset: (String) -> File, directory: File, remote: (String) -> String?): MavenRecovery {
+internal fun recovery(version: String, asset: (String) -> File, remote: (String) -> String?): MavenRecovery {
     require(stable.matches(version)) { "Expected the published BOM version in X.Y.Z form" }
     val archives = mutableMapOf<String, MavenArchive>()
-    fun archive(origin: String) = archives.getOrPut(origin) { readArchive(origin, asset(origin), directory.resolve(origin)) }
+    fun archive(origin: String) = archives.getOrPut(origin) { readArchive(origin, asset(origin)) }
     val release = try {
         archive(version)
     } catch (failure: Exception) {

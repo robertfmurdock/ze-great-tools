@@ -84,6 +84,22 @@ fun readPom(file: File): Element {
 fun ArchivePublication.pomReferences(file: File, name: String, version: String, assigned: (String) -> String?): Set<String> {
     val pom = readPom(file)
     require("${pom.field("groupId")}:${pom.field("artifactId")}" == name && pom.field("version") == version)
+    return managedPomReferences(pom, name, assigned)
+}
+
+internal fun File.assignedPom(name: String, version: String): Element {
+    val project = readPom(this)
+    val nodes = project.childNodes
+    val fields = (0 until nodes.length).mapNotNull { nodes.item(it) as? Element }
+    fun direct(key: String) = fields.singleOrNull { it.nodeName == key }?.textContent
+    require(
+        project.nodeName == "project" && direct("groupId") == name.substringBefore(':') &&
+            direct("artifactId") == name.substringAfter(':') && direct("version") == version,
+    ) { "Wrong POM for $name:$version" }
+    return project
+}
+
+internal fun ArchivePublication.managedPomReferences(pom: Element, name: String, assigned: (String) -> String?): Set<String> {
     val dependencies = pom.getElementsByTagName("dependency")
     return (0 until dependencies.length).mapNotNull { index ->
         val dependency = dependencies.item(index) as Element

@@ -54,8 +54,10 @@ internal fun File.writeReleaseRecord(candidate: String, assignments: Map<Coordin
     writeText("$FORMAT\t${payload.checksum()}\n$payload")
 }
 
-internal fun File.readReleaseRecord(): ReleaseRecord {
-    val text = readText()
+internal fun File.readReleaseRecord() = readText().parseReleaseRecord()
+
+internal fun String.parseReleaseRecord(): ReleaseRecord {
+    val text = this
     val header = text.substringBefore('\n').split('\t')
     require(header.size == 2 && header.first() == FORMAT) { "Unsupported selective release record" }
     val payload = text.substringAfter('\n')

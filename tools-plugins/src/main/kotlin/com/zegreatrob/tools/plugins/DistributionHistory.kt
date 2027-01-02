@@ -30,7 +30,7 @@ abstract class StageDistributionHistory : DefaultTask() {
         val tools = versions.entries.filterKeys { it != dashboard }
         if (tools.values.all { it == null }) return
         val required = requiredPublications(versions) { origin ->
-            readArchive(origin, downloadArchive(origin, temporaryDir), temporaryDir.resolve(origin))
+            downloadArchive(origin, temporaryDir)
         }
         val statuses = required.map { it.origin }.distinct().associateWith(::deliveryHistory)
         val history = tools.map { (publication, version) ->

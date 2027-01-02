@@ -15,6 +15,19 @@ class GitHubCentralTest {
     private val sha = "a".repeat(40)
 
     @Test
+    fun parentCoordinatesCannotHideTheWrongArchivedProject() = setup(object {
+        val path = "example/plugin/2.0.0/plugin-2.0.0.pom"
+        val parent = "<parent><groupId>example</groupId><artifactId>plugin</artifactId><version>2.0.0</version></parent>"
+        val pom = "<project>$parent<groupId>example</groupId><artifactId>wrong</artifactId><version>2.0.0</version></project>"
+        val inventory = listOf(":libraries\t:plugin\tmain\texample\tplugin\t2.0.0\tpom\t\t${pom.length}\t${pom.hash()}")
+        val archive = root.resolve("central.zip").writeCentral("2.0.0", sha, inventory, mapOf(path to pom))
+    }) exercise {
+        runCatching { policy.readMavenArchive("2.0.0", archive) }.exceptionOrNull()
+    } verify { failure ->
+        failure?.message.assertIsEqualTo("Wrong POM for example:plugin:2.0.0")
+    }
+
+    @Test
     fun retainedPluginCannotRequestAnOlderLibraryThanTheReleaseRecord() = setup(object {
         val archive = publishedPlugin(libraryVersion = "1.0.0")
         val assignments = mapOf("example:plugin" to "2.0.0", "example:lib" to "3.0.0")
@@ -73,6 +86,29 @@ class GitHubCentralTest {
         failure?.message.assertIsEqualTo("Empty signature for example/plugin/2.0.0/plugin-2.0.0.pom")
     }
 
+    @Test
+    fun comparisonCannotSuppressAConflictingDependencyWithTheWrongGroup() = setup(object {
+        val archive = publishedPlugin(libraryVersion = "1.0.0")
+        val wrong = ArchivePublication("libraries", "exampl")
+        val newerLibrary = selected + ("example:lib" to "3.0.0")
+    }) exercise {
+        runCatching { wrong.verifyCentral(archive, "2.0.0", sha, newerLibrary) }.exceptionOrNull()
+    } verify { failure ->
+        failure?.message.assertIsEqualTo("Unexpected managed group for example:lib")
+    }
+
+    @Test
+    fun comparisonCannotUseStaleChecksumEvidence() = setup(object {
+        val path = "example/plugin/2.0.0/plugin-2.0.0.pom"
+        val pom = "<project><groupId>example</groupId><artifactId>plugin</artifactId><version>2.0.0</version></project>"
+        val inventory = listOf(":libraries\t:plugin\tmain\texample\tplugin\t2.0.0\tpom\t\t${pom.length}\t${pom.hash()}")
+        val archive = root.resolve("central.zip").writeCentral("2.0.0", sha, inventory, mapOf(path to pom), sidecars = mapOf("$path.sha1" to "0".repeat(40)))
+    }) exercise {
+        runCatching { policy.verifyCentral(archive, "2.0.0", sha, selected) }.exceptionOrNull()
+    } verify { failure ->
+        failure?.message.assertIsEqualTo("Wrong checksum for $path.sha1")
+    }
+
     private fun publishedPlugin(libraryVersion: String, signature: String = "signed", changePayload: (String) -> String = { it }): File {
         val path = "example/plugin/2.0.0/plugin-2.0.0.pom"
         val pom = """
@@ -90,8 +126,8 @@ class GitHubCentralTest {
 
 private fun String.hash() = MessageDigest.getInstance("SHA-256").digest(toByteArray()).toHexString()
 
-internal fun File.writeCentral(origin: String, sha: String, inventory: List<String>, payloads: Map<String, String>, signature: String = "signed"): File = apply {
-    val files = payloads + payloads.keys.associate { "$it.asc" to signature }
+internal fun File.writeCentral(origin: String, sha: String, inventory: List<String>, payloads: Map<String, String>, signature: String = "signed", sidecars: Map<String, String> = emptyMap()): File = apply {
+    val files = payloads + payloads.keys.associate { "$it.asc" to signature } + sidecars
     ZipOutputStream(outputStream()).use { zip ->
         fun entry(name: String, text: String) {
             zip.putNextEntry(ZipEntry(name))

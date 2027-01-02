@@ -54,7 +54,7 @@ abstract class PreviewMavenRecovery : DefaultTask() {
     fun preview() {
         val version = bom.get()
         val client = HttpClient.newHttpClient()
-        val result = recovery(version, { downloadArchive(it, temporaryDir) }, temporaryDir.resolve("verified")) { path ->
+        val result = recovery(version, { downloadArchive(it, temporaryDir) }) { path ->
             client.centralDigest(path)
         }
         result.states.forEach { (gav, status) -> logger.quiet("$gav $status ${result.problems[gav].orEmpty()}") }

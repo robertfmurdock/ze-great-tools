@@ -4,9 +4,13 @@ import com.zegreatrob.testmints.setup
 import com.zegreatrob.tools.DeliveryEvidence
 import com.zegreatrob.tools.DeliveryState
 import com.zegreatrob.tools.PublishedDelivery
+import com.zegreatrob.tools.archive.verifyMavenGeneration
+import com.zegreatrob.tools.archive.writeMavenArchive
 import org.gradle.testkit.runner.GradleRunner
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -14,6 +18,90 @@ import kotlin.test.assertTrue
 class MavenRecoveryTest {
     @TempDir
     lateinit var directory: File
+
+    @Test
+    fun newlySignedArchiveAndOriginalRetainedBytesRecoverTheApprovedPlan() = setup(object {
+        val retained = publication("base", "1.0.0")
+        val selected = publication("app", "2.0.0")
+        val origin = archive("1.0.0", retained)
+        val candidate = directory.resolve("central.zip")
+        val repository = directory.resolve("signed")
+        val inventory = assignedInventory(selected + retained)
+        val preview = directory.resolve("preview").apply { writeText(inventory.readText().replace("2.0.0", "1.0.0")) }
+        val advanced = selected.filterKeys { !it.endsWith(".asc") }.values.sumOf { it.length() }
+        val all = advanced + retained.filterKeys { !it.endsWith(".asc") }.values.sumOf { it.length() }
+        val plan = directory.resolve("plan").apply {
+            writeText(
+                "publication-plan-v1\t2.0.0\t1.0.0\t${preview.digest()}\tevidence\tselective\t$advanced\t$all\n" +
+                    "Portal\t${dashboard.name}\t2.0.0\tadvance\tnew\n" +
+                    "Central\tcom.zegreatrob.tools:base\t1.0.0\tretain\tunchanged\n" +
+                    "Central\tcom.zegreatrob.tools:app\t2.0.0\tadvance\tnew\n",
+            )
+        }
+        val approved = publicationAssignment(plan, preview, "2.0.0")
+        val record = PublicationVersions(
+            "2.0.0",
+            mapOf(
+                Publication(Channel.Central, "com.zegreatrob.tools:base") to Version("1.0.0", "1.0.0"),
+                Publication(Channel.Central, "com.zegreatrob.tools:app") to Version("2.0.0", "2.0.0"),
+            ),
+        )
+    }) {
+        selected.forEach { (path, file) -> file.copyTo(repository.resolve(path)) }
+        (selected + retained).filterKeys { it.endsWith(".pom") }.forEach { (path, file) ->
+            file.copyTo(directory.resolve("${path.split("/")[3]}/build/publications/main/pom-default.xml"))
+        }
+    } exercise {
+        approved.verifyMavenGeneration(inventory, directory).writeMavenArchive(repository, "a".repeat(40), candidate)
+        repository.deleteRecursively()
+        directory.resolve("original").deleteRecursively()
+        val modules = requiredPublications(record) { if (it == "1.0.0") origin else candidate }
+        modules.flatMap { it.files.entries }.associate { it.key to it.value }
+    } verify { files ->
+        assertEquals((selected + retained).mapValues { it.value.name }, files.mapValues { it.value.digest })
+        files.forEach { (_, file) ->
+            file.bytes.fill(0)
+            assertEquals(file.digest, java.security.MessageDigest.getInstance("SHA-256").digest(file.bytes).toHexString())
+        }
+    }
+
+    private fun assignedInventory(files: Map<String, File>) = directory.resolve("assigned").apply {
+        writeText("publication-fingerprints-v1\t2.0.0\tdefault\tcomplete\n")
+        appendText(rows(files).joinToString("\n"))
+    }
+
+    @Test
+    fun swappedRetainedOriginOutsideTheBomStopsBeforePreparingDelivery() = setup(object {
+        val name = "com.zegreatrob.tools:side"
+        val bom = publication("tools-bom", "3.0.0", "<packaging>pom</packaging>")
+        val approved = archive("3.0.0", bom, publication("side", "1.0.0", "<packaging>pom</packaging>"))
+        val other = archive("2.0.0", publication("side", "2.0.0", "<packaging>pom</packaging>"))
+        val record = PublicationVersions(
+            "3.0.0",
+            mapOf(
+                Publication(Channel.Central, "com.zegreatrob.tools:tools-bom") to Version("3.0.0", "3.0.0"),
+                Publication(Channel.Central, name) to Version("2.0.0", "2.0.0"),
+            ),
+        )
+        val statuses = mutableListOf<DeliveryState>()
+    }) exercise {
+        runCatching {
+            val required = requiredPublications(record) { origin ->
+                if (origin == "3.0.0") approved else other
+            }
+            PublishedDelivery.central(
+                required,
+                paused = false,
+                fresh = "3.0.0",
+                stagingClear = true,
+                history = { DeliveryEvidence(null, emptyMap()) },
+                remote = { null },
+            ) { _, _, status -> statuses.add(status) }
+        }
+    } verify { outcome ->
+        assertEquals("Archive differs from published version record", outcome.exceptionOrNull()?.message)
+        assertEquals(emptyList(), statuses)
+    }
 
     @Test
     fun interruptedReleaseRestoresOnlyMissingCurrentAndRetainedModulesOnce() = setup(object {
@@ -36,8 +124,7 @@ class MavenRecoveryTest {
     }) exercise {
         val before = consumer("before", repository).buildAndFail()
         val counts = List(2) {
-            val repair = recovery("2.0.0", assets::getValue, directory.resolve("verified")) { repository.resolve(it).takeIf(File::isFile)?.digest() }
-            directory.resolve("verified").deleteRecursively()
+            val repair = recovery("2.0.0", assets::getValue) { repository.resolve(it).takeIf(File::isFile)?.digest() }
             val files = repair.retryFiles()
             files.forEach { (path, file) ->
                 uploads.add(path)
@@ -62,7 +149,7 @@ class MavenRecoveryTest {
         val bom = publication("tools-bom", "2.0.0", "<packaging>pom</packaging>")
         val asset = archive("2.0.0", bom)
     }) exercise {
-        runCatching { recovery("2.0.0", { asset }, directory.resolve("verified")) { null }.retryFiles() }
+        runCatching { recovery("2.0.0", { asset }) { null }.retryFiles() }
     } verify { result ->
         assertEquals("Confirm the published BOM before repair", result.exceptionOrNull()?.message)
     }
@@ -78,7 +165,7 @@ class MavenRecoveryTest {
         )
         val current = archive("2.0.0", bom, base)
     }) exercise {
-        val report = recovery("2.0.0", { if (it == "2.0.0") current else directory.resolve("missing.zip") }, directory.resolve("verified")) { bom.getValue(it).digest() }
+        val report = recovery("2.0.0", { if (it == "2.0.0") current else directory.resolve("missing.zip") }) { bom.getValue(it).digest() }
         report.states to runCatching { report.retryFiles() }
     } verify { (states, retry) ->
         assertEquals(Availability.UNCERTAIN, states["com.zegreatrob.tools:base:1.0.0"])
@@ -97,7 +184,7 @@ class MavenRecoveryTest {
         )
         val current = archive("2.0.0", bom + files)
     }) exercise {
-        val report = recovery("2.0.0", { current }, directory.resolve("verified")) { path ->
+        val report = recovery("2.0.0", { current }) { path ->
             when {
                 path in bom -> bom.getValue(path).digest()
                 path.endsWith("/partial/2.0.0/") -> "directory"
@@ -126,7 +213,7 @@ class MavenRecoveryTest {
         }
     }) exercise {
         runCatching {
-            recovery("2.0.0", { verifyDownload(it, saved, "sha256:$expected", "a".repeat(40)) }, directory.resolve("verified")) {
+            recovery("2.0.0", { verifyDownload(it, saved, "sha256:$expected", "a".repeat(40)) }) {
                 requests.add(it)
                 null
             }
@@ -156,7 +243,7 @@ class MavenRecoveryTest {
         val retained = publication("old", "1.0.0")
         val asset = archive("2.0.0", bom + delivered + additional, retained)
     }) exercise {
-        delivery(readArchive("2.0.0", asset, directory.resolve("verified")), DeliveryState.FAILED, stagingClear = true) { delivered[it]?.digest() }
+        delivery(readArchive("2.0.0", asset), DeliveryState.FAILED, stagingClear = true) { delivered[it]?.digest() }
     } verify { files ->
         assertEquals((bom + additional).keys, files.keys)
         files.forEach { (path, bytes) -> assertTrue((bom + additional).getValue(path).readBytes().contentEquals(bytes)) }
@@ -168,7 +255,7 @@ class MavenRecoveryTest {
         val asset = archive("2.0.0", files)
         val reads = mutableListOf<String>()
     }) exercise {
-        val archive = readArchive("2.0.0", asset, directory.resolve("verified"))
+        val archive = readArchive("2.0.0", asset)
         val remote = { path: String ->
             reads.add(path)
             null
@@ -188,10 +275,10 @@ class MavenRecoveryTest {
         val reads = mutableListOf<String>()
         val writes = mutableListOf<DeliveryState>()
     }) exercise {
-        val archive = readArchive("1.0.0", asset, directory.resolve("clean"))
+        val archive = readArchive("1.0.0", asset)
         runCatching {
             PublishedDelivery.central(
-                listOf(RequiredPublication("com.zegreatrob.tools:base", archive)),
+                listOf(SingleModule("com.zegreatrob.tools:base", archive)),
                 paused = false,
                 fresh = null,
                 stagingClear = false,
@@ -222,7 +309,7 @@ class MavenRecoveryTest {
             ),
         )
     }) exercise {
-        requiredPublications(record) { readArchive(it, assets.getValue(it), directory.resolve(it)) }
+        requiredPublications(record, assets::getValue)
     } verify { required ->
         assertEquals(listOf("1.0.0", "2.0.0"), required.map { it.archive.version })
         assertEquals((base + bom).keys, required.flatMap { it.files.keys }.toSet())
@@ -235,7 +322,7 @@ class MavenRecoveryTest {
         val history = mutableMapOf<String?, DeliveryState>()
         val writes = mutableListOf<String>()
     }) exercise {
-        val item = RequiredPublication("com.zegreatrob.tools:base", readArchive("1.0.0", asset, directory.resolve("verified")))
+        val item = SingleModule("com.zegreatrob.tools:base", readArchive("1.0.0", asset))
         listOf("2026-12-31", "2027-01-01", "2027-01-02").mapIndexed { index, date ->
             val plan = PublishedDelivery.central(
                 listOf(item),
@@ -273,10 +360,8 @@ class MavenRecoveryTest {
         val reads = mutableListOf<String>()
         val statuses = mutableListOf<String>()
 
-        fun prepare(checkout: String, fresh: String?) = PublishedDelivery.central(
-            requiredPublications(versions) { origin ->
-                readArchive(origin, assets.getValue(origin), directory.resolve("$checkout/$origin"))
-            },
+        fun prepare(fresh: String?) = PublishedDelivery.central(
+            requiredPublications(versions, assets::getValue),
             paused = false,
             fresh = fresh,
             stagingClear = false,
@@ -302,14 +387,14 @@ class MavenRecoveryTest {
             }
         }
     }) exercise {
-        val first = prepare("first", "2.0.0")
+        val first = prepare("2.0.0")
         val uploads = first.files
         statuses.add("Central released")
         first.released()
         publishPlugins(fresh = true, reject = "rejected")
         val blocked = runCatching { publishPlugins(fresh = false) }
         plugins["rejected"] = DeliveryState.CLEARED
-        val retry = prepare("clean", null)
+        val retry = prepare(null)
         retry.released()
         publishPlugins(fresh = false)
         Triple(uploads, blocked.exceptionOrNull()?.message, retry.files.keys)
@@ -338,7 +423,7 @@ class MavenRecoveryTest {
         val missing = files.keys.single { it.endsWith(".jar.asc") }
         val reads = mutableListOf<String>()
     }) exercise {
-        val archive = readArchive("1.0.0", asset, directory.resolve("clean"))
+        val archive = readArchive("1.0.0", asset)
         runCatching {
             delivery(archive, DeliveryState.DEFERRED, stagingClear = false) { path ->
                 reads.add(path)
@@ -350,8 +435,12 @@ class MavenRecoveryTest {
         assertEquals("UNCERTAIN com.zegreatrob.tools:base:1.0.0. Inspect Central and staging before retry.", result.exceptionOrNull()?.message)
     }
 
+    private class SingleModule(override val name: String, override val archive: MavenArchive) : com.zegreatrob.tools.PublishedModule<MavenArchive> {
+        override val files = archive.publication(name)
+    }
+
     private fun delivery(archive: MavenArchive, status: DeliveryState?, stagingClear: Boolean, remote: (String) -> String?): Map<String, ByteArray> {
-        val selected = archive.versions.filterValues { it == archive.version }.keys.map { RequiredPublication(it, archive) }
+        val selected = archive.versions.filterValues { it == archive.version }.keys.map { SingleModule(it, archive) }
         return PublishedDelivery.central(selected, false, archive.version, stagingClear, { DeliveryEvidence(status, emptyMap()) }, remote) { _, _, _ -> }.files
     }
 
@@ -372,12 +461,14 @@ class MavenRecoveryTest {
     }
 
     private fun archive(version: String, files: Map<String, File>, retained: Map<String, File> = emptyMap()): File {
-        val rows = (files + retained).keys.filterNot { it.endsWith(".asc") }.map {
-            val parts = it.split("/")
-            val file = (files + retained).getValue(it)
-            ":tools\t:${parts[3]}\tmain\tcom.zegreatrob.tools\t${parts[3]}\t${parts[4]}\t${it.substringAfterLast('.')}\t\t${file.length()}\t${file.digest()}"
-        }
+        val rows = rows(files + retained)
         return directory.resolve("$version.zip").also { writeArchive(it, version, "a".repeat(40), rows.map { PublicationFile(it, "tools") }, files) }
+    }
+
+    private fun rows(files: Map<String, File>) = files.keys.filterNot { it.endsWith(".asc") }.map {
+        val parts = it.split("/")
+        val file = files.getValue(it)
+        ":tools\t:${parts[3]}\tmain\tcom.zegreatrob.tools\t${parts[3]}\t${parts[4]}\t${it.substringAfterLast('.')}\t\t${file.length()}\t${file.digest()}"
     }
 
     private fun consumer(name: String, repository: File): GradleRunner {
@@ -397,5 +488,19 @@ class MavenRecoveryTest {
             """.trimIndent(),
         )
         return GradleRunner.create().withProjectDir(project).withArguments("resolve", "--offline")
+    }
+}
+
+// Historical Central-v1 fixture, independent of the supported writer.
+private fun writeArchive(target: File, version: String, sha: String, rows: List<PublicationFile>, files: Map<String, File>) {
+    ZipOutputStream(target.outputStream().buffered()).use { zip ->
+        zip.putNextEntry(ZipEntry("inventory.tsv"))
+        zip.write(("Central-v1\t$version\t$sha\n" + rows.joinToString("\n") { it.line }).toByteArray())
+        zip.putNextEntry(ZipEntry("files.tsv"))
+        zip.write(files.entries.joinToString("\n") { (path, file) -> "$path\t${file.digest()}" }.toByteArray())
+        files.forEach { (path, file) ->
+            zip.putNextEntry(ZipEntry(path))
+            file.inputStream().use { it.copyTo(zip) }
+        }
     }
 }

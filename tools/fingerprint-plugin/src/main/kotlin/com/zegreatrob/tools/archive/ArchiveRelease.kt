@@ -4,13 +4,16 @@ import com.zegreatrob.tools.archive.internal.assign
 import com.zegreatrob.tools.archive.internal.assignment
 import com.zegreatrob.tools.archive.internal.publicationFiles
 import com.zegreatrob.tools.archive.internal.releaseVersions
-import com.zegreatrob.tools.archive.internal.validateMetadata
 import com.zegreatrob.tools.includedPublicationManifest
+import org.gradle.api.DefaultTask
+import org.gradle.api.Incubating
 import org.gradle.api.Project
 import org.gradle.api.Task
 import org.gradle.api.file.FileCollection
+import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskProvider
+import org.gradle.work.DisableCachingByDefault
 import java.io.File
 import java.security.MessageDigest
 
@@ -144,17 +147,29 @@ internal fun PublicationAssignment.verifyRecord(root: File, candidate: String, r
     }
 }
 
-fun Project.applyArchivePublication(assignment: PublicationAssignment): TaskProvider<Task> {
+fun Project.applyArchivePublication(assignment: PublicationAssignment): TaskProvider<Task> = tasks.named(applyVerifiedArchivePublication(assignment).name)
+
+@Incubating
+@DisableCachingByDefault(because = "Verifies this invocation's generated publication files")
+abstract class VerifyPlannedPublication : DefaultTask() {
+    @get:Internal
+    lateinit var generation: VerifiedMavenGeneration
+        internal set
+}
+
+@Incubating
+fun Project.applyVerifiedArchivePublication(assignment: PublicationAssignment): TaskProvider<VerifyPlannedPublication> {
     assignment.assign(this)
     val producer = rootDir
     val candidate = version.toString()
-    return tasks.register("verifyPlannedPublication") { task ->
+    return tasks.register("verifyPlannedPublication", VerifyPlannedPublication::class.java) { task ->
         task.group = "verification"
         task.description = "Check generated Maven metadata against the planned assignments"
         val inventory = tasks.named("generatePublicationFingerprints", com.zegreatrob.tools.PublicationFingerprintsTask::class.java).flatMap { it.manifest }
         task.inputs.file(inventory).withPathSensitivity(PathSensitivity.NONE)
         task.doLast {
-            assignment.validateMetadata(inventory.get().asFile, candidate, producer)
+            require(assignment.candidate == candidate)
+            task.generation = assignment.verifyMavenGeneration(inventory.get().asFile, producer)
         }
     }
 }

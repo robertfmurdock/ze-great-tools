@@ -65,7 +65,7 @@ fun ArchivePublication.assignment(plan: File, manifest: File, candidate: String)
     val selected = files.filter { versions[it.coordinate] == candidate }.sumOf { it.bytes }
     require(selected == header[6].toLong() && files.sumOf { it.bytes } == header[7].toLong())
     val publications = decisions.filter { it[3] != "remove" }.associate { Publication(Channel.valueOf(it[0]), it[1]) to it[2] }
-    return PublicationAssignment(this, projects, versions, publications, selected, files)
+    return PublicationAssignment(this, candidate, projects, versions, publications, selected, files)
 }
 
 fun markerId(name: String) = name.substringBefore(':').takeIf { name == "$it:$it.gradle.plugin" }
