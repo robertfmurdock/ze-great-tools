@@ -151,7 +151,9 @@ class FingerprintPlugin @Inject constructor(private val features: BuildFeatures)
             task.publicationManifest.convention(publications.flatMap { it.manifest })
         }
         project.registerReleaseComparison(extension)
-        project.participateInStaging { project.exposeSelectiveInputs(it) }
+        project.participateInStaging { parent ->
+            if (!features.isolatedProjects.active.get()) project.exposeSelectiveInputs(parent)
+        }
         registerCompareAggregateFingerprints(project, extension)
         project.tasks.register("compareProjectFingerprints", CompareProjectFingerprintsTask::class.java) { task ->
             task.group = "verification"

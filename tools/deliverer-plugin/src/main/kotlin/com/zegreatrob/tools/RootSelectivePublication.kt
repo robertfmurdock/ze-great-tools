@@ -101,6 +101,9 @@ private fun Project.guardCoordinatedTag(producers: Set<String>, github: Provider
         require(receipt.isFile) { "Run $PLAN and $STAGE before tagging $candidate" }
         val saved = receipt.readLines()
         val extra = saved.strictSection()
+        require(extra.isEmpty() || gradle.startParameter.strictSelectiveInputs()) {
+            "Use the same strictSelectiveInputs setting or run planSelectivePublication again."
+        }
         fun verifyPlan() {
             if (extra.isNotEmpty()) verifySelectiveInputs(extra.drop(1), selectiveInputs(producers))
             require(saved.size >= 4 && saved == inputs.receipt(records, saved[2], candidate, extra)) {
@@ -331,13 +334,9 @@ private fun Task.requireDeliveryPreparation(prepare: Provider<Task>) {
 
 fun Project.participateInStaging(exposeSelectiveInputs: (org.gradle.api.invocation.Gradle) -> Unit) {
     val parent = gradle.parent ?: return
+    // The root can reach tag through a caller's task. Expose the supplier before the graph is known.
+    exposeSelectiveInputs(parent)
     val staging = parent.startParameter.taskNames.requests(STAGE) || parent.startParameter.stageBeforeTag()
-    val requests = parent.startParameter.taskNames
-    if ((staging || requests.requests(PLAN) || requests.requests("release") || requests.requests("tag")) &&
-        parent.startParameter.strictSelectiveInputs()
-    ) {
-        exposeSelectiveInputs(parent)
-    }
     if (!staging) return
     val records = parent.startParameter.currentDir.resolve("build/selective")
     val location = records.resolve("staging.txt")

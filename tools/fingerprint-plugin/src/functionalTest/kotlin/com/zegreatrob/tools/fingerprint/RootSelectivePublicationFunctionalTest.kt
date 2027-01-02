@@ -16,6 +16,30 @@ import java.util.zip.ZipOutputStream
 
 class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
     @Test
+    fun `a caller task blocks release until the declared producer input matches the staged candidate`() = setup(GitHubProject()) {
+        prepareCoordinated()
+        buildFile.appendText("\ntasks.register(\"ship\") { dependsOn(\"release\") }")
+        fileUnderProject("plugins/plugin/build.gradle.kts").appendText("\nextra[\"selectivePublicationInputs\"] = files(\"spec.txt\")")
+        writeProjectFile("plugins/plugin/spec.txt", "approved")
+        coordinated("planSelectivePublication", "--candidate=2.0.0").build()
+        coordinated("stageSelectivePublication").build()
+    } exercise {
+        fun ship() = runner().withArguments("ship", "-Pversion=2.0.0", "--no-configuration-cache", "--no-watch-fs")
+        val spec = fileUnderProject("plugins/plugin/spec.txt")
+        spec.writeText("changed")
+        val blocked = ship().buildAndFail()
+        spec.writeText("approved")
+        blocked to ship().build()
+    } verify { (blocked, shipped) ->
+        blocked.assertStaleInput("spec.txt")
+        blocked.task(":tag").assertIsEqualTo(null)
+        blocked.task(":release").assertIsEqualTo(null)
+        blocked.task(":githubRelease").assertIsEqualTo(null)
+        shipped.output.lines().filter { it in setOf("tagging", "released", "published") }
+            .assertIsEqualTo(listOf("tagging", "released", "published"))
+    }
+
+    @Test
     fun `a successful tag task cannot authorize release until GitHub resolves the tag to the approved revision`() = setup(GitHubProject()) {
         prepareCoordinated()
         coordinated("planSelectivePublication", "--candidate=2.0.0").build()
@@ -53,6 +77,7 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
         fun denied(vararg options: String) = coordinated("tag", "-Pversion=2.0.0", *options).buildAndFail().output
         val differentTag = denied("-PtagVersion=2.0.1", "-Pversion=2.0.0-SNAPSHOT")
         val differentCheckout = denied("-Pcheckout=plugins")
+        val strictOptOut = denied("-PstrictSelectiveInputs=false")
         val portal = statuses.readText()
         statuses.writeText("""[[{"context":"distribution/1.0.0/Central","state":"success"}]]""")
         val noPortal = denied()
@@ -76,6 +101,7 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
             val denied = listOf(
                 differentTag to "Tagger version 2.0.1 differs from project version 2.0.0-SNAPSHOT",
                 differentCheckout to "Coordinated publication requires Tagger in the planned working directory",
+                strictOptOut to "Use the same strictSelectiveInputs setting",
                 noPortal to "Missing Portal delivery of sample.example:sample.example.gradle.plugin:1.0.0",
                 unsigned to "Missing or unsafe file sample/other/2.0.0/other-2.0.0.pom.asc",
                 stale to "Stale selective publication plan",
@@ -1361,11 +1387,11 @@ class RootSelectivePublicationFunctionalTest : FingerprintFunctionalTestBase() {
     }
 
     @Test
-    fun `listing tasks between planning and staging preserves the plan`() = setup(object {}) {
+    fun `listing tasks ignores invalid release settings and preserves the plan`() = setup(object {}) {
         changePlatformAfterInventoryRelease("bom")
     } exercise {
         runRoot("planSelectivePublication", "--candidate=2")
-        runRoot("tasks", "--all")
+        runRoot("tasks", "--all", "-PstrictSelectiveInputs=TRUE")
         runRoot("stageSelectivePublication")
     } verify { staged ->
         staged.task(":stageSelectivePublication")?.outcome.assertIsEqualTo(TaskOutcome.SUCCESS)

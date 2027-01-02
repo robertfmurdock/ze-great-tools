@@ -796,6 +796,17 @@ the approved commit. If it is missing, check tag visibility before retrying. If 
 elsewhere, stop and investigate. The release owner checks the branch, latest stable
 release, approved digest and registry state and authorizes publication.
 
+To give CI a single task for the release step, add this to the coordinating build before planning.
+
+```kotlin
+tasks.register("ship") { dependsOn("release") }
+```
+
+Keep planning and staging separate. After staging, run
+`./gradlew ship -Pversion=2.0.0 --no-configuration-cache` in place of the direct `release`
+command. Deliverer checks the same strict producer inputs and tag approval. If an input
+has changed, review the named file and repeat planning and staging before releasing the change.
+
 ### Recover a coordinated release
 
 For multiple builds using one selective plan, keep a self-contained `publications.zip`.

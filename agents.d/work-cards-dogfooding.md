@@ -4,7 +4,7 @@ Follow the [agent tool dogfooding guidance](context/WORK_CHECKLIST.md#agent-tool
 
 ## Build and release review
 
-**2027-01-02** — For [TOOL-349](work/TOOL-349-compose-deliverer-release.md), the repository skill paired the next ID suggestion with the whole-card report. Reading the outgoing links together made it easy to check the path from the downstream failure to the producer code and its functional test.
+**2027-01-02** — For [TOOL-349](work_completed/TOOL-349-compose-deliverer-release.md), the repository skill paired the next ID suggestion with the whole-card report. Reading the outgoing links together made it easy to check the path from the downstream failure to the producer code and its functional test.
 
 **2027-01-02** — During TOOL-347 closeout, the repository skill’s distinction between the whole card and incoming references mattered. `findWorkCardReferences --card=TOOL-347` also found this log and the release transition card, both outside the migration follow-up.
 

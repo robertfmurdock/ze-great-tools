@@ -4,9 +4,9 @@ Follow the [agent tool dogfooding guidance](context/WORK_CHECKLIST.md#agent-tool
 
 ## Coordinating a composite release
 
-- 2027-01-02 — TestMints MINT-83 tried a releaseAndDistribute wrapper and lost strict producer inputs. The extracted participateInStaging still checks requested task names. TestMints kept an explicit release request. Its own planPublication orchestrates two requests for a signed publications.zip, so registering githubArchive would collide with that task and select a different archive workflow.
+- 2027-01-02 — TestMints MINT-83 tried a releaseAndDistribute wrapper and lost strict producer inputs. The extracted participateInStaging checked requested task names. TestMints kept an explicit release request. Its own planPublication orchestrates two requests for a signed publications.zip, so registering githubArchive would collide with that task and select a different archive workflow.
 
-[TOOL-349](work/TOOL-349-compose-deliverer-release.md) covers strict inputs through caller-defined release tasks.
+[TOOL-349](work_completed/TOOL-349-compose-deliverer-release.md) restored strict inputs through caller-defined release tasks. TestMints can now request releaseAndDistribute instead of naming release directly with the fixed producer plugin.
 
 ## Preparing a Tools release
 
