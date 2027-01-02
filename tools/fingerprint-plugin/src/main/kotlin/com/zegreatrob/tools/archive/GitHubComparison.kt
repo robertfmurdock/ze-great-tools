@@ -215,6 +215,9 @@ private fun githubGet(path: String, target: File?): String {
     val gh = System.getenv("PATH").orEmpty().split(File.pathSeparator)
         .map { File(it, "gh") }.firstOrNull { it.isAbsolute && it.canExecute() } ?: error("Install gh to read GitHub releases")
     val command = ProcessBuilder(gh.path, "api", "--hostname", "github.com", path).redirectError(ProcessBuilder.Redirect.INHERIT)
+    command.environment().keys.removeAll {
+        it.startsWith("SONATYPE_") || it.startsWith("GRADLE_PUBLISH_") || it.startsWith("ORG_GRADLE_PROJECT_signing")
+    }
     if (path.endsWith("?per_page=100")) command.command().addAll(listOf("--paginate", "--slurp"))
     if (target != null) {
         command.command().addAll(listOf("-H", "Accept: application/octet-stream"))

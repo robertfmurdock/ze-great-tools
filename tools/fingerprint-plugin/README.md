@@ -40,9 +40,46 @@ continues to determine the repository-wide Tagger decision.
 
 ## Compare a release
 
-Resolve the previous version before configuring Gradle. For a first release or unknown history, skip
-comparison and apply your own release policy. Use the same version, plugin and targets that produced
-the baseline. Run one of these commands from the checkout.
+Resolve the previous version before configuring Gradle. For a confirmed first publication, use a
+separately authorized first-release path. Stop if history is missing or uncertain.
+
+### Gate a release in GitHub Actions
+
+Use a trusted previous release tag as the build version. Keep the same targets and producer set.
+Run this step with authenticated `gh` in the checkout. A nonzero exit stops the step even if Gradle
+already wrote an output. Start each comparison with a fresh file.
+
+```yaml
+- name: Compare release and calculate version
+  run: |
+    result=$(mktemp)
+    GITHUB_OUTPUT="$result" ./gradlew -q -Pversion="${PREVIOUS_VERSION:?}" -PfingerprintReleaseDecision=true \
+      :compareRelease --github --reports=all
+    case "$(cat "$result")" in
+      decision=unchanged) snapshot=true ;;
+      decision=changed) snapshot=false ;;
+      *) exit 1 ;;
+    esac
+    ./gradlew calculateVersion -PexportToGithub=true -PtaggerForceSnapshot="$snapshot"
+```
+
+The build property enables replay in every participating build. Upgrade them together.
+Fingerprint verifies the aggregate digest, aggregate log, project and publication manifests
+against the published release’s asset digests. A requested extra asset must also verify on a
+change. Keep all four files with each release. Use a fresh staging directory for each attempt.
+
+With matching producer labels, Fingerprint compares the complete aggregate. For builds that
+used automatic plugin versions throughout, it can also replay the same inputs under a uniform
+`6.0.0`, `6.1.0` or `6.1.1` baseline. The original source bytes and Maven contribution count.
+Legacy manifests cannot identify manual overrides. Keep custom labels unchanged across all
+producers and set them before reading `pluginVersion`. An unknown transition, missing evidence
+or a failed producer stops comparison. Restore the original evidence, targets and producer
+versions before retrying. Never infer a change from a missing result.
+
+### Diagnose a comparison
+
+Use the same version, plugin and targets that produced the baseline. Run one of these commands
+from the checkout.
 
 ```sh
 ./gradlew -q -Pversion=1.2.3 compareRelease --directory=/absolute/saved --reports=log
@@ -80,10 +117,10 @@ Use `--continue` to collect diagnostics after a producer fails. Gradle still fai
 ignores stale current files. Configuration or graph errors can prevent any retrieval. Invalid options,
 invalid staging and export errors can also fail the build.
 
-In Actions, initialize `FINGERPRINT_MATCHES_PREVIOUS` to `false`. Only an explicit `--export-match`
-on equality appends `FINGERPRINT_MATCHES_PREVIOUS=true` to `GITHUB_ENV`. Keep any failure tolerance
-on the comparison step. Run required version calculation separately, regenerate at the candidate
-version and upload the candidate files. No Tagger or Maven plugin is required for log comparison.
+For compatibility, `--export-match` still appends `FINGERPRINT_MATCHES_PREVIOUS=true` to
+`GITHUB_ENV` only on a raw digest match. A missing match can mean a changed input, an upgrade
+or a failed comparison. Use the decision above for release automation. No Tagger or Maven
+plugin is required for log comparison.
 
 ### Work through a Java release
 
@@ -191,25 +228,8 @@ The first call reports `difference` and `changed pom` with unchanged log and pro
 The second reports `unavailable` and can still identify the POM. Both Gradle runs succeed
 and both print `-PtaggerForceSnapshot=false`. False lets normal policy choose stable or snapshot.
 
-In GitHub Actions, the equivalent steps might look like this. Have your workflow set
-`PREVIOUS_VERSION` only for a trusted baseline and leave it empty otherwise. This example
-assumes authenticated GitHub access and Tagger. Repeat the reset for every decision.
-
-```yaml
-- run: echo 'FINGERPRINT_MATCHES_PREVIOUS=false' >> "$GITHUB_ENV"
-- id: compare
-  if: env.PREVIOUS_VERSION != ''
-  continue-on-error: true
-  run: >
-    ./gradlew -q --continue -Pversion="$PREVIOUS_VERSION" compareRelease
-    --github --reports=all --export-match
-- run: >
-    ./gradlew calculateVersion -PexportToGithub=true
-    -PtaggerForceSnapshot=${{ steps.compare.outcome == 'success' && env.FINGERPRINT_MATCHES_PREVIOUS == 'true' }}
-```
-
-Checking the step outcome also guards against failure after export. Keep version calculation
-required and stop if it fails. Use its `TAGGER_VERSION` for candidate generation.
+This local diagnostic example cannot safely authorize a release. For CI use the GitHub Actions
+gate above, then use Tagger’s `TAGGER_VERSION` for candidate generation.
 
 #### Carry the candidate into the next release
 

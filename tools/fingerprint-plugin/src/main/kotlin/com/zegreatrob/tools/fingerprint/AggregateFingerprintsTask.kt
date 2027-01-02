@@ -95,14 +95,9 @@ abstract class AggregateFingerprintsTask : DefaultTask() {
 
     private fun computeAggregateHash(): String {
         val allFingerprintFiles = includedFingerprints.files + localFingerprint.get().asFile
-        val combinedContent = allFingerprintFiles.filter { it.exists() }.map { it.readText().trim() }.sorted().joinToString("|")
-        val digest = MessageDigest.getInstance("SHA-256")
-        digest.update(combinedContent.toByteArray())
-        if (publicationManifest.isPresent) {
-            val contribution = publicationManifest.publicationContribution(projectVersion.get(), targetSelection.get())
-            digest.update("\n$contribution".toByteArray())
-        }
-        return digest.digest().toHex()
+        val hashes = allFingerprintFiles.filter { it.exists() }.map { it.readText().trim() }
+        val contribution = if (publicationManifest.isPresent) publicationManifest.publicationContribution(projectVersion.get(), targetSelection.get()) else null
+        return aggregateHash(hashes, contribution)
     }
 
     private fun writeMergedManifest() {
@@ -118,4 +113,11 @@ abstract class AggregateFingerprintsTask : DefaultTask() {
         }
         append('\n')
     }
+}
+
+internal fun aggregateHash(hashes: List<String>, contribution: String?): String {
+    val digest = MessageDigest.getInstance("SHA-256")
+    digest.update(hashes.sorted().joinToString("|").toByteArray())
+    if (contribution != null) digest.update("\n$contribution".toByteArray())
+    return digest.digest().toHex()
 }

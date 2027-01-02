@@ -37,6 +37,7 @@ abstract class FingerprintTask : DefaultTask() {
         klibWarnings.set(project.klibWarnings())
         warningsAsErrors.convention(false)
         configurationWarnings.convention(emptyList())
+        replayVersions.convention(emptyList())
     }
 
     /** Non-secret strings printed in the manifest in key order. A later put replaces the same key. */
@@ -62,6 +63,13 @@ abstract class FingerprintTask : DefaultTask() {
 
     @get:Input
     abstract val pluginVersion: Property<String>
+
+    @get:Input
+    internal abstract val replayVersions: ListProperty<String>
+
+    @get:Optional
+    @get:OutputFile
+    internal abstract val replayFile: RegularFileProperty
 
     @get:Input
     abstract val buildName: Property<String>
@@ -116,7 +124,7 @@ abstract class FingerprintTask : DefaultTask() {
         val manifest = StringBuilder()
         val context = FingerprintWarnings.reporting(warningsAsErrors.get(), logger) { warnings ->
             configurationWarnings.get().forEach(warnings::report)
-            DigestContext(digestInputDumpFile.orNull?.asFile, ProjectEvidence(buildName.get(), ownership.get()), warnings)
+            DigestContext(digestInputDumpFile.orNull?.asFile, ProjectEvidence(buildName.get(), ownership.get()), warnings, replayVersions.get())
                 .also { processAllInputs(digest, it, manifest) }
         }
         writeOutputFiles(digest, manifest, context)
@@ -140,7 +148,7 @@ abstract class FingerprintTask : DefaultTask() {
     private fun processPluginVersion(digest: MessageDigest, context: DigestContext, manifest: StringBuilder) {
         manifest.append("pluginVersion|").append(pluginVersion.get()).append("|\n")
         context.updateBytes(digest, "pluginVersion(prefix)", "pluginVersion=".toByteArray())
-        context.updateBytes(digest, "pluginVersion(value)", pluginVersion.get().toByteArray())
+        context.updateVersion(digest, pluginVersion.get())
     }
 
     private fun processClasspath(digest: MessageDigest, context: DigestContext, manifest: StringBuilder) {
@@ -229,6 +237,7 @@ abstract class FingerprintTask : DefaultTask() {
         val hash = digest.digest().toHex()
         outputFile.get().asFile.writeText(hash)
         manifestFile.get().asFile.writeToFile(manifest.toString())
+        replayFile.orNull?.asFile?.writeToFile(context.replay(buildName.get(), pluginVersion.get(), hash))
         context.writeDump()
     }
 }
@@ -279,11 +288,33 @@ private fun java.io.File.updateDirectoryHash(md: MessageDigest, file: java.io.Fi
     md.update(0)
 }
 
-private class DigestContext(private val dumpFile: java.io.File?, val projects: ProjectEvidence, val warnings: FingerprintWarnings) {
+private class DigestContext(
+    private val dumpFile: java.io.File?,
+    val projects: ProjectEvidence,
+    val warnings: FingerprintWarnings,
+    versions: List<String>,
+) {
+    private val replays = versions.associateWith { MessageDigest.getInstance("SHA-256") }
+
+    fun replay(build: String, version: String, hash: String) = buildString {
+        appendLine(row("replay-v1", build, version, hash))
+        replays.forEach { (alias, digest) -> appendLine(row(alias, digest.digest().toHex())) }
+    }
+
+    fun updateVersion(digest: MessageDigest, version: String) {
+        record(digest, "pluginVersion(value)", version.toByteArray())
+        replays.forEach { (alias, replay) -> replay.update(alias.toByteArray()) }
+    }
+
     private val dump = if (dumpFile != null) StringBuilder() else null
     private var step = 0
 
     fun updateBytes(digest: MessageDigest, context: String, bytes: ByteArray) {
+        record(digest, context, bytes)
+        replays.values.forEach { it.update(bytes) }
+    }
+
+    private fun record(digest: MessageDigest, context: String, bytes: ByteArray) {
         if (dump != null) writeLine(context, "len=${bytes.size} hex=${bytes.toHex()} ascii=${bytes.toString(Charsets.UTF_8)}")
         digest.update(bytes)
     }
@@ -291,6 +322,7 @@ private class DigestContext(private val dumpFile: java.io.File?, val projects: P
     fun updateByte(digest: MessageDigest, context: String, value: Int) {
         if (dump != null) writeLine(context, "len=1 hex=${"%02x".format(value and 0xFF)} ascii=\\u${"%04x".format(value and 0xFF)}")
         digest.update(value.toByte())
+        replays.values.forEach { it.update(value.toByte()) }
     }
 
     fun writeDump() {

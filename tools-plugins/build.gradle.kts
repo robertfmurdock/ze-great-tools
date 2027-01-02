@@ -108,7 +108,10 @@ val verifyDashboard = tasks.register<JavaExec>("verifyDashboard") {
 }
 
 tasks {
-    test { useJUnitPlatform() }
+    test {
+        useJUnitPlatform()
+        inputs.file("../.github/workflows/main.yml").withPathSensitivity(PathSensitivity.NONE)
+    }
     register("release") {
         group = "publishing"
         description = "Deliver the selected Dashboard version to the Gradle Plugin Portal"

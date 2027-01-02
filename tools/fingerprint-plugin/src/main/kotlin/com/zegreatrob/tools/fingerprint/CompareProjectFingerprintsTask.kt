@@ -45,6 +45,10 @@ internal fun compareProjects(current: List<String>, previous: List<String>?): St
     }
 }
 
+internal fun List<String>.producerNames(): Set<String> = requireNotNull(projects()) {
+    "Restore the complete project fingerprint manifest and retry"
+}.keys.map { it.build }.toSet()
+
 private fun List<String>.projects(): Map<Owner, Map<Input, List<String>>>? {
     val rows = drop(1).map { it.split('\t') }
     if (rows.isEmpty() || rows.any { !it.validRow() }) return null

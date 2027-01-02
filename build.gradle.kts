@@ -1,6 +1,4 @@
-import com.zegreatrob.tools.archive.archivePublication
-import com.zegreatrob.tools.plugins.archive
-import com.zegreatrob.tools.plugins.toolsEvidence
+import com.zegreatrob.tools.plugins.toolsPublication
 import com.zegreatrob.tools.plugins.prepareDashboard
 import com.zegreatrob.tools.plugins.saveCliPlan
 import com.zegreatrob.tools.includedPublicationManifest
@@ -153,15 +151,14 @@ val cliInputs = checkout.resolve("command-line-tools/build/cli-inputs.tsv")
 val cliRecord = plannedInputs.map { it.file("cli-versions.tsv") }
 val cliChecksums = plannedInputs.map { it.dir("cli-checksums") }
 val cliDownloadsFile = plannedInputs.map { it.file("cli-downloads.md") }
-archivePublication(
-    archive, releaseSources, evidence = { toolsEvidence(previousVersion.orNull, previousAssets.orNull?.asFile, absenceReason.orNull) },
-    accompanyingFiles = files(previousAssets.map { listOf(it.file("release.json")) }.orElse(emptyList()), fileTree(candidateAssets), dashboardRecord, cliInputs, cliRecord, cliDownloadsFile, fileTree(cliChecksums)),
+toolsPublication(
+    releaseSources,
+    accompanyingFiles = files(fileTree(candidateAssets), dashboardRecord, cliInputs, cliRecord, cliDownloadsFile, fileTree(cliChecksums)),
 ) { candidate, previous, temp ->
     logger.quiet(saveCliPlan(checkout, candidate, previousVersion.getOrElse("0.0.0"), previousAssets.orNull?.asFile, temp))
     prepareDashboard(candidate, previous, dashboardRecord.get().asFile, temp)
 }.configure {
     inputs.files(saveCandidate, cliInputs).withPathSensitivity(PathSensitivity.RELATIVE)
-    if (previousAssets.isPresent) dependsOn("stageDistributionHistory")
     outputs.files(cliRecord, cliDownloadsFile)
     outputs.dir(cliChecksums)
 }

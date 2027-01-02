@@ -1,6 +1,7 @@
 package com.zegreatrob.tools
 
 import com.zegreatrob.tools.fingerprint.AggregateFingerprintsTask
+import com.zegreatrob.tools.fingerprint.FingerprintExtension
 import com.zegreatrob.tools.fingerprint.compareProjects
 import org.gradle.api.DefaultTask
 import org.gradle.api.Project
@@ -16,7 +17,17 @@ import java.io.File
 import java.io.IOException
 import java.nio.file.Files
 
-internal fun Project.registerReleaseComparison() {
+internal fun Project.registerReleaseComparison(extension: FingerprintExtension) {
+    val decide = releaseDecisionRequested()
+    val replays = files()
+    if (decide) {
+        replays.from(layout.buildDirectory.file(REPLAY_FILE))
+        replays.from(
+            extension.includedBuilds.orElse(emptySet()).map { builds ->
+                builds.map { gradle.includedBuild(it).projectDir.resolve("build/$REPLAY_FILE") }
+            },
+        )
+    }
     val run = gradle.sharedServices.registerIfAbsent("fingerprintRelease", ReleaseRun::class.java) {}
     val aggregate = tasks.named("aggregateFingerprints", AggregateFingerprintsTask::class.java)
     // Only successful production publishes paths. The independent report still runs after a failed dependency.
@@ -25,10 +36,10 @@ internal fun Project.registerReleaseComparison() {
         val log = aggregate.flatMap { it.outputManifestFile }
         val projects = aggregate.flatMap { it.projectManifest }
         val publications = aggregate.flatMap { it.publicationManifest }
-        task.inputs.files(aggregate)
+        task.inputs.files(aggregate, replays)
         task.usesService(run)
         task.doLast {
-            run.get().current = CurrentFiles(digest.get().asFile, log.get().asFile, projects.get().asFile, publications.orNull?.asFile)
+            run.get().current = CurrentFiles(digest.get().asFile, log.get().asFile, projects.get().asFile, publications.orNull?.asFile, replays.files)
         }
     }
     val report = tasks.register("reportReleaseComparison") { task ->
@@ -40,6 +51,7 @@ internal fun Project.registerReleaseComparison() {
         task.group = "verification"
         task.description = "Compare the checkout with a release fingerprint"
         task.tag.set(version.toString())
+        task.decide.set(decide)
         task.checkout.set(layout.projectDirectory)
         task.run.set(run)
         task.usesService(run)
@@ -73,6 +85,9 @@ abstract class CompareReleaseTask : DefaultTask() {
     internal abstract val tag: Property<String>
 
     @get:Internal
+    internal abstract val decide: Property<Boolean>
+
+    @get:Internal
     internal abstract val checkout: DirectoryProperty
 
     enum class Reports { LOG, ALL }
@@ -94,7 +109,15 @@ abstract class CompareReleaseTask : DefaultTask() {
             requireNotNull(saved) { "Specify --directory or --github" }
             ReleaseSource { saved.resolve(it) }
         }
-        run.get().request = ReleaseRequest(source, reports.getOrElse(Reports.LOG), exportMatch.getOrElse(false), extra)
+        val requested = reports.getOrElse(Reports.LOG)
+        run.get().request = if (decide.get()) {
+            require(source is GitHubRelease && !exportMatch.getOrElse(false)) {
+                "fingerprintReleaseDecision requires --github without --export-match"
+            }
+            ReleaseRequest(source.verified(), requested, false, extra, tag.get())
+        } else {
+            ReleaseRequest(source, requested, exportMatch.getOrElse(false), extra, null)
+        }
     }
 }
 
@@ -107,23 +130,40 @@ internal abstract class ReleaseRun : BuildService<BuildServiceParameters.None> {
     }
 }
 
-internal data class CurrentFiles(val digest: File, val log: File, val projects: File, val publications: File?)
+internal data class CurrentFiles(val digest: File, val log: File, val projects: File, val publications: File?, val replays: Set<File>)
 
 internal class ReleaseRequest(
     private val source: ReleaseSource,
     private val reports: CompareReleaseTask.Reports,
     private val exportMatch: Boolean,
     private val extra: String?,
+    private val decisionTag: String?,
 ) {
-    private val requested = mutableSetOf<String>()
+    private val requested = mutableMapOf<String, File?>()
 
-    private fun read(name: String) = if (requested.add(name)) source.read(name) else null
+    private fun read(name: String): File? {
+        if (name !in requested) requested[name] = source.read(name)
+        return requested[name]
+    }
 
     fun compare(current: CurrentFiles?) {
-        val outcome = compareDigest(read("aggregate-fingerprint.txt"), current?.digest)
+        val outcome = if (decisionTag != null) {
+            val candidate = requireNotNull(current) { "Cannot compare release. Restore the failed fingerprint producers and retry." }
+            val previous = CurrentFiles(
+                requireNotNull(read("aggregate-fingerprint.txt")),
+                requireNotNull(read("aggregate-fingerprint-manifest.log")),
+                requireNotNull(read("project-fingerprints.tsv")),
+                requireNotNull(read("publication-fingerprints.tsv")),
+                emptySet(),
+            )
+            if (candidate.matches(previous, decisionTag)) Outcome.MATCH else Outcome.DIFFERENCE
+        } else {
+            compareDigest(read("aggregate-fingerprint.txt"), current?.digest)
+        }
         println("Release fingerprint ${outcome.name.lowercase()}")
         if (outcome == Outcome.MATCH) {
             if (exportMatch) appendMatch()
+            if (decisionTag != null) exportDecision("unchanged")
             return
         }
         if (outcome == Outcome.UNAVAILABLE) println("aggregate-fingerprint.txt requires two distinct, readable SHA-256 files")
@@ -133,6 +173,7 @@ internal class ReleaseRequest(
             explain("Publication", "publication-fingerprints.tsv", current?.publications, ::comparePublications)
         }
         extra?.let(::read)
+        if (decisionTag != null) exportDecision("changed")
     }
 
     private fun explain(label: String, name: String, current: File?, compare: (List<String>, List<String>) -> String) {
@@ -156,15 +197,15 @@ private fun compareDigest(previous: File?, current: File?): Outcome {
     if (previous == null || current == null) return Outcome.UNAVAILABLE
     return try {
         if (Files.isSameFile(previous.toPath(), current.toPath())) return Outcome.UNAVAILABLE
-        val saved = previous.digest() ?: return Outcome.UNAVAILABLE
-        val candidate = current.digest() ?: return Outcome.UNAVAILABLE
+        val saved = previous.releaseDigest() ?: return Outcome.UNAVAILABLE
+        val candidate = current.releaseDigest() ?: return Outcome.UNAVAILABLE
         if (saved == candidate) Outcome.MATCH else Outcome.DIFFERENCE
     } catch (_: IOException) {
         Outcome.UNAVAILABLE
     }
 }
 
-private fun File.digest() = Files.readString(toPath()).trim().takeIf { it.matches(Regex("[0-9a-f]{64}")) }
+internal fun File.releaseDigest() = Files.readString(toPath()).trim().takeIf { it.matches(Regex("[0-9a-f]{64}")) }
 
 private fun appendMatch() {
     val env = requireNotNull(System.getenv("GITHUB_ENV")) { "--export-match requires GITHUB_ENV" }

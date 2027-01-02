@@ -1,5 +1,7 @@
 package com.zegreatrob.tools
 
+import com.zegreatrob.tools.archive.digest
+import groovy.json.JsonSlurper
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
@@ -34,6 +36,21 @@ internal class GitHubRelease(private val tag: String, private val checkout: File
         }
         println("$tag $name unavailable after two attempts")
         return null
+    }
+
+    fun verified(): ReleaseSource {
+        val metadata = requireNotNull(gh("view", tag, "--json", "tagName,isDraft,assets")) { "Restore GitHub access to the published release $tag" }
+        val release = JsonSlurper().parseText(metadata) as Map<*, *>
+        require(release["tagName"] == tag && release["isDraft"] == false) { "Expected published release $tag" }
+        val assets = (release["assets"] as List<*>).map { it as Map<*, *> }
+        return ReleaseSource { name ->
+            val asset = assets.singleOrNull { it["name"] == name }
+            val file = read(name)
+            require(file != null && asset?.get("state") == "uploaded" && asset["digest"] == "sha256:${file.digest()}") {
+                "Restore the complete, original $name at $tag and retry"
+            }
+            file
+        }
     }
 
     fun publishedRecord(): File {

@@ -3,17 +3,35 @@ package com.zegreatrob.tools.plugins
 import com.zegreatrob.tools.DeliveryState
 import com.zegreatrob.tools.archive.ArchiveDelivery
 import com.zegreatrob.tools.archive.ArchiveEvidence
+import com.zegreatrob.tools.archive.GitHubComparison
 import com.zegreatrob.tools.archive.MissingArchive
+import com.zegreatrob.tools.archive.archivePublication
 import groovy.json.JsonSlurper
+import org.gradle.api.Project
+import org.gradle.api.Task
+import org.gradle.api.file.FileCollection
+import org.gradle.api.tasks.TaskProvider
 import java.io.File
 
-fun toolsEvidence(version: String?, directory: File?, absence: String?): ArchiveEvidence {
-    if (absence == "first-release") {
-        require(version == null && directory == null)
-        return ArchiveEvidence.firstRelease()
+fun Project.toolsPublication(
+    sources: FileCollection,
+    accompanyingFiles: FileCollection,
+    independentVersion: (String, String?, File) -> String,
+): TaskProvider<Task> {
+    val version = providers.environmentVariable("PREVIOUS_VERSION").orNull
+    val commit = providers.environmentVariable("PREVIOUS_COMMIT").orNull
+    val directory = providers.environmentVariable("PREVIOUS_ASSETS").orNull
+    val absence = providers.environmentVariable("PUBLICATION_ABSENCE").orNull
+    if (version != null && commit != null && directory != null && absence == null) {
+        return archivePublication(archive, sources, GitHubComparison(REPO, version, commit, file(directory)), accompanyingFiles, independentVersion)
     }
-    require(version != null && directory != null && absence == null) { "Expected a staged previous release or a confirmed first release" }
-    return stagedEvidence(version, directory, true)
+    // Ordinary checks configure the same tasks without any release environment.
+    return archivePublication(archive, sources, evidence = {
+        require(absence == "first-release" && version == null && commit == null && directory == null) {
+            "Repeat comparison with PREVIOUS_VERSION, PREVIOUS_COMMIT and PREVIOUS_ASSETS or confirm a first release"
+        }
+        ArchiveEvidence.firstRelease()
+    }, accompanyingFiles, independentVersion)
 }
 
 internal fun stagedEvidence(version: String, directory: File, requireListing: Boolean): ArchiveEvidence {

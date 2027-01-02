@@ -5,6 +5,7 @@ import org.gradle.testkit.runner.GradleRunner
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -12,6 +13,58 @@ import kotlin.test.assertTrue
 class PublicationPreviewTest {
     @TempDir
     lateinit var directory: File
+
+    @Test
+    fun movedPreviousTagStopsToolsPlanningDespiteSuccessfulStagedHistory() = setup(object {
+        val fixture = PreviewFixture(directory, dashboardOrigin = "1.0.0")
+        val previousCommit = "a".repeat(40)
+        val moved = "b".repeat(40)
+        val receipt = directory.resolve("build/planned/preview.sha256")
+        val bin = directory.resolve("bin")
+    }) {
+        directory.resolve("settings.gradle.kts").appendText("\nincludeBuild(\"tools\")")
+        directory.resolve("tools/settings.gradle.kts").writeText("rootProject.name = \"tools\"")
+        directory.resolve("tools/build.gradle.kts").writeText("""tasks.register("generatePublicationFingerprints")""")
+        directory.resolve("build.gradle.kts").writeText(
+            """
+            import com.zegreatrob.tools.plugins.toolsPublication
+            plugins { id("com.zegreatrob.tools.plugins.publication-versions") }
+            tasks.register("prepareReleaseComparison")
+            toolsPublication(files("settings.gradle.kts"), files()) { candidate, _, _ -> candidate }
+            """.trimIndent(),
+        )
+        bin.mkdirs()
+        bin.resolve("gh").apply {
+            writeText(
+                """
+                #!/bin/sh
+                [ "$4" = "repos/robertfmurdock/ze-great-tools/git/ref/tags/1.0.0" ] || exit 1
+                echo '{"object":{"type":"commit","sha":"$moved"}}'
+                """.trimIndent(),
+            )
+            check(setExecutable(true))
+        }
+        val manifest = directory.resolve("tools/build/publication-fingerprints.tsv")
+        val current = directory.resolve("current.tsv").copyTo(manifest).readText()
+        fixture.runner().withArguments("prepareReleaseComparison", "-Pversion=1.0.0", "--no-configuration-cache").build()
+        manifest.writeText(current.replace("1.0.0", "2.0.0"))
+        receipt.parentFile.mkdirs()
+        receipt.writeText("stale approval")
+    } exercise {
+        fixture.runner().withArguments("planPublication", "-Pversion=2.0.0", "--no-configuration-cache")
+            .withEnvironment(
+                System.getenv() - "PUBLICATION_ABSENCE" + mapOf(
+                    "PREVIOUS_VERSION" to "1.0.0",
+                    "PREVIOUS_COMMIT" to previousCommit,
+                    "PREVIOUS_ASSETS" to directory.resolve("previous").absolutePath,
+                    "PATH" to "$bin:${System.getenv("PATH")}",
+                ),
+            )
+            .buildAndFail()
+    } verify { failure ->
+        assertContains(failure.output, "Tag 1.0.0 no longer points to $previousCommit")
+        assertFalse(receipt.exists())
+    }
 
     @Test
     fun diagnosticPreviewWithoutHistoryLeavesReleasePlanIntact() = setup(object {
@@ -224,7 +277,7 @@ class PublicationPreviewTest {
     }
 }
 
-private class PreviewFixture(val root: File, previousRuntime: String = "runtime") {
+private class PreviewFixture(val root: File, previousRuntime: String = "runtime", dashboardOrigin: String? = null) {
     val plan = root.resolve("build/diagnostic/publication-plan.tsv")
     private val group = "com.zegreatrob.tools"
     private val modules = mapOf("runtime" to null, "plugin" to "runtime", "$group.demo.gradle.plugin" to "plugin", "other" to null)
@@ -262,7 +315,8 @@ private class PreviewFixture(val root: File, previousRuntime: String = "runtime"
         val previousModules = modules.keys.map { if (it == "runtime") previousRuntime else it }
         previous.resolve("publication-versions.tsv").writeText(
             "publication-versions-v1\t1.0.0\n" + previousModules.joinToString("") { "Central\t${owner(it)}:$it\tretained\t0.9.0\t0.9.0\n" } +
-                "Portal\t$group.demo\tretained\t0.9.0\t0.9.0\n",
+                "Portal\t$group.demo\tretained\t0.9.0\t0.9.0\n" +
+                dashboardOrigin?.let { "Portal\t${dashboard.name}\tselected\t$it\t$it\n" }.orEmpty(),
         )
         val assets = previous.listFiles().orEmpty().joinToString(",") { """{"name":"${it.name}","size":${it.length()}}""" }
         previous.resolve("release.json").writeText("""[{"tag_name":"1.0.0","draft":false,"assets":[$assets]}]""")

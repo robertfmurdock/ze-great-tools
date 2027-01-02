@@ -21,7 +21,6 @@ jobs:
       group: ${{ github.workflow }}-${{ github.ref }}
       cancel-in-progress: false
     env:
-      FINGERPRINT_MATCHES_PREVIOUS: 'false'
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
@@ -59,40 +58,24 @@ jobs:
         continue-on-error: true
         run: |
           ./gradlew --version
-      - name: Resolve previous release
-        continue-on-error: true
+      - name: Compare release and calculate version
         run: |
           previous=$(./gradlew previousVersion -q)
-          if [[ "$previous" == null ]]; then
-            tags=$(git tag --list)
-            [[ -z "$tags" ]] || exit 1
-            echo "PUBLICATION_ABSENCE=first-release" >> "$GITHUB_ENV"
-            exit 0
-          fi
-          [[ "$previous" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          [[ "$previous" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Restore the previous Tools release and its tags" >&2; exit 1; }
+          commit=$(git rev-parse --verify "refs/tags/$previous^{commit}")
           assets=$(mktemp -d "$RUNNER_TEMP/release.XXXXXXXX")
           echo "PREVIOUS_VERSION=$previous" >> "$GITHUB_ENV"
+          echo "PREVIOUS_COMMIT=$commit" >> "$GITHUB_ENV"
           echo "PREVIOUS_ASSETS=$assets" >> "$GITHUB_ENV"
-      - name: Compare release fingerprints
-        id: compare
-        if: ${{ env.PREVIOUS_ASSETS != '' }}
-        continue-on-error: true
-        run: >-
-          ./gradlew -q --continue -Pversion="$PREVIOUS_VERSION"
-          :compareRelease --github --directory="$PREVIOUS_ASSETS" --reports=all --export-match --stage-asset=publication-versions.tsv
-      - name: Version
-        run: ./gradlew calculateVersion -PexportToGithub=true -PtaggerForceSnapshot=${{ steps.compare.outcome == 'success' && env.FINGERPRINT_MATCHES_PREVIOUS == 'true' }} --scan
-      - name: Confirm previous release and asset sizes
-        if: ${{ env.PREVIOUS_ASSETS != '' && !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
-        continue-on-error: true
-        run: |
-          releases="repos/$GITHUB_REPOSITORY/releases"
-          if ! gh api "$releases/tags/$PREVIOUS_VERSION" > "$PREVIOUS_ASSETS/release.part"; then
-            gh api --paginate "$releases?per_page=100" \
-              --jq ".[] | select(.tag_name == \"$PREVIOUS_VERSION\")" > "$PREVIOUS_ASSETS/release.part"
-          fi
-          jq -s '.' "$PREVIOUS_ASSETS/release.part" > "$PREVIOUS_ASSETS/listing.part"
-          mv "$PREVIOUS_ASSETS/listing.part" "$PREVIOUS_ASSETS/release.json"
+          result=$(mktemp "$RUNNER_TEMP/decision.XXXXXXXX")
+          GITHUB_OUTPUT="$result" ./gradlew -q --continue -Pversion="$previous" -PfingerprintReleaseDecision=true \
+            :compareRelease --github --directory="$assets" --reports=all --stage-asset=publication-versions.tsv
+          case "$(cat "$result")" in
+            decision=unchanged) snapshot=true ;;
+            decision=changed) snapshot=false ;;
+            *) echo "Expected a successful Fingerprint decision" >&2; exit 1 ;;
+          esac
+          ./gradlew calculateVersion -PexportToGithub=true -PtaggerForceSnapshot="$snapshot" --scan
       - name: Prepare planned Tools publication
         if: ${{ !contains(env.TAGGER_VERSION, 'SNAPSHOT') }}
         run: |

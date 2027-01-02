@@ -83,7 +83,15 @@ class FingerprintPlugin @Inject constructor(private val features: BuildFeatures)
         version: org.gradle.api.provider.Provider<String>,
         extension: FingerprintExtension,
     ) {
-        task.pluginVersion.set(version)
+        if (project.releaseDecisionRequested() && project.isRoot()) {
+            val producer = DefaultProducer()
+            task.pluginVersion.set(version.map { producer.supply(it) })
+            task.pluginVersion.finalizeValueOnRead()
+            task.replayVersions.set(task.pluginVersion.map { producer.compatibleVersions(it) })
+            task.replayFile.set(project.layout.buildDirectory.file(REPLAY_FILE))
+        } else {
+            task.pluginVersion.set(version)
+        }
         task.buildName.set(project.rootProject.buildTreePath.takeUnless { it == ":" } ?: project.rootProject.name)
         task.projectManifest.set(project.layout.buildDirectory.file("local-project-fingerprints.tsv"))
         task.baseDir.set(project.layout.projectDirectory)
@@ -142,7 +150,7 @@ class FingerprintPlugin @Inject constructor(private val features: BuildFeatures)
             configureAggregateFingerprintsTask(task, project, extension)
             task.publicationManifest.convention(publications.flatMap { it.manifest })
         }
-        project.registerReleaseComparison()
+        project.registerReleaseComparison(extension)
         project.participateInStaging()
         registerCompareAggregateFingerprints(project, extension)
         project.tasks.register("compareProjectFingerprints", CompareProjectFingerprintsTask::class.java) { task ->
